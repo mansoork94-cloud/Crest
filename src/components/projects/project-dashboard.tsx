@@ -8,7 +8,7 @@ import TaskDetails from '../tasks/task-details';
 import CompletionPrediction from './completion-prediction';
 import AddTaskDialog from '../tasks/add-task-dialog';
 import { Button } from '@/components/ui/button';
-import { Edit } from 'lucide-react';
+import { Edit, UserPlus } from 'lucide-react';
 import EditProjectDialog from './edit-project-dialog';
 import DailyProgressDialog from './daily-progress-dialog';
 import LogWorkDialog from '../tasks/log-work-dialog';
@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import DailyUpdate from './daily-update';
 import { useProjects } from '@/context/projects-context';
 import ProjectMembers from './project-members';
+import AddMemberDialog from './add-member-dialog';
 
 
 interface ProjectDashboardProps {
@@ -27,6 +28,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);
   const [showEditProjectDialog, setShowEditProjectDialog] = useState(false);
+  const [showAddMemberDialog, setShowAddMemberDialog] = useState(false);
   const [taskToLog, setTaskToLog] = useState<Task | null>(null);
   const [logToEdit, setLogToEdit] = useState<{ task: Task, log: WorkLog } | null>(null);
   const { toast } = useToast();
@@ -79,6 +81,17 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
 
   const handleLogWork = (task: Task, newLog: WorkLog) => {
     const existingLogs = task.workLogs || [];
+    const currentTotalQuantityDone = task.quantityDone || 0;
+    const newQuantityForLog = newLog.quantityDone || 0;
+    if (task.quantity != null && (currentTotalQuantityDone + newQuantityForLog > task.quantity)) {
+      toast({
+        variant: 'destructive',
+        title: 'Quantity Exceeded',
+        description: `Logging this amount would exceed the total quantity. You can log up to ${task.quantity - currentTotalQuantityDone} more.`,
+      });
+      return;
+    }
+
     const newLogs = [...existingLogs, newLog];
     const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
     const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
@@ -101,6 +114,22 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   };
 
   const handleUpdateLog = (task: Task, updatedLog: WorkLog) => {
+    if (task.quantity != null && logToEdit) {
+      const oldQuantityForLog = logToEdit.log.quantityDone || 0;
+      const newQuantityForLog = updatedLog.quantityDone || 0;
+      const currentTotalQuantityDone = task.quantityDone || 0;
+      const newTotalQuantity = currentTotalQuantityDone - oldQuantityForLog + newQuantityForLog;
+
+      if (newTotalQuantity > task.quantity) {
+        toast({
+          variant: 'destructive',
+          title: 'Quantity Exceeded',
+          description: `This update would exceed the total quantity. You can add up to ${task.quantity - (currentTotalQuantityDone - oldQuantityForLog)} more.`,
+        });
+        return;
+      }
+    }
+
     const newLogs = (task.workLogs || []).map(l => (l.id === updatedLog.id ? updatedLog : l));
     const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
     const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
@@ -124,6 +153,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         title: "Work Log Updated",
         description: `The work log has been successfully updated.`,
     });
+    setLogToEdit(null);
   };
 
   const handleDeleteLog = (task: Task, logId: string) => {
@@ -177,9 +207,13 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 </div>
                 <div className="flex items-center gap-2">
                     <ProjectMembers memberIds={Object.keys(project.members)} />
+                    <Button variant="outline" size="sm" onClick={() => setShowAddMemberDialog(true)}>
+                        <UserPlus />
+                        <span>Add Member</span>
+                    </Button>
                     <Button variant="outline" size="sm" onClick={() => setShowEditProjectDialog(true)}>
                         <Edit />
-                        <span>Edit</span>
+                        <span>Edit Project</span>
                     </Button>
                     <DailyProgressDialog project={project} />
                     <DailyUpdate project={project} />
@@ -230,6 +264,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         }}
         onLogWork={handleLogWork}
         onUpdateLog={handleUpdateLog}
+      />
+      <AddMemberDialog
+        open={showAddMemberDialog}
+        onOpenChange={setShowAddMemberDialog}
+        project={project}
       />
     </div>
   );
