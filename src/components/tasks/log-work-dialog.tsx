@@ -77,6 +77,37 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
       return;
     }
 
+    const newQuantityForLog = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : 0;
+
+    if (task.quantity != null) {
+      const currentTotalQuantityDone = task.quantityDone || 0;
+
+      if (isEditMode && logToEdit) {
+        const oldQuantityForLog = logToEdit.quantityDone || 0;
+        const newTotalQuantity = currentTotalQuantityDone - oldQuantityForLog + newQuantityForLog;
+
+        if (newTotalQuantity > task.quantity) {
+          toast({
+            variant: 'destructive',
+            title: 'Quantity Exceeded',
+            description: `This update would exceed the total quantity. You can add up to ${task.quantity - (currentTotalQuantityDone - oldQuantityForLog)} more.`,
+          });
+          return;
+        }
+      } else { // New log
+        const newTotalQuantity = currentTotalQuantityDone + newQuantityForLog;
+        if (newTotalQuantity > task.quantity) {
+          toast({
+            variant: 'destructive',
+            title: 'Quantity Exceeded',
+            description: `Logging this amount would exceed the total quantity. You can log up to ${task.quantity - currentTotalQuantityDone} more.`,
+          });
+          return;
+        }
+      }
+    }
+
+
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
 
