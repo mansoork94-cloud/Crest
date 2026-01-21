@@ -6,7 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Button } from '../ui/button';
-import { PlusCircle } from 'lucide-react';
+import { Eye, MoreHorizontal, PlusCircle } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 
 const priorityStyles = {
   High: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-500/50',
@@ -45,32 +46,46 @@ export default function TaskList({ tasks, onSelectTask, onLogWorkClick }: TaskLi
         <TableBody>
           {tasks.map((task) => (
             <TableRow key={task.id} className="group">
-              <TableCell onClick={() => onSelectTask(task)} className="font-medium cursor-pointer">{task.name}</TableCell>
-              <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">
+              <TableCell className="font-medium">{task.name}</TableCell>
+              <TableCell>
                 <Badge variant="outline" className={cn('font-semibold', statusStyles[task.status])}>
                   {task.status}
                 </Badge>
               </TableCell>
-              <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">
+              <TableCell>
                 <Badge variant="outline" className={cn('font-semibold', priorityStyles[task.priority])}>
                   {task.priority}
                 </Badge>
               </TableCell>
-              <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">
+              <TableCell>
                 {task.startDate ? format(new Date(task.startDate), 'MMM dd, yyyy') : '-'}
               </TableCell>
-              <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
-              <TableCell onClick={() => onSelectTask(task)} className="text-center cursor-pointer">
+              <TableCell>{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
+              <TableCell className="text-center">
                 {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
               </TableCell>
-              <TableCell onClick={() => onSelectTask(task)} className="text-right cursor-pointer">
+              <TableCell className="text-right">
                 {task.loggedHours.toFixed(1)} / {task.estimatedHours}
               </TableCell>
               <TableCell className="text-right">
-                  <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); onLogWorkClick(task); }}>
-                      <PlusCircle className="mr-2 h-4 w-4" />
-                      Log Work
-                  </Button>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                            <MoreHorizontal className="h-4 w-4" />
+                            <span className="sr-only">Actions</span>
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => onSelectTask(task)}>
+                            <Eye className="mr-2 h-4 w-4" />
+                            View/Edit Details
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => onLogWorkClick(task)}>
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Log Work
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
               </TableCell>
             </TableRow>
           ))}
