@@ -19,6 +19,7 @@ export type Task = {
   loggedHours: number;
   estimatedHours: number;
   quantity?: number;
+  quantityDone?: number;
   notes?: string;
   updatedAt?: string;
   workLogs?: WorkLog[];

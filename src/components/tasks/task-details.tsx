@@ -88,11 +88,13 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
         const existingLogs = editedTask.workLogs || [];
         const newLogs = [...existingLogs, log];
         const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
+        const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
 
         const updatedTask = {
             ...editedTask,
             workLogs: newLogs,
             loggedHours: totalLoggedHours,
+            quantityDone: totalQuantityDone,
             updatedAt: new Date().toISOString(),
         };
         
@@ -134,11 +136,13 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
 
         const newLogs = editedTask.workLogs!.map(log => log.id === editingWorkLog.id ? updatedLog : log);
         const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
+        const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
 
         const updatedTask = {
             ...editedTask,
             workLogs: newLogs,
             loggedHours: totalLoggedHours,
+            quantityDone: totalQuantityDone,
             updatedAt: new Date().toISOString(),
         };
         
@@ -223,6 +227,12 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
                                         <p className="text-sm text-muted-foreground">Logged Hours: <span className="font-bold text-foreground">{editedTask.loggedHours.toFixed(1)}</span></p>
                                         <p className="text-sm text-muted-foreground">Est. Hours: <span className="font-bold text-foreground">{editedTask.estimatedHours}</span></p>
                                     </div>
+                                    {editedTask.quantity != null && (
+                                        <div className="flex items-center justify-between mt-1">
+                                            <p className="text-sm text-muted-foreground">Quantity Done: <span className="font-bold text-foreground">{editedTask.quantityDone || 0}</span></p>
+                                            <p className="text-sm text-muted-foreground">Total Qty: <span className="font-bold text-foreground">{editedTask.quantity}</span></p>
+                                        </div>
+                                    )}
                                 </div>
 
                                 <div className="space-y-2">

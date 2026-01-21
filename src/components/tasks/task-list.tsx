@@ -47,7 +47,9 @@ export default function TaskList({ tasks, onSelectTask }: { tasks: Task[], onSel
                 </Badge>
               </TableCell>
               <TableCell>{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
-              <TableCell className="text-center">{task.quantity}</TableCell>
+              <TableCell className="text-center">
+                {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
+              </TableCell>
               <TableCell className="text-right">
                 {task.loggedHours.toFixed(1)} / {task.estimatedHours}
               </TableCell>

@@ -42,10 +42,11 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
     setSelectedTask(updatedTask);
   };
 
-  const handleAddTask = (newTaskData: Omit<Task, 'id' | 'loggedHours'>) => {
+  const handleAddTask = (newTaskData: Omit<Task, 'id' | 'loggedHours' | 'quantityDone'>) => {
     const newTask: Task = {
         id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
         loggedHours: 0,
+        quantityDone: 0,
         ...newTaskData,
         updatedAt: new Date().toISOString(),
     };

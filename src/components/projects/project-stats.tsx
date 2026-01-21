@@ -4,7 +4,7 @@ import type { Project } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { CheckCircle2, AlertTriangle, Hourglass } from 'lucide-react';
+import { CheckCircle2, AlertTriangle, Hourglass, Package } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 export default function ProjectStats({ project }: { project: Project }) {
@@ -22,6 +22,11 @@ export default function ProjectStats({ project }: { project: Project }) {
   const totalEstimatedHours = project.tasks.reduce((acc, t) => acc + t.estimatedHours, 0);
   const hoursPercentage = totalEstimatedHours > 0 ? (totalLoggedHours / totalEstimatedHours) * 100 : 0;
 
+  const totalQuantity = project.tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+  const totalQuantityDone = project.tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+  const quantityPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
+
+
   const chartData = project.tasks.map(task => ({
     name: task.name.length > 15 ? `${task.name.substring(0, 15)}...` : task.name,
     Logged: task.loggedHours,
@@ -30,7 +35,7 @@ export default function ProjectStats({ project }: { project: Project }) {
 
   return (
     <div>
-      <div className="grid gap-4 md:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
@@ -40,6 +45,17 @@ export default function ProjectStats({ project }: { project: Project }) {
             <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
             <p className="text-xs text-muted-foreground">tasks completed</p>
             <Progress value={completionPercentage} className="mt-2 h-2" />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Quantity Progress</CardTitle>
+            <Package className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalQuantityDone} / {totalQuantity}</div>
+            <p className="text-xs text-muted-foreground">total quantity completed</p>
+            <Progress value={quantityPercentage} className="mt-2 h-2" />
           </CardContent>
         </Card>
         <Card>

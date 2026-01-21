@@ -19,7 +19,7 @@ import type { Task, TaskPriority, TaskStatus } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
 
 interface AddTaskDialogProps {
-  onAddTask: (task: Omit<Task, 'id' | 'loggedHours'>) => void;
+  onAddTask: (task: Omit<Task, 'id' | 'loggedHours' | 'quantityDone'>) => void;
 }
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
