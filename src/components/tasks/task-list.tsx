@@ -24,10 +24,11 @@ export default function TaskList({ tasks, onSelectTask }: { tasks: Task[], onSel
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[40%]">Task</TableHead>
+            <TableHead className="w-[35%]">Task</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Priority</TableHead>
             <TableHead>Due Date</TableHead>
+            <TableHead className="text-center">Qty</TableHead>
             <TableHead className="text-right">Hours</TableHead>
           </TableRow>
         </TableHeader>
@@ -46,6 +47,7 @@ export default function TaskList({ tasks, onSelectTask }: { tasks: Task[], onSel
                 </Badge>
               </TableCell>
               <TableCell>{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
+              <TableCell className="text-center">{task.quantity}</TableCell>
               <TableCell className="text-right">
                 {task.loggedHours.toFixed(1)} / {task.estimatedHours}
               </TableCell>

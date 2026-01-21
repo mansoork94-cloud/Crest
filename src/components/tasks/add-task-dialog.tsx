@@ -32,6 +32,7 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
   const [priority, setPriority] = useState<TaskPriority>('Medium');
   const [dueDate, setDueDate] = useState('');
   const [estimatedHours, setEstimatedHours] = useState('');
+  const [quantity, setQuantity] = useState('');
   const [notes, setNotes] = useState('');
 
   const resetForm = () => {
@@ -40,6 +41,7 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
     setPriority('Medium');
     setDueDate('');
     setEstimatedHours('');
+    setQuantity('');
     setNotes('');
   };
 
@@ -51,12 +53,14 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
 
   const handleAddTask = () => {
     if (name && dueDate && estimatedHours) {
+      const qty = parseInt(quantity);
       onAddTask({
         name,
         status,
         priority,
         dueDate,
         estimatedHours: parseFloat(estimatedHours) || 0,
+        quantity: isNaN(qty) ? undefined : qty,
         notes,
       });
       setOpen(false);
@@ -102,14 +106,18 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
             </div>
           </div>
           
+          <div className="grid gap-2">
+            <Label htmlFor="due-date">Due Date</Label>
+            <Input id="due-date" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
+          </div>
           <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="due-date">Due Date</Label>
-              <Input id="due-date" type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} />
-            </div>
             <div className="grid gap-2">
               <Label htmlFor="estimated-hours">Estimated Hours</Label>
               <Input id="estimated-hours" type="number" value={estimatedHours} onChange={e => setEstimatedHours(e.target.value)} placeholder="e.g. 8" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="quantity">Quantity</Label>
+              <Input id="quantity" type="number" value={quantity} onChange={e => setQuantity(e.target.value)} placeholder="e.g. 1" />
             </div>
           </div>
 

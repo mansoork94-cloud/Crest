@@ -9,6 +9,7 @@ export type Task = {
   dueDate: string;
   loggedHours: number;
   estimatedHours: number;
+  quantity?: number;
   notes?: string;
 };
 

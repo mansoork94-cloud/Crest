@@ -84,14 +84,27 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
                                 </div>
                             </div>
                             
+                            <div className="grid gap-2">
+                                <Label htmlFor="due-date">Due Date</Label>
+                                <Input id="due-date" type="date" value={editedTask.dueDate} onChange={e => setEditedTask({...editedTask, dueDate: e.target.value})}/>
+                            </div>
                             <div className="grid grid-cols-2 gap-4">
                                <div className="grid gap-2">
-                                    <Label htmlFor="due-date">Due Date</Label>
-                                    <Input id="due-date" type="date" value={editedTask.dueDate} onChange={e => setEditedTask({...editedTask, dueDate: e.target.value})}/>
-                                </div>
-                                <div className="grid gap-2">
                                     <Label htmlFor="estimated-hours">Estimated Hours</Label>
                                     <Input id="estimated-hours" type="number" value={editedTask.estimatedHours} onChange={e => setEditedTask({...editedTask, estimatedHours: parseFloat(e.target.value)})}/>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="quantity">Quantity</Label>
+                                    <Input 
+                                        id="quantity" 
+                                        type="number" 
+                                        value={editedTask.quantity || ''} 
+                                        onChange={e => {
+                                            const qty = parseInt(e.target.value);
+                                            setEditedTask({...editedTask, quantity: isNaN(qty) ? undefined : qty});
+                                        }}
+                                        placeholder="e.g. 1"
+                                    />
                                 </div>
                             </div>
 
