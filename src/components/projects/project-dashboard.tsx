@@ -2,7 +2,6 @@
 
 import type { Project, Task, WorkLog } from '@/lib/types';
 import { useState } from 'react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ProjectStats from './project-stats';
 import TaskList from '../tasks/task-list';
 import TaskDetails from '../tasks/task-details';
@@ -16,6 +15,7 @@ import LogWorkDialog from '../tasks/log-work-dialog';
 import { useToast } from '@/hooks/use-toast';
 import DailyUpdate from './daily-update';
 import { useProjects } from '@/context/projects-context';
+import ProjectMembers from './project-members';
 
 
 interface ProjectDashboardProps {
@@ -74,11 +74,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         updatedAt: new Date().toISOString(),
     };
     const updatedProject = { ...project, tasks: [...project.tasks, newTask] };
-    updateProject(updatedProject);
-  };
-
-  const handleProjectUpdate = (updatedData: Pick<Project, 'name' | 'description'>) => {
-    const updatedProject = { ...project, ...updatedData };
     updateProject(updatedProject);
   };
 
@@ -181,9 +176,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                     <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <div className="flex -space-x-2 overflow-hidden">
-                        {/* Team mapping needs to be updated based on how user profiles are fetched */}
-                    </div>
+                    <ProjectMembers memberIds={Object.keys(project.members)} />
                     <Button variant="outline" size="sm" onClick={() => setShowEditProjectDialog(true)}>
                         <Edit />
                         <span>Edit</span>
@@ -226,7 +219,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         open={showEditProjectDialog}
         onOpenChange={setShowEditProjectDialog}
         project={project}
-        onUpdateProject={handleProjectUpdate}
       />
       <LogWorkDialog
         task={taskToLog || logToEdit?.task || null}

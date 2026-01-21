@@ -2,21 +2,44 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import AppSidebar from '@/components/layout/app-sidebar';
 import { ProjectsProvider } from '@/context/projects-context';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
+import type { UserProfile } from '@/lib/types';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
+  const firestore = useFirestore();
   const router = useRouter();
 
   useEffect(() => {
     if (!isUserLoading && !user) {
       router.push('/auth');
     }
-  }, [user, isUserLoading, router]);
+    if (firestore && user) {
+      const userRef = doc(firestore, 'users', user.uid);
+      const profileData: Partial<UserProfile> = {
+        id: user.uid,
+        email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
+      };
+
+      if (user.displayName) {
+        const nameParts = user.displayName.split(' ');
+        profileData.firstName = nameParts[0];
+        if (nameParts.length > 1) {
+          profileData.lastName = nameParts.slice(1).join(' ');
+        }
+      } else if (user.isAnonymous) {
+        profileData.firstName = 'Anonymous';
+        profileData.lastName = 'User';
+      }
+
+      setDocumentNonBlocking(userRef, profileData, { merge: true });
+    }
+  }, [user, isUserLoading, router, firestore]);
 
   if (isUserLoading || !user) {
     return (
