@@ -1,0 +1,267 @@
+{
+  "entities": {
+    "Project": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Project",
+      "type": "object",
+      "description": "Represents a project within the Daylight application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the project."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the project."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the project."
+        },
+        "category": {
+          "type": "string",
+          "description": "Category the project belongs to (e.g., 'Marketing', 'Development')."
+        },
+        "teamMemberIds": {
+          "type": "array",
+          "description": "References to Users associated with this project. (Relationship: Project N:N User)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The date the project started.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The projected date the project will end.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "category",
+        "teamMemberIds",
+        "startDate",
+        "endDate"
+      ]
+    },
+    "Task": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Task",
+      "type": "object",
+      "description": "Represents a task within a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the task."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to the Project this task belongs to. (Relationship: Project 1:N Task)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the task."
+        },
+        "description": {
+          "type": "string",
+          "description": "Detailed description of the task."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Date the task is due.",
+          "format": "date-time"
+        },
+        "priority": {
+          "type": "string",
+          "description": "Priority level of the task (e.g., 'High', 'Medium', 'Low')."
+        },
+        "dependencyTaskIds": {
+          "type": "array",
+          "description": "References to other tasks that this task depends on. (Relationship: Task N:N Task)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "assigneeId": {
+          "type": "string",
+          "description": "Reference to the User assigned to this task. (Relationship: User 1:N Task)"
+        },
+        "status": {
+          "type": "string",
+          "description": "The current status of this task."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "description",
+        "dueDate",
+        "priority",
+        "dependencyTaskIds",
+        "assigneeId",
+        "status"
+      ]
+    },
+    "ProgressLog": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "ProgressLog",
+      "type": "object",
+      "description": "Represents a log of daily progress for a task.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the progress log."
+        },
+        "taskId": {
+          "type": "string",
+          "description": "Reference to the Task this log belongs to. (Relationship: Task 1:N ProgressLog)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date the progress was logged.",
+          "format": "date-time"
+        },
+        "notes": {
+          "type": "string",
+          "description": "Detailed notes on accomplishments, roadblocks, and other relevant information."
+        },
+        "hoursWorked": {
+          "type": "number",
+          "description": "Number of hours worked on the task on this date."
+        }
+      },
+      "required": [
+        "id",
+        "taskId",
+        "date",
+        "notes",
+        "hoursWorked"
+      ]
+    },
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user in the Daylight application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user."
+        },
+        "firstName": {
+          "type": "string",
+          "description": "First name of the user."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "Last name of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address of the user.",
+          "format": "email"
+        }
+      },
+      "required": [
+        "id",
+        "firstName",
+        "lastName",
+        "email"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/projects/{projectId}",
+        "definition": {
+          "entityName": "Project",
+          "schema": {
+            "$ref": "#/backend/entities/Project"
+          },
+          "description": "Collection of projects. Includes denormalized 'teamMemberIds' for authorization independence.",
+          "params": [
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/projects/{projectId}/tasks/{taskId}",
+        "definition": {
+          "entityName": "Task",
+          "schema": {
+            "$ref": "#/backend/entities/Task"
+          },
+          "description": "Subcollection of tasks under each project. Includes 'projectId' for relationship and 'assigneeId' for direct access control.",
+          "params": [
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "taskId",
+              "description": "The unique identifier for the task."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/projects/{projectId}/tasks/{taskId}/progressLogs/{progressLogId}",
+        "definition": {
+          "entityName": "ProgressLog",
+          "schema": {
+            "$ref": "#/backend/entities/ProgressLog"
+          },
+          "description": "Subcollection of progress logs under each task. Includes 'taskId' for relationship.",
+          "params": [
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            },
+            {
+              "name": "taskId",
+              "description": "The unique identifier for the task."
+            },
+            {
+              "name": "progressLogId",
+              "description": "The unique identifier for the progress log."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Collection of user profiles. Authentication relies on request.auth.uid.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore structure is designed to ensure security, scalability, and debuggability, adhering to the core principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). Authorization Independence is achieved through denormalization of authorization data, avoiding the need for `get()` calls in security rules. This structure also facilitates efficient `list` operations and maintains data integrity through consistent data modeling.\n\n1.  **Projects Collection:** Contains project documents with metadata and a denormalized `teamMemberIds` array for authorization. This allows direct verification of user membership without complex `get()` calls.\n2.  **Tasks Subcollection:** Located under each project (`/projects/{projectId}/tasks/{taskId}`). Each task document includes the `projectId` to maintain the relationship and enable querying tasks within a specific project. The `assigneeId` allows direct access control based on the assigned user.\n3.  **ProgressLogs Subcollection:** Stored under each task (`/projects/{projectId}/tasks/{taskId}/progressLogs/{progressLogId}`). Includes `taskId` to maintain the relationship. This structure allows efficient querying of progress logs for a specific task.\n4.  **Users Collection:** Stores user profiles. Authentication relies on `request.auth.uid`, and user roles are managed through project membership.\n\nThis design ensures:\n\n*   **Authorization Independence:** The `teamMemberIds` array in the `projects` collection allows checking project membership directly in rules without `get()` calls.\n*   **Clarity of Intent:** The structure clearly separates projects, tasks, and progress logs, making security rules easier to understand and debug.\n*   **DBAC:** Authorization is based on the presence of a user's ID in the `teamMemberIds` array of a project or as the `assigneeId` of a task. No custom claims are used.\n*   **QAPs:** Secure `list` operations are supported because authorization data is denormalized, and rules can filter based on the denormalized data.\n*   **Invariants:** The structure supports data integrity by maintaining clear ownership (through `teamMemberIds` and `assigneeId`) and relationships (using `projectId` and `taskId`)."
+  }
+}

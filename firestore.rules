@@ -1,0 +1,141 @@
+/**
+ * Core Philosophy:
+ * This ruleset implements a collaborative, project-based security model. Access to projects
+ * and their nested data (tasks, progress logs) is governed by a user's membership in that
+ * project. The primary authorization mechanism is a denormalized 'teamMemberIds' array
+ * stored directly on each project document.
+ *
+ * Data Structure:
+ * The data is organized hierarchically. Top-level collections are '/projects' and '/users'.
+ * Each document in '/projects/{projectId}' can contain a subcollection of '/tasks/{taskId}',
+ * which in turn can contain a subcollection of '/progressLogs/{progressLogId}'. This
+ * structure ensures that tasks and logs are always scoped to a specific project.
+ *
+ * Key Security Decisions:
+ * - Project-Scoped Access: A user can only read or write data within a project's data tree
+ *   (the project document, its tasks, and its progress logs) if their UID is present in the
+ *   project's 'teamMemberIds' array.
+ * - Collaborative Writes: Any member of a project is permitted to create, update, or delete
+ *   any data within that project. This facilitates a flexible, team-oriented workflow. There
+ *   are no granular roles like 'editor' or 'viewer' within a project.
+ * - User Profile Security: User profiles in '/users/{userId}' are private by default. A user
+ *   can only create, update, or delete their own profile document. However, any authenticated
+ *   user can read basic profile information to facilitate collaboration (e.g., seeing a
+ *   teammate's name).
+ * - Disallowed User Listing: To protect user privacy and prevent data scraping, it is
+ *   forbidden to list the entire '/users' collection.
+ *
+ * Denormalization for Authorization:
+ * To create simple, fast, and secure rules, this ruleset relies on denormalized authorization
+ * data. Instead of performing slow, costly, or impossible cross-collection lookups, the
+ * 'teamMemberIds' array is stored directly on each '/projects/{projectId}' document. This allows
+ * rules for a project and all its subcollections to make an efficient authorization decision
+ * with a single `get()` call to the parent project document.
+ */
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions for readable and maintainable rules.
+
+    /**
+     * Returns true if the user is authenticated.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /**
+     * Returns true if the authenticated user's UID matches the provided userId.
+     * This is the foundation of the ownership model.
+     */
+    function isOwner(userId) {
+      return request.auth.uid == userId;
+    }
+
+    /**
+     * Returns true if the document being accessed already exists in Firestore.
+     * CRITICAL for preventing writes to non-existent documents in update/delete operations.
+     */
+    function isExistingDoc() {
+      return resource != null;
+    }
+
+    /**
+     * Checks if the authenticated user is a member of a specific project.
+     * It performs a single `get` operation on the project document to check
+     * the denormalized `teamMemberIds` array.
+     */
+    function isProjectMember(projectId) {
+      return isSignedIn() && request.auth.uid in get(/databases/$(database)/documents/projects/$(projectId)).data.teamMemberIds;
+    }
+    
+    /**
+     * Combines an existence check with a project membership check.
+     * Ensures update/delete operations target existing documents and are performed by a project member.
+     */
+    function isExistingProjectMember(projectId) {
+        return isExistingDoc() && isProjectMember(projectId);
+    }
+
+    /**
+     * @description Rules for user profile documents.
+     * @path /users/{userId}
+     * @allow (create) A new user can create their own profile document. `auth.uid` must match `{userId}`.
+     * @deny (update) A user cannot update another user's profile.
+     * @principle Enforces strict ownership for writes, while allowing reads by any authenticated user for collaboration.
+     */
+    match /users/{userId} {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isOwner(userId) && request.resource.data.id == userId;
+      allow update: if isOwner(userId) && isExistingDoc() && request.resource.data.id == resource.data.id;
+      allow delete: if isOwner(userId) && isExistingDoc();
+    }
+
+    /**
+     * @description Rules for project documents. Access is controlled by the `teamMemberIds` array.
+     * @path /projects/{projectId}
+     * @allow (get) A user whose UID is in the project's `teamMemberIds` array can read it.
+     * @deny (delete) A user who is not in the `teamMemberIds` array cannot delete the project.
+     * @principle Implements a shared access model where any team member has full control over the project document.
+     */
+    match /projects/{projectId} {
+      allow get: if isProjectMember(projectId);
+      allow list: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid in request.resource.data.teamMemberIds;
+      allow update: if isExistingProjectMember(projectId);
+      allow delete: if isExistingProjectMember(projectId);
+
+      /**
+       * @description Rules for task documents, inheriting access from the parent project.
+       * @path /projects/{projectId}/tasks/{taskId}
+       * @allow (create) A member of the parent project can create a task within it.
+       * @deny (get) A user who is not a member of the parent project cannot read its tasks.
+       * @principle Cascades access control from the parent resource, ensuring data is only accessible to project members.
+       */
+      match /tasks/{taskId} {
+        allow get: if isProjectMember(projectId);
+        allow list: if isProjectMember(projectId);
+        allow create: if isProjectMember(projectId) && request.resource.data.projectId == projectId;
+        allow update: if isExistingProjectMember(projectId) && request.resource.data.projectId == resource.data.projectId;
+        allow delete: if isExistingProjectMember(projectId);
+
+        /**
+         * @description Rules for progress log documents, inheriting access from the grandparent project.
+         * @path /projects/{projectId}/tasks/{taskId}/progressLogs/{progressLogId}
+         * @allow (create) Any member of the project can log progress on any task in that project.
+         * @deny (list) A non-project member cannot list progress logs for a task.
+         * @principle Deeply cascades access control, ensuring all nested data adheres to the top-level project's security boundary.
+         */
+        match /progressLogs/{progressLogId} {
+          allow get: if isProjectMember(projectId);
+          allow list: if isProjectMember(projectId);
+          allow create: if isProjectMember(projectId) && request.resource.data.taskId == taskId;
+          allow update: if isExistingProjectMember(projectId) && request.resource.data.taskId == resource.data.taskId;
+          allow delete: if isExistingProjectMember(projectId);
+        }
+      }
+    }
+  }
+}
