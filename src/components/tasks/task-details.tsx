@@ -154,16 +154,18 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask, onDelete
                                     <h3 className="text-lg font-medium mb-2">Work History</h3>
                                     <div className="max-h-60 overflow-y-auto space-y-2 rounded-md bg-background p-2 border">
                                         {editedTask.workLogs.slice().reverse().map(log => (
-                                            <div key={log.id} className="text-xs p-2 bg-muted/50 rounded-md border group relative">
-                                                <div className="flex justify-between items-center font-medium">
-                                                    <span>{format(new Date(log.date), 'MMM dd, yyyy')}</span>
-                                                    <span>{log.hours.toFixed(2)} hrs</span>
+                                            <div key={log.id} className="text-xs p-2 bg-muted/50 rounded-md border group flex items-center justify-between">
+                                                <div className="flex-grow">
+                                                    <div className="flex justify-between items-center font-medium">
+                                                        <span>{format(new Date(log.date), 'MMM dd, yyyy')}</span>
+                                                        <span>{log.hours.toFixed(2)} hrs</span>
+                                                    </div>
+                                                    <div className="flex justify-between text-muted-foreground">
+                                                        <span>{log.timeIn} - {log.timeOut}</span>
+                                                        {log.quantityDone != null && <span>Qty: {log.quantityDone}</span>}
+                                                    </div>
                                                 </div>
-                                                <div className="flex justify-between text-muted-foreground">
-                                                    <span>{log.timeIn} - {log.timeOut}</span>
-                                                    {log.quantityDone != null && <span>Qty: {log.quantityDone}</span>}
-                                                </div>
-                                                <div className="absolute top-1 right-1 flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onEditLog(editedTask, log)}>
                                                         <Edit className="h-3 w-3" />
                                                     </Button>
