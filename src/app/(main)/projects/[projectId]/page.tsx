@@ -5,20 +5,21 @@ import { useProjects } from '@/context/projects-context';
 import { notFound } from 'next/navigation';
 
 export default function ProjectPage({ params }: { params: { projectId: string } }) {
-  const { projects, setProjects } = useProjects();
+  const { projects, setProjects, isLoading } = useProjects();
+  
+  if (isLoading) {
+    // You can return a loading skeleton here
+    return (
+        <div className="flex h-full w-full items-center justify-center p-8">
+            <p>Loading project...</p>
+        </div>
+    );
+  }
+  
   const project = projects.find(p => p.id === params.projectId);
 
   if (!project) {
-    // Timeout to allow projects to load
-    setTimeout(() => {
-      if (!projects.find(p => p.id === params.projectId)) {
-         notFound();
-      }
-    }, 1000);
-  }
-
-  if (!project) {
-    return null; // Or a loading spinner
+    notFound();
   }
 
   return <ProjectDashboard project={project} setProjects={setProjects} />;

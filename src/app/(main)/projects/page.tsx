@@ -9,9 +9,10 @@ import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { ArrowRight } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProjectsPage() {
-  const { projects, setProjects } = useProjects();
+  const { projects, setProjects, isLoading } = useProjects();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
 
   const handleAddProject = (projectData: Pick<Project, 'name' | 'description'>) => {
@@ -24,6 +25,22 @@ export default function ProjectsPage() {
     };
     setProjects(prevProjects => [...prevProjects, newProject]);
   };
+
+  if (isLoading) {
+    return (
+      <div className="p-4 sm:p-6">
+        <div className="flex justify-between items-center mb-6">
+          <Skeleton className="h-9 w-48" />
+          <Skeleton className="h-10 w-36" />
+        </div>
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <Skeleton className="h-48 rounded-lg" />
+          <Skeleton className="h-48 rounded-lg" />
+          <Skeleton className="h-48 rounded-lg" />
+        </div>
+      </div>
+    )
+  }
 
   if (projects.length === 0) {
     return (

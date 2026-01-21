@@ -7,7 +7,8 @@ import {
   SidebarMenuItem, 
   SidebarMenuButton, 
   SidebarGroup, 
-  SidebarGroupLabel 
+  SidebarGroupLabel,
+  SidebarMenuSkeleton
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
 import { FolderKanban, Sun } from 'lucide-react';
@@ -16,7 +17,7 @@ import { useProjects } from '@/context/projects-context';
 
 export default function AppSidebar() {
   const pathname = usePathname();
-  const { projects } = useProjects();
+  const { projects, isLoading } = useProjects();
 
   return (
     <Sidebar>
@@ -33,20 +34,28 @@ export default function AppSidebar() {
       <SidebarGroup>
         <SidebarGroupLabel>Projects</SidebarGroupLabel>
         <SidebarMenu>
-          {projects.map(project => (
-            <SidebarMenuItem key={project.id}>
-              <SidebarMenuButton 
-                asChild
-                isActive={pathname === `/projects/${project.id}`}
-                tooltip={project.name}
-              >
-                <Link href={`/projects/${project.id}`}>
-                  <FolderKanban />
-                  <span>{project.name}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
+          {isLoading ? (
+            <>
+              <SidebarMenuSkeleton showIcon />
+              <SidebarMenuSkeleton showIcon />
+              <SidebarMenuSkeleton showIcon />
+            </>
+          ) : (
+            projects.map(project => (
+              <SidebarMenuItem key={project.id}>
+                <SidebarMenuButton 
+                  asChild
+                  isActive={pathname === `/projects/${project.id}`}
+                  tooltip={project.name}
+                >
+                  <Link href={`/projects/${project.id}`}>
+                    <FolderKanban />
+                    <span>{project.name}</span>
+                  </Link>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ))
+          )}
         </SidebarMenu>
       </SidebarGroup>
     </Sidebar>
