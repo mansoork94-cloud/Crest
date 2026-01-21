@@ -5,6 +5,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Button } from '../ui/button';
+import { PlusCircle } from 'lucide-react';
 
 const priorityStyles = {
   High: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-500/50',
@@ -18,7 +20,13 @@ const statusStyles = {
   'To-do': 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-500/50',
 };
 
-export default function TaskList({ tasks, onSelectTask }: { tasks: Task[], onSelectTask: (task: Task) => void }) {
+interface TaskListProps {
+  tasks: Task[];
+  onSelectTask: (task: Task) => void;
+  onLogWorkClick: (task: Task) => void;
+}
+
+export default function TaskList({ tasks, onSelectTask, onLogWorkClick }: TaskListProps) {
   return (
     <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
       <Table>
@@ -30,28 +38,35 @@ export default function TaskList({ tasks, onSelectTask }: { tasks: Task[], onSel
             <TableHead>Due Date</TableHead>
             <TableHead className="text-center">Qty</TableHead>
             <TableHead className="text-right">Hours</TableHead>
+            <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {tasks.map((task) => (
-            <TableRow key={task.id} onClick={() => onSelectTask(task)} className="cursor-pointer">
-              <TableCell className="font-medium">{task.name}</TableCell>
-              <TableCell>
+            <TableRow key={task.id} className="group">
+              <TableCell onClick={() => onSelectTask(task)} className="font-medium cursor-pointer">{task.name}</TableCell>
+              <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">
                 <Badge variant="outline" className={cn('font-semibold', statusStyles[task.status])}>
                   {task.status}
                 </Badge>
               </TableCell>
-              <TableCell>
+              <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">
                 <Badge variant="outline" className={cn('font-semibold', priorityStyles[task.priority])}>
                   {task.priority}
                 </Badge>
               </TableCell>
-              <TableCell>{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
-              <TableCell className="text-center">
+              <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
+              <TableCell onClick={() => onSelectTask(task)} className="text-center cursor-pointer">
                 {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
               </TableCell>
-              <TableCell className="text-right">
+              <TableCell onClick={() => onSelectTask(task)} className="text-right cursor-pointer">
                 {task.loggedHours.toFixed(1)} / {task.estimatedHours}
+              </TableCell>
+              <TableCell className="text-right">
+                  <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); onLogWorkClick(task); }}>
+                      <PlusCircle className="mr-2 h-4 w-4" />
+                      Log Work
+                  </Button>
               </TableCell>
             </TableRow>
           ))}

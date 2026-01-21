@@ -32,4 +32,5 @@ export type Project = {
   category: string;
   team: { id: string, name: string, avatarUrl: string }[];
   tasks: Task[];
+  updatedAt?: string;
 };

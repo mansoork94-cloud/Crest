@@ -1,6 +1,6 @@
 'use client';
 
-import type { Project, Task } from '@/lib/types';
+import type { Project, Task, WorkLog } from '@/lib/types';
 import { useState, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ProjectStats from './project-stats';
@@ -12,6 +12,9 @@ import { Button } from '@/components/ui/button';
 import { Edit } from 'lucide-react';
 import EditProjectDialog from './edit-project-dialog';
 import DailyProgressDialog from './daily-progress-dialog';
+import LogWorkDialog from '../tasks/log-work-dialog';
+import { useToast } from '@/hooks/use-toast';
+
 
 interface ProjectDashboardProps {
   project: Project;
@@ -23,6 +26,8 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
   const [currentProject, setCurrentProject] = useState(project);
   const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);
   const [showEditProjectDialog, setShowEditProjectDialog] = useState(false);
+  const [taskToLog, setTaskToLog] = useState<Task | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     setCurrentProject(project);
@@ -37,7 +42,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
 
   const handleTaskUpdate = (updatedTask: Task) => {
     const newTasks = currentProject.tasks.map(t => t.id === updatedTask.id ? updatedTask : t);
-    const updatedProject = { ...currentProject, tasks: newTasks };
+    const updatedProject = { ...currentProject, tasks: newTasks, updatedAt: new Date().toISOString() };
     updateProject(updatedProject);
     setSelectedTask(updatedTask);
   };
@@ -57,6 +62,28 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
   const handleProjectUpdate = (updatedData: Pick<Project, 'name' | 'description'>) => {
     const updatedProject = { ...currentProject, ...updatedData };
     updateProject(updatedProject);
+  };
+
+  const handleLogWork = (task: Task, newLog: WorkLog) => {
+    const existingLogs = task.workLogs || [];
+    const newLogs = [...existingLogs, newLog];
+    const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
+    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
+
+    const updatedTask = {
+        ...task,
+        workLogs: newLogs,
+        loggedHours: totalLoggedHours,
+        quantityDone: totalQuantityDone,
+        updatedAt: new Date().toISOString(),
+    };
+    
+    handleTaskUpdate(updatedTask);
+
+    toast({
+        title: "Work Logged",
+        description: `Logged ${newLog.hours.toFixed(2)} hours for "${task.name}".`,
+    });
   };
 
   return (
@@ -96,7 +123,11 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                     <h2 className="text-2xl font-headline font-bold">Tasks</h2>
                     <AddTaskDialog onAddTask={handleAddTask} />
                 </div>
-                <TaskList tasks={currentProject.tasks} onSelectTask={setSelectedTask} />
+                <TaskList
+                  tasks={currentProject.tasks}
+                  onSelectTask={setSelectedTask}
+                  onLogWorkClick={setTaskToLog}
+                />
             </div>
         </div>
       </main>
@@ -111,6 +142,12 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         onOpenChange={setShowEditProjectDialog}
         project={currentProject}
         onUpdateProject={handleProjectUpdate}
+      />
+      <LogWorkDialog
+        task={taskToLog}
+        open={!!taskToLog}
+        onOpenChange={() => setTaskToLog(null)}
+        onLogWork={handleLogWork}
       />
     </div>
   );
