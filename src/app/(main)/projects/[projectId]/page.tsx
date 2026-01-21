@@ -1,19 +1,25 @@
+'use client';
+
 import ProjectDashboard from '@/components/projects/project-dashboard';
-import { projects } from '@/lib/data';
+import { useProjects } from '@/context/projects-context';
 import { notFound } from 'next/navigation';
 
-export function generateStaticParams() {
-  return projects.map((project) => ({
-    projectId: project.id,
-  }));
-}
-
-export default async function ProjectPage({ params }: { params: { projectId: string } }) {
+export default function ProjectPage({ params }: { params: { projectId: string } }) {
+  const { projects, setProjects } = useProjects();
   const project = projects.find(p => p.id === params.projectId);
 
   if (!project) {
-    notFound();
+    // Timeout to allow projects to load
+    setTimeout(() => {
+      if (!projects.find(p => p.id === params.projectId)) {
+         notFound();
+      }
+    }, 1000);
   }
 
-  return <ProjectDashboard project={project} />;
+  if (!project) {
+    return null; // Or a loading spinner
+  }
+
+  return <ProjectDashboard project={project} setProjects={setProjects} />;
 }

@@ -1,23 +1,50 @@
 'use client';
 
 import type { Project, Task } from '@/lib/types';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ProjectStats from './project-stats';
 import TaskList from '../tasks/task-list';
 import TaskDetails from '../tasks/task-details';
 import CompletionPrediction from './completion-prediction';
+import AddTaskDialog from '../tasks/add-task-dialog';
 
-export default function ProjectDashboard({ project }: { project: Project }) {
+interface ProjectDashboardProps {
+  project: Project;
+  setProjects: React.Dispatch<React.SetStateAction<Project[]>>;
+}
+
+export default function ProjectDashboard({ project, setProjects }: ProjectDashboardProps) {
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
+  const [currentProject, setCurrentProject] = useState(project);
+  const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);
 
-  // This would in reality be a mutation
+  useEffect(() => {
+    setCurrentProject(project);
+  }, [project]);
+
+  const updateProject = (updatedProject: Project) => {
+    setCurrentProject(updatedProject);
+    setProjects(prevProjects => 
+      prevProjects.map(p => p.id === updatedProject.id ? updatedProject : p)
+    );
+  }
+
   const handleTaskUpdate = (updatedTask: Task) => {
-    const taskIndex = project.tasks.findIndex(t => t.id === updatedTask.id);
-    if (taskIndex !== -1) {
-      project.tasks[taskIndex] = updatedTask;
-    }
+    const newTasks = currentProject.tasks.map(t => t.id === updatedTask.id ? updatedTask : t);
+    const updatedProject = { ...currentProject, tasks: newTasks };
+    updateProject(updatedProject);
     setSelectedTask(updatedTask);
+  };
+
+  const handleAddTask = (newTaskData: Omit<Task, 'id' | 'loggedHours'>) => {
+    const newTask: Task = {
+        id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        loggedHours: 0,
+        ...newTaskData,
+    };
+    const updatedProject = { ...currentProject, tasks: [...currentProject.tasks, newTask] };
+    updateProject(updatedProject);
   };
 
   return (
@@ -26,19 +53,19 @@ export default function ProjectDashboard({ project }: { project: Project }) {
         <div className="max-w-7xl mx-auto">
             <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
                 <div>
-                    <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
-                    <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
+                    <h1 className="text-3xl font-headline font-bold text-foreground">{currentProject.name}</h1>
+                    <p className="mt-1 text-muted-foreground max-w-2xl">{currentProject.description}</p>
                 </div>
                 <div className="flex items-center gap-4">
                     <div className="flex -space-x-2 overflow-hidden">
-                        {project.team.map(member => (
+                        {currentProject.team.map(member => (
                             <Avatar key={member.id} className="border-2 border-card">
                                 <AvatarImage src={member.avatarUrl} alt={member.name} />
                                 <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
                             </Avatar>
                         ))}
                     </div>
-                    <CompletionPrediction project={project} />
+                    <CompletionPrediction project={currentProject} />
                 </div>
             </div>
         </div>
@@ -46,9 +73,13 @@ export default function ProjectDashboard({ project }: { project: Project }) {
 
       <main className="flex-1 overflow-auto p-4 sm:p-6 bg-background/50">
         <div className="max-w-7xl mx-auto">
-            <ProjectStats project={project} />
+            <ProjectStats project={currentProject} />
             <div className="mt-6">
-                <TaskList tasks={project.tasks} onSelectTask={setSelectedTask} />
+                <div className="flex justify-between items-center mb-4">
+                    <h2 className="text-2xl font-headline font-bold">Tasks</h2>
+                    <AddTaskDialog onAddTask={handleAddTask} />
+                </div>
+                <TaskList tasks={currentProject.tasks} onSelectTask={setSelectedTask} />
             </div>
         </div>
       </main>

@@ -11,11 +11,12 @@ import {
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
 import { FolderKanban, Sun } from 'lucide-react';
-import { projects } from '@/lib/data';
 import { usePathname } from 'next/navigation';
+import { useProjects } from '@/context/projects-context';
 
 export default function AppSidebar() {
   const pathname = usePathname();
+  const { projects } = useProjects();
 
   return (
     <Sidebar>
