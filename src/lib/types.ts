@@ -11,6 +11,7 @@ export type Task = {
   estimatedHours: number;
   quantity?: number;
   notes?: string;
+  updatedAt?: string;
 };
 
 export type Project = {

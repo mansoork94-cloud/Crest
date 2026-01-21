@@ -11,6 +11,7 @@ import AddTaskDialog from '../tasks/add-task-dialog';
 import { Button } from '@/components/ui/button';
 import { Edit } from 'lucide-react';
 import EditProjectDialog from './edit-project-dialog';
+import DailyUpdate from './daily-update';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -46,6 +47,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
         loggedHours: 0,
         ...newTaskData,
+        updatedAt: new Date().toISOString(),
     };
     const updatedProject = { ...currentProject, tasks: [...currentProject.tasks, newTask] };
     updateProject(updatedProject);
@@ -78,6 +80,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                         <Edit />
                         <span>Edit</span>
                     </Button>
+                    <DailyUpdate project={currentProject} />
                     <CompletionPrediction project={currentProject} />
                 </div>
             </div>

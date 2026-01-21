@@ -31,7 +31,7 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
     
     const handleSaveChanges = () => {
         if (editedTask) {
-            onUpdateTask(editedTask);
+            onUpdateTask({ ...editedTask, updatedAt: new Date().toISOString() });
             onOpenChange(false);
         }
     }
@@ -39,7 +39,7 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
     const handleLogHours = () => {
         const hours = parseFloat(hoursToAdd);
         if (editedTask && !isNaN(hours) && hours > 0) {
-            const updatedTask = { ...editedTask, loggedHours: editedTask.loggedHours + hours };
+            const updatedTask = { ...editedTask, loggedHours: editedTask.loggedHours + hours, updatedAt: new Date().toISOString() };
             setEditedTask(updatedTask);
             onUpdateTask(updatedTask);
             setHoursToAdd('');

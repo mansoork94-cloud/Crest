@@ -1,7 +1,8 @@
 'use server';
 
 import { predictProjectCompletion, type PredictProjectCompletionInput } from '@/ai/flows/predict-project-completion';
-import type { Project } from '@/lib/types';
+import { generateDailySummary, type GenerateDailySummaryInput } from '@/ai/flows/generate-daily-summary';
+import type { Project, Task } from '@/lib/types';
 import { z } from 'zod';
 
 const ActionError = z.object({
@@ -25,6 +26,22 @@ export async function getCompletionPrediction(project: Project) {
   } catch (error) {
     console.error('Error in getCompletionPrediction:', error);
     const safeError = ActionError.parse({ error: 'An unexpected error occurred while generating the prediction.' });
+    return safeError;
+  }
+}
+
+export async function getDailySummary(tasks: Task[], projectName: string) {
+  try {
+    const input: GenerateDailySummaryInput = {
+      tasks,
+      projectName,
+    };
+
+    const summary = await generateDailySummary(input);
+    return summary;
+  } catch (error) {
+    console.error('Error in getDailySummary:', error);
+    const safeError = ActionError.parse({ error: 'An unexpected error occurred while generating the summary.' });
     return safeError;
   }
 }
