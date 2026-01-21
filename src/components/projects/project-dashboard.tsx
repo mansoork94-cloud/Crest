@@ -11,7 +11,7 @@ import AddTaskDialog from '../tasks/add-task-dialog';
 import { Button } from '@/components/ui/button';
 import { Edit } from 'lucide-react';
 import EditProjectDialog from './edit-project-dialog';
-import DailyUpdate from './daily-update';
+import DailyProgressDialog from './daily-progress-dialog';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -80,7 +80,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                         <Edit />
                         <span>Edit</span>
                     </Button>
-                    <DailyUpdate project={currentProject} />
+                    <DailyProgressDialog project={currentProject} />
                     <CompletionPrediction project={currentProject} />
                 </div>
             </div>
