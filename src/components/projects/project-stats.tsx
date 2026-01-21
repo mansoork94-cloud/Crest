@@ -5,13 +5,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { CheckCircle2, AlertTriangle, Hourglass } from 'lucide-react';
+import { useEffect, useState } from 'react';
 
 export default function ProjectStats({ project }: { project: Project }) {
   const totalTasks = project.tasks.length;
   const completedTasks = project.tasks.filter(t => t.status === 'Done').length;
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
-  const overdueTasks = project.tasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length;
+  const [overdueTasks, setOverdueTasks] = useState(0);
+
+  useEffect(() => {
+    setOverdueTasks(project.tasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length);
+  }, [project.tasks]);
 
   const totalLoggedHours = project.tasks.reduce((acc, t) => acc + t.loggedHours, 0);
   const totalEstimatedHours = project.tasks.reduce((acc, t) => acc + t.estimatedHours, 0);
