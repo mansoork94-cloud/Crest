@@ -188,6 +188,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                   tasks={currentProject.tasks}
                   onSelectTask={setSelectedTask}
                   onLogWorkClick={setTaskToLog}
+                  onDeleteTask={handleTaskDelete}
                 />
             </div>
             <ProjectStats project={currentProject} />
