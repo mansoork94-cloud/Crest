@@ -49,8 +49,13 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
     // True if work was just logged/edited/deleted
     const workProgressChanged = originalTask && (updatedTask.loggedHours !== originalTask.loggedHours || updatedTask.quantityDone !== originalTask.quantityDone);
     
+    // If all logs are deleted, reset status and start date
+    if (updatedTask.workLogs && updatedTask.workLogs.length === 0) {
+        taskWithStatusCheck.status = 'To-do';
+        taskWithStatusCheck.startDate = undefined;
+    }
     // Strict status update if work was just logged
-    if (workProgressChanged) {
+    else if (workProgressChanged) {
         if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
             taskWithStatusCheck.status = 'Done';
         } else {
@@ -122,12 +127,17 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
     const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
     const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
 
+    const earliestLog = newLogs.length > 0 
+        ? newLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0] 
+        : null;
+
     const updatedTask: Task = {
         ...task,
         workLogs: newLogs,
         loggedHours: totalLoggedHours,
         quantityDone: totalQuantityDone,
         updatedAt: new Date().toISOString(),
+        startDate: earliestLog ? earliestLog.date : undefined,
     };
     
     handleTaskUpdate(updatedTask);
@@ -143,12 +153,17 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
     const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
     const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
     
+    const earliestLog = newLogs.length > 0 
+        ? newLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0] 
+        : null;
+    
     const updatedTask = {
         ...task,
         workLogs: newLogs,
         loggedHours: totalLoggedHours,
         quantityDone: totalQuantityDone,
         updatedAt: new Date().toISOString(),
+        startDate: earliestLog ? earliestLog.date : undefined,
     };
 
     handleTaskUpdate(updatedTask);
