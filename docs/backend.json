@@ -75,7 +75,12 @@
         "id": { "type": "string" },
         "firstName": { "type": "string" },
         "lastName": { "type": "string" },
-        "email": { "type": "string", "format": "email" }
+        "email": { "type": "string", "format": "email" },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "member"],
+          "description": "The user's global role in the application."
+        }
       },
       "required": ["id", "email"]
     }

@@ -4,12 +4,13 @@ import {
   useContext,
   ReactNode,
 } from 'react';
-import type { Project, UserRole } from '@/lib/types';
+import type { Project, UserProfile } from '@/lib/types';
 import {
   useFirestore,
   useUser,
   useCollection,
   useMemoFirebase,
+  useDoc,
 } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import { updateDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
@@ -29,6 +30,14 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
   const { user } = useUser();
 
+  const userProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
+
+  const isAdmin = userProfile?.role === 'admin';
+
   const projectsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'projects');
@@ -36,10 +45,18 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
 
   const userProjectsQuery = useMemoFirebase(() => {
     if (!projectsCollection || !user) return null;
-    return query(projectsCollection, where(`members.${user.uid}`, 'in', ['owner', 'editor', 'viewer']));
-  }, [projectsCollection, user]);
+    
+    // Wait for user profile to load before deciding on query
+    if (isUserLoading) return null;
 
-  const { data: projects, isLoading } = useCollection<Project>(userProjectsQuery);
+    if (isAdmin) {
+      return projectsCollection;
+    }
+
+    return query(projectsCollection, where(`members.${user.uid}`, 'in', ['owner', 'editor', 'viewer']));
+  }, [projectsCollection, user, isAdmin, isUserLoading]);
+
+  const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(userProjectsQuery);
 
   const addProject = (projectData: Pick<Project, 'name' | 'description'>) => {
     if (!firestore || !user) return;
@@ -69,7 +86,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
 
   const contextValue = {
     projects: projects || [],
-    isLoading,
+    isLoading: isUserLoading || isProjectsLoading,
     addProject,
     updateProject,
     deleteProject,
