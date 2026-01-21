@@ -117,8 +117,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
 
       <main className="flex-1 overflow-auto p-4 sm:p-6 bg-background/50">
         <div className="max-w-7xl mx-auto">
-            <ProjectStats project={currentProject} />
-            <div className="mt-6">
+            <div className="mb-6">
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-2xl font-headline font-bold">Tasks</h2>
                     <AddTaskDialog onAddTask={handleAddTask} />
@@ -129,6 +128,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                   onLogWorkClick={setTaskToLog}
                 />
             </div>
+            <ProjectStats project={currentProject} />
         </div>
       </main>
 
