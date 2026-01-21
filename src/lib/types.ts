@@ -1,0 +1,22 @@
+export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
+export type TaskPriority = 'Low' | 'Medium' | 'High';
+
+export type Task = {
+  id: string;
+  name: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string;
+  loggedHours: number;
+  estimatedHours: number;
+  notes?: string;
+};
+
+export type Project = {
+  id: string;
+  name:string;
+  description: string;
+  category: string;
+  team: { id: string, name: string, avatarUrl: string }[];
+  tasks: Task[];
+};
