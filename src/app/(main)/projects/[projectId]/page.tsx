@@ -2,9 +2,10 @@
 
 import ProjectDashboard from '@/components/projects/project-dashboard';
 import { useProjects } from '@/context/projects-context';
-import { notFound } from 'next/navigation';
+import { notFound, useParams } from 'next/navigation';
 
-export default function ProjectPage({ params }: { params: { projectId: string } }) {
+export default function ProjectPage() {
+  const params = useParams<{ projectId: string }>();
   const { projects, setProjects, isLoading } = useProjects();
   
   if (isLoading) {
