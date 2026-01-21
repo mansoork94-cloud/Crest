@@ -44,8 +44,29 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
 
   const handleTaskUpdate = (updatedTask: Task) => {
     const taskWithStatusCheck = { ...updatedTask };
-    if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
-        taskWithStatusCheck.status = 'Done';
+    const originalTask = currentProject.tasks.find(t => t.id === updatedTask.id);
+
+    // True if work was just logged/edited/deleted
+    const workProgressChanged = originalTask && (updatedTask.loggedHours !== originalTask.loggedHours || updatedTask.quantityDone !== originalTask.quantityDone);
+    
+    // Strict status update if work was just logged
+    if (workProgressChanged) {
+        if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
+            taskWithStatusCheck.status = 'Done';
+        } else {
+            taskWithStatusCheck.status = 'In Progress';
+        }
+    } 
+    // Handle manual edits from details pane
+    else {
+        // Prevent manual revert to 'To-do' if work has been logged
+        if (taskWithStatusCheck.workLogs && taskWithStatusCheck.workLogs.length > 0 && taskWithStatusCheck.status === 'To-do') {
+            taskWithStatusCheck.status = 'In Progress';
+        }
+        // Also check if a manual edit of 'quantity' makes the task complete
+        else if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
+            taskWithStatusCheck.status = 'Done';
+        }
     }
 
     const newTasks = currentProject.tasks.map(t => t.id === taskWithStatusCheck.id ? taskWithStatusCheck : t);
