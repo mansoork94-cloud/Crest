@@ -1,6 +1,8 @@
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
+export type UserRole = 'owner' | 'editor' | 'viewer';
+
 export type WorkLog = {
   id: string;
   date: string;
@@ -31,7 +33,7 @@ export type Project = {
   name:string;
   description: string;
   category: string;
-  teamMemberIds: string[];
+  members: Record<string, UserRole>;
   tasks: Task[];
 };
 

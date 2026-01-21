@@ -10,10 +10,13 @@
         "name": { "type": "string", "description": "Name of the project." },
         "description": { "type": "string", "description": "Detailed description of the project." },
         "category": { "type": "string", "description": "Category the project belongs to." },
-        "teamMemberIds": {
-          "type": "array",
-          "description": "User IDs of team members.",
-          "items": { "type": "string" }
+        "members": {
+          "type": "object",
+          "description": "An object where keys are user IDs and values are their roles ('owner', 'editor', 'viewer').",
+          "additionalProperties": {
+            "type": "string",
+            "enum": ["owner", "editor", "viewer"]
+          }
         },
         "tasks": {
           "type": "array",
@@ -21,7 +24,7 @@
           "items": { "$ref": "#/backend/entities/Task" }
         }
       },
-      "required": ["id", "name", "description", "category", "teamMemberIds", "tasks"]
+      "required": ["id", "name", "description", "category", "members", "tasks"]
     },
     "Task": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -81,23 +84,13 @@
     "providers": ["password", "anonymous"]
   },
   "firestore": {
-    "structure": [
-      {
-        "path": "/projects/{projectId}",
-        "definition": {
-          "entityName": "Project",
-          "schema": { "$ref": "#/backend/entities/Project" },
-          "description": "Collection of projects. Each document contains all data for a project, including tasks."
-        }
-      },
-      {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "User",
-          "schema": { "$ref": "#/backend/entities/User" },
-          "description": "Collection of user profiles."
-        }
-      }
-    ]
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/backend/entities/Project" },
+      "description": "Collection of projects. Each document contains all data for a project, including tasks."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/backend/entities/User" },
+      "description": "Collection of user profiles."
+    }
   }
 }

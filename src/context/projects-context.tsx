@@ -3,9 +3,8 @@ import {
   createContext,
   useContext,
   ReactNode,
-  useEffect,
 } from 'react';
-import type { Project } from '@/lib/types';
+import type { Project, UserRole } from '@/lib/types';
 import {
   useFirestore,
   useUser,
@@ -37,7 +36,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
 
   const userProjectsQuery = useMemoFirebase(() => {
     if (!projectsCollection || !user) return null;
-    return query(projectsCollection, where('teamMemberIds', 'array-contains', user.uid));
+    return query(projectsCollection, where(`members.${user.uid}`, 'in', ['owner', 'editor', 'viewer']));
   }, [projectsCollection, user]);
 
   const { data: projects, isLoading } = useCollection<Project>(userProjectsQuery);
@@ -48,7 +47,9 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       name: projectData.name,
       description: projectData.description,
       category: 'New Project',
-      teamMemberIds: [user.uid],
+      members: {
+        [user.uid]: 'owner',
+      },
       tasks: [],
     };
     addDocumentNonBlocking(collection(firestore, 'projects'), newProject);
