@@ -43,11 +43,16 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
   }
 
   const handleTaskUpdate = (updatedTask: Task) => {
-    const newTasks = currentProject.tasks.map(t => t.id === updatedTask.id ? updatedTask : t);
+    const taskWithStatusCheck = { ...updatedTask };
+    if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
+        taskWithStatusCheck.status = 'Done';
+    }
+
+    const newTasks = currentProject.tasks.map(t => t.id === taskWithStatusCheck.id ? taskWithStatusCheck : t);
     const updatedProject = { ...currentProject, tasks: newTasks, updatedAt: new Date().toISOString() };
     updateProject(updatedProject);
-    if (selectedTask?.id === updatedTask.id) {
-        setSelectedTask(updatedTask);
+    if (selectedTask?.id === taskWithStatusCheck.id) {
+        setSelectedTask(taskWithStatusCheck);
     }
   };
 
