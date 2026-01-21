@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PlusCircle } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
-import type { Project } from '@/lib/types';
 import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
@@ -12,19 +11,8 @@ import { ArrowRight } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProjectsPage() {
-  const { projects, setProjects, isLoading } = useProjects();
+  const { projects, isLoading } = useProjects();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
-
-  const handleAddProject = (projectData: Pick<Project, 'name' | 'description'>) => {
-    const newProject: Project = {
-      id: `proj-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-      category: 'New Project',
-      team: [],
-      tasks: [],
-      ...projectData,
-    };
-    setProjects(prevProjects => [...prevProjects, newProject]);
-  };
 
   if (isLoading) {
     return (
@@ -58,8 +46,7 @@ export default function ProjectsPage() {
           </Button>
           <AddProjectDialog 
             open={showAddProjectDialog} 
-            onOpenChange={setShowAddProjectDialog} 
-            onAddProject={handleAddProject} 
+            onOpenChange={setShowAddProjectDialog}
           />
         </div>
       </div>
@@ -76,8 +63,7 @@ export default function ProjectsPage() {
         </Button>
         <AddProjectDialog 
           open={showAddProjectDialog} 
-          onOpenChange={setShowAddProjectDialog} 
-          onAddProject={handleAddProject} 
+          onOpenChange={setShowAddProjectDialog}
         />
       </div>
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

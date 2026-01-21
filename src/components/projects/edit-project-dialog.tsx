@@ -14,15 +14,16 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { Project } from '@/lib/types';
+import { useProjects } from '@/context/projects-context';
 
 interface EditProjectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project: Project;
-  onUpdateProject: (projectData: Pick<Project, 'name' | 'description'>) => void;
 }
 
-export default function EditProjectDialog({ open, onOpenChange, project, onUpdateProject }: EditProjectDialogProps) {
+export default function EditProjectDialog({ open, onOpenChange, project }: EditProjectDialogProps) {
+  const { updateProject } = useProjects();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -35,7 +36,7 @@ export default function EditProjectDialog({ open, onOpenChange, project, onUpdat
 
   const handleSaveChanges = () => {
     if (name) {
-      onUpdateProject({ name, description });
+      updateProject({ ...project, name, description });
       onOpenChange(false);
     }
   };

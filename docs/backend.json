@@ -6,49 +6,22 @@
       "type": "object",
       "description": "Represents a project within the Daylight application.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the project."
-        },
-        "name": {
-          "type": "string",
-          "description": "Name of the project."
-        },
-        "description": {
-          "type": "string",
-          "description": "Detailed description of the project."
-        },
-        "category": {
-          "type": "string",
-          "description": "Category the project belongs to (e.g., 'Marketing', 'Development')."
-        },
+        "id": { "type": "string", "description": "Unique identifier for the project." },
+        "name": { "type": "string", "description": "Name of the project." },
+        "description": { "type": "string", "description": "Detailed description of the project." },
+        "category": { "type": "string", "description": "Category the project belongs to." },
         "teamMemberIds": {
           "type": "array",
-          "description": "References to Users associated with this project. (Relationship: Project N:N User)",
-          "items": {
-            "type": "string"
-          }
+          "description": "User IDs of team members.",
+          "items": { "type": "string" }
         },
-        "startDate": {
-          "type": "string",
-          "description": "The date the project started.",
-          "format": "date-time"
-        },
-        "endDate": {
-          "type": "string",
-          "description": "The projected date the project will end.",
-          "format": "date-time"
+        "tasks": {
+          "type": "array",
+          "description": "List of tasks within the project.",
+          "items": { "$ref": "#/backend/entities/Task" }
         }
       },
-      "required": [
-        "id",
-        "name",
-        "description",
-        "category",
-        "teamMemberIds",
-        "startDate",
-        "endDate"
-      ]
+      "required": ["id", "name", "description", "category", "teamMemberIds", "tasks"]
     },
     "Task": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -56,94 +29,39 @@
       "type": "object",
       "description": "Represents a task within a project.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the task."
-        },
-        "projectId": {
-          "type": "string",
-          "description": "Reference to the Project this task belongs to. (Relationship: Project 1:N Task)"
-        },
-        "name": {
-          "type": "string",
-          "description": "Name of the task."
-        },
-        "description": {
-          "type": "string",
-          "description": "Detailed description of the task."
-        },
-        "dueDate": {
-          "type": "string",
-          "description": "Date the task is due.",
-          "format": "date-time"
-        },
-        "priority": {
-          "type": "string",
-          "description": "Priority level of the task (e.g., 'High', 'Medium', 'Low')."
-        },
-        "dependencyTaskIds": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "status": { "type": "string" },
+        "priority": { "type": "string" },
+        "dueDate": { "type": "string", "format": "date" },
+        "startDate": { "type": "string", "format": "date" },
+        "loggedHours": { "type": "number" },
+        "estimatedHours": { "type": "number" },
+        "quantity": { "type": "number" },
+        "quantityDone": { "type": "number" },
+        "notes": { "type": "string" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "workLogs": {
           "type": "array",
-          "description": "References to other tasks that this task depends on. (Relationship: Task N:N Task)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "assigneeId": {
-          "type": "string",
-          "description": "Reference to the User assigned to this task. (Relationship: User 1:N Task)"
-        },
-        "status": {
-          "type": "string",
-          "description": "The current status of this task."
+          "items": { "$ref": "#/backend/entities/WorkLog" }
         }
       },
-      "required": [
-        "id",
-        "projectId",
-        "name",
-        "description",
-        "dueDate",
-        "priority",
-        "dependencyTaskIds",
-        "assigneeId",
-        "status"
-      ]
+      "required": ["id", "name", "status", "priority", "dueDate", "loggedHours", "estimatedHours"]
     },
-    "ProgressLog": {
+    "WorkLog": {
       "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "ProgressLog",
+      "title": "WorkLog",
       "type": "object",
-      "description": "Represents a log of daily progress for a task.",
+      "description": "Represents a log of work for a task.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the progress log."
-        },
-        "taskId": {
-          "type": "string",
-          "description": "Reference to the Task this log belongs to. (Relationship: Task 1:N ProgressLog)"
-        },
-        "date": {
-          "type": "string",
-          "description": "Date the progress was logged.",
-          "format": "date-time"
-        },
-        "notes": {
-          "type": "string",
-          "description": "Detailed notes on accomplishments, roadblocks, and other relevant information."
-        },
-        "hoursWorked": {
-          "type": "number",
-          "description": "Number of hours worked on the task on this date."
-        }
+        "id": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "timeIn": { "type": "string", "format": "time" },
+        "timeOut": { "type": "string", "format": "time" },
+        "hours": { "type": "number" },
+        "quantityDone": { "type": "number" }
       },
-      "required": [
-        "id",
-        "taskId",
-        "date",
-        "notes",
-        "hoursWorked"
-      ]
+      "required": ["id", "date", "timeIn", "timeOut", "hours"]
     },
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -151,37 +69,16 @@
       "type": "object",
       "description": "Represents a user in the Daylight application.",
       "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the user."
-        },
-        "firstName": {
-          "type": "string",
-          "description": "First name of the user."
-        },
-        "lastName": {
-          "type": "string",
-          "description": "Last name of the user."
-        },
-        "email": {
-          "type": "string",
-          "description": "Email address of the user.",
-          "format": "email"
-        }
+        "id": { "type": "string" },
+        "firstName": { "type": "string" },
+        "lastName": { "type": "string" },
+        "email": { "type": "string", "format": "email" }
       },
-      "required": [
-        "id",
-        "firstName",
-        "lastName",
-        "email"
-      ]
+      "required": ["id", "email"]
     }
   },
   "auth": {
-    "providers": [
-      "password",
-      "anonymous"
-    ]
+    "providers": ["password", "anonymous"]
   },
   "firestore": {
     "structure": [
@@ -189,79 +86,18 @@
         "path": "/projects/{projectId}",
         "definition": {
           "entityName": "Project",
-          "schema": {
-            "$ref": "#/backend/entities/Project"
-          },
-          "description": "Collection of projects. Includes denormalized 'teamMemberIds' for authorization independence.",
-          "params": [
-            {
-              "name": "projectId",
-              "description": "The unique identifier for the project."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/projects/{projectId}/tasks/{taskId}",
-        "definition": {
-          "entityName": "Task",
-          "schema": {
-            "$ref": "#/backend/entities/Task"
-          },
-          "description": "Subcollection of tasks under each project. Includes 'projectId' for relationship and 'assigneeId' for direct access control.",
-          "params": [
-            {
-              "name": "projectId",
-              "description": "The unique identifier for the project."
-            },
-            {
-              "name": "taskId",
-              "description": "The unique identifier for the task."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/projects/{projectId}/tasks/{taskId}/progressLogs/{progressLogId}",
-        "definition": {
-          "entityName": "ProgressLog",
-          "schema": {
-            "$ref": "#/backend/entities/ProgressLog"
-          },
-          "description": "Subcollection of progress logs under each task. Includes 'taskId' for relationship.",
-          "params": [
-            {
-              "name": "projectId",
-              "description": "The unique identifier for the project."
-            },
-            {
-              "name": "taskId",
-              "description": "The unique identifier for the task."
-            },
-            {
-              "name": "progressLogId",
-              "description": "The unique identifier for the progress log."
-            }
-          ]
+          "schema": { "$ref": "#/backend/entities/Project" },
+          "description": "Collection of projects. Each document contains all data for a project, including tasks."
         }
       },
       {
         "path": "/users/{userId}",
         "definition": {
           "entityName": "User",
-          "schema": {
-            "$ref": "#/backend/entities/User"
-          },
-          "description": "Collection of user profiles. Authentication relies on request.auth.uid.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The unique identifier for the user."
-            }
-          ]
+          "schema": { "$ref": "#/backend/entities/User" },
+          "description": "Collection of user profiles."
         }
       }
-    ],
-    "reasoning": "The Firestore structure is designed to ensure security, scalability, and debuggability, adhering to the core principles of Authorization Independence, Clarity of Intent, DBAC (Database-Based Access Control), and QAPs (Rules are not Filters). Authorization Independence is achieved through denormalization of authorization data, avoiding the need for `get()` calls in security rules. This structure also facilitates efficient `list` operations and maintains data integrity through consistent data modeling.\n\n1.  **Projects Collection:** Contains project documents with metadata and a denormalized `teamMemberIds` array for authorization. This allows direct verification of user membership without complex `get()` calls.\n2.  **Tasks Subcollection:** Located under each project (`/projects/{projectId}/tasks/{taskId}`). Each task document includes the `projectId` to maintain the relationship and enable querying tasks within a specific project. The `assigneeId` allows direct access control based on the assigned user.\n3.  **ProgressLogs Subcollection:** Stored under each task (`/projects/{projectId}/tasks/{taskId}/progressLogs/{progressLogId}`). Includes `taskId` to maintain the relationship. This structure allows efficient querying of progress logs for a specific task.\n4.  **Users Collection:** Stores user profiles. Authentication relies on `request.auth.uid`, and user roles are managed through project membership.\n\nThis design ensures:\n\n*   **Authorization Independence:** The `teamMemberIds` array in the `projects` collection allows checking project membership directly in rules without `get()` calls.\n*   **Clarity of Intent:** The structure clearly separates projects, tasks, and progress logs, making security rules easier to understand and debug.\n*   **DBAC:** Authorization is based on the presence of a user's ID in the `teamMemberIds` array of a project or as the `assigneeId` of a task. No custom claims are used.\n*   **QAPs:** Secure `list` operations are supported because authorization data is denormalized, and rules can filter based on the denormalized data.\n*   **Invariants:** The structure supports data integrity by maintaining clear ownership (through `teamMemberIds` and `assigneeId`) and relationships (using `projectId` and `taskId`)."
+    ]
   }
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import type { Project, Task, WorkLog } from '@/lib/types';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import ProjectStats from './project-stats';
 import TaskList from '../tasks/task-list';
@@ -15,46 +15,32 @@ import DailyProgressDialog from './daily-progress-dialog';
 import LogWorkDialog from '../tasks/log-work-dialog';
 import { useToast } from '@/hooks/use-toast';
 import DailyUpdate from './daily-update';
+import { useProjects } from '@/context/projects-context';
 
 
 interface ProjectDashboardProps {
   project: Project;
-  setProjects: React.Dispatch<React.SetStateAction<Project[]>>;
 }
 
-export default function ProjectDashboard({ project, setProjects }: ProjectDashboardProps) {
+export default function ProjectDashboard({ project }: ProjectDashboardProps) {
+  const { updateProject } = useProjects();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  const [currentProject, setCurrentProject] = useState(project);
   const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);
   const [showEditProjectDialog, setShowEditProjectDialog] = useState(false);
   const [taskToLog, setTaskToLog] = useState<Task | null>(null);
   const [logToEdit, setLogToEdit] = useState<{ task: Task, log: WorkLog } | null>(null);
   const { toast } = useToast();
 
-  useEffect(() => {
-    setCurrentProject(project);
-  }, [project]);
-
-  const updateProject = (updatedProject: Project) => {
-    setCurrentProject(updatedProject);
-    setProjects(prevProjects => 
-      prevProjects.map(p => p.id === updatedProject.id ? updatedProject : p)
-    );
-  }
-
   const handleTaskUpdate = (updatedTask: Task) => {
     const taskWithStatusCheck = { ...updatedTask };
-    const originalTask = currentProject.tasks.find(t => t.id === updatedTask.id);
+    const originalTask = project.tasks.find(t => t.id === updatedTask.id);
 
-    // True if work was just logged/edited/deleted
     const workProgressChanged = originalTask && (updatedTask.loggedHours !== originalTask.loggedHours || updatedTask.quantityDone !== originalTask.quantityDone);
     
-    // If all logs are deleted, reset status and start date
     if (updatedTask.workLogs && updatedTask.workLogs.length === 0) {
         taskWithStatusCheck.status = 'To-do';
         taskWithStatusCheck.startDate = undefined;
     }
-    // Strict status update if work was just logged
     else if (workProgressChanged) {
         if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
             taskWithStatusCheck.status = 'Done';
@@ -62,20 +48,17 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
             taskWithStatusCheck.status = 'In Progress';
         }
     } 
-    // Handle manual edits from details pane
     else {
-        // Prevent manual revert to 'To-do' if work has been logged
         if (taskWithStatusCheck.workLogs && taskWithStatusCheck.workLogs.length > 0 && taskWithStatusCheck.status === 'To-do') {
             taskWithStatusCheck.status = 'In Progress';
         }
-        // Also check if a manual edit of 'quantity' makes the task complete
         else if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
             taskWithStatusCheck.status = 'Done';
         }
     }
 
-    const newTasks = currentProject.tasks.map(t => t.id === taskWithStatusCheck.id ? taskWithStatusCheck : t);
-    const updatedProject = { ...currentProject, tasks: newTasks, updatedAt: new Date().toISOString() };
+    const newTasks = project.tasks.map(t => t.id === taskWithStatusCheck.id ? taskWithStatusCheck : t);
+    const updatedProject = { ...project, tasks: newTasks, updatedAt: new Date().toISOString() };
     updateProject(updatedProject);
     if (selectedTask?.id === taskWithStatusCheck.id) {
         setSelectedTask(taskWithStatusCheck);
@@ -90,12 +73,12 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         ...newTaskData,
         updatedAt: new Date().toISOString(),
     };
-    const updatedProject = { ...currentProject, tasks: [...currentProject.tasks, newTask] };
+    const updatedProject = { ...project, tasks: [...project.tasks, newTask] };
     updateProject(updatedProject);
   };
 
   const handleProjectUpdate = (updatedData: Pick<Project, 'name' | 'description'>) => {
-    const updatedProject = { ...currentProject, ...updatedData };
+    const updatedProject = { ...project, ...updatedData };
     updateProject(updatedProject);
   };
 
@@ -178,8 +161,8 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
   };
 
   const handleTaskDelete = (taskId: string) => {
-    const updatedTasks = currentProject.tasks.filter(t => t.id !== taskId);
-    const updatedProject = { ...currentProject, tasks: updatedTasks };
+    const updatedTasks = project.tasks.filter(t => t.id !== taskId);
+    const updatedProject = { ...project, tasks: updatedTasks };
     updateProject(updatedProject);
     setSelectedTask(null);
     toast({
@@ -194,25 +177,20 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         <div className="max-w-7xl mx-auto">
             <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
                 <div>
-                    <h1 className="text-3xl font-headline font-bold text-foreground">{currentProject.name}</h1>
-                    <p className="mt-1 text-muted-foreground max-w-2xl">{currentProject.description}</p>
+                    <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
+                    <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
                 </div>
                 <div className="flex items-center gap-2">
                     <div className="flex -space-x-2 overflow-hidden">
-                        {currentProject.team.map(member => (
-                            <Avatar key={member.id} className="border-2 border-card">
-                                <AvatarImage src={member.avatarUrl} alt={member.name} />
-                                <AvatarFallback>{member.name.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                        ))}
+                        {/* Team mapping needs to be updated based on how user profiles are fetched */}
                     </div>
                     <Button variant="outline" size="sm" onClick={() => setShowEditProjectDialog(true)}>
                         <Edit />
                         <span>Edit</span>
                     </Button>
-                    <DailyProgressDialog project={currentProject} />
-                    <DailyUpdate project={currentProject} />
-                    <CompletionPrediction project={currentProject} />
+                    <DailyProgressDialog project={project} />
+                    <DailyUpdate project={project} />
+                    <CompletionPrediction project={project} />
                 </div>
             </div>
         </div>
@@ -226,13 +204,13 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                     <AddTaskDialog onAddTask={handleAddTask} />
                 </div>
                 <TaskList
-                  tasks={currentProject.tasks}
+                  tasks={project.tasks}
                   onSelectTask={setSelectedTask}
                   onLogWorkClick={setTaskToLog}
                   onDeleteTask={handleTaskDelete}
                 />
             </div>
-            <ProjectStats project={currentProject} />
+            <ProjectStats project={project} />
         </div>
       </main>
 
@@ -247,7 +225,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
       <EditProjectDialog
         open={showEditProjectDialog}
         onOpenChange={setShowEditProjectDialog}
-        project={currentProject}
+        project={project}
         onUpdateProject={handleProjectUpdate}
       />
       <LogWorkDialog

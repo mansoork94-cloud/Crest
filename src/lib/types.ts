@@ -31,7 +31,13 @@ export type Project = {
   name:string;
   description: string;
   category: string;
-  team: { id: string, name: string, avatarUrl: string }[];
+  teamMemberIds: string[];
   tasks: Task[];
-  updatedAt?: string;
+};
+
+export type UserProfile = {
+  id: string;
+  firstName?: string;
+  lastName?: string;
+  email: string;
 };

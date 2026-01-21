@@ -14,14 +14,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { Project } from '@/lib/types';
+import { useProjects } from '@/context/projects-context';
 
 interface AddProjectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onAddProject: (project: Pick<Project, 'name' | 'description'>) => void;
 }
 
-export default function AddProjectDialog({ open, onOpenChange, onAddProject }: AddProjectDialogProps) {
+export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialogProps) {
+  const { addProject } = useProjects();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
 
@@ -34,7 +35,7 @@ export default function AddProjectDialog({ open, onOpenChange, onAddProject }: A
 
   const handleAddProject = () => {
     if (name) {
-      onAddProject({ name, description });
+      addProject({ name, description });
       onOpenChange(false);
     }
   };
