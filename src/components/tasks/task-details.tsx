@@ -10,17 +10,30 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { Separator } from '../ui/separator';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { Trash2 } from 'lucide-react';
 
 interface TaskDetailsProps {
     task: Task | null;
     onOpenChange: (isOpen: boolean) => void;
     onUpdateTask: (task: Task) => void;
+    onDeleteTask: (taskId: string) => void;
 }
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
 
-export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDetailsProps) {
+export default function TaskDetails({ task, onOpenChange, onUpdateTask, onDeleteTask }: TaskDetailsProps) {
     const [editedTask, setEditedTask] = useState<Task | null>(null);
 
     useEffect(() => {
@@ -34,6 +47,13 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
         }
     }
 
+    const handleDelete = () => {
+        if (task) {
+            onDeleteTask(task.id);
+            onOpenChange(false);
+        }
+    };
+
     if (!task || !editedTask) return null;
 
     return (
@@ -44,7 +64,7 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
                         <SheetHeader>
                             <SheetTitle className="font-headline text-2xl">{editedTask.name}</SheetTitle>
                             <SheetDescription>
-                                Edit task details and view progress.
+                                View, edit, or delete the task details.
                             </SheetDescription>
                         </SheetHeader>
                         <div className="grid gap-6 py-6">
@@ -148,7 +168,27 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
                             )}
                         </div>
 
-                        <div className="flex justify-end">
+                        <div className="flex justify-between">
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="destructive">
+                                        <Trash2 />
+                                        Delete Task
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete the task "{task.name}" and all of its work logs.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleDelete}>Delete</AlertDialogAction>
+                                </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
                             <Button onClick={handleSaveChanges}>Save Changes</Button>
                         </div>
                     </>

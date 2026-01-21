@@ -88,6 +88,17 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
     });
   };
 
+  const handleTaskDelete = (taskId: string) => {
+    const updatedTasks = currentProject.tasks.filter(t => t.id !== taskId);
+    const updatedProject = { ...currentProject, tasks: updatedTasks };
+    updateProject(updatedProject);
+    setSelectedTask(null);
+    toast({
+      title: 'Task Deleted',
+      description: 'The task has been successfully deleted.',
+    });
+  };
+
   return (
     <div className="flex flex-col h-full">
       <header className="bg-card border-b p-4 sm:p-6">
@@ -139,6 +150,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         task={selectedTask} 
         onOpenChange={(isOpen) => !isOpen && setSelectedTask(null)}
         onUpdateTask={handleTaskUpdate}
+        onDeleteTask={handleTaskDelete}
       />
       <EditProjectDialog
         open={showEditProjectDialog}
