@@ -74,9 +74,15 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
                                 </div>
                             </div>
                             
-                            <div className="grid gap-2">
-                                <Label htmlFor="due-date">Due Date</Label>
-                                <Input id="due-date" type="date" value={editedTask.dueDate} onChange={e => setEditedTask({...editedTask, dueDate: e.target.value})}/>
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="start-date">Start Date</Label>
+                                    <Input id="start-date" type="text" value={editedTask.startDate ? format(new Date(editedTask.startDate), 'MMM dd, yyyy') : 'Not started'} disabled />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="due-date">Due Date</Label>
+                                    <Input id="due-date" type="date" value={editedTask.dueDate} onChange={e => setEditedTask({...editedTask, dueDate: e.target.value})}/>
+                                </div>
                             </div>
                             <div className="grid grid-cols-2 gap-4">
                                <div className="grid gap-2">

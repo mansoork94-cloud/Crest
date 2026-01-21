@@ -14,6 +14,7 @@ import EditProjectDialog from './edit-project-dialog';
 import DailyProgressDialog from './daily-progress-dialog';
 import LogWorkDialog from '../tasks/log-work-dialog';
 import { useToast } from '@/hooks/use-toast';
+import DailyUpdate from './daily-update';
 
 
 interface ProjectDashboardProps {
@@ -70,12 +71,13 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
     const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
     const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
 
-    const updatedTask = {
+    const updatedTask: Task = {
         ...task,
         workLogs: newLogs,
         loggedHours: totalLoggedHours,
         quantityDone: totalQuantityDone,
         updatedAt: new Date().toISOString(),
+        startDate: (existingLogs.length === 0) ? newLog.date : task.startDate
     };
     
     handleTaskUpdate(updatedTask);
@@ -109,6 +111,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                         <span>Edit</span>
                     </Button>
                     <DailyProgressDialog project={currentProject} />
+                    <DailyUpdate project={currentProject} />
                     <CompletionPrediction project={currentProject} />
                 </div>
             </div>

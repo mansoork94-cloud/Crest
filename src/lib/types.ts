@@ -16,6 +16,7 @@ export type Task = {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
+  startDate?: string;
   loggedHours: number;
   estimatedHours: number;
   quantity?: number;

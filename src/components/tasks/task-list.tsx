@@ -35,6 +35,7 @@ export default function TaskList({ tasks, onSelectTask, onLogWorkClick }: TaskLi
             <TableHead className="w-[35%]">Task</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Priority</TableHead>
+            <TableHead>Start Date</TableHead>
             <TableHead>Due Date</TableHead>
             <TableHead className="text-center">Qty</TableHead>
             <TableHead className="text-right">Hours</TableHead>
@@ -54,6 +55,9 @@ export default function TaskList({ tasks, onSelectTask, onLogWorkClick }: TaskLi
                 <Badge variant="outline" className={cn('font-semibold', priorityStyles[task.priority])}>
                   {task.priority}
                 </Badge>
+              </TableCell>
+              <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">
+                {task.startDate ? format(new Date(task.startDate), 'MMM dd, yyyy') : '-'}
               </TableCell>
               <TableCell onClick={() => onSelectTask(task)} className="cursor-pointer">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
               <TableCell onClick={() => onSelectTask(task)} className="text-center cursor-pointer">
