@@ -8,6 +8,9 @@ import TaskList from '../tasks/task-list';
 import TaskDetails from '../tasks/task-details';
 import CompletionPrediction from './completion-prediction';
 import AddTaskDialog from '../tasks/add-task-dialog';
+import { Button } from '@/components/ui/button';
+import { Edit } from 'lucide-react';
+import EditProjectDialog from './edit-project-dialog';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -18,6 +21,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [currentProject, setCurrentProject] = useState(project);
   const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);
+  const [showEditProjectDialog, setShowEditProjectDialog] = useState(false);
 
   useEffect(() => {
     setCurrentProject(project);
@@ -47,6 +51,11 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
     updateProject(updatedProject);
   };
 
+  const handleProjectUpdate = (updatedData: Pick<Project, 'name' | 'description'>) => {
+    const updatedProject = { ...currentProject, ...updatedData };
+    updateProject(updatedProject);
+  };
+
   return (
     <div className="flex flex-col h-full">
       <header className="bg-card border-b p-4 sm:p-6">
@@ -56,7 +65,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                     <h1 className="text-3xl font-headline font-bold text-foreground">{currentProject.name}</h1>
                     <p className="mt-1 text-muted-foreground max-w-2xl">{currentProject.description}</p>
                 </div>
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-2">
                     <div className="flex -space-x-2 overflow-hidden">
                         {currentProject.team.map(member => (
                             <Avatar key={member.id} className="border-2 border-card">
@@ -65,6 +74,10 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
                             </Avatar>
                         ))}
                     </div>
+                    <Button variant="outline" size="sm" onClick={() => setShowEditProjectDialog(true)}>
+                        <Edit />
+                        <span>Edit</span>
+                    </Button>
                     <CompletionPrediction project={currentProject} />
                 </div>
             </div>
@@ -88,6 +101,12 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         task={selectedTask} 
         onOpenChange={(isOpen) => !isOpen && setSelectedTask(null)}
         onUpdateTask={handleTaskUpdate}
+      />
+      <EditProjectDialog
+        open={showEditProjectDialog}
+        onOpenChange={setShowEditProjectDialog}
+        project={currentProject}
+        onUpdateProject={handleProjectUpdate}
       />
     </div>
   );
