@@ -1,6 +1,15 @@
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
+export type WorkLog = {
+  id: string;
+  date: string;
+  timeIn: string;
+  timeOut: string;
+  hours: number;
+  quantityDone?: number;
+};
+
 export type Task = {
   id: string;
   name: string;
@@ -12,6 +21,7 @@ export type Task = {
   quantity?: number;
   notes?: string;
   updatedAt?: string;
+  workLogs?: WorkLog[];
 };
 
 export type Project = {

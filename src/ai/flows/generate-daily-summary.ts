@@ -11,6 +11,15 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
+const WorkLogSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  timeIn: z.string(),
+  timeOut: z.string(),
+  hours: z.number(),
+  quantityDone: z.number().optional(),
+});
+
 const TaskSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -22,6 +31,7 @@ const TaskSchema = z.object({
   quantity: z.number().optional(),
   notes: z.string().optional(),
   updatedAt: z.string().optional(),
+  workLogs: z.array(WorkLogSchema).optional().describe('Work logs for the task'),
 });
 
 const GenerateDailySummaryInputSchema = z.object({
@@ -43,18 +53,27 @@ export async function generateDailySummary(input: GenerateDailySummaryInput): Pr
 
 const prompt = ai.definePrompt({
   name: 'generateDailySummaryPrompt',
-  input: {schema: GenerateDailySummaryInputSchema},
+  input: {schema: GenerateDailySummaryInputSchema.extend({ currentDate: z.string() }) },
   output: {schema: GenerateDailySummaryOutputSchema},
   prompt: `You are an expert project manager providing a daily progress update for the project "{{projectName}}".
 
-  Based on the tasks updated today, generate a brief, encouraging summary of what was accomplished.
+  Today's date is {{currentDate}}.
+  Based on the tasks updated today, and especially work logs with today's date, generate a brief, encouraging summary of what was accomplished.
 
-  Updated Tasks:
+  Updated Tasks & Work Logs:
   {{#each tasks}}
-  - Task: {{{name}}}, Status: {{{status}}}, Logged Hours: {{{loggedHours}}}
+  - Task: {{{name}}} (Status: {{{status}}})
+    {{#if workLogs}}
+      Work logged:
+      {{#each workLogs}}
+        - Date: {{{date}}}, From: {{{timeIn}}} to {{{timeOut}}} ({{hours}} hours). {{#if quantityDone}}Quantity done: {{{quantityDone}}}{{/if}}
+      {{/each}}
+    {{else}}
+      - No specific work logs for this task.
+    {{/if}}
   {{/each}}
 
-  Your summary should highlight completed tasks and tasks that are now in progress.
+  Your summary should highlight completed tasks and tasks that are now in progress, focusing on work done today.
   
   Also, provide a "What's Next" section suggesting a next task to focus on.
   
@@ -69,7 +88,10 @@ const generateDailySummaryFlow = ai.defineFlow(
     outputSchema: GenerateDailySummaryOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    const {output} = await prompt({
+        ...input,
+        currentDate: new Date().toLocaleDateString(),
+    });
     return output!;
   }
 );

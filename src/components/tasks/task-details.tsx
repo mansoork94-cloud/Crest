@@ -1,6 +1,6 @@
 'use client';
 
-import type { Task, TaskPriority, TaskStatus } from '@/lib/types';
+import type { Task, TaskPriority, TaskStatus, WorkLog } from '@/lib/types';
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from '@/components/ui/sheet';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -8,6 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useState } from 'react';
+import { format } from 'date-fns';
 
 interface TaskDetailsProps {
     task: Task | null;
@@ -20,13 +21,23 @@ const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
 
 export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDetailsProps) {
     const [editedTask, setEditedTask] = useState<Task | null>(task);
-    const [hoursToAdd, setHoursToAdd] = useState('');
+    const [newWorkLog, setNewWorkLog] = useState({
+        date: new Date().toISOString().split('T')[0],
+        timeIn: '',
+        timeOut: '',
+        quantityDone: '',
+    });
 
     if (!task) return null;
 
     if (editedTask?.id !== task.id) {
         setEditedTask(task);
-        setHoursToAdd('');
+        setNewWorkLog({
+            date: new Date().toISOString().split('T')[0],
+            timeIn: '',
+            timeOut: '',
+            quantityDone: '',
+        });
     }
     
     const handleSaveChanges = () => {
@@ -36,14 +47,51 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
         }
     }
     
-    const handleLogHours = () => {
-        const hours = parseFloat(hoursToAdd);
-        if (editedTask && !isNaN(hours) && hours > 0) {
-            const updatedTask = { ...editedTask, loggedHours: editedTask.loggedHours + hours, updatedAt: new Date().toISOString() };
-            setEditedTask(updatedTask);
-            onUpdateTask(updatedTask);
-            setHoursToAdd('');
+    const handleLogWork = () => {
+        if (!editedTask || !newWorkLog.date || !newWorkLog.timeIn || !newWorkLog.timeOut) {
+            // TODO: show a toast for validation error
+            return;
         }
+
+        const timeInDate = new Date(`${newWorkLog.date}T${newWorkLog.timeIn}`);
+        const timeOutDate = new Date(`${newWorkLog.date}T${newWorkLog.timeOut}`);
+
+        if (timeOutDate <= timeInDate) {
+            // TODO: show error
+            return;
+        }
+
+        const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
+
+        const log: WorkLog = {
+            id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+            date: newWorkLog.date,
+            timeIn: newWorkLog.timeIn,
+            timeOut: newWorkLog.timeOut,
+            hours: hours,
+            quantityDone: newWorkLog.quantityDone ? parseInt(newWorkLog.quantityDone, 10) : undefined,
+        };
+
+        const existingLogs = editedTask.workLogs || [];
+        const newLogs = [...existingLogs, log];
+        const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
+
+        const updatedTask = {
+            ...editedTask,
+            workLogs: newLogs,
+            loggedHours: totalLoggedHours,
+            updatedAt: new Date().toISOString(),
+        };
+        
+        setEditedTask(updatedTask);
+        onUpdateTask(updatedTask);
+
+        setNewWorkLog({
+            date: new Date().toISOString().split('T')[0],
+            timeIn: '',
+            timeOut: '',
+            quantityDone: '',
+        });
     }
 
     return (
@@ -113,16 +161,47 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
                                 <Textarea id="notes" placeholder="Add any notes about this task..." value={editedTask.notes || ''} onChange={e => setEditedTask({...editedTask, notes: e.target.value})}/>
                             </div>
 
-                            <div className="rounded-lg border bg-muted/50 p-4">
-                                <p className="text-sm font-medium mb-2">Progress Log</p>
-                                <div className="flex items-center justify-between mb-4">
-                                    <p className="text-sm text-muted-foreground">Logged Hours: <span className="font-bold text-foreground">{editedTask.loggedHours.toFixed(1)}</span></p>
-                                    <p className="text-sm text-muted-foreground">Est. Hours: <span className="font-bold text-foreground">{editedTask.estimatedHours}</span></p>
+                            <div className="rounded-lg border bg-muted/50 p-4 space-y-4">
+                                <div>
+                                    <p className="text-sm font-medium mb-2">Progress Log</p>
+                                    <div className="flex items-center justify-between">
+                                        <p className="text-sm text-muted-foreground">Logged Hours: <span className="font-bold text-foreground">{editedTask.loggedHours.toFixed(1)}</span></p>
+                                        <p className="text-sm text-muted-foreground">Est. Hours: <span className="font-bold text-foreground">{editedTask.estimatedHours}</span></p>
+                                    </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                    <Input type="number" placeholder="e.g. 2.5" value={hoursToAdd} onChange={(e) => setHoursToAdd(e.target.value)} />
-                                    <Button onClick={handleLogHours}>Log Hours</Button>
+
+                                <div className="space-y-2">
+                                    <Label className="text-xs">Log new work</Label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Input type="date" value={newWorkLog.date} onChange={e => setNewWorkLog({...newWorkLog, date: e.target.value})} />
+                                        <Input type="number" placeholder="Qty done" value={newWorkLog.quantityDone} onChange={e => setNewWorkLog({...newWorkLog, quantityDone: e.target.value})} />
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <Input type="time" aria-label="Time in" value={newWorkLog.timeIn} onChange={e => setNewWorkLog({...newWorkLog, timeIn: e.target.value})} />
+                                        <Input type="time" aria-label="Time out" value={newWorkLog.timeOut} onChange={e => setNewWorkLog({...newWorkLog, timeOut: e.target.value})} />
+                                    </div>
+                                    <Button onClick={handleLogWork} className="w-full" size="sm">Log Work</Button>
                                 </div>
+
+                                {editedTask.workLogs && editedTask.workLogs.length > 0 && (
+                                    <div className="space-y-2">
+                                        <Label className="text-xs">History</Label>
+                                        <div className="max-h-40 overflow-y-auto space-y-2 rounded-md bg-background p-2 border">
+                                            {editedTask.workLogs.slice().reverse().map(log => (
+                                                <div key={log.id} className="text-xs p-2 bg-muted/50 rounded-md border">
+                                                    <div className="flex justify-between font-medium">
+                                                        <span>{format(new Date(log.date), 'MMM dd, yyyy')}</span>
+                                                        <span>{log.hours.toFixed(2)} hrs</span>
+                                                    </div>
+                                                    <div className="flex justify-between text-muted-foreground">
+                                                        <span>{log.timeIn} - {log.timeOut}</span>
+                                                        {log.quantityDone != null && <span>Qty: {log.quantityDone}</span>}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
