@@ -28,6 +28,7 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
   const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);
   const [showEditProjectDialog, setShowEditProjectDialog] = useState(false);
   const [taskToLog, setTaskToLog] = useState<Task | null>(null);
+  const [logToEdit, setLogToEdit] = useState<{ task: Task, log: WorkLog } | null>(null);
   const { toast } = useToast();
 
   useEffect(() => {
@@ -45,7 +46,9 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
     const newTasks = currentProject.tasks.map(t => t.id === updatedTask.id ? updatedTask : t);
     const updatedProject = { ...currentProject, tasks: newTasks, updatedAt: new Date().toISOString() };
     updateProject(updatedProject);
-    setSelectedTask(updatedTask);
+    if (selectedTask?.id === updatedTask.id) {
+        setSelectedTask(updatedTask);
+    }
   };
 
   const handleAddTask = (newTaskData: Omit<Task, 'id' | 'loggedHours' | 'quantityDone'>) => {
@@ -86,6 +89,51 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         title: "Work Logged",
         description: `Logged ${newLog.hours.toFixed(2)} hours for "${task.name}".`,
     });
+  };
+
+  const handleUpdateLog = (task: Task, updatedLog: WorkLog) => {
+    const newLogs = (task.workLogs || []).map(l => (l.id === updatedLog.id ? updatedLog : l));
+    const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
+    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
+
+    const updatedTask: Task = {
+        ...task,
+        workLogs: newLogs,
+        loggedHours: totalLoggedHours,
+        quantityDone: totalQuantityDone,
+        updatedAt: new Date().toISOString(),
+    };
+    
+    handleTaskUpdate(updatedTask);
+
+    toast({
+        title: "Work Log Updated",
+        description: `The work log has been successfully updated.`,
+    });
+  };
+
+  const handleDeleteLog = (task: Task, logId: string) => {
+    const newLogs = (task.workLogs || []).filter(l => l.id !== logId);
+    const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
+    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
+    
+    const updatedTask = {
+        ...task,
+        workLogs: newLogs,
+        loggedHours: totalLoggedHours,
+        quantityDone: totalQuantityDone,
+        updatedAt: new Date().toISOString(),
+    };
+
+    handleTaskUpdate(updatedTask);
+    toast({
+        title: 'Work Log Deleted',
+        description: 'The work log has been removed.',
+    });
+  };
+
+  const handleEditLog = (task: Task, log: WorkLog) => {
+    setLogToEdit({ task, log });
   };
 
   const handleTaskDelete = (taskId: string) => {
@@ -151,6 +199,8 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         onOpenChange={(isOpen) => !isOpen && setSelectedTask(null)}
         onUpdateTask={handleTaskUpdate}
         onDeleteTask={handleTaskDelete}
+        onEditLog={handleEditLog}
+        onDeleteLog={handleDeleteLog}
       />
       <EditProjectDialog
         open={showEditProjectDialog}
@@ -159,10 +209,15 @@ export default function ProjectDashboard({ project, setProjects }: ProjectDashbo
         onUpdateProject={handleProjectUpdate}
       />
       <LogWorkDialog
-        task={taskToLog}
-        open={!!taskToLog}
-        onOpenChange={() => setTaskToLog(null)}
+        task={taskToLog || logToEdit?.task || null}
+        logToEdit={logToEdit?.log}
+        open={!!taskToLog || !!logToEdit}
+        onOpenChange={() => {
+            setTaskToLog(null);
+            setLogToEdit(null);
+        }}
         onLogWork={handleLogWork}
+        onUpdateLog={handleUpdateLog}
       />
     </div>
   );

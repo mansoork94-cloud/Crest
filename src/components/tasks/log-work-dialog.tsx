@@ -21,10 +21,13 @@ interface LogWorkDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLogWork: (task: Task, workLog: WorkLog) => void;
+  logToEdit?: WorkLog;
+  onUpdateLog?: (task: Task, workLog: WorkLog) => void;
 }
 
-export default function LogWorkDialog({ task, open, onOpenChange, onLogWork }: LogWorkDialogProps) {
-  const [newWorkLog, setNewWorkLog] = useState({
+export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, logToEdit, onUpdateLog }: LogWorkDialogProps) {
+  const isEditMode = !!logToEdit;
+  const [workLogData, setWorkLogData] = useState({
     date: new Date().toISOString().split('T')[0],
     timeIn: '',
     timeOut: '',
@@ -33,19 +36,27 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork }: L
   const { toast } = useToast();
 
   useEffect(() => {
-    // Reset form when dialog is closed or task changes
-    if (!open) {
-      setNewWorkLog({
-        date: new Date().toISOString().split('T')[0],
-        timeIn: '',
-        timeOut: '',
-        quantityDone: '',
-      });
+    if (open) {
+      if (isEditMode && logToEdit) {
+        setWorkLogData({
+          date: logToEdit.date,
+          timeIn: logToEdit.timeIn,
+          timeOut: logToEdit.timeOut,
+          quantityDone: logToEdit.quantityDone?.toString() || '',
+        });
+      } else {
+        setWorkLogData({
+          date: new Date().toISOString().split('T')[0],
+          timeIn: '',
+          timeOut: '',
+          quantityDone: '',
+        });
+      }
     }
-  }, [open]);
+  }, [open, isEditMode, logToEdit]);
 
-  const handleLogWork = () => {
-    if (!task || !newWorkLog.date || !newWorkLog.timeIn || !newWorkLog.timeOut) {
+  const handleSubmit = () => {
+    if (!task || !workLogData.date || !workLogData.timeIn || !workLogData.timeOut) {
       toast({
         variant: 'destructive',
         title: 'Missing Fields',
@@ -54,8 +65,8 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork }: L
       return;
     }
 
-    const timeInDate = new Date(`${newWorkLog.date}T${newWorkLog.timeIn}`);
-    const timeOutDate = new Date(`${newWorkLog.date}T${newWorkLog.timeOut}`);
+    const timeInDate = new Date(`${workLogData.date}T${workLogData.timeIn}`);
+    const timeOutDate = new Date(`${workLogData.date}T${workLogData.timeOut}`);
 
     if (timeOutDate <= timeInDate) {
       toast({
@@ -67,17 +78,29 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork }: L
     }
 
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
+    const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
 
-    const log: WorkLog = {
-      id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-      date: newWorkLog.date,
-      timeIn: newWorkLog.timeIn,
-      timeOut: newWorkLog.timeOut,
-      hours: hours,
-      quantityDone: newWorkLog.quantityDone ? parseInt(newWorkLog.quantityDone, 10) : undefined,
-    };
-
-    onLogWork(task, log);
+    if (isEditMode && onUpdateLog && logToEdit) {
+      onUpdateLog(task, {
+        ...logToEdit,
+        date: workLogData.date,
+        timeIn: workLogData.timeIn,
+        timeOut: workLogData.timeOut,
+        hours,
+        quantityDone,
+      });
+    } else {
+      const log: WorkLog = {
+        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        date: workLogData.date,
+        timeIn: workLogData.timeIn,
+        timeOut: workLogData.timeOut,
+        hours: hours,
+        quantityDone: quantityDone,
+      };
+      onLogWork(task, log);
+    }
+    
     onOpenChange(false);
   };
 
@@ -87,28 +110,28 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork }: L
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="font-headline text-2xl">Log Work</DialogTitle>
+          <DialogTitle className="font-headline text-2xl">{isEditMode ? 'Edit' : 'Log'} Work</DialogTitle>
           <DialogDescription>Log progress for: {task.name}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 py-6">
           <div className="grid gap-2">
             <Label htmlFor="log-date">Date</Label>
-            <Input id="log-date" type="date" value={newWorkLog.date} onChange={e => setNewWorkLog({...newWorkLog, date: e.target.value})} />
+            <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({...workLogData, date: e.target.value})} />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="time-in">Time In</Label>
-              <Input id="time-in" type="time" value={newWorkLog.timeIn} onChange={e => setNewWorkLog({...newWorkLog, timeIn: e.target.value})} />
+              <Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({...workLogData, timeIn: e.target.value})} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="time-out">Time Out</Label>
-              <Input id="time-out" type="time" value={newWorkLog.timeOut} onChange={e => setNewWorkLog({...newWorkLog, timeOut: e.target.value})} />
+              <Input id="time-out" type="time" value={workLogData.timeOut} onChange={e => setWorkLogData({...workLogData, timeOut: e.target.value})} />
             </div>
           </div>
           {task.quantity != null && (
             <div className="grid gap-2">
               <Label htmlFor="quantity-done">Quantity Done</Label>
-              <Input id="quantity-done" type="number" placeholder="e.g., 5" value={newWorkLog.quantityDone} onChange={e => setNewWorkLog({...newWorkLog, quantityDone: e.target.value})} />
+              <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({...workLogData, quantityDone: e.target.value})} />
             </div>
           )}
         </div>
@@ -116,7 +139,7 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork }: L
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleLogWork}>Log Work</Button>
+          <Button onClick={handleSubmit}>{isEditMode ? 'Update Log' : 'Log Work'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

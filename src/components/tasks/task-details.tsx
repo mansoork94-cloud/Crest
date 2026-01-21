@@ -21,19 +21,21 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Trash2 } from 'lucide-react';
+import { Edit, Trash2 } from 'lucide-react';
 
 interface TaskDetailsProps {
     task: Task | null;
     onOpenChange: (isOpen: boolean) => void;
     onUpdateTask: (task: Task) => void;
     onDeleteTask: (taskId: string) => void;
+    onEditLog: (task: Task, log: WorkLog) => void;
+    onDeleteLog: (task: Task, logId: string) => void;
 }
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
 
-export default function TaskDetails({ task, onOpenChange, onUpdateTask, onDeleteTask }: TaskDetailsProps) {
+export default function TaskDetails({ task, onOpenChange, onUpdateTask, onDeleteTask, onEditLog, onDeleteLog }: TaskDetailsProps) {
     const [editedTask, setEditedTask] = useState<Task | null>(null);
 
     useEffect(() => {
@@ -152,7 +154,7 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask, onDelete
                                     <h3 className="text-lg font-medium mb-2">Work History</h3>
                                     <div className="max-h-60 overflow-y-auto space-y-2 rounded-md bg-background p-2 border">
                                         {editedTask.workLogs.slice().reverse().map(log => (
-                                            <div key={log.id} className="text-xs p-2 bg-muted/50 rounded-md border">
+                                            <div key={log.id} className="text-xs p-2 bg-muted/50 rounded-md border group relative">
                                                 <div className="flex justify-between items-center font-medium">
                                                     <span>{format(new Date(log.date), 'MMM dd, yyyy')}</span>
                                                     <span>{log.hours.toFixed(2)} hrs</span>
@@ -160,6 +162,30 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask, onDelete
                                                 <div className="flex justify-between text-muted-foreground">
                                                     <span>{log.timeIn} - {log.timeOut}</span>
                                                     {log.quantityDone != null && <span>Qty: {log.quantityDone}</span>}
+                                                </div>
+                                                <div className="absolute top-1 right-1 flex items-center opacity-0 group-hover:opacity-100 transition-opacity">
+                                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onEditLog(editedTask, log)}>
+                                                        <Edit className="h-3 w-3" />
+                                                    </Button>
+                                                    <AlertDialog>
+                                                        <AlertDialogTrigger asChild>
+                                                            <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive">
+                                                                <Trash2 className="h-3 w-3" />
+                                                            </Button>
+                                                        </AlertDialogTrigger>
+                                                        <AlertDialogContent>
+                                                            <AlertDialogHeader>
+                                                                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                                <AlertDialogDescription>
+                                                                This action cannot be undone. This will permanently delete this work log.
+                                                                </AlertDialogDescription>
+                                                            </AlertDialogHeader>
+                                                            <AlertDialogFooter>
+                                                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                                <AlertDialogAction onClick={() => onDeleteLog(editedTask, log.id)}>Delete</AlertDialogAction>
+                                                            </AlertDialogFooter>
+                                                        </AlertDialogContent>
+                                                    </AlertDialog>
                                                 </div>
                                             </div>
                                         ))}
