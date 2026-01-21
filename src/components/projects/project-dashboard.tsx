@@ -8,15 +8,13 @@ import TaskDetails from '../tasks/task-details';
 import CompletionPrediction from './completion-prediction';
 import AddTaskDialog from '../tasks/add-task-dialog';
 import { Button } from '@/components/ui/button';
-import { Edit, Users } from 'lucide-react';
+import { Edit } from 'lucide-react';
 import EditProjectDialog from './edit-project-dialog';
 import DailyProgressDialog from './daily-progress-dialog';
 import LogWorkDialog from '../tasks/log-work-dialog';
 import { useToast } from '@/hooks/use-toast';
 import DailyUpdate from './daily-update';
 import { useProjects } from '@/context/projects-context';
-import ProjectMembers from './project-members';
-import ManageMembersDialog from './manage-members-dialog';
 
 
 interface ProjectDashboardProps {
@@ -26,9 +24,7 @@ interface ProjectDashboardProps {
 export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  const [showAddTaskDialog, setShowAddTaskDialog] = useState(false);
   const [showEditProjectDialog, setShowEditProjectDialog] = useState(false);
-  const [showManageMembersDialog, setShowManageMembersDialog] = useState(false);
   const [taskToLog, setTaskToLog] = useState<Task | null>(null);
   const [logToEdit, setLogToEdit] = useState<{ task: Task, log: WorkLog } | null>(null);
   const { toast } = useToast();
@@ -206,11 +202,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                     <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <ProjectMembers memberIds={Object.keys(project.members)} />
-                    <Button variant="outline" size="sm" onClick={() => setShowManageMembersDialog(true)}>
-                        <Users />
-                        <span>Manage Members</span>
-                    </Button>
                     <Button variant="outline" size="sm" onClick={() => setShowEditProjectDialog(true)}>
                         <Edit />
                         <span>Edit Project</span>
@@ -264,11 +255,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         }}
         onLogWork={handleLogWork}
         onUpdateLog={handleUpdateLog}
-      />
-      <ManageMembersDialog
-        open={showManageMembersDialog}
-        onOpenChange={setShowManageMembersDialog}
-        project={project}
       />
     </div>
   );
