@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
-import { Edit } from 'lucide-react';
+import { Edit, Trash2 } from 'lucide-react';
 
 interface TaskDetailsProps {
     task: Task | null;
@@ -151,6 +151,25 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
         setEditingWorkLog(null);
     }
 
+    const handleDeleteLog = (logId: string) => {
+        if (!editedTask) return;
+
+        const newLogs = editedTask.workLogs?.filter(log => log.id !== logId) || [];
+        const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
+        const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
+
+        const updatedTask = {
+            ...editedTask,
+            workLogs: newLogs,
+            loggedHours: totalLoggedHours,
+            quantityDone: totalQuantityDone,
+            updatedAt: new Date().toISOString(),
+        };
+        
+        setEditedTask(updatedTask);
+        onUpdateTask(updatedTask);
+    };
+
     if (!task || !editedTask) return null;
 
     return (
@@ -267,6 +286,9 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask }: TaskDe
                                                             <span>{log.hours.toFixed(2)} hrs</span>
                                                             <Button disabled={!!editingWorkLog} variant="ghost" size="icon" className="h-5 w-5" onClick={() => setEditingWorkLog(log)}>
                                                                 <Edit className="h-3 w-3" />
+                                                            </Button>
+                                                            <Button disabled={!!editingWorkLog} variant="ghost" size="icon" className="h-5 w-5 text-destructive/70 hover:text-destructive" onClick={() => handleDeleteLog(log.id)}>
+                                                                <Trash2 className="h-3 w-3" />
                                                             </Button>
                                                         </div>
                                                     </div>
