@@ -19,6 +19,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import type { Project, Client, UserProfile } from '@/lib/types';
 import EditProjectDialog from '@/components/projects/edit-project-dialog';
