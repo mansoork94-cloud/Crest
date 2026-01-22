@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, ArrowRight, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
@@ -21,10 +21,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import type { Project, Client, UserProfile } from '@/lib/types';
+import type { Project } from '@/lib/types';
 import EditProjectDialog from '@/components/projects/edit-project-dialog';
-import { useUser, useDoc, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
 
 
 export default function ProjectsPage() {
@@ -32,31 +30,7 @@ export default function ProjectsPage() {
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
   const [projectToEdit, setProjectToEdit] = useState<Project | null>(null);
 
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-  const isAdmin = userProfile?.role === 'admin';
-
-  const clientsCollection = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
-    return collection(firestore, 'clients');
-  }, [firestore, isAdmin]);
-  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
-
-  const clientMap = useMemo(() => {
-    if (!clients) return {};
-    return clients.reduce((acc, client) => {
-      acc[client.id] = client.name;
-      return acc;
-    }, {} as Record<string, string>);
-  }, [clients]);
-
-  if (isLoading || isUserLoading || (isAdmin && isClientsLoading)) {
+  if (isLoading) {
     return (
       <div>
         <div className="flex justify-between items-center mb-6">
@@ -127,7 +101,6 @@ export default function ProjectsPage() {
                 <TableHeader>
                     <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Client</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -137,7 +110,6 @@ export default function ProjectsPage() {
                     {projects.map(project => (
                         <TableRow key={project.id}>
                             <TableCell className="font-medium">{project.name}</TableCell>
-                            <TableCell>{project.clientId && isAdmin ? (clientMap[project.clientId] || '...') : 'N/A'}</TableCell>
                             <TableCell>{project.category}</TableCell>
                             <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{project.description}</TableCell>
                             <TableCell className="text-right">

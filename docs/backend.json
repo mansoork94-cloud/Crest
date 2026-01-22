@@ -37,7 +37,6 @@
         "id": { "type": "string", "description": "Unique identifier for the project." },
         "name": { "type": "string", "description": "Name of the project." },
         "description": { "type": "string", "description": "Detailed description of the project." },
-        "clientId": { "type": "string", "description": "ID of the associated client." },
         "category": { "type": "string", "description": "Category the project belongs to." },
         "members": {
           "type": "object",
