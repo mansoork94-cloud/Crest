@@ -1,0 +1,156 @@
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogClose,
+  DialogDescription,
+} from '@/components/ui/dialog';
+import { useFirestore, updateDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { useToast } from '@/hooks/use-toast';
+import { useEffect } from 'react';
+import type { Employee } from '@/lib/types';
+
+const employeeSchema = z.object({
+  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  email: z.string().email({ message: 'Please enter a valid email address.' }),
+  jobTitle: z.string().min(2, { message: 'Job title must be at least 2 characters.' }),
+  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }),
+});
+
+interface EditEmployeeDialogProps {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    employee: Employee;
+}
+
+export default function EditEmployeeDialog({ open, onOpenChange, employee }: EditEmployeeDialogProps) {
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const form = useForm<z.infer<typeof employeeSchema>>({
+    resolver: zodResolver(employeeSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      jobTitle: '',
+      mobileNumber: '',
+    },
+  });
+  
+  useEffect(() => {
+    if (employee && open) {
+        form.reset({
+            name: employee.name,
+            email: employee.email,
+            jobTitle: employee.jobTitle,
+            mobileNumber: employee.mobileNumber,
+        });
+    }
+  }, [employee, open, form]);
+
+  function onSubmit(values: z.infer<typeof employeeSchema>) {
+    if (!firestore) return;
+    const employeeDocRef = doc(firestore, 'employees', employee.id);
+    
+    updateDocumentNonBlocking(employeeDocRef, values);
+    
+    toast({
+      title: 'Employee Updated',
+      description: `${values.name} has been updated.`,
+    });
+    onOpenChange(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle className="font-headline text-2xl">Edit Employee</DialogTitle>
+          <DialogDescription>Update details for {employee.name}.</DialogDescription>
+        </DialogHeader>
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+            <FormField
+                control={form.control}
+                name="name"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Full Name</FormLabel>
+                    <FormControl>
+                    <Input placeholder="John Doe" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="email"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Email</FormLabel>
+                    <FormControl>
+                    <Input placeholder="john.doe@example.com" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="jobTitle"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Job Title</FormLabel>
+                    <FormControl>
+                    <Input placeholder="Software Engineer" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="mobileNumber"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Mobile Number</FormLabel>
+                    <FormControl>
+                    <Input placeholder="123-456-7890" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <DialogFooter className="pt-4">
+                <DialogClose asChild>
+                    <Button variant="outline">Cancel</Button>
+                </DialogClose>
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                </Button>
+            </DialogFooter>
+            </form>
+        </Form>
+      </DialogContent>
+    </Dialog>
+  );
+}

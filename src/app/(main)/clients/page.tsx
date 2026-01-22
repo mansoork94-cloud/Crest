@@ -2,19 +2,39 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Client, UserProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
+import EditClientDialog from '@/components/clients/edit-client-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ClientsPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
+  const [clientToEdit, setClientToEdit] = useState<Client | null>(null);
+  const { toast } = useToast();
 
 
   const userProfileRef = useMemoFirebase(() => {
@@ -31,6 +51,17 @@ export default function ClientsPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const isLoading = isUserLoading || (isAdmin && isClientsLoading);
+
+  const handleDeleteClient = (clientId: string) => {
+    if (!firestore) return;
+    const clientDocRef = doc(firestore, 'clients', clientId);
+    deleteDocumentNonBlocking(clientDocRef);
+    toast({
+      variant: 'destructive',
+      title: 'Client Deleted',
+      description: 'The client has been permanently deleted.',
+    });
+  };
 
   return (
     <div>
@@ -63,6 +94,7 @@ export default function ClientsPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Company</TableHead>
                   <TableHead>Mobile Number</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -73,11 +105,48 @@ export default function ClientsPage() {
                       <TableCell>{client.email}</TableCell>
                       <TableCell>{client.companyName}</TableCell>
                       <TableCell>{client.mobileNumber}</TableCell>
+                      <TableCell className="text-right">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon">
+                              <MoreHorizontal />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem onClick={() => setClientToEdit(client)}>
+                              <Edit className="mr-2 h-4 w-4" />
+                              Edit
+                            </DropdownMenuItem>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
+                                  <Trash2 className="mr-2 h-4 w-4" />
+                                  Delete
+                                </DropdownMenuItem>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    This will permanently delete the client "{client.name}". This action cannot be undone.
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction onClick={() => handleDeleteClient(client.id)}>
+                                    Delete
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center">
+                    <TableCell colSpan={5} className="text-center">
                       {isAdmin ? 'No clients found.' : 'You do not have permission to view clients.'}
                     </TableCell>
                   </TableRow>
@@ -92,6 +161,14 @@ export default function ClientsPage() {
         <AddClientDialog 
             open={showAddClientDialog} 
             onOpenChange={setShowAddClientDialog}
+        />
+      )}
+
+      {clientToEdit && (
+        <EditClientDialog
+            open={!!clientToEdit}
+            onOpenChange={() => setClientToEdit(null)}
+            client={clientToEdit}
         />
       )}
     </div>
