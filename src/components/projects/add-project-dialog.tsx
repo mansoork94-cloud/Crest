@@ -87,7 +87,17 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
             members[id] = 'viewer';
         });
 
-      addProject({ name, description, members, clientId: clientId || undefined });
+      const projectData: { name: string, description: string, members: Record<string, UserRole>, clientId?: string } = {
+        name,
+        description,
+        members
+      };
+
+      if (clientId) {
+        projectData.clientId = clientId;
+      }
+
+      addProject(projectData);
       onOpenChange(false);
     }
   };
