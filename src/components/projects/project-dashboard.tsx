@@ -5,7 +5,7 @@ import { useState } from 'react';
 import ProjectStats from './project-stats';
 import CompletionPrediction from './completion-prediction';
 import { Button } from '@/components/ui/button';
-import { Edit, FolderKanban } from 'lucide-react';
+import { Edit, FolderKanban, Users } from 'lucide-react';
 import EditProjectDialog from './edit-project-dialog';
 import DailyProgressDialog from './daily-progress-dialog';
 import DailyUpdate from './daily-update';
@@ -13,6 +13,8 @@ import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import EditWorkScopeDialog from '../work-scopes/edit-work-scope-dialog';
+import ProjectMembers from './project-members';
+import ManageMembersDialog from './manage-members-dialog';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -21,6 +23,7 @@ interface ProjectDashboardProps {
 export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const [showEditProjectDialog, setShowEditProjectDialog] = useState(false);
+  const [showManageMembersDialog, setShowManageMembersDialog] = useState(false);
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
   const [workScopeToEdit, setWorkScopeToEdit] = useState<WorkScope | null>(null);
 
@@ -55,11 +58,18 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             <div>
               <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
               <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
+              <div className="mt-4">
+                <ProjectMembers memberIds={Object.keys(project.members)} />
+              </div>
             </div>
             <div className="flex items-center gap-2 flex-wrap">
               <Button variant="outline" size="sm" onClick={() => setShowEditProjectDialog(true)}>
                 <Edit />
                 <span>Edit Project</span>
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowManageMembersDialog(true)}>
+                <Users />
+                <span>Manage Members</span>
               </Button>
               <DailyProgressDialog project={project} />
               <DailyUpdate project={project} />
@@ -106,6 +116,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             onUpdateWorkScope={handleUpdateWorkScope}
         />
       )}
+      <ManageMembersDialog
+        open={showManageMembersDialog}
+        onOpenChange={setShowManageMembersDialog}
+        project={project}
+      />
     </div>
   );
 }
