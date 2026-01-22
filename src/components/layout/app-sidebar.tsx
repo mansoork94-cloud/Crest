@@ -13,7 +13,7 @@ import {
   SidebarFooter
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LogOut, Sun, Users, LayoutDashboard } from 'lucide-react';
+import { Briefcase, FolderKanban, LogOut, Sun, Users, LayoutDashboard } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
 import { useAuth, initiateSignOut } from '@/firebase';
@@ -64,8 +64,20 @@ export default function AppSidebar() {
                         tooltip="Employees"
                     >
                         <Link href="/employees">
-                            <Users />
+                            <Briefcase />
                             <span>Employees</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname === '/users'}
+                        tooltip="Users"
+                    >
+                        <Link href="/users">
+                            <Users />
+                            <span>Users</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
