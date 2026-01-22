@@ -50,6 +50,7 @@ export type UserProfile = {
   lastName?: string;
   email: string;
   role?: 'admin' | 'member';
+  status?: 'active' | 'disabled';
 };
 
 export type Employee = {

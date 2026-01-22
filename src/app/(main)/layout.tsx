@@ -2,18 +2,39 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, setDocumentNonBlocking } from '@/firebase';
+import { useUser, useFirestore, setDocumentNonBlocking, useDoc, useMemoFirebase, useAuth, initiateSignOut } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import AppSidebar from '@/components/layout/app-sidebar';
 import { ProjectsProvider } from '@/context/projects-context';
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UserProfile } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const firestore = useFirestore();
+  const auth = useAuth();
   const router = useRouter();
+  const { toast } = useToast();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
+
+  useEffect(() => {
+    if (userProfile && userProfile.status === 'disabled' && auth) {
+      initiateSignOut(auth);
+      toast({
+        variant: 'destructive',
+        title: 'Account Disabled',
+        description: 'Your account has been disabled. Please contact an administrator.',
+      });
+      router.push('/auth');
+    }
+  }, [userProfile, auth, router, toast]);
 
   useEffect(() => {
     if (!isUserLoading && !user) {
@@ -22,13 +43,13 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (firestore && user) {
       const userRef = doc(firestore, 'users', user.uid);
       
-      // The first user to sign up with this email will be an admin
       const adminEmail = 'admin@daylight.app';
 
       const profileData: Partial<UserProfile> = {
         id: user.uid,
         email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
         role: user.email === adminEmail ? 'admin' : 'member',
+        status: 'active',
       };
 
       if (user.displayName) {

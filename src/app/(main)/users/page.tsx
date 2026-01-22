@@ -1,6 +1,7 @@
 'use client';
 
-import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useState } from 'react';
+import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -8,11 +9,28 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { MoreHorizontal, Edit, Trash2, UserCheck, UserX } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import EditUserDialog from '@/components/users/edit-user-dialog';
+import { Badge } from '@/components/ui/badge';
 
 export default function UsersPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
+  const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -30,12 +48,33 @@ export default function UsersPage() {
   const isLoading = isUserLoading || isUsersLoading;
 
   const handleRoleChange = (userId: string, newRole: 'admin' | 'member') => {
-    if (!firestore) return;
+    if (!firestore || !user || userId === user.uid) return;
     const userDocRef = doc(firestore, 'users', userId);
     updateDocumentNonBlocking(userDocRef, { role: newRole });
     toast({
       title: 'User role updated',
       description: `The user role has been changed to ${newRole}.`,
+    });
+  };
+
+  const handleStatusChange = (userId: string, newStatus: 'active' | 'disabled') => {
+    if (!firestore || !user || userId === user.uid) return;
+    const userDocRef = doc(firestore, 'users', userId);
+    updateDocumentNonBlocking(userDocRef, { status: newStatus });
+    toast({
+      title: 'User Status Updated',
+      description: `The user has been ${newStatus === 'active' ? 'enabled' : 'disabled'}.`,
+    });
+  };
+
+  const handleDeleteUser = (userId: string) => {
+    if (!firestore || !user || userId === user.uid) return;
+    const userDocRef = doc(firestore, 'users', userId);
+    deleteDocumentNonBlocking(userDocRef);
+    toast({
+      variant: 'destructive',
+      title: 'User Deleted',
+      description: 'The user has been permanently deleted.',
     });
   };
 
@@ -67,20 +106,21 @@ export default function UsersPage() {
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Role</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {users && users.length > 0 ? (
                   users.map(u => (
-                    <TableRow key={u.id}>
+                    <TableRow key={u.id} className={u.status === 'disabled' ? 'text-muted-foreground opacity-60' : ''}>
                       <TableCell className="font-medium">{getFullName(u)}</TableCell>
                       <TableCell>{u.email}</TableCell>
                       <TableCell>
-                        {isAdmin ? (
+                        {isAdmin && u.id !== user?.uid ? (
                           <Select 
                             value={u.role || 'member'} 
                             onValueChange={(newRole: 'admin' | 'member') => handleRoleChange(u.id, newRole)}
-                            disabled={u.id === user?.uid} // Admin can't change their own role
                           >
                             <SelectTrigger className="w-[120px]">
                               <SelectValue />
@@ -94,11 +134,52 @@ export default function UsersPage() {
                           u.role
                         )}
                       </TableCell>
+                      <TableCell>
+                        <Badge variant={u.status === 'disabled' ? 'destructive' : 'outline'}>{u.status || 'active'}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {isAdmin && u.id !== user?.uid ? (
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreHorizontal />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => setUserToEdit(u)}>
+                                <Edit /> Edit User
+                              </DropdownMenuItem>
+                              <DropdownMenuItem onClick={() => handleStatusChange(u.id, u.status === 'active' || u.status === undefined ? 'disabled' : 'active')}>
+                                {u.status === 'active' || u.status === undefined ? <UserX /> : <UserCheck />}
+                                {u.status === 'active' || u.status === undefined ? 'Disable' : 'Enable'}
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
+                                    <Trash2 /> Delete User
+                                  </DropdownMenuItem>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>This will permanently delete the user and their data. This action cannot be undone.</AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeleteUser(u.id)}>Delete</AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        ) : null}
+                      </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center">No users found.</TableCell>
+                    <TableCell colSpan={5} className="text-center">No users found.</TableCell>
                   </TableRow>
                 )}
               </TableBody>
@@ -106,6 +187,14 @@ export default function UsersPage() {
           )}
         </CardContent>
       </Card>
+      
+      {userToEdit && (
+        <EditUserDialog 
+          open={!!userToEdit} 
+          onOpenChange={() => setUserToEdit(null)}
+          user={userToEdit}
+        />
+      )}
     </div>
   );
 }

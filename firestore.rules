@@ -41,7 +41,7 @@ service cloud.firestore {
       allow list: if isSignedIn(); // Allow signed-in users to list user profiles
       allow create: if isOwner(userId) && request.resource.data.id == userId;
       allow update: if isOwner(userId) || isAdmin(request.auth.uid);
-      allow delete: if isOwner(userId);
+      allow delete: if isOwner(userId) || isAdmin(request.auth.uid);
     }
 
     match /projects/{projectId} {

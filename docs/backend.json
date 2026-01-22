@@ -111,6 +111,11 @@
           "type": "string",
           "enum": ["admin", "member"],
           "description": "The user's global role in the application."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "disabled"],
+          "description": "The user's account status."
         }
       },
       "required": ["id", "email"]
