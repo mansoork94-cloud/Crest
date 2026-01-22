@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useState, useTransition, useMemo } from 'react';
 import type { Project } from '@/lib/types';
 import { getDailySummary } from '@/app/actions';
 import { Button } from '@/components/ui/button';
@@ -26,12 +26,14 @@ export default function DailyUpdate({ project }: { project: Project }) {
   const [summary, setSummary] = useState<SummaryResult | null>(null);
   const { toast } = useToast();
 
+  const allTasks = useMemo(() => project.workScopes?.flatMap(ws => ws.tasks) || [], [project.workScopes]);
+
   const handleGenerateSummary = () => {
     startTransition(async () => {
       const today = new Date();
       const twentyFourHoursAgo = new Date(today.getTime() - 24 * 60 * 60 * 1000);
 
-      const updatedTasks = project.tasks.filter(task => 
+      const updatedTasks = allTasks.filter(task => 
         task.updatedAt && new Date(task.updatedAt) > twentyFourHoursAgo
       );
 

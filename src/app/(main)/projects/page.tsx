@@ -23,7 +23,7 @@ export default function ProjectsPage() {
       };
     }
 
-    const allTasks = projects.flatMap(p => p.tasks || []);
+    const allTasks = projects.flatMap(p => p.workScopes || []).flatMap(ws => ws.tasks || []);
     const totalTasks = allTasks.length;
     const completedTasks = allTasks.filter(t => t.status === 'Done').length;
     const overdueTasks = allTasks.filter(t => t.dueDate && new Date(t.dueDate) < new Date() && t.status !== 'Done').length;

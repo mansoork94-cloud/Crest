@@ -5,29 +5,31 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { CheckCircle2, AlertTriangle, Hourglass, Package } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 
 export default function ProjectStats({ project }: { project: Project }) {
-  const totalTasks = project.tasks.length;
-  const completedTasks = project.tasks.filter(t => t.status === 'Done').length;
+  const allTasks = useMemo(() => project.workScopes?.flatMap(ws => ws.tasks) || [], [project.workScopes]);
+  
+  const totalTasks = allTasks.length;
+  const completedTasks = allTasks.filter(t => t.status === 'Done').length;
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
   const [overdueTasks, setOverdueTasks] = useState(0);
 
   useEffect(() => {
-    setOverdueTasks(project.tasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length);
-  }, [project.tasks]);
+    setOverdueTasks(allTasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length);
+  }, [allTasks]);
 
-  const totalLoggedHours = project.tasks.reduce((acc, t) => acc + t.loggedHours, 0);
-  const totalEstimatedHours = project.tasks.reduce((acc, t) => acc + t.estimatedHours, 0);
+  const totalLoggedHours = allTasks.reduce((acc, t) => acc + t.loggedHours, 0);
+  const totalEstimatedHours = allTasks.reduce((acc, t) => acc + t.estimatedHours, 0);
   const hoursPercentage = totalEstimatedHours > 0 ? (totalLoggedHours / totalEstimatedHours) * 100 : 0;
 
-  const totalQuantity = project.tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-  const totalQuantityDone = project.tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+  const totalQuantity = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+  const totalQuantityDone = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
   const quantityPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
 
 
-  const chartData = project.tasks.map(task => ({
+  const chartData = allTasks.map(task => ({
     name: task.name.length > 15 ? `${task.name.substring(0, 15)}...` : task.name,
     Logged: task.loggedHours,
     Estimated: task.estimatedHours,

@@ -28,14 +28,20 @@ export type Task = {
   workLogs?: WorkLog[];
 };
 
+export type WorkScope = {
+  id: string;
+  name: string;
+  description: string;
+  tasks: Task[];
+};
+
 export type Project = {
   id: string;
   name:string;
   description: string;
   category: string;
-  workScope?: string;
   members: Record<string, UserRole>;
-  tasks: Task[];
+  workScopes: WorkScope[];
 };
 
 export type UserProfile = {

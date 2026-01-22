@@ -13,7 +13,6 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Project } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 
 interface AddProjectDialogProps {
@@ -25,19 +24,17 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   const { addProject } = useProjects();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const [workScope, setWorkScope] = useState('');
 
   useEffect(() => {
     if (!open) {
       setName('');
       setDescription('');
-      setWorkScope('');
     }
   }, [open]);
 
   const handleAddProject = () => {
     if (name) {
-      addProject({ name, description, workScope });
+      addProject({ name, description });
       onOpenChange(false);
     }
   };
@@ -56,10 +53,6 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
           <div className="grid gap-2">
             <Label htmlFor="project-description">Description</Label>
             <Textarea id="project-description" placeholder="Describe your new project..." value={description} onChange={e => setDescription(e.target.value)} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="project-work-scope">Work Scope</Label>
-            <Textarea id="project-work-scope" placeholder="Define the scope of work..." value={workScope} onChange={e => setWorkScope(e.target.value)} />
           </div>
         </div>
         <DialogFooter>

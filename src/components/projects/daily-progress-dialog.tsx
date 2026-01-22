@@ -36,7 +36,9 @@ export default function DailyProgressDialog({ project }: DailyProgressDialogProp
 
     const progress: DailyProgress[] = [];
 
-    project.tasks.forEach(task => {
+    const allTasks = project.workScopes?.flatMap(ws => ws.tasks) || [];
+
+    allTasks.forEach(task => {
       const workLogsToday = task.workLogs?.filter(log => log.date === todayStr) || [];
 
       if (workLogsToday.length > 0) {

@@ -10,7 +10,6 @@
         "name": { "type": "string", "description": "Name of the project." },
         "description": { "type": "string", "description": "Detailed description of the project." },
         "category": { "type": "string", "description": "Category the project belongs to." },
-        "workScope": { "type": "string", "description": "The scope of work for the project." },
         "members": {
           "type": "object",
           "description": "An object where keys are user IDs and values are their roles ('owner', 'editor', 'viewer').",
@@ -19,13 +18,30 @@
             "enum": ["owner", "editor", "viewer"]
           }
         },
+        "workScopes": {
+          "type": "array",
+          "description": "List of work scopes within the project.",
+          "items": { "$ref": "#/backend/entities/WorkScope" }
+        }
+      },
+      "required": ["id", "name", "description", "category", "members", "workScopes"]
+    },
+    "WorkScope": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "WorkScope",
+      "type": "object",
+      "description": "Represents a scope of work within a project.",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "description": { "type": "string" },
         "tasks": {
           "type": "array",
-          "description": "List of tasks within the project.",
+          "description": "List of tasks within the work scope.",
           "items": { "$ref": "#/backend/entities/Task" }
         }
       },
-      "required": ["id", "name", "description", "category", "members", "tasks"]
+      "required": ["id", "name", "description", "tasks"]
     },
     "Task": {
       "$schema": "http://json-schema.org/draft-07/schema#",

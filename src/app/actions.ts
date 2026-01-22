@@ -11,9 +11,10 @@ const ActionError = z.object({
 
 export async function getCompletionPrediction(project: Project) {
   try {
+    const allTasks = project.workScopes.flatMap(ws => ws.tasks);
     const input: PredictProjectCompletionInput = {
       projectDescription: project.description,
-      tasks: project.tasks.map(task => ({
+      tasks: allTasks.map(task => ({
         taskName: task.name,
         dueDate: new Date(task.dueDate).toISOString(),
         loggedHours: task.loggedHours,
