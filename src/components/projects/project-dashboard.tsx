@@ -200,6 +200,12 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 <div>
                     <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
                     <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
+                    {project.workScope && (
+                        <div className="mt-4">
+                            <h3 className="text-lg font-semibold font-headline">Work Scope</h3>
+                            <p className="mt-1 text-sm text-muted-foreground max-w-2xl">{project.workScope}</p>
+                        </div>
+                    )}
                 </div>
                 <div className="flex items-center gap-2">
                     <Button variant="outline" size="sm" onClick={() => setShowEditProjectDialog(true)}>

@@ -33,6 +33,7 @@ export type Project = {
   name:string;
   description: string;
   category: string;
+  workScope?: string;
   members: Record<string, UserRole>;
   tasks: Task[];
 };

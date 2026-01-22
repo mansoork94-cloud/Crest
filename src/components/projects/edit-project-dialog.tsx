@@ -26,17 +26,19 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
   const { updateProject } = useProjects();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [workScope, setWorkScope] = useState('');
 
   useEffect(() => {
     if (project && open) {
       setName(project.name);
       setDescription(project.description);
+      setWorkScope(project.workScope || '');
     }
   }, [project, open]);
 
   const handleSaveChanges = () => {
     if (name) {
-      updateProject({ ...project, name, description });
+      updateProject({ ...project, name, description, workScope });
       onOpenChange(false);
     }
   };
@@ -55,6 +57,10 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
           <div className="grid gap-2">
             <Label htmlFor="project-description">Description</Label>
             <Textarea id="project-description" placeholder="Describe your project..." value={description} onChange={e => setDescription(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="project-work-scope">Work Scope</Label>
+            <Textarea id="project-work-scope" placeholder="Define the scope of work..." value={workScope} onChange={e => setWorkScope(e.target.value)} />
           </div>
         </div>
         <DialogFooter>
