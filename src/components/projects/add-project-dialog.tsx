@@ -21,6 +21,8 @@ import { ScrollArea } from '../ui/scroll-area';
 import { Checkbox } from '../ui/checkbox';
 import { Avatar, AvatarFallback } from '../ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { PlusCircle } from 'lucide-react';
+import AddClientDialog from '../clients/add-client-dialog';
 
 interface AddProjectDialogProps {
   open: boolean;
@@ -41,6 +43,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   const [description, setDescription] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedClientId, setSelectedClientId] = useState('');
+  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -104,77 +107,91 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="font-headline text-2xl">Create New Project</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-6 py-6">
-          <div className="grid gap-2">
-            <Label htmlFor="project-name">Project Name</Label>
-            <Input id="project-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="project-description">Description</Label>
-            <Textarea id="project-description" placeholder="Describe your new project..." value={description} onChange={e => setDescription(e.target.value)} />
-          </div>
-          {isAdmin && (
+    <>
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="font-headline text-2xl">Create New Project</DialogTitle>
+          </DialogHeader>
+          <div className="grid gap-6 py-6">
             <div className="grid gap-2">
-              <Label htmlFor="client-select">Assign Client</Label>
-              <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                <SelectTrigger id="client-select">
-                  <SelectValue placeholder="Select a client" />
-                </SelectTrigger>
-                <SelectContent>
-                  {clientsIsLoading ? (
-                    <SelectItem value="loading" disabled>Loading clients...</SelectItem>
-                  ) : (
-                    <>
-                      {clients?.map(client => (
-                        <SelectItem key={client.id} value={client.id}>
-                          {client.name}
-                        </SelectItem>
-                      ))}
-                    </>
-                  )}
-                </SelectContent>
-              </Select>
+              <Label htmlFor="project-name">Project Name</Label>
+              <Input id="project-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
             </div>
-          )}
-          <div className="grid gap-2">
-            <Label>Assign Members</Label>
-            <ScrollArea className="h-48 rounded-md border p-2">
-              {usersIsLoading && <p>Loading users...</p>}
-              <div className="space-y-2">
-                {availableUsers?.map(u => (
-                  <div key={u.id} className="flex items-center gap-3 rounded-md p-2 hover:bg-muted/50">
-                    <Checkbox
-                      id={`user-${u.id}`}
-                      checked={selectedMemberIds.includes(u.id)}
-                      onCheckedChange={(checked) => handleMemberSelect(u.id, !!checked)}
-                    />
-                    <Avatar className="h-8 w-8">
-                      <AvatarFallback>{getInitials(u.firstName, u.lastName)}</AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1">
-                      <Label htmlFor={`user-${u.id}`} className="font-normal cursor-pointer">
-                        <p className="font-semibold text-sm">{u.firstName} {u.lastName}</p>
-                        <p className="text-xs text-muted-foreground">{u.email}</p>
-                      </Label>
-                    </div>
-                  </div>
-                ))}
+            <div className="grid gap-2">
+              <Label htmlFor="project-description">Description</Label>
+              <Textarea id="project-description" placeholder="Describe your new project..." value={description} onChange={e => setDescription(e.target.value)} />
+            </div>
+            {isAdmin && (
+              <div className="grid gap-2">
+                <Label htmlFor="client-select">Assign Client</Label>
+                <div className="flex items-center gap-2">
+                  <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                    <SelectTrigger id="client-select" className="flex-1">
+                      <SelectValue placeholder="Select a client" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {clientsIsLoading ? (
+                        <SelectItem value="loading" disabled>Loading clients...</SelectItem>
+                      ) : (
+                        <>
+                          {clients?.map(client => (
+                            <SelectItem key={client.id} value={client.id}>
+                              {client.name}
+                            </SelectItem>
+                          ))}
+                        </>
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <Button variant="outline" size="icon" onClick={() => setShowAddClientDialog(true)}>
+                    <PlusCircle className="h-4 w-4" />
+                    <span className="sr-only">Add new client</span>
+                  </Button>
+                </div>
               </div>
-            </ScrollArea>
+            )}
+            <div className="grid gap-2">
+              <Label>Assign Members</Label>
+              <ScrollArea className="h-48 rounded-md border p-2">
+                {usersIsLoading && <p>Loading users...</p>}
+                <div className="space-y-2">
+                  {availableUsers?.map(u => (
+                    <div key={u.id} className="flex items-center gap-3 rounded-md p-2 hover:bg-muted/50">
+                      <Checkbox
+                        id={`user-${u.id}`}
+                        checked={selectedMemberIds.includes(u.id)}
+                        onCheckedChange={(checked) => handleMemberSelect(u.id, !!checked)}
+                      />
+                      <Avatar className="h-8 w-8">
+                        <AvatarFallback>{getInitials(u.firstName, u.lastName)}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <Label htmlFor={`user-${u.id}`} className="font-normal cursor-pointer">
+                          <p className="font-semibold text-sm">{u.firstName} {u.lastName}</p>
+                          <p className="text-xs text-muted-foreground">{u.email}</p>
+                        </Label>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </ScrollArea>
+            </div>
           </div>
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
-          <Button onClick={handleAddProject} disabled={!name || (isAdmin && !selectedClientId)}>Create Project</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter>
+            <DialogClose asChild>
+              <Button variant="outline">Cancel</Button>
+            </DialogClose>
+            <Button onClick={handleAddProject} disabled={!name || !selectedClientId}>Create Project</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      {isAdmin && (
+        <AddClientDialog 
+          open={showAddClientDialog} 
+          onOpenChange={setShowAddClientDialog}
+        />
+      )}
+    </>
   );
 }
