@@ -78,44 +78,50 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     updateProject(updatedProject);
   };
 
-  const handleLogWork = (task: Task, newLogData: Omit<WorkLog, 'id'>) => {
-    const newLog: WorkLog = {
-      id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-      ...newLogData
-    };
+  const handleLogWork = (task: Task, newLogsData: Omit<WorkLog, 'id'>[]) => {
+    if (newLogsData.length === 0) return;
+
+    const newLogs: WorkLog[] = newLogsData.map((logData, index) => ({
+        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}-${index}`,
+        ...logData,
+    }));
 
     const existingLogs = task.workLogs || [];
+
+    const newQuantityTotal = newLogs.reduce((sum, log) => sum + (log.quantityDone || 0), 0);
     const currentTotalQuantityDone = task.quantityDone || 0;
-    const newQuantityForLog = newLog.quantityDone || 0;
-    if (task.quantity != null && (currentTotalQuantityDone + newQuantityForLog > task.quantity)) {
-      toast({
-        variant: 'destructive',
-        title: 'Quantity Exceeded',
-        description: `Logging this amount would exceed the total quantity. You can log up to ${task.quantity - currentTotalQuantityDone} more.`,
-      });
-      return;
+
+    if (task.quantity != null && newQuantityTotal > 0 && (currentTotalQuantityDone + newQuantityTotal > task.quantity)) {
+        toast({
+            variant: 'destructive',
+            title: 'Quantity Exceeded',
+            description: `Logging this amount would exceed the total quantity. You can log up to ${task.quantity - currentTotalQuantityDone} more.`,
+        });
+        return;
     }
 
-    const newLogs = [...existingLogs, newLog];
-    const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
-    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
+    const allLogs = [...existingLogs, ...newLogs];
+    const totalLoggedHours = allLogs.reduce((acc, l) => acc + l.hours, 0);
+    const totalQuantityDone = allLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
+
+    const earliestNewLog = newLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
 
     const updatedTask: Task = {
         ...task,
-        workLogs: newLogs,
+        workLogs: allLogs,
         loggedHours: totalLoggedHours,
         quantityDone: totalQuantityDone,
         updatedAt: new Date().toISOString(),
-        startDate: (existingLogs.length === 0) ? newLog.date : task.startDate
+        startDate: task.startDate || (earliestNewLog ? earliestNewLog.date : undefined),
     };
-    
+
     handleTaskUpdate(updatedTask);
 
     toast({
         title: "Work Logged",
-        description: `Logged ${newLog.hours.toFixed(2)} hours for "${task.name}".`,
+        description: `Logged work for ${newLogs.length} employee(s).`,
     });
-  };
+};
 
   const handleUpdateLog = (task: Task, updatedLog: WorkLog) => {
     if (task.quantity != null && logToEdit) {
@@ -179,10 +185,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     };
 
     handleTaskUpdate(updatedTask);
-    toast({
-        title: 'Work Log Deleted',
-        description: 'The work log has been removed.',
-    });
+    window.location.reload();
   };
 
   const handleEditLog = (task: Task, log: WorkLog) => {
@@ -196,10 +199,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     const updatedProject = { ...project, workScopes: newWorkScopes };
     updateProject(updatedProject);
     setSelectedTask(null);
-    toast({
-      title: 'Task Deleted',
-      description: 'The task has been successfully deleted.',
-    });
+    window.location.reload();
   };
   
   const completionPercentage = workScope.tasks.length > 0 ? (workScope.tasks.filter(t=>t.status === 'Done').length / workScope.tasks.length) * 100 : 0;
