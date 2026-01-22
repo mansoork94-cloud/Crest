@@ -1,7 +1,7 @@
 'use client';
 
 import type { Project, WorkScope } from '@/lib/types';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
 import { FolderKanban, Users } from 'lucide-react';
@@ -21,6 +21,8 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
   const [workScopeToEdit, setWorkScopeToEdit] = useState<WorkScope | null>(null);
   const [showManageMembersDialog, setShowManageMembersDialog] = useState(false);
+
+  const memberIds = useMemo(() => Object.keys(project.members), [project.members]);
 
   const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {
     const newWorkScope: WorkScope = {
@@ -55,7 +57,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
-                <ProjectMembers memberIds={Object.keys(project.members)} />
+                <ProjectMembers memberIds={memberIds} />
                 <Button onClick={() => setShowManageMembersDialog(true)}>
                     <Users />
                     Manage Members

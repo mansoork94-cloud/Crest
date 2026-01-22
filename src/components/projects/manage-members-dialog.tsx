@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -45,7 +45,7 @@ export default function ManageMembersDialog({ open, onOpenChange, project }: Man
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
   
-  const memberIds = Object.keys(project.members);
+  const memberIds = useMemo(() => Object.keys(project.members), [project.members]);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore || memberIds.length === 0) return null;
