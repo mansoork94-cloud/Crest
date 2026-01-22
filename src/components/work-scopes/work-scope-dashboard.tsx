@@ -227,7 +227,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
         </div>
       </header>
 
-      <main className="flex-1 overflow-auto p-4 sm:p-6 bg-background/50">
+      <div className="flex-1 overflow-auto p-4 sm:p-6 bg-background/50">
         <div className="max-w-7xl mx-auto">
             <div className="mb-6">
                 <div className="flex justify-between items-center mb-4">
@@ -242,7 +242,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                 />
             </div>
         </div>
-      </main>
+      </div>
 
       <TaskDetails 
         task={selectedTask} 

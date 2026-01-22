@@ -35,7 +35,7 @@ export default function ProjectsPage() {
 
   if (isLoading) {
     return (
-      <div className="p-4 sm:p-6">
+      <div>
         <div className="flex justify-between items-center mb-6">
           <Skeleton className="h-9 w-48" />
           <Skeleton className="h-10 w-36" />
@@ -79,7 +79,7 @@ export default function ProjectsPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6">
+    <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
         <Button onClick={() => setShowAddProjectDialog(true)}>

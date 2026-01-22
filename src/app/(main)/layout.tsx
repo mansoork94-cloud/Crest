@@ -6,10 +6,11 @@ import { useUser, useFirestore, setDocumentNonBlocking, useDoc, useMemoFirebase,
 import { doc } from 'firebase/firestore';
 import AppSidebar from '@/components/layout/app-sidebar';
 import { ProjectsProvider } from '@/context/projects-context';
-import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar';
+import { SidebarProvider } from '@/components/ui/sidebar';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import AppHeader from '@/components/layout/app-header';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -85,7 +86,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     <ProjectsProvider>
       <SidebarProvider>
         <AppSidebar />
-        <SidebarInset>{children}</SidebarInset>
+        <div className="flex flex-1 flex-col">
+            <AppHeader />
+            <main className="flex-1 overflow-y-auto p-4 sm:p-6">
+                {children}
+            </main>
+        </div>
       </SidebarProvider>
     </ProjectsProvider>
   );

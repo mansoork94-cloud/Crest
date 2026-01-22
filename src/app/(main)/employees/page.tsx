@@ -33,7 +33,7 @@ export default function EmployeesPage() {
   const isLoading = isUserLoading || isEmployeesLoading;
 
   return (
-    <div className="p-4 sm:p-6">
+    <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Employees</h1>
         {isAdmin && (

@@ -85,7 +85,7 @@ export default function UsersPage() {
   }
 
   return (
-    <div className="p-4 sm:p-6">
+    <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Users</h1>
         {isAdmin && (
