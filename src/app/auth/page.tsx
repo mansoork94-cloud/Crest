@@ -64,7 +64,7 @@ export default function AuthPage() {
 
   useEffect(() => {
     if (!isUserLoading && user) {
-      router.push('/projects');
+      router.push('/dashboard');
     }
   }, [user, isUserLoading, router]);
 

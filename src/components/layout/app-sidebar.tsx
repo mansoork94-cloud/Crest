@@ -11,7 +11,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { Briefcase, FolderKanban, Sun, Users } from 'lucide-react';
+import { Briefcase, FolderKanban, LayoutDashboard, Sun, Users } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 
 export default function AppSidebar() {
@@ -33,6 +33,18 @@ export default function AppSidebar() {
         <SidebarGroup>
             <SidebarGroupLabel>Menu</SidebarGroupLabel>
             <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton 
+                        asChild
+                        isActive={pathname.includes('/dashboard')}
+                        tooltip="Dashboard"
+                    >
+                        <Link href="/dashboard">
+                            <LayoutDashboard />
+                            <span>Dashboard</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
                 <SidebarMenuItem>
                     <SidebarMenuButton 
                         asChild
