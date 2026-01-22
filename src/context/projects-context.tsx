@@ -69,6 +69,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       workScopes: [],
       clientId: projectData.clientId,
       clientName: projectData.clientName,
+      updatedAt: new Date().toISOString(),
     };
     
     addDocumentNonBlocking(collection(firestore, 'projects'), newProject);
@@ -78,7 +79,10 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     if (!firestore) return;
     const projectRef = doc(firestore, 'projects', updatedProject.id);
     const { id, ...dataToUpdate } = updatedProject;
-    updateDocumentNonBlocking(projectRef, dataToUpdate);
+    updateDocumentNonBlocking(projectRef, {
+      ...dataToUpdate,
+      updatedAt: new Date().toISOString(),
+    });
   };
   
   const deleteProject = (projectId: string) => {

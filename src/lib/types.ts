@@ -44,6 +44,7 @@ export type Project = {
   workScopes: WorkScope[];
   clientId: string;
   clientName: string;
+  updatedAt?: string;
 };
 
 export type UserProfile = {

@@ -17,7 +17,12 @@ export default function ProjectStats({ project }: { project: Project }) {
   const [overdueTasks, setOverdueTasks] = useState(0);
 
   useEffect(() => {
-    setOverdueTasks(allTasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length);
+    const calculateOverdue = () => {
+      setOverdueTasks(allTasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length);
+    };
+    calculateOverdue();
+    const interval = setInterval(calculateOverdue, 60000); // update every minute
+    return () => clearInterval(interval);
   }, [allTasks]);
 
   const totalLoggedHours = allTasks.reduce((acc, t) => acc + t.loggedHours, 0);

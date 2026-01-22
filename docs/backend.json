@@ -69,6 +69,11 @@
           "type": "array",
           "description": "List of work scopes within the project.",
           "items": { "$ref": "#/backend/entities/WorkScope" }
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp of the last project update."
         }
       },
       "required": ["id", "name", "description", "category", "members", "workScopes", "clientId", "clientName"]

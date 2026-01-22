@@ -8,11 +8,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, Users, Briefcase, AlertTriangle, CheckCircle2, Hourglass, Building } from 'lucide-react';
 import Link from 'next/link';
+import { useState, useEffect } from 'react';
 
 export default function DashboardPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
   const { user } = useUser();
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 60000); // update every minute
+    return () => clearInterval(timer);
+  }, []);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -44,7 +51,7 @@ export default function DashboardPage() {
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
   const completedTasks = allTasks.filter(t => t.status === 'Done').length;
-  const overdueTasks = allTasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length;
+  const overdueTasks = allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length;
   const totalLoggedHours = allTasks.reduce((acc, t) => acc + t.loggedHours, 0);
 
   if (isLoading) {

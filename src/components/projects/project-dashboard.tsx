@@ -11,6 +11,7 @@ import WorkScopeList from '../work-scopes/work-scope-list';
 import EditWorkScopeDialog from '../work-scopes/edit-work-scope-dialog';
 import ProjectMembers from './project-members';
 import ManageMembersDialog from './manage-members-dialog';
+import { formatDistanceToNow } from 'date-fns';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -58,6 +59,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 <p className="text-lg font-bold text-muted-foreground">{project.clientName}</p>
               )}
               <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
+              {project.updatedAt && (
+                <p className="text-xs text-muted-foreground mt-2">
+                  Last updated: {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}
+                </p>
+              )}
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
                 <ProjectMembers memberIds={memberIds} />
