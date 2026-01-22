@@ -14,27 +14,64 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useProjects } from '@/context/projects-context';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import type { UserProfile, UserRole } from '@/lib/types';
+import { collection } from 'firebase/firestore';
+import { ScrollArea } from '../ui/scroll-area';
+import { Checkbox } from '../ui/checkbox';
+import { Avatar, AvatarFallback } from '../ui/avatar';
 
 interface AddProjectDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
+function getInitials(firstName?: string, lastName?: string) {
+    const first = firstName?.[0] || '';
+    const last = lastName?.[0] || '';
+    return `${first}${last}`.toUpperCase();
+}
+
 export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialogProps) {
   const { addProject } = useProjects();
+  const { user } = useUser();
+  const firestore = useFirestore();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: users, isLoading: usersIsLoading } = useCollection<UserProfile>(usersCollection);
+  
+  const availableUsers = users?.filter(u => u.id !== user?.uid);
 
   useEffect(() => {
     if (!open) {
       setName('');
       setDescription('');
+      setSelectedMemberIds([]);
     }
   }, [open]);
+  
+  const handleMemberSelect = (userId: string, isSelected: boolean) => {
+    setSelectedMemberIds(prev => 
+      isSelected ? [...prev, userId] : prev.filter(id => id !== userId)
+    );
+  };
 
   const handleAddProject = () => {
-    if (name) {
-      addProject({ name, description });
+    if (name && user) {
+        const members: Record<string, UserRole> = {
+            [user.uid]: 'owner',
+        };
+        selectedMemberIds.forEach(id => {
+            members[id] = 'viewer';
+        });
+
+      addProject({ name, description, members });
       onOpenChange(false);
     }
   };
@@ -53,6 +90,32 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
           <div className="grid gap-2">
             <Label htmlFor="project-description">Description</Label>
             <Textarea id="project-description" placeholder="Describe your new project..." value={description} onChange={e => setDescription(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label>Assign Members</Label>
+            <ScrollArea className="h-48 rounded-md border p-2">
+              {usersIsLoading && <p>Loading users...</p>}
+              <div className="space-y-2">
+                {availableUsers?.map(u => (
+                  <div key={u.id} className="flex items-center gap-3 rounded-md p-2 hover:bg-muted/50">
+                    <Checkbox
+                      id={`user-${u.id}`}
+                      checked={selectedMemberIds.includes(u.id)}
+                      onCheckedChange={(checked) => handleMemberSelect(u.id, !!checked)}
+                    />
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback>{getInitials(u.firstName, u.lastName)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <Label htmlFor={`user-${u.id}`} className="font-normal cursor-pointer">
+                        <p className="font-semibold text-sm">{u.firstName} {u.lastName}</p>
+                        <p className="text-xs text-muted-foreground">{u.email}</p>
+                      </Label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
           </div>
         </div>
         <DialogFooter>

@@ -13,8 +13,14 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Project } from '@/lib/types';
+import type { Project, UserProfile, UserRole } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
+import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { ScrollArea } from '../ui/scroll-area';
+import { Checkbox } from '../ui/checkbox';
+import { Avatar, AvatarFallback } from '../ui/avatar';
+import { useToast } from '@/hooks/use-toast';
 
 interface EditProjectDialogProps {
   open: boolean;
@@ -22,21 +28,71 @@ interface EditProjectDialogProps {
   project: Project;
 }
 
+function getInitials(firstName?: string, lastName?: string) {
+    const first = firstName?.[0] || '';
+    const last = lastName?.[0] || '';
+    return `${first}${last}`.toUpperCase();
+}
+
+
 export default function EditProjectDialog({ open, onOpenChange, project }: EditProjectDialogProps) {
   const { updateProject } = useProjects();
+  const { user } = useUser();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: users, isLoading: usersIsLoading } = useCollection<UserProfile>(usersCollection);
 
   useEffect(() => {
     if (project && open) {
       setName(project.name);
       setDescription(project.description);
+      setSelectedMemberIds(Object.keys(project.members));
     }
   }, [project, open]);
+  
+  const handleMemberSelect = (userId: string, isSelected: boolean) => {
+    setSelectedMemberIds(prev => 
+      isSelected ? [...prev, userId] : prev.filter(id => id !== userId)
+    );
+  };
 
   const handleSaveChanges = () => {
     if (name) {
-      updateProject({ ...project, name, description });
+      const newMembers: Record<string, UserRole> = {};
+      
+      selectedMemberIds.forEach(id => {
+        // If user was already a member, keep their role. Otherwise, add as viewer.
+        newMembers[id] = project.members[id] || 'viewer';
+      });
+
+      // Ensure there's at least one owner
+      const owners = Object.values(newMembers).filter(role => role === 'owner').length;
+      if (owners === 0) {
+        // This case can happen if the only owner unselects themselves.
+        // We should prevent this.
+        toast({
+          variant: 'destructive',
+          title: 'Cannot Remove Owner',
+          description: 'A project must have at least one owner.',
+        });
+        // Re-add the current owner if they were one and got removed
+        if (user && project.members[user.uid] === 'owner' && !newMembers[user.uid]) {
+            newMembers[user.uid] = 'owner';
+            setSelectedMemberIds(prev => [...prev, user.uid]);
+        }
+        return;
+      }
+
+      updateProject({ ...project, name, description, members: newMembers });
       onOpenChange(false);
     }
   };
@@ -55,6 +111,32 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
           <div className="grid gap-2">
             <Label htmlFor="project-description">Description</Label>
             <Textarea id="project-description" placeholder="Describe your project..." value={description} onChange={e => setDescription(e.target.value)} />
+          </div>
+           <div className="grid gap-2">
+            <Label>Assign Members</Label>
+            <ScrollArea className="h-48 rounded-md border p-2">
+              {usersIsLoading && <p>Loading users...</p>}
+              <div className="space-y-2">
+                {users?.map(u => (
+                  <div key={u.id} className="flex items-center gap-3 rounded-md p-2 hover:bg-muted/50">
+                    <Checkbox
+                      id={`edit-user-${u.id}`}
+                      checked={selectedMemberIds.includes(u.id)}
+                      onCheckedChange={(checked) => handleMemberSelect(u.id, !!checked)}
+                    />
+                    <Avatar className="h-8 w-8">
+                      <AvatarFallback>{getInitials(u.firstName, u.lastName)}</AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                       <Label htmlFor={`edit-user-${u.id}`} className="font-normal cursor-pointer">
+                        <p className="font-semibold text-sm">{u.firstName} {u.lastName}</p>
+                        <p className="text-xs text-muted-foreground">{u.email}</p>
+                      </Label>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </ScrollArea>
           </div>
         </div>
         <DialogFooter>

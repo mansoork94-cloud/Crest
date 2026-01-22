@@ -4,7 +4,7 @@ import {
   useContext,
   ReactNode,
 } from 'react';
-import type { Project, UserProfile } from '@/lib/types';
+import type { Project, UserProfile, UserRole } from '@/lib/types';
 import {
   useFirestore,
   useUser,
@@ -19,7 +19,7 @@ import { updateDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlo
 interface ProjectsContextType {
   projects: Project[];
   isLoading: boolean;
-  addProject: (projectData: Pick<Project, 'name' | 'description'>) => void;
+  addProject: (projectData: { name: string, description: string, members: Record<string, UserRole> }) => void;
   updateProject: (updatedProject: Project) => void;
   deleteProject: (projectId: string) => void;
 }
@@ -58,15 +58,13 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
 
   const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(userProjectsQuery);
 
-  const addProject = (projectData: Pick<Project, 'name' | 'description'>) => {
+  const addProject = (projectData: { name: string, description: string, members: Record<string, UserRole> }) => {
     if (!firestore || !user) return;
     const newProject: Omit<Project, 'id'> = {
       name: projectData.name,
       description: projectData.description,
       category: 'New Project',
-      members: {
-        [user.uid]: 'owner',
-      },
+      members: projectData.members,
       workScopes: [],
     };
     addDocumentNonBlocking(collection(firestore, 'projects'), newProject);
