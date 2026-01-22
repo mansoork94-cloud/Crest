@@ -3,7 +3,6 @@
 import type { Project, WorkScope } from '@/lib/types';
 import { useState } from 'react';
 import ProjectStats from './project-stats';
-import CompletionPrediction from './completion-prediction';
 import { Button } from '@/components/ui/button';
 import { Edit, FolderKanban } from 'lucide-react';
 import EditProjectDialog from './edit-project-dialog';
@@ -59,7 +58,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 <Edit />
                 <span>Edit Project</span>
               </Button>
-              <CompletionPrediction project={project} />
             </div>
           </div>
         </div>
