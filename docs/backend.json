@@ -22,14 +22,14 @@
       "properties": {
         "id": { "type": "string", "description": "Unique identifier for the employee." },
         "name": { "type": "string", "description": "Full name of the employee." },
+        "staffId": { "type": "string", "description": "The employee's staff ID." },
+        "emiratesId": { "type": "string", "description": "The employee's Emirates ID number." },
+        "mobileNumber": { "type": "string", "description": "The employee's mobile phone number." },
         "email": { "type": "string", "format": "email", "description": "Email address of the employee." },
         "jobTitle": { "type": "string", "description": "The employee's job title." },
-        "mobileNumber": { "type": "string", "description": "The employee's mobile phone number." },
-        "dateOfBirth": { "type": "string", "format": "date", "description": "The employee's date of birth." },
-        "staffId": { "type": "string", "description": "The employee's staff ID." },
-        "emiratesId": { "type": "string", "description": "The employee's Emirates ID number." }
+        "dateOfBirth": { "type": "string", "format": "date", "description": "The employee's date of birth." }
       },
-      "required": ["id", "name", "email", "jobTitle", "mobileNumber"]
+      "required": ["id", "name", "jobTitle", "mobileNumber"]
     },
     "Project": {
       "$schema": "http://json-schema.org/draft-07/schema#",

@@ -58,12 +58,12 @@ export type UserProfile = {
 export type Employee = {
   id: string;
   name: string;
-  email: string;
-  jobTitle: string;
-  mobileNumber: string;
-  dateOfBirth?: string;
   staffId?: string;
   emiratesId?: string;
+  mobileNumber: string;
+  email?: string;
+  jobTitle: string;
+  dateOfBirth?: string;
 };
 
 export type Client = {

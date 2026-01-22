@@ -28,12 +28,12 @@ import { useEffect } from 'react';
 
 const employeeSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  email: z.string().email({ message: 'Please enter a valid email address.' }),
-  jobTitle: z.string().min(2, { message: 'Job title must be at least 2 characters.' }),
-  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }),
-  dateOfBirth: z.string().optional().or(z.literal('')),
   staffId: z.string().optional().or(z.literal('')),
   emiratesId: z.string().optional().or(z.literal('')),
+  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }),
+  email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
+  jobTitle: z.string().min(2, { message: 'Job title must be at least 2 characters.' }),
+  dateOfBirth: z.string().optional().or(z.literal('')),
 });
 
 interface AddEmployeeDialogProps {
@@ -49,12 +49,12 @@ export default function AddEmployeeDialog({ open, onOpenChange }: AddEmployeeDia
     resolver: zodResolver(employeeSchema),
     defaultValues: {
       name: '',
-      email: '',
-      jobTitle: '',
-      mobileNumber: '',
-      dateOfBirth: '',
       staffId: '',
       emiratesId: '',
+      mobileNumber: '',
+      email: '',
+      jobTitle: '',
+      dateOfBirth: '',
     },
   });
   
@@ -70,12 +70,12 @@ export default function AddEmployeeDialog({ open, onOpenChange }: AddEmployeeDia
     
     const newEmployeeData = {
       name: values.name,
-      email: values.email,
-      jobTitle: values.jobTitle,
-      mobileNumber: values.mobileNumber,
-      dateOfBirth: values.dateOfBirth,
       staffId: values.staffId,
       emiratesId: values.emiratesId,
+      mobileNumber: values.mobileNumber,
+      email: values.email,
+      jobTitle: values.jobTitle,
+      dateOfBirth: values.dateOfBirth,
     };
     
     addDocumentNonBlocking(employeesCollectionRef, newEmployeeData);
@@ -110,10 +110,49 @@ export default function AddEmployeeDialog({ open, onOpenChange }: AddEmployeeDia
             />
             <FormField
                 control={form.control}
+                name="staffId"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Staff ID</FormLabel>
+                    <FormControl>
+                    <Input placeholder="e.g. 12345" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="emiratesId"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Emirates ID</FormLabel>
+                    <FormControl>
+                    <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="mobileNumber"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Mobile Number</FormLabel>
+                    <FormControl>
+                    <Input placeholder="123-456-7890" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
                 name="email"
                 render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Email</FormLabel>
+                    <FormLabel>Email (Optional)</FormLabel>
                     <FormControl>
                     <Input placeholder="john.doe@example.com" {...field} />
                     </FormControl>
@@ -136,51 +175,12 @@ export default function AddEmployeeDialog({ open, onOpenChange }: AddEmployeeDia
             />
             <FormField
                 control={form.control}
-                name="mobileNumber"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Mobile Number</FormLabel>
-                    <FormControl>
-                    <Input placeholder="123-456-7890" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
                 name="dateOfBirth"
                 render={({ field }) => (
                 <FormItem>
                     <FormLabel>Date of Birth</FormLabel>
                     <FormControl>
                     <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="staffId"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Staff ID</FormLabel>
-                    <FormControl>
-                    <Input placeholder="e.g. 12345" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="emiratesId"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Emirates ID</FormLabel>
-                    <FormControl>
-                    <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
                     </FormControl>
                     <FormMessage />
                 </FormItem>

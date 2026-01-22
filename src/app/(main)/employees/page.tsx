@@ -90,13 +90,13 @@ export default function EmployeesPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Name</TableHead>
+                  <TableHead>Full Name</TableHead>
                   <TableHead>Staff ID</TableHead>
+                  <TableHead>Emirates ID</TableHead>
+                  <TableHead>Mobile Number</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Job Title</TableHead>
-                  <TableHead>Mobile Number</TableHead>
                   <TableHead>Date of Birth</TableHead>
-                  <TableHead>Emirates ID</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -106,11 +106,11 @@ export default function EmployeesPage() {
                     <TableRow key={employee.id}>
                       <TableCell className="font-medium">{employee.name}</TableCell>
                       <TableCell>{employee.staffId}</TableCell>
+                      <TableCell>{employee.emiratesId}</TableCell>
+                      <TableCell>{employee.mobileNumber}</TableCell>
                       <TableCell>{employee.email}</TableCell>
                       <TableCell>{employee.jobTitle}</TableCell>
-                      <TableCell>{employee.mobileNumber}</TableCell>
                       <TableCell>{employee.dateOfBirth}</TableCell>
-                      <TableCell>{employee.emiratesId}</TableCell>
                       <TableCell className="text-right">
                          <DropdownMenu>
                           <DropdownMenuTrigger asChild>

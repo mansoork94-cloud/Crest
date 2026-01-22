@@ -30,12 +30,12 @@ import type { Employee } from '@/lib/types';
 
 const employeeSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  email: z.string().email({ message: 'Please enter a valid email address.' }),
-  jobTitle: z.string().min(2, { message: 'Job title must be at least 2 characters.' }),
-  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }),
-  dateOfBirth: z.string().optional().or(z.literal('')),
   staffId: z.string().optional().or(z.literal('')),
   emiratesId: z.string().optional().or(z.literal('')),
+  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }),
+  email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
+  jobTitle: z.string().min(2, { message: 'Job title must be at least 2 characters.' }),
+  dateOfBirth: z.string().optional().or(z.literal('')),
 });
 
 interface EditEmployeeDialogProps {
@@ -52,12 +52,12 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
     resolver: zodResolver(employeeSchema),
     defaultValues: {
       name: '',
-      email: '',
-      jobTitle: '',
-      mobileNumber: '',
-      dateOfBirth: '',
       staffId: '',
       emiratesId: '',
+      mobileNumber: '',
+      email: '',
+      jobTitle: '',
+      dateOfBirth: '',
     },
   });
   
@@ -65,12 +65,12 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
     if (employee && open) {
         form.reset({
             name: employee.name,
-            email: employee.email,
-            jobTitle: employee.jobTitle,
-            mobileNumber: employee.mobileNumber,
-            dateOfBirth: employee.dateOfBirth || '',
             staffId: employee.staffId || '',
             emiratesId: employee.emiratesId || '',
+            mobileNumber: employee.mobileNumber,
+            email: employee.email || '',
+            jobTitle: employee.jobTitle,
+            dateOfBirth: employee.dateOfBirth || '',
         });
     }
   }, [employee, open, form]);
@@ -112,10 +112,49 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
             />
             <FormField
                 control={form.control}
+                name="staffId"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Staff ID</FormLabel>
+                    <FormControl>
+                    <Input placeholder="e.g. 12345" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="emiratesId"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Emirates ID</FormLabel>
+                    <FormControl>
+                    <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+             <FormField
+                control={form.control}
+                name="mobileNumber"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Mobile Number</FormLabel>
+                    <FormControl>
+                    <Input placeholder="123-456-7890" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
                 name="email"
                 render={({ field }) => (
                 <FormItem>
-                    <FormLabel>Email</FormLabel>
+                    <FormLabel>Email (Optional)</FormLabel>
                     <FormControl>
                     <Input placeholder="john.doe@example.com" {...field} />
                     </FormControl>
@@ -138,51 +177,12 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
             />
             <FormField
                 control={form.control}
-                name="mobileNumber"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Mobile Number</FormLabel>
-                    <FormControl>
-                    <Input placeholder="123-456-7890" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
                 name="dateOfBirth"
                 render={({ field }) => (
                 <FormItem>
                     <FormLabel>Date of Birth</FormLabel>
                     <FormControl>
                     <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="staffId"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Staff ID</FormLabel>
-                    <FormControl>
-                    <Input placeholder="e.g. 12345" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="emiratesId"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Emirates ID</FormLabel>
-                    <FormControl>
-                    <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
                     </FormControl>
                     <FormMessage />
                 </FormItem>
