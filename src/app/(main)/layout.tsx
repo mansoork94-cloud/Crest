@@ -21,10 +21,14 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     }
     if (firestore && user) {
       const userRef = doc(firestore, 'users', user.uid);
+      
+      // The first user to sign up with this email will be an admin
+      const adminEmail = 'admin@daylight.app';
+
       const profileData: Partial<UserProfile> = {
         id: user.uid,
         email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
-        role: 'member',
+        role: user.email === adminEmail ? 'admin' : 'member',
       };
 
       if (user.displayName) {
