@@ -164,6 +164,9 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask, onDelete
                                                         <span>{log.timeIn} - {log.timeOut}</span>
                                                         {log.quantityDone != null && <span>Qty: {log.quantityDone}</span>}
                                                     </div>
+                                                     <div className="text-muted-foreground mt-1">
+                                                        Logged by: <span className="font-medium text-foreground">{log.employeeName}</span>
+                                                    </div>
                                                 </div>
                                                 <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => onEditLog(editedTask, log)}>

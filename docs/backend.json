@@ -131,9 +131,11 @@
         "timeIn": { "type": "string", "format": "time" },
         "timeOut": { "type": "string", "format": "time" },
         "hours": { "type": "number" },
-        "quantityDone": { "type": "number" }
+        "quantityDone": { "type": "number" },
+        "employeeId": { "type": "string", "description": "The ID of the employee who logged the work." },
+        "employeeName": { "type": "string", "description": "The name of the employee who logged the work." }
       },
-      "required": ["id", "date", "timeIn", "timeOut", "hours"]
+      "required": ["id", "date", "timeIn", "timeOut", "hours", "employeeId", "employeeName"]
     },
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",

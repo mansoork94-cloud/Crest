@@ -13,27 +13,39 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Task, WorkLog } from '@/lib/types';
+import type { Task, WorkLog, Employee } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 interface LogWorkDialogProps {
   task: Task | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onLogWork: (task: Task, workLog: WorkLog) => void;
+  onLogWork: (task: Task, workLog: Omit<WorkLog, 'id'>) => void;
   logToEdit?: WorkLog;
   onUpdateLog?: (task: Task, workLog: WorkLog) => void;
 }
 
 export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, logToEdit, onUpdateLog }: LogWorkDialogProps) {
   const isEditMode = !!logToEdit;
+  const { toast } = useToast();
+  const firestore = useFirestore();
+
   const [workLogData, setWorkLogData] = useState({
     date: new Date().toISOString().split('T')[0],
     timeIn: '',
     timeOut: '',
     quantityDone: '',
   });
-  const { toast } = useToast();
+  const [employeeId, setEmployeeId] = useState('');
+
+  const employeesCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'employees');
+  }, [firestore]);
+  const { data: employees, isLoading: isLoadingEmployees } = useCollection<Employee>(employeesCollection);
 
   useEffect(() => {
     if (open) {
@@ -44,6 +56,7 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
           timeOut: logToEdit.timeOut,
           quantityDone: logToEdit.quantityDone?.toString() || '',
         });
+        setEmployeeId(logToEdit.employeeId);
       } else {
         setWorkLogData({
           date: new Date().toISOString().split('T')[0],
@@ -51,18 +64,25 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
           timeOut: '',
           quantityDone: '',
         });
+        setEmployeeId('');
       }
     }
   }, [open, isEditMode, logToEdit]);
 
   const handleSubmit = () => {
-    if (!task || !workLogData.date || !workLogData.timeIn || !workLogData.timeOut) {
+    if (!task || !workLogData.date || !workLogData.timeIn || !workLogData.timeOut || !employeeId) {
       toast({
         variant: 'destructive',
         title: 'Missing Fields',
-        description: 'Please fill out the date, time in, and time out.',
+        description: 'Please fill out all fields, including selecting an employee.',
       });
       return;
+    }
+    
+    const selectedEmployee = employees?.find(e => e.id === employeeId);
+    if (!selectedEmployee) {
+        toast({ variant: 'destructive', title: 'Employee not found' });
+        return;
     }
 
     const timeInDate = new Date(`${workLogData.date}T${workLogData.timeIn}`);
@@ -119,15 +139,18 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
         timeOut: workLogData.timeOut,
         hours,
         quantityDone,
+        employeeId: selectedEmployee.id,
+        employeeName: selectedEmployee.name,
       });
     } else {
-      const log: WorkLog = {
-        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+      const log: Omit<WorkLog, 'id'> = {
         date: workLogData.date,
         timeIn: workLogData.timeIn,
         timeOut: workLogData.timeOut,
         hours: hours,
         quantityDone: quantityDone,
+        employeeId: selectedEmployee.id,
+        employeeName: selectedEmployee.name,
       };
       onLogWork(task, log);
     }
@@ -145,6 +168,23 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
           <DialogDescription>Log progress for: {task.name}</DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 py-6">
+          <div className="grid gap-2">
+            <Label htmlFor="employee">Employee</Label>
+            <Select value={employeeId} onValueChange={setEmployeeId}>
+                <SelectTrigger id="employee">
+                    <SelectValue placeholder="Select an employee" />
+                </SelectTrigger>
+                <SelectContent>
+                    {isLoadingEmployees ? (
+                        <SelectItem value="loading" disabled>Loading...</SelectItem>
+                    ) : (
+                        employees?.map(emp => (
+                            <SelectItem key={emp.id} value={emp.id}>{emp.name}</SelectItem>
+                        ))
+                    )}
+                </SelectContent>
+            </Select>
+          </div>
           <div className="grid gap-2">
             <Label htmlFor="log-date">Date</Label>
             <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({...workLogData, date: e.target.value})} />

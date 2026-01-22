@@ -78,7 +78,12 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     updateProject(updatedProject);
   };
 
-  const handleLogWork = (task: Task, newLog: WorkLog) => {
+  const handleLogWork = (task: Task, newLogData: Omit<WorkLog, 'id'>) => {
+    const newLog: WorkLog = {
+      id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+      ...newLogData
+    };
+
     const existingLogs = task.workLogs || [];
     const currentTotalQuantityDone = task.quantityDone || 0;
     const newQuantityForLog = newLog.quantityDone || 0;
