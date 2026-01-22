@@ -29,6 +29,8 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { useProjects } from '@/context/projects-context';
+import Link from 'next/link';
 
 export default function ClientsPage() {
   const firestore = useFirestore();
@@ -36,6 +38,7 @@ export default function ClientsPage() {
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [clientToEdit, setClientToEdit] = useState<Client | null>(null);
   const { toast } = useToast();
+  const { projects, isLoading: isProjectsLoading } = useProjects();
 
 
   const userProfileRef = useMemoFirebase(() => {
@@ -51,7 +54,7 @@ export default function ClientsPage() {
   }, [firestore, isAdmin]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isUserLoading || (isAdmin && isClientsLoading);
+  const isLoading = isUserLoading || (isAdmin && isClientsLoading) || isProjectsLoading;
 
   const handleDeleteClient = (clientId: string) => {
     if (!firestore) return;
@@ -95,59 +98,77 @@ export default function ClientsPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Company</TableHead>
                   <TableHead>Mobile Number</TableHead>
+                  <TableHead>Represented Projects</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {clients && clients.length > 0 ? (
-                  clients.map(client => (
-                    <TableRow key={client.id}>
-                      <TableCell className="font-medium">{client.name}</TableCell>
-                      <TableCell>{client.email}</TableCell>
-                      <TableCell>{client.companyName}</TableCell>
-                      <TableCell>{client.mobileNumber}</TableCell>
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button variant="ghost" size="icon">
-                              <MoreHorizontal />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setClientToEdit(client)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit
-                            </DropdownMenuItem>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    This will permanently delete the client "{client.name}". This action cannot be undone.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleDeleteClient(client.id)}>
+                  clients.map(client => {
+                    const clientProjects = projects.filter(p => p.clientId === client.id);
+                    return (
+                      <TableRow key={client.id}>
+                        <TableCell className="font-medium">{client.name}</TableCell>
+                        <TableCell>{client.email}</TableCell>
+                        <TableCell>{client.companyName}</TableCell>
+                        <TableCell>{client.mobileNumber}</TableCell>
+                        <TableCell>
+                          {clientProjects.length > 0 ? (
+                            clientProjects.map((p, index) => (
+                              <span key={p.id}>
+                                <Link href={`/projects/${p.id}`} className="hover:underline text-primary">
+                                  {p.name}
+                                </Link>
+                                {index < clientProjects.length - 1 ? ', ' : ''}
+                              </span>
+                            ))
+                          ) : (
+                            'No projects'
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="ghost" size="icon">
+                                <MoreHorizontal />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => setClientToEdit(client)}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit
+                              </DropdownMenuItem>
+                              <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                  <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
+                                    <Trash2 className="mr-2 h-4 w-4" />
                                     Delete
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                                  </DropdownMenuItem>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                  <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                      This will permanently delete the client "{client.name}". This action cannot be undone.
+                                    </AlertDialogDescription>
+                                  </AlertDialogHeader>
+                                  <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={() => handleDeleteClient(client.id)}>
+                                      Delete
+                                    </AlertDialogAction>
+                                  </AlertDialogFooter>
+                                </AlertDialogContent>
+                              </AlertDialog>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center">
+                    <TableCell colSpan={6} className="text-center">
                       {isAdmin ? 'No clients found.' : 'You do not have permission to view clients.'}
                     </TableCell>
                   </TableRow>
