@@ -25,12 +25,12 @@ export default function EmployeesPage() {
   const isAdmin = userProfile?.role === 'admin';
 
   const employeesCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null;
     return collection(firestore, 'employees');
-  }, [firestore]);
+  }, [firestore, isAdmin]);
   const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(employeesCollection);
 
-  const isLoading = isUserLoading || isEmployeesLoading;
+  const isLoading = isUserLoading || (isAdmin && isEmployeesLoading);
 
   return (
     <div>
@@ -77,7 +77,9 @@ export default function EmployeesPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center">No employees found.</TableCell>
+                    <TableCell colSpan={4} className="text-center">
+                      {isAdmin ? 'No employees found.' : 'You do not have permission to view employees.'}
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>

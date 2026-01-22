@@ -53,12 +53,12 @@ service cloud.firestore {
     }
 
     match /employees/{employeeId} {
-        allow read, list: if isSignedIn();
+        allow read, list: if isSignedIn() && isAdmin(request.auth.uid);
         allow create, update, delete: if isSignedIn() && isAdmin(request.auth.uid);
     }
 
     match /clients/{clientId} {
-      allow read, list: if isSignedIn();
+      allow read, list: if isSignedIn() && isAdmin(request.auth.uid);
       allow create, update, delete: if isSignedIn() && isAdmin(request.auth.uid);
     }
   }

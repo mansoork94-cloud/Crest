@@ -1,8 +1,8 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Employee, Client } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,6 +12,14 @@ import Link from 'next/link';
 export default function DashboardPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
+  const { user } = useUser();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
+  const isAdmin = userProfile?.role === 'admin';
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -20,18 +28,18 @@ export default function DashboardPage() {
   const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const employeesCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null;
     return collection(firestore, 'employees');
-  }, [firestore]);
+  }, [firestore, isAdmin]);
   const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(employeesCollection);
   
   const clientsCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null;
     return collection(firestore, 'clients');
-  }, [firestore]);
+  }, [firestore, isAdmin]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isProjectsLoading || isUsersLoading || isEmployeesLoading || isClientsLoading;
+  const isLoading = isProjectsLoading || isUserLoading || isUsersLoading || (isAdmin && isEmployeesLoading) || (isAdmin && isClientsLoading);
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;

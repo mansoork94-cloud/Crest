@@ -25,12 +25,12 @@ export default function ClientsPage() {
   const isAdmin = userProfile?.role === 'admin';
 
   const clientsCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !isAdmin) return null;
     return collection(firestore, 'clients');
-  }, [firestore]);
+  }, [firestore, isAdmin]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isUserLoading || isClientsLoading;
+  const isLoading = isUserLoading || (isAdmin && isClientsLoading);
 
   return (
     <div>
@@ -77,7 +77,9 @@ export default function ClientsPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center">No clients found.</TableCell>
+                    <TableCell colSpan={4} className="text-center">
+                      {isAdmin ? 'No clients found.' : 'You do not have permission to view clients.'}
+                    </TableCell>
                   </TableRow>
                 )}
               </TableBody>
