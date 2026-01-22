@@ -94,7 +94,11 @@ export default function ProjectsPage() {
                 <TableBody>
                     {projects.map(project => (
                         <TableRow key={project.id}>
-                            <TableCell className="font-medium">{project.name}</TableCell>
+                            <TableCell className="font-medium">
+                                <Link href={`/projects/${project.id}`} className="hover:underline">
+                                    {project.name}
+                                </Link>
+                            </TableCell>
                             <TableCell>{project.category}</TableCell>
                             <TableCell>{project.clientName || 'N/A'}</TableCell>
                             <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{project.description}</TableCell>
