@@ -7,8 +7,6 @@ import CompletionPrediction from './completion-prediction';
 import { Button } from '@/components/ui/button';
 import { Edit, FolderKanban } from 'lucide-react';
 import EditProjectDialog from './edit-project-dialog';
-import DailyProgressDialog from './daily-progress-dialog';
-import DailyUpdate from './daily-update';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
@@ -61,8 +59,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 <Edit />
                 <span>Edit Project</span>
               </Button>
-              <DailyProgressDialog project={project} />
-              <DailyUpdate project={project} />
               <CompletionPrediction project={project} />
             </div>
           </div>
