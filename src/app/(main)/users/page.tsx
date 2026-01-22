@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, Trash2, UserCheck, UserX } from 'lucide-react';
+import { MoreHorizontal, Edit, Trash2, UserCheck, UserX, PlusCircle } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,12 +25,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import EditUserDialog from '@/components/users/edit-user-dialog';
 import { Badge } from '@/components/ui/badge';
+import AddUserDialog from '@/components/users/add-user-dialog';
 
 export default function UsersPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const { toast } = useToast();
   const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
+  const [showAddUserDialog, setShowAddUserDialog] = useState(false);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -86,6 +88,12 @@ export default function UsersPage() {
     <div className="p-4 sm:p-6">
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Users</h1>
+        {isAdmin && (
+          <Button onClick={() => setShowAddUserDialog(true)}>
+            <PlusCircle />
+            Add User
+          </Button>
+        )}
       </div>
       
       <Card>
@@ -188,6 +196,13 @@ export default function UsersPage() {
         </CardContent>
       </Card>
       
+      {isAdmin && (
+        <AddUserDialog
+          open={showAddUserDialog}
+          onOpenChange={setShowAddUserDialog}
+        />
+      )}
+
       {userToEdit && (
         <EditUserDialog 
           open={!!userToEdit} 
