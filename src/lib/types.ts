@@ -60,3 +60,11 @@ export type Employee = {
   jobTitle: string;
   mobileNumber: string;
 };
+
+export type Client = {
+  id: string;
+  name: string;
+  email: string;
+  companyName: string;
+  mobileNumber: string;
+};

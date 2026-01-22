@@ -3,10 +3,10 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserProfile, Employee } from '@/lib/types';
+import type { UserProfile, Employee, Client } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, Users, Briefcase, AlertTriangle, CheckCircle2, Hourglass } from 'lucide-react';
+import { FolderKanban, Users, Briefcase, AlertTriangle, CheckCircle2, Hourglass, Building } from 'lucide-react';
 import Link from 'next/link';
 
 export default function DashboardPage() {
@@ -24,8 +24,14 @@ export default function DashboardPage() {
     return collection(firestore, 'employees');
   }, [firestore]);
   const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(employeesCollection);
+  
+  const clientsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'clients');
+  }, [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isProjectsLoading || isUsersLoading || isEmployeesLoading;
+  const isLoading = isProjectsLoading || isUsersLoading || isEmployeesLoading || isClientsLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -39,7 +45,8 @@ export default function DashboardPage() {
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
             </div>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
                 <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
                 <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
                 <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
@@ -60,7 +67,7 @@ export default function DashboardPage() {
         <div className="grid gap-6">
             <section>
                 <h2 className="text-xl font-headline font-semibold mb-4">Overview</h2>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                     <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                             <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
@@ -89,6 +96,16 @@ export default function DashboardPage() {
                         <CardContent>
                             <div className="text-2xl font-bold">{employees?.length || 0}</div>
                             <Link href="/employees" className="text-xs text-muted-foreground hover:underline">Manage employees</Link>
+                        </CardContent>
+                    </Card>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Total Clients</CardTitle>
+                            <Building className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{clients?.length || 0}</div>
+                            <Link href="/clients" className="text-xs text-muted-foreground hover:underline">Manage clients</Link>
                         </CardContent>
                     </Card>
                 </div>
