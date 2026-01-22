@@ -42,6 +42,25 @@ export default function SettingsPage() {
             </Button>
           </CardFooter>
         </Card>
+
+        <Card>
+            <CardHeader>
+                <CardTitle>Manage Projects</CardTitle>
+                <CardDescription>
+                    Create, edit, and delete all projects in the system.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-muted-foreground">Only administrators can edit or delete projects.</p>
+            </CardContent>
+            <CardFooter>
+                <Button asChild>
+                    <Link href="/settings/projects">
+                        Manage Projects <ChevronRight className="ml-2 h-4 w-4" />
+                    </Link>
+                </Button>
+            </CardFooter>
+        </Card>
       </div>
     </div>
   );

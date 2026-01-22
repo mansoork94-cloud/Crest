@@ -2,33 +2,17 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, ArrowRight, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
+import { PlusCircle, ArrowRight } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
-import type { Project } from '@/lib/types';
-import EditProjectDialog from '@/components/projects/edit-project-dialog';
-
 
 export default function ProjectsPage() {
-  const { projects, isLoading, deleteProject } = useProjects();
+  const { projects, isLoading } = useProjects();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
-  const [projectToEdit, setProjectToEdit] = useState<Project | null>(null);
 
   if (isLoading) {
     return (
@@ -115,47 +99,11 @@ export default function ProjectsPage() {
                             <TableCell>{project.clientName || 'N/A'}</TableCell>
                             <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{project.description}</TableCell>
                             <TableCell className="text-right">
-                                <DropdownMenu>
-                                    <DropdownMenuTrigger asChild>
-                                        <Button variant="ghost" size="icon">
-                                            <MoreHorizontal />
-                                        </Button>
-                                    </DropdownMenuTrigger>
-                                    <DropdownMenuContent align="end">
-                                        <DropdownMenuItem asChild>
-                                            <Link href={`/projects/${project.id}`} className="w-full">
-                                                <ArrowRight className="mr-2 h-4 w-4" />
-                                                View Project
-                                            </Link>
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => setProjectToEdit(project)}>
-                                            <Edit className="mr-2 h-4 w-4" />
-                                            Edit
-                                        </DropdownMenuItem>
-                                        <AlertDialog>
-                                            <AlertDialogTrigger asChild>
-                                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
-                                                    <Trash2 className="mr-2 h-4 w-4" />
-                                                    Delete
-                                                </DropdownMenuItem>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                    <AlertDialogDescription>
-                                                        This will permanently delete the project "{project.name}". This action cannot be undone.
-                                                    </AlertDialogDescription>
-                                                </AlertDialogHeader>
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={() => deleteProject(project.id)}>
-                                                        Delete
-                                                    </AlertDialogAction>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
-                                    </DropdownMenuContent>
-                                </DropdownMenu>
+                                <Button asChild variant="outline" size="sm">
+                                    <Link href={`/projects/${project.id}`}>
+                                        View <ArrowRight className="ml-2 h-4 w-4" />
+                                    </Link>
+                                </Button>
                             </TableCell>
                         </TableRow>
                     ))}
@@ -163,14 +111,6 @@ export default function ProjectsPage() {
             </Table>
         </CardContent>
       </Card>
-      
-      {projectToEdit && (
-        <EditProjectDialog
-            open={!!projectToEdit}
-            onOpenChange={() => setProjectToEdit(null)}
-            project={projectToEdit}
-        />
-      )}
     </div>
   );
 }
