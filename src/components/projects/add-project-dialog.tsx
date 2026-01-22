@@ -79,7 +79,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   };
 
   const handleAddProject = () => {
-    if (name && user) {
+    if (name && user && selectedClientId) {
         const members: Record<string, UserRole> = {
             [user.uid]: 'owner',
         };
@@ -88,13 +88,14 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
         });
 
         const selectedClient = clients?.find(c => c.id === selectedClientId);
+        if (!selectedClient) return;
 
       const projectData = {
         name,
         description,
         members,
-        clientId: selectedClient?.id,
-        clientName: selectedClient?.name,
+        clientId: selectedClient.id,
+        clientName: selectedClient.name,
       };
 
       addProject(projectData);
@@ -122,14 +123,13 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
               <Label htmlFor="client-select">Assign Client</Label>
               <Select value={selectedClientId} onValueChange={setSelectedClientId}>
                 <SelectTrigger id="client-select">
-                  <SelectValue placeholder="Select a client (optional)" />
+                  <SelectValue placeholder="Select a client" />
                 </SelectTrigger>
                 <SelectContent>
                   {clientsIsLoading ? (
                     <SelectItem value="loading" disabled>Loading clients...</SelectItem>
                   ) : (
                     <>
-                      <SelectItem value="no-client">None</SelectItem>
                       {clients?.map(client => (
                         <SelectItem key={client.id} value={client.id}>
                           {client.name}
@@ -172,7 +172,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleAddProject} disabled={!name}>Create Project</Button>
+          <Button onClick={handleAddProject} disabled={!name || (isAdmin && !selectedClientId)}>Create Project</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -71,7 +71,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
       setName(project.name);
       setDescription(project.description);
       setSelectedMemberIds(Object.keys(project.members));
-      setSelectedClientId(project.clientId || '');
+      setSelectedClientId(project.clientId);
     }
   }, [project, open]);
   
@@ -82,7 +82,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
   };
 
   const handleSaveChanges = () => {
-    if (name) {
+    if (name && selectedClientId) {
       const newMembers: Record<string, UserRole> = {};
       
       selectedMemberIds.forEach(id => {
@@ -109,14 +109,16 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
       }
       
       const selectedClient = clients?.find(c => c.id === selectedClientId);
+      if (!selectedClient) return;
+
 
       updateProject({ 
         ...project, 
         name, 
         description, 
         members: newMembers,
-        clientId: selectedClient?.id || '',
-        clientName: selectedClient?.name || '',
+        clientId: selectedClient.id,
+        clientName: selectedClient.name,
       });
       onOpenChange(false);
     }
@@ -142,14 +144,13 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
               <Label htmlFor="client-select-edit">Assign Client</Label>
               <Select value={selectedClientId} onValueChange={setSelectedClientId}>
                 <SelectTrigger id="client-select-edit">
-                  <SelectValue placeholder="Select a client (optional)" />
+                  <SelectValue placeholder="Select a client" />
                 </SelectTrigger>
                 <SelectContent>
                   {clientsIsLoading ? (
                     <SelectItem value="loading" disabled>Loading clients...</SelectItem>
                   ) : (
                     <>
-                      <SelectItem value="no-client">None</SelectItem>
                       {clients?.map(client => (
                         <SelectItem key={client.id} value={client.id}>
                           {client.name}
@@ -192,7 +193,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleSaveChanges} disabled={!name}>Save Changes</Button>
+          <Button onClick={handleSaveChanges} disabled={!name || (isAdmin && !selectedClientId)}>Save Changes</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
