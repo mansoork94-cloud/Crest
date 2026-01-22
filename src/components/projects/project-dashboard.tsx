@@ -4,11 +4,13 @@ import type { Project, WorkScope } from '@/lib/types';
 import { useState } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { FolderKanban } from 'lucide-react';
+import { FolderKanban, Users } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import EditWorkScopeDialog from '../work-scopes/edit-work-scope-dialog';
+import ProjectMembers from './project-members';
+import ManageMembersDialog from './manage-members-dialog';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -18,6 +20,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
   const [workScopeToEdit, setWorkScopeToEdit] = useState<WorkScope | null>(null);
+  const [showManageMembersDialog, setShowManageMembersDialog] = useState(false);
 
   const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {
     const newWorkScope: WorkScope = {
@@ -50,6 +53,13 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             <div>
               <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
               <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
+            </div>
+            <div className="flex items-center gap-4 flex-shrink-0">
+                <ProjectMembers memberIds={Object.keys(project.members)} />
+                <Button onClick={() => setShowManageMembersDialog(true)}>
+                    <Users />
+                    Manage Members
+                </Button>
             </div>
           </div>
         </div>
@@ -87,6 +97,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             onUpdateWorkScope={handleUpdateWorkScope}
         />
       )}
+      <ManageMembersDialog
+        open={showManageMembersDialog}
+        onOpenChange={setShowManageMembersDialog}
+        project={project}
+      />
     </div>
   );
 }
