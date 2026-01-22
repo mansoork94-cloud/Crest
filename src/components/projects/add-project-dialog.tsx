@@ -129,7 +129,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
                     <SelectItem value="loading" disabled>Loading clients...</SelectItem>
                   ) : (
                     <>
-                      <SelectItem value="">None</SelectItem>
+                      <SelectItem value="no-client">None</SelectItem>
                       {clients?.map(client => (
                         <SelectItem key={client.id} value={client.id}>
                           {client.name}
