@@ -19,7 +19,7 @@ import { updateDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlo
 interface ProjectsContextType {
   projects: Project[];
   isLoading: boolean;
-  addProject: (projectData: { name: string, description: string, members: Record<string, UserRole> }) => void;
+  addProject: (projectData: { name: string, description: string, members: Record<string, UserRole>, clientId?: string, clientName?: string }) => void;
   updateProject: (updatedProject: Project) => void;
   deleteProject: (projectId: string) => void;
 }
@@ -58,7 +58,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
 
   const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(userProjectsQuery);
 
-  const addProject = (projectData: { name: string, description: string, members: Record<string, UserRole> }) => {
+  const addProject = (projectData: { name: string, description: string, members: Record<string, UserRole>, clientId?: string, clientName?: string }) => {
     if (!firestore || !user) return;
     const newProject: Omit<Project, 'id'> = {
       name: projectData.name,
@@ -66,6 +66,8 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       category: 'New Project',
       members: projectData.members,
       workScopes: [],
+      clientId: projectData.clientId,
+      clientName: projectData.clientName,
     };
     addDocumentNonBlocking(collection(firestore, 'projects'), newProject);
   };

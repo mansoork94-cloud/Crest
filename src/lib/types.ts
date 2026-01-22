@@ -42,6 +42,8 @@ export type Project = {
   category: string;
   members: Record<string, UserRole>;
   workScopes: WorkScope[];
+  clientId?: string;
+  clientName?: string;
 };
 
 export type UserProfile = {

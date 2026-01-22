@@ -54,6 +54,9 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
             <div>
               <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
+              {project.clientName && (
+                <p className="text-lg font-bold text-muted-foreground">{project.clientName}</p>
+              )}
               <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">

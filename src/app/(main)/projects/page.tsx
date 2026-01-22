@@ -102,6 +102,7 @@ export default function ProjectsPage() {
                     <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Category</TableHead>
+                    <TableHead>Client</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
@@ -111,6 +112,7 @@ export default function ProjectsPage() {
                         <TableRow key={project.id}>
                             <TableCell className="font-medium">{project.name}</TableCell>
                             <TableCell>{project.category}</TableCell>
+                            <TableCell>{project.clientName || 'N/A'}</TableCell>
                             <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{project.description}</TableCell>
                             <TableCell className="text-right">
                                 <DropdownMenu>
