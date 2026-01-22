@@ -35,6 +35,16 @@
       },
       "required": ["id", "name", "jobTitle", "mobileNumber"]
     },
+    "JobTitle": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "JobTitle",
+      "type": "object",
+      "description": "Represents a single job title.",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the job title." }
+      },
+      "required": ["name"]
+    },
     "Project": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Project",
@@ -155,6 +165,10 @@
     "/employees/{employeeId}": {
       "schema": { "$ref": "#/backend/entities/Employee" },
       "description": "Collection of employees."
+    },
+     "/jobTitles/{jobTitleId}": {
+      "schema": { "$ref": "#/backend/entities/JobTitle" },
+      "description": "Collection of available job titles for employees."
     },
     "/projects/{projectId}": {
       "schema": { "$ref": "#/backend/entities/Project" },

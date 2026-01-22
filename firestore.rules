@@ -56,6 +56,11 @@ service cloud.firestore {
         allow read, list: if isSignedIn() && isAdmin(request.auth.uid);
         allow create, update, delete: if isSignedIn() && isAdmin(request.auth.uid);
     }
+    
+    match /jobTitles/{jobTitleId} {
+      allow read, list: if isSignedIn();
+      allow create, update, delete: if isSignedIn() && isAdmin(request.auth.uid);
+    }
 
     match /clients/{clientId} {
       allow read, list: if isSignedIn() && isAdmin(request.auth.uid);
