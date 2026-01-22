@@ -29,12 +29,20 @@ import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
 
 const userSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
+  role: z.enum(['admin', 'member']),
 });
 
 interface AddUserDialogProps {
@@ -53,6 +61,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
       lastName: '',
       email: '',
       password: '',
+      role: 'member',
     },
   });
   
@@ -79,7 +88,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
         email: values.email,
         firstName: values.firstName,
         lastName: values.lastName,
-        role: 'member',
+        role: values.role,
         status: 'active',
       };
       
@@ -170,6 +179,27 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
                         <FormMessage />
                     </FormItem>
                     )}
+                />
+                <FormField
+                  control={form.control}
+                  name="role"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Role</FormLabel>
+                      <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a role" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="member">Member</SelectItem>
+                          <SelectItem value="admin">Admin</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
                 />
                 <DialogFooter className="pt-4">
                     <DialogClose asChild>
