@@ -14,12 +14,13 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useUser } from '@/firebase';
-import type { UserProfile, UserRole } from '@/lib/types';
-import { collection } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
+import type { Client, UserProfile, UserRole } from '@/lib/types';
+import { collection, doc } from 'firebase/firestore';
 import { ScrollArea } from '../ui/scroll-area';
 import { Checkbox } from '../ui/checkbox';
 import { Avatar, AvatarFallback } from '../ui/avatar';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 interface AddProjectDialogProps {
   open: boolean;
@@ -39,6 +40,20 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [clientId, setClientId] = useState('');
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
+  const isAdmin = userProfile?.role === 'admin';
+
+  const clientsCollection = useMemoFirebase(() => {
+    if (!firestore || !isAdmin) return null;
+    return collection(firestore, 'clients');
+  }, [firestore, isAdmin]);
+  const { data: clients, isLoading: clientsIsLoading } = useCollection<Client>(clientsCollection);
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -53,6 +68,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
       setName('');
       setDescription('');
       setSelectedMemberIds([]);
+      setClientId('');
     }
   }, [open]);
   
@@ -71,7 +87,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
             members[id] = 'viewer';
         });
 
-      addProject({ name, description, members });
+      addProject({ name, description, members, clientId: clientId || undefined });
       onOpenChange(false);
     }
   };
@@ -91,6 +107,27 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
             <Label htmlFor="project-description">Description</Label>
             <Textarea id="project-description" placeholder="Describe your new project..." value={description} onChange={e => setDescription(e.target.value)} />
           </div>
+          {isAdmin && (
+            <div className="grid gap-2">
+              <Label>Assign Client (Optional)</Label>
+              <Select value={clientId} onValueChange={setClientId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a client" />
+                </SelectTrigger>
+                <SelectContent>
+                  {clientsIsLoading ? (
+                    <SelectItem value="loading" disabled>Loading clients...</SelectItem>
+                  ) : (
+                    clients?.map(client => (
+                      <SelectItem key={client.id} value={client.id}>
+                        {client.name}
+                      </SelectItem>
+                    ))
+                  )}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
           <div className="grid gap-2">
             <Label>Assign Members</Label>
             <ScrollArea className="h-48 rounded-md border p-2">

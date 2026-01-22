@@ -1,6 +1,6 @@
 'use client';
 
-import type { Project, WorkScope } from '@/lib/types';
+import type { Project, WorkScope, Client } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,8 @@ import WorkScopeList from '../work-scopes/work-scope-list';
 import EditWorkScopeDialog from '../work-scopes/edit-work-scope-dialog';
 import ProjectMembers from './project-members';
 import ManageMembersDialog from './manage-members-dialog';
+import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -21,6 +23,15 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
   const [workScopeToEdit, setWorkScopeToEdit] = useState<WorkScope | null>(null);
   const [showManageMembersDialog, setShowManageMembersDialog] = useState(false);
+
+  const firestore = useFirestore();
+
+  const clientRef = useMemoFirebase(() => {
+      if (!firestore || !project.clientId) return null;
+      return doc(firestore, 'clients', project.clientId);
+  }, [firestore, project.clientId]);
+
+  const { data: client } = useDoc<Client>(clientRef);
 
   const memberIds = useMemo(() => Object.keys(project.members), [project.members]);
 
@@ -53,6 +64,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         <div className="max-w-7xl mx-auto">
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
             <div>
+              {client && <p className="text-sm font-semibold text-primary mb-1">{client.name}</p>}
               <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
               <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
             </div>
