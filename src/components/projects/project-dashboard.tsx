@@ -4,8 +4,7 @@ import type { Project, WorkScope } from '@/lib/types';
 import { useState } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { Edit, FolderKanban } from 'lucide-react';
-import EditProjectDialog from './edit-project-dialog';
+import { FolderKanban } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
@@ -17,7 +16,6 @@ interface ProjectDashboardProps {
 
 export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
-  const [showEditProjectDialog, setShowEditProjectDialog] = useState(false);
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
   const [workScopeToEdit, setWorkScopeToEdit] = useState<WorkScope | null>(null);
 
@@ -53,12 +51,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
               <p className="mt-1 text-muted-foreground max-w-2xl">{project.description}</p>
             </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              <Button variant="outline" size="sm" onClick={() => setShowEditProjectDialog(true)}>
-                <Edit />
-                <span>Edit Project</span>
-              </Button>
-            </div>
           </div>
         </div>
       </header>
@@ -82,11 +74,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         </div>
       </div>
 
-      <EditProjectDialog
-        open={showEditProjectDialog}
-        onOpenChange={setShowEditProjectDialog}
-        project={project}
-      />
       <AddWorkScopeDialog
         open={showAddWorkScopeDialog}
         onOpenChange={setShowAddWorkScopeDialog}
