@@ -41,6 +41,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   const firestore = useFirestore();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedClientId, setSelectedClientId] = useState('');
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
@@ -70,6 +71,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
     if (!open) {
       setName('');
       setDescription('');
+      setCategory('');
       setSelectedMemberIds([]);
       setSelectedClientId('');
     }
@@ -82,7 +84,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   };
 
   const handleAddProject = () => {
-    if (name && user && selectedClientId) {
+    if (name && user && selectedClientId && category) {
         const members: Record<string, UserRole> = {
             [user.uid]: 'owner',
         };
@@ -96,6 +98,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
       const projectData = {
         name,
         description,
+        category,
         members,
         clientId: selectedClient.id,
         clientName: selectedClient.name,
@@ -117,6 +120,10 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
             <div className="grid gap-2">
               <Label htmlFor="project-name">Project Name</Label>
               <Input id="project-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="project-category">Project Category</Label>
+              <Input id="project-category" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Web Development" />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="project-description">Description</Label>
@@ -182,7 +189,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
             <DialogClose asChild>
               <Button variant="outline">Cancel</Button>
             </DialogClose>
-            <Button onClick={handleAddProject} disabled={!name || !selectedClientId}>Create Project</Button>
+            <Button onClick={handleAddProject} disabled={!name || !selectedClientId || !category}>Create Project</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

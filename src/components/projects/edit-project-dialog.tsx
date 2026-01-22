@@ -46,6 +46,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  const [category, setCategory] = useState('');
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedClientId, setSelectedClientId] = useState('');
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
@@ -73,6 +74,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
     if (project && open) {
       setName(project.name);
       setDescription(project.description);
+      setCategory(project.category);
       setSelectedMemberIds(Object.keys(project.members));
       setSelectedClientId(project.clientId);
     }
@@ -85,7 +87,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
   };
 
   const handleSaveChanges = () => {
-    if (name && selectedClientId) {
+    if (name && selectedClientId && category) {
       const newMembers: Record<string, UserRole> = {};
       
       selectedMemberIds.forEach(id => {
@@ -119,6 +121,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
         ...project, 
         name, 
         description, 
+        category,
         members: newMembers,
         clientId: selectedClient.id,
         clientName: selectedClient.name,
@@ -136,12 +139,16 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
           </DialogHeader>
           <div className="grid gap-6 py-6">
             <div className="grid gap-2">
-              <Label htmlFor="project-name">Project Name</Label>
-              <Input id="project-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
+              <Label htmlFor="project-name-edit">Project Name</Label>
+              <Input id="project-name-edit" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="project-description">Description</Label>
-              <Textarea id="project-description" placeholder="Describe your project..." value={description} onChange={e => setDescription(e.target.value)} />
+              <Label htmlFor="project-category-edit">Project Category</Label>
+              <Input id="project-category-edit" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Web Development" />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="project-description-edit">Description</Label>
+              <Textarea id="project-description-edit" placeholder="Describe your project..." value={description} onChange={e => setDescription(e.target.value)} />
             </div>
             {isAdmin && (
               <div className="grid gap-2">
@@ -203,7 +210,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
             <DialogClose asChild>
               <Button variant="outline">Cancel</Button>
             </DialogClose>
-            <Button onClick={handleSaveChanges} disabled={!name || !selectedClientId}>Save Changes</Button>
+            <Button onClick={handleSaveChanges} disabled={!name || !selectedClientId || !category}>Save Changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
