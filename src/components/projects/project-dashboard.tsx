@@ -30,19 +30,19 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
       tasks: [],
       ...workScopeData,
     };
-    const updatedProject = { ...project, workScopes: [...project.workScopes, newWorkScope] };
+    const updatedProject = { ...project, workScopes: [...(project.workScopes || []), newWorkScope] };
     updateProject(updatedProject);
   };
   
   const handleUpdateWorkScope = (updatedWorkScope: WorkScope) => {
-    const newWorkScopes = project.workScopes.map(ws => (ws.id === updatedWorkScope.id ? updatedWorkScope : ws));
+    const newWorkScopes = (project.workScopes || []).map(ws => (ws.id === updatedWorkScope.id ? updatedWorkScope : ws));
     const updatedProject = { ...project, workScopes: newWorkScopes };
     updateProject(updatedProject);
     setWorkScopeToEdit(null);
   }
 
   const handleDeleteWorkScope = (workScopeId: string) => {
-    const newWorkScopes = project.workScopes.filter(ws => ws.id !== workScopeId);
+    const newWorkScopes = (project.workScopes || []).filter(ws => ws.id !== workScopeId);
     const updatedProject = { ...project, workScopes: newWorkScopes };
     updateProject(updatedProject);
   }
