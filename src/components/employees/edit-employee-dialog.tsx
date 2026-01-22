@@ -25,8 +25,10 @@ import {
 import { useFirestore, updateDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Employee } from '@/lib/types';
+import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
+import { User } from 'lucide-react';
 
 const employeeSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -36,6 +38,7 @@ const employeeSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
   jobTitle: z.string().min(2, { message: 'Job title must be at least 2 characters.' }),
   dateOfBirth: z.string().optional().or(z.literal('')),
+  photoUrl: z.string().optional(),
 });
 
 interface EditEmployeeDialogProps {
@@ -47,6 +50,7 @@ interface EditEmployeeDialogProps {
 export default function EditEmployeeDialog({ open, onOpenChange, employee }: EditEmployeeDialogProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const form = useForm<z.infer<typeof employeeSchema>>({
     resolver: zodResolver(employeeSchema),
@@ -58,6 +62,7 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
       email: '',
       jobTitle: '',
       dateOfBirth: '',
+      photoUrl: '',
     },
   });
   
@@ -71,9 +76,24 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
             email: employee.email || '',
             jobTitle: employee.jobTitle,
             dateOfBirth: employee.dateOfBirth || '',
+            photoUrl: employee.photoUrl || '',
         });
+        setImagePreview(employee.photoUrl || null);
     }
   }, [employee, open, form]);
+
+  const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const dataUrl = reader.result as string;
+        setImagePreview(dataUrl);
+        form.setValue('photoUrl', dataUrl);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   function onSubmit(values: z.infer<typeof employeeSchema>) {
     if (!firestore) return;
@@ -97,6 +117,15 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
         </DialogHeader>
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+                 <div className="flex flex-col items-center gap-4">
+                    <Avatar className="w-24 h-24">
+                        <AvatarImage src={imagePreview || employee.photoUrl || undefined} />
+                        <AvatarFallback className="text-3xl">
+                            <User />
+                        </AvatarFallback>
+                    </Avatar>
+                    <Input id="picture-edit" type="file" accept="image/*" onChange={handleImageChange} className="w-auto" />
+                </div>
                 <FormField
                     control={form.control}
                     name="name"

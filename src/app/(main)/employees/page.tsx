@@ -29,6 +29,14 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
+function getInitials(name: string = '') {
+    const nameParts = name.split(' ');
+    const first = nameParts[0] ? nameParts[0][0] : '';
+    const last = nameParts.length > 1 && nameParts[nameParts.length - 1] ? nameParts[nameParts.length - 1][0] : '';
+    return `${first}${last}`.toUpperCase();
+}
 
 export default function EmployeesPage() {
   const firestore = useFirestore();
@@ -104,7 +112,15 @@ export default function EmployeesPage() {
                 {employees && employees.length > 0 ? (
                   employees.map(employee => (
                     <TableRow key={employee.id}>
-                      <TableCell className="font-medium">{employee.name}</TableCell>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-3">
+                          <Avatar>
+                            <AvatarImage src={employee.photoUrl} />
+                            <AvatarFallback>{getInitials(employee.name)}</AvatarFallback>
+                          </Avatar>
+                          <span>{employee.name}</span>
+                        </div>
+                      </TableCell>
                       <TableCell>{employee.staffId}</TableCell>
                       <TableCell>{employee.emiratesId}</TableCell>
                       <TableCell>{employee.mobileNumber}</TableCell>
