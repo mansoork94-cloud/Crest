@@ -97,105 +97,111 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
         </DialogHeader>
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-            <FormField
-                control={form.control}
-                name="name"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Full Name</FormLabel>
-                    <FormControl>
-                    <Input placeholder="John Doe" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="staffId"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Staff ID</FormLabel>
-                    <FormControl>
-                    <Input placeholder="e.g. 12345" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="emiratesId"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Emirates ID</FormLabel>
-                    <FormControl>
-                    <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-             <FormField
-                control={form.control}
-                name="mobileNumber"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Mobile Number</FormLabel>
-                    <FormControl>
-                    <Input placeholder="123-456-7890" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="email"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Email (Optional)</FormLabel>
-                    <FormControl>
-                    <Input placeholder="john.doe@example.com" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="jobTitle"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Job Title</FormLabel>
-                    <FormControl>
-                    <Input placeholder="Software Engineer" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <FormField
-                control={form.control}
-                name="dateOfBirth"
-                render={({ field }) => (
-                <FormItem>
-                    <FormLabel>Date of Birth</FormLabel>
-                    <FormControl>
-                    <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                </FormItem>
-                )}
-            />
-            <DialogFooter className="pt-4">
-                <DialogClose asChild>
-                    <Button variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button type="submit" disabled={form.formState.isSubmitting}>
-                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                </Button>
-            </DialogFooter>
+                <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                    <FormItem>
+                        <FormLabel>Full Name</FormLabel>
+                        <FormControl>
+                        <Input placeholder="John Doe" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
+                    )}
+                />
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="staffId"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Staff ID</FormLabel>
+                            <FormControl>
+                            <Input placeholder="e.g. 12345" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="emiratesId"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Emirates ID</FormLabel>
+                            <FormControl>
+                            <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="mobileNumber"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Mobile Number</FormLabel>
+                            <FormControl>
+                            <Input placeholder="123-456-7890" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="email"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Email (Optional)</FormLabel>
+                            <FormControl>
+                            <Input placeholder="john.doe@example.com" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="jobTitle"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Job Title</FormLabel>
+                            <FormControl>
+                            <Input placeholder="Software Engineer" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="dateOfBirth"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Date of Birth</FormLabel>
+                            <FormControl>
+                            <Input type="date" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </div>
+                <DialogFooter className="pt-4">
+                    <DialogClose asChild>
+                        <Button variant="outline">Cancel</Button>
+                    </DialogClose>
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                </DialogFooter>
             </form>
         </Form>
       </DialogContent>
