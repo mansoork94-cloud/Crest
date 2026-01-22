@@ -8,17 +8,14 @@ import {
   SidebarMenuButton,
   SidebarGroup,
   SidebarGroupLabel,
-  SidebarMenuSkeleton,
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { Briefcase, FolderKanban, Sun, Users, LayoutDashboard } from 'lucide-react';
+import { Briefcase, FolderKanban, Sun, Users } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useProjects } from '@/context/projects-context';
 
 export default function AppSidebar() {
   const pathname = usePathname();
-  const { projects, isLoading: areProjectsLoading } = useProjects();
   
   return (
     <Sidebar>
@@ -39,12 +36,12 @@ export default function AppSidebar() {
                 <SidebarMenuItem>
                     <SidebarMenuButton 
                         asChild
-                        isActive={pathname === '/projects'}
-                        tooltip="Dashboard"
+                        isActive={pathname.startsWith('/projects')}
+                        tooltip="Projects"
                     >
                         <Link href="/projects">
-                            <LayoutDashboard />
-                            <span>Dashboard</span>
+                            <FolderKanban />
+                            <span>Projects</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -73,33 +70,6 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
             </SidebarMenu>
-        </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel>Projects</SidebarGroupLabel>
-          <SidebarMenu>
-            {areProjectsLoading ? (
-              <>
-                <SidebarMenuSkeleton showIcon />
-                <SidebarMenuSkeleton showIcon />
-                <SidebarMenuSkeleton showIcon />
-              </>
-            ) : (
-              projects.map(project => (
-                <SidebarMenuItem key={project.id}>
-                  <SidebarMenuButton 
-                    asChild
-                    isActive={pathname.startsWith(`/projects/${project.id}`)}
-                    tooltip={project.name}
-                  >
-                    <Link href={`/projects/${project.id}`}>
-                      <FolderKanban />
-                      <span>{project.name}</span>
-                    </Link>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))
-            )}
-          </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>
     </Sidebar>
