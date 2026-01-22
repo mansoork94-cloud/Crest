@@ -57,4 +57,5 @@ export type Employee = {
   name: string;
   email: string;
   jobTitle: string;
+  mobileNumber: string;
 };

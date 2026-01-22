@@ -25,6 +25,7 @@ const employeeSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   jobTitle: z.string().min(2, { message: 'Job title must be at least 2 characters.' }),
+  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }),
 });
 
 export default function EmployeesPage() {
@@ -51,6 +52,7 @@ export default function EmployeesPage() {
       name: '',
       email: '',
       jobTitle: '',
+      mobileNumber: '',
     },
   });
 
@@ -62,6 +64,7 @@ export default function EmployeesPage() {
       name: values.name,
       email: values.email,
       jobTitle: values.jobTitle,
+      mobileNumber: values.mobileNumber,
     };
     
     addDocumentNonBlocking(employeesCollectionRef, newEmployeeData);
@@ -129,6 +132,19 @@ export default function EmployeesPage() {
                         </FormItem>
                       )}
                     />
+                    <FormField
+                      control={form.control}
+                      name="mobileNumber"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel>Mobile Number</FormLabel>
+                          <FormControl>
+                            <Input placeholder="123-456-7890" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                        </FormItem>
+                      )}
+                    />
                     <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
                       {form.formState.isSubmitting ? 'Adding...' : 'Add Employee'}
                     </Button>
@@ -165,6 +181,7 @@ export default function EmployeesPage() {
                       <TableHead>Name</TableHead>
                       <TableHead>Email</TableHead>
                       <TableHead>Job Title</TableHead>
+                      <TableHead>Mobile Number</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -174,11 +191,12 @@ export default function EmployeesPage() {
                           <TableCell className="font-medium">{employee.name}</TableCell>
                           <TableCell>{employee.email}</TableCell>
                           <TableCell>{employee.jobTitle}</TableCell>
+                          <TableCell>{employee.mobileNumber}</TableCell>
                         </TableRow>
                       ))
                     ) : (
                       <TableRow>
-                        <TableCell colSpan={3} className="text-center">No employees found.</TableCell>
+                        <TableCell colSpan={4} className="text-center">No employees found.</TableCell>
                       </TableRow>
                     )}
                   </TableBody>

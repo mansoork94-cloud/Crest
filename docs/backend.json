@@ -9,9 +9,10 @@
         "id": { "type": "string", "description": "Unique identifier for the employee." },
         "name": { "type": "string", "description": "Full name of the employee." },
         "email": { "type": "string", "format": "email", "description": "Email address of the employee." },
-        "jobTitle": { "type": "string", "description": "The employee's job title." }
+        "jobTitle": { "type": "string", "description": "The employee's job title." },
+        "mobileNumber": { "type": "string", "description": "The employee's mobile phone number." }
       },
-      "required": ["id", "name", "email", "jobTitle"]
+      "required": ["id", "name", "email", "jobTitle", "mobileNumber"]
     },
     "Project": {
       "$schema": "http://json-schema.org/draft-07/schema#",
