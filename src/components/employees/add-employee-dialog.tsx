@@ -27,6 +27,8 @@ import { useToast } from '@/hooks/use-toast';
 import { useEffect, useState } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { User } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { jobTitles } from '@/lib/types';
 
 const employeeSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -34,7 +36,7 @@ const employeeSchema = z.object({
   emiratesId: z.string().optional().or(z.literal('')),
   mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
-  jobTitle: z.string().min(2, { message: 'Job title must be at least 2 characters.' }),
+  jobTitle: z.enum(jobTitles, { required_error: 'Job title is required.' }),
   dateOfBirth: z.string().optional().or(z.literal('')),
   photoUrl: z.string().optional(),
 });
@@ -57,7 +59,6 @@ export default function AddEmployeeDialog({ open, onOpenChange }: AddEmployeeDia
       emiratesId: '',
       mobileNumber: '',
       email: '',
-      jobTitle: '',
       dateOfBirth: '',
       photoUrl: '',
     },
@@ -189,9 +190,20 @@ export default function AddEmployeeDialog({ open, onOpenChange }: AddEmployeeDia
                         render={({ field }) => (
                         <FormItem>
                             <FormLabel>Job Title</FormLabel>
-                            <FormControl>
-                            <Input placeholder="Software Engineer" {...field} />
-                            </FormControl>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select a job title" />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    {jobTitles.map(title => (
+                                        <SelectItem key={title} value={title}>
+                                            {title}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                             <FormMessage />
                         </FormItem>
                         )}

@@ -55,6 +55,18 @@ export type UserProfile = {
   status?: 'active' | 'disabled';
 };
 
+export const jobTitles = [
+  'Project Manager', 
+  'Software Engineer', 
+  'UI/UX Designer', 
+  'QA Tester', 
+  'Business Analyst',
+  'DevOps Engineer',
+  'Product Owner',
+  'Scrum Master'
+] as const;
+export type JobTitle = typeof jobTitles[number];
+
 export type Employee = {
   id: string;
   name: string;
@@ -62,7 +74,7 @@ export type Employee = {
   emiratesId?: string;
   mobileNumber: string;
   email?: string;
-  jobTitle: string;
+  jobTitle: JobTitle;
   dateOfBirth?: string;
   photoUrl?: string;
 };

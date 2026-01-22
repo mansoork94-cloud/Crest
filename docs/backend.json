@@ -26,7 +26,20 @@
         "emiratesId": { "type": "string", "description": "The employee's Emirates ID number." },
         "mobileNumber": { "type": "string", "description": "The employee's mobile phone number." },
         "email": { "type": "string", "format": "email", "description": "Email address of the employee." },
-        "jobTitle": { "type": "string", "description": "The employee's job title." },
+        "jobTitle": {
+          "type": "string",
+          "description": "The employee's job title.",
+          "enum": [
+            "Project Manager",
+            "Software Engineer",
+            "UI/UX Designer",
+            "QA Tester",
+            "Business Analyst",
+            "DevOps Engineer",
+            "Product Owner",
+            "Scrum Master"
+          ]
+        },
         "dateOfBirth": { "type": "string", "format": "date", "description": "The employee's date of birth." },
         "photoUrl": { "type": "string", "description": "URL of the employee's profile photo." }
       },
