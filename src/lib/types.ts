@@ -61,6 +61,9 @@ export type Employee = {
   email: string;
   jobTitle: string;
   mobileNumber: string;
+  dateOfBirth?: string;
+  staffId?: string;
+  emiratesId?: string;
 };
 
 export type Client = {

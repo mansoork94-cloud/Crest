@@ -91,9 +91,12 @@ export default function EmployeesPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Name</TableHead>
+                  <TableHead>Staff ID</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Job Title</TableHead>
                   <TableHead>Mobile Number</TableHead>
+                  <TableHead>Date of Birth</TableHead>
+                  <TableHead>Emirates ID</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -102,9 +105,12 @@ export default function EmployeesPage() {
                   employees.map(employee => (
                     <TableRow key={employee.id}>
                       <TableCell className="font-medium">{employee.name}</TableCell>
+                      <TableCell>{employee.staffId}</TableCell>
                       <TableCell>{employee.email}</TableCell>
                       <TableCell>{employee.jobTitle}</TableCell>
                       <TableCell>{employee.mobileNumber}</TableCell>
+                      <TableCell>{employee.dateOfBirth}</TableCell>
+                      <TableCell>{employee.emiratesId}</TableCell>
                       <TableCell className="text-right">
                          <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -146,7 +152,7 @@ export default function EmployeesPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center">
+                    <TableCell colSpan={8} className="text-center">
                       {isAdmin ? 'No employees found.' : 'You do not have permission to view employees.'}
                     </TableCell>
                   </TableRow>

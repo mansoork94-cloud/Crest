@@ -24,7 +24,10 @@
         "name": { "type": "string", "description": "Full name of the employee." },
         "email": { "type": "string", "format": "email", "description": "Email address of the employee." },
         "jobTitle": { "type": "string", "description": "The employee's job title." },
-        "mobileNumber": { "type": "string", "description": "The employee's mobile phone number." }
+        "mobileNumber": { "type": "string", "description": "The employee's mobile phone number." },
+        "dateOfBirth": { "type": "string", "format": "date", "description": "The employee's date of birth." },
+        "staffId": { "type": "string", "description": "The employee's staff ID." },
+        "emiratesId": { "type": "string", "description": "The employee's Emirates ID number." }
       },
       "required": ["id", "name", "email", "jobTitle", "mobileNumber"]
     },
