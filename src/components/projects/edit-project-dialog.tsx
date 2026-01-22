@@ -86,6 +86,15 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
     );
   };
 
+  const handleSelectAll = (isSelected: boolean) => {
+    if (isSelected) {
+        const allUserIds = users?.map(u => u.id) || [];
+        setSelectedMemberIds(allUserIds);
+    } else {
+        setSelectedMemberIds([]);
+    }
+  };
+
   const handleSaveChanges = () => {
     if (name && selectedClientId && category) {
       const newMembers: Record<string, UserRole> = {};
@@ -129,6 +138,10 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
       onOpenChange(false);
     }
   };
+  
+  const allSelected = users ? selectedMemberIds.length === users.length && users.length > 0 : false;
+  const isIndeterminate = users ? selectedMemberIds.length > 0 && selectedMemberIds.length < users.length : false;
+
 
   return (
     <>
@@ -181,6 +194,14 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
             )}
             <div className="grid gap-2">
               <Label>Assign Members</Label>
+                <div className="flex items-center gap-3 rounded-md p-2 border-b">
+                    <Checkbox
+                        id="edit-select-all-members"
+                        checked={allSelected || isIndeterminate ? isIndeterminate ? 'indeterminate' : true : false}
+                        onCheckedChange={(checked) => handleSelectAll(!!checked)}
+                    />
+                    <Label htmlFor="edit-select-all-members" className="font-semibold cursor-pointer">Select All</Label>
+                </div>
               <ScrollArea className="h-48 rounded-md border p-2">
                 {usersIsLoading && <p>Loading users...</p>}
                 <div className="space-y-2">

@@ -83,6 +83,15 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
     );
   };
 
+  const handleSelectAll = (isSelected: boolean) => {
+    if (isSelected) {
+        const allUserIds = availableUsers?.map(u => u.id) || [];
+        setSelectedMemberIds(allUserIds);
+    } else {
+        setSelectedMemberIds([]);
+    }
+  };
+
   const handleAddProject = () => {
     if (name && user && selectedClientId && category) {
         const members: Record<string, UserRole> = {
@@ -108,6 +117,10 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
       onOpenChange(false);
     }
   };
+  
+  const allSelected = availableUsers ? selectedMemberIds.length === availableUsers.length && availableUsers.length > 0 : false;
+  const isIndeterminate = availableUsers ? selectedMemberIds.length > 0 && selectedMemberIds.length < availableUsers.length : false;
+
 
   return (
     <>
@@ -160,6 +173,14 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
             )}
             <div className="grid gap-2">
               <Label>Assign Members</Label>
+              <div className="flex items-center gap-3 rounded-md p-2 border-b">
+                <Checkbox
+                    id="select-all-members"
+                    checked={allSelected || isIndeterminate ? isIndeterminate ? 'indeterminate' : true : false}
+                    onCheckedChange={(checked) => handleSelectAll(!!checked)}
+                />
+                <Label htmlFor="select-all-members" className="font-semibold cursor-pointer">Select All</Label>
+              </div>
               <ScrollArea className="h-48 rounded-md border p-2">
                 {usersIsLoading && <p>Loading users...</p>}
                 <div className="space-y-2">
