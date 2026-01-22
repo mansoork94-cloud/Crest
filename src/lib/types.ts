@@ -57,6 +57,11 @@ export type UserProfile = {
 
 export type JobTitle = string;
 
+export type JobTitleDoc = {
+  id: string;
+  name: string;
+};
+
 export type Employee = {
   id: string;
   name: string;

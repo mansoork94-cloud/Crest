@@ -30,7 +30,7 @@ import type { Employee } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { PlusCircle, User } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import AddJobTitleDialog from './add-job-title-dialog';
+import AddJobTitleDialog from '@/components/job-titles/add-job-title-dialog';
 
 const employeeSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
