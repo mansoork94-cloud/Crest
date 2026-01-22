@@ -51,3 +51,10 @@ export type UserProfile = {
   email: string;
   role?: 'admin' | 'member';
 };
+
+export type Employee = {
+  id: string;
+  name: string;
+  email: string;
+  jobTitle: string;
+};

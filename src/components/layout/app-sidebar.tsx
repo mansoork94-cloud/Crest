@@ -13,7 +13,7 @@ import {
   SidebarFooter
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LogOut, Sun } from 'lucide-react';
+import { FolderKanban, LogOut, Sun, Users, LayoutDashboard } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
 import { useAuth, initiateSignOut } from '@/firebase';
@@ -43,6 +43,35 @@ export default function AppSidebar() {
       </SidebarHeader>
       <SidebarContent>
         <SidebarGroup>
+            <SidebarGroupLabel>Menu</SidebarGroupLabel>
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton 
+                        asChild
+                        isActive={pathname === '/projects'}
+                        tooltip="Dashboard"
+                    >
+                        <Link href="/projects">
+                            <LayoutDashboard />
+                            <span>Dashboard</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname === '/employees'}
+                        tooltip="Employees"
+                    >
+                        <Link href="/employees">
+                            <Users />
+                            <span>Employees</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+        </SidebarGroup>
+        <SidebarGroup>
           <SidebarGroupLabel>Projects</SidebarGroupLabel>
           <SidebarMenu>
             {isLoading ? (
@@ -56,7 +85,7 @@ export default function AppSidebar() {
                 <SidebarMenuItem key={project.id}>
                   <SidebarMenuButton 
                     asChild
-                    isActive={pathname === `/projects/${project.id}`}
+                    isActive={pathname.startsWith(`/projects/${project.id}`)}
                     tooltip={project.name}
                   >
                     <Link href={`/projects/${project.id}`}>

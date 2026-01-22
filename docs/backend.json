@@ -1,5 +1,18 @@
 {
   "entities": {
+    "Employee": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Employee",
+      "type": "object",
+      "description": "Represents an employee in the application.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the employee." },
+        "name": { "type": "string", "description": "Full name of the employee." },
+        "email": { "type": "string", "format": "email", "description": "Email address of the employee." },
+        "jobTitle": { "type": "string", "description": "The employee's job title." }
+      },
+      "required": ["id", "name", "email", "jobTitle"]
+    },
     "Project": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Project",
@@ -106,6 +119,10 @@
     "providers": ["password", "anonymous"]
   },
   "firestore": {
+    "/employees/{employeeId}": {
+      "schema": { "$ref": "#/backend/entities/Employee" },
+      "description": "Collection of employees."
+    },
     "/projects/{projectId}": {
       "schema": { "$ref": "#/backend/entities/Project" },
       "description": "Collection of projects. Each document contains all data for a project, including tasks."
