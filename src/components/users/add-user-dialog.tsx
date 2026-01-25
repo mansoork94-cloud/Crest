@@ -41,16 +41,17 @@ import { PlusCircle, User } from 'lucide-react';
 import AddJobTitleDialog from '../job-titles/add-job-title-dialog';
 
 const userSchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  staffId: z.string().optional().or(z.literal('')),
-  emiratesId: z.string().optional().or(z.literal('')),
-  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }),
+  firstName: z.string().min(1, 'First name is required.'),
+  lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
-  jobTitle: z.string().min(1, { message: 'Job title is required.' }),
-  dateOfBirth: z.string().optional().or(z.literal('')),
-  photoUrl: z.string().optional(),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
   role: z.enum(['admin', 'member']),
+  staffId: z.string().optional().or(z.literal('')),
+  emiratesId: z.string().optional().or(z.literal('')),
+  mobileNumber: z.string().optional().or(z.literal('')),
+  jobTitle: z.string().optional().or(z.literal('')),
+  dateOfBirth: z.string().optional().or(z.literal('')),
+  photoUrl: z.string().optional(),
 });
 
 interface AddUserDialogProps {
@@ -73,7 +74,8 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
   const form = useForm<z.infer<typeof userSchema>>({
     resolver: zodResolver(userSchema),
     defaultValues: {
-      name: '',
+      firstName: '',
+      lastName: '',
       staffId: '',
       emiratesId: '',
       mobileNumber: '',
@@ -117,42 +119,30 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
       const userCredential = await createUserWithEmailAndPassword(tempAuth, values.email, values.password);
       const newUser = userCredential.user;
 
-      // Create UserProfile
       const userDocRef = doc(firestore, 'users', newUser.uid);
-      const nameParts = values.name.split(' ');
-      const firstName = nameParts[0] || '';
-      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : '';
       
-      const profileData = {
+      const profileData: UserProfile = {
         id: newUser.uid,
         email: values.email,
-        firstName: firstName,
-        lastName: lastName,
+        firstName: values.firstName,
+        lastName: values.lastName,
         role: values.role,
         status: 'active',
-      };
-      setDocumentNonBlocking(userDocRef, profileData, { merge: false });
-      
-      // Create Employee
-      const employeeDocRef = doc(firestore, 'employees', newUser.uid);
-      const employeeData = {
-        id: newUser.uid,
-        name: values.name,
         staffId: values.staffId,
         emiratesId: values.emiratesId,
         mobileNumber: values.mobileNumber,
-        email: values.email,
         jobTitle: values.jobTitle,
         dateOfBirth: values.dateOfBirth,
         photoUrl: values.photoUrl,
       };
-      setDocumentNonBlocking(employeeDocRef, employeeData, { merge: false });
+      setDocumentNonBlocking(userDocRef, profileData, { merge: false });
 
       toast({
-        title: 'User & Employee Created',
+        title: 'User Created',
         description: `${values.email} has been created and can now sign in.`,
       });
       onOpenChange(false);
+      window.location.reload();
     } catch (error: any) {
       let description = 'An unexpected error occurred.';
       if (error.code === 'auth/email-already-in-use') {
@@ -178,10 +168,10 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="font-headline text-2xl">Add New User</DialogTitle>
-          <DialogDescription>Create a new user and employee profile.</DialogDescription>
+          <DialogDescription>Create a new user profile.</DialogDescription>
         </DialogHeader>
         <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4 max-h-[70vh] overflow-y-auto px-2">
                 <div className="flex flex-col items-center gap-4">
                     <Avatar className="w-24 h-24">
                         <AvatarImage src={imagePreview ?? undefined} />
@@ -191,19 +181,34 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
                     </Avatar>
                     <Input id="picture" type="file" accept="image/*" onChange={handleImageChange} className="w-auto" />
                 </div>
-                <FormField
-                    control={form.control}
-                    name="name"
-                    render={({ field }) => (
-                    <FormItem>
-                        <FormLabel>Full Name</FormLabel>
-                        <FormControl>
-                        <Input placeholder="John Doe" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                    </FormItem>
-                    )}
-                />
+                 <div className="grid grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="firstName"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>First Name</FormLabel>
+                            <FormControl>
+                            <Input placeholder="John" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="lastName"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Last Name</FormLabel>
+                            <FormControl>
+                            <Input placeholder="Doe" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </div>
                 <FormField
                     control={form.control}
                     name="email"
@@ -340,7 +345,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
                         )}
                     />
                 </div>
-                <DialogFooter className="pt-4">
+                <DialogFooter className="pt-4 sticky bottom-0 bg-background py-4">
                     <DialogClose asChild>
                         <Button variant="outline">Cancel</Button>
                     </DialogClose>

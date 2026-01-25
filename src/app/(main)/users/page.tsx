@@ -24,6 +24,15 @@ import {
 import { Badge } from '@/components/ui/badge';
 import AddUserDialog from '@/components/users/add-user-dialog';
 import Link from 'next/link';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
+function getInitials(name: string = '') {
+    const nameParts = name.split(' ');
+    const first = nameParts[0] ? nameParts[0][0] : '';
+    const last = nameParts.length > 1 && nameParts[nameParts.length - 1] ? nameParts[nameParts.length - 1][0] : '';
+    return `${first}${last}`.toUpperCase();
+}
+
 
 export default function UsersPage() {
   const firestore = useFirestore();
@@ -102,6 +111,8 @@ export default function UsersPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead>Job Title</TableHead>
+                  <TableHead>Mobile</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -112,11 +123,17 @@ export default function UsersPage() {
                   users.map(u => (
                     <TableRow key={u.id} className={u.status === 'disabled' ? 'text-muted-foreground opacity-60' : ''}>
                       <TableCell className="font-medium">
-                        <Link href={`/users/${u.id}/edit`} className="hover:underline">
-                          {getFullName(u)}
-                        </Link>
+                        <Link href={`/users/${u.id}/edit`} className="flex items-center gap-3 hover:underline">
+                            <Avatar>
+                              <AvatarImage src={u.photoUrl} />
+                              <AvatarFallback>{getInitials(getFullName(u))}</AvatarFallback>
+                            </Avatar>
+                            <span>{getFullName(u)}</span>
+                          </Link>
                       </TableCell>
                       <TableCell>{u.email}</TableCell>
+                      <TableCell>{u.jobTitle}</TableCell>
+                      <TableCell>{u.mobileNumber}</TableCell>
                       <TableCell>
                         {isAdmin && u.id !== user?.uid ? (
                           <Select 
@@ -168,7 +185,7 @@ export default function UsersPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center">No users found.</TableCell>
+                    <TableCell colSpan={7} className="text-center">No users found.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

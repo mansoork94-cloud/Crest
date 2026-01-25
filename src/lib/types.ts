@@ -53,15 +53,6 @@ export type Project = {
   updatedAt?: string;
 };
 
-export type UserProfile = {
-  id: string;
-  firstName?: string;
-  lastName?: string;
-  email: string;
-  role?: 'admin' | 'member';
-  status?: 'active' | 'disabled';
-};
-
 export type JobTitle = string;
 
 export type JobTitleDoc = {
@@ -69,14 +60,17 @@ export type JobTitleDoc = {
   name: string;
 };
 
-export type Employee = {
+export type UserProfile = {
   id: string;
-  name: string;
+  firstName?: string;
+  lastName?: string;
+  email: string;
+  role?: 'admin' | 'member';
+  status?: 'active' | 'disabled';
   staffId?: string;
   emiratesId?: string;
-  mobileNumber: string;
-  email?: string;
-  jobTitle: JobTitle;
+  mobileNumber?: string;
+  jobTitle?: JobTitle;
   dateOfBirth?: string;
   photoUrl?: string;
 };

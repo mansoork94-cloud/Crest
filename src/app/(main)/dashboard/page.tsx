@@ -3,10 +3,10 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Employee, Client } from '@/lib/types';
+import type { UserProfile, Client } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, Users, Briefcase, AlertTriangle, CheckCircle2, Hourglass, Building, ArrowRight } from 'lucide-react';
+import { FolderKanban, Users, AlertTriangle, CheckCircle2, Hourglass, Building, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
@@ -34,12 +34,6 @@ export default function DashboardPage() {
     return collection(firestore, 'users');
   }, [firestore]);
   const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
-  const employeesCollection = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
-    return collection(firestore, 'employees');
-  }, [firestore, isAdmin]);
-  const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(employeesCollection);
   
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore || !isAdmin) return null;
@@ -47,7 +41,7 @@ export default function DashboardPage() {
   }, [firestore, isAdmin]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isProjectsLoading || isUserLoading || isUsersLoading || (isAdmin && isEmployeesLoading) || (isAdmin && isClientsLoading);
+  const isLoading = isProjectsLoading || isUserLoading || isUsersLoading || (isAdmin && isClientsLoading);
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -66,7 +60,6 @@ export default function DashboardPage() {
                     </h2>
                     <Card>
                         <div className="p-6 space-y-4">
-                            <Skeleton className="h-8 w-full" />
                             <Skeleton className="h-8 w-full" />
                             <Skeleton className="h-8 w-full" />
                             <Skeleton className="h-8 w-full" />
@@ -117,15 +110,6 @@ export default function DashboardPage() {
                             <TableCell className="font-bold text-2xl">{users?.length || 0}</TableCell>
                             <TableCell className="text-right">
                               <Link href="/users" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">Manage users <ArrowRight/></Link>
-                            </TableCell>
-                          </TableRow>
-                          <TableRow>
-                            <TableCell className="font-medium">
-                              <div className="flex items-center gap-3"><Briefcase className="text-muted-foreground" /> Total Employees</div>
-                            </TableCell>
-                            <TableCell className="font-bold text-2xl">{employees?.length || 0}</TableCell>
-                            <TableCell className="text-right">
-                              <Link href="/employees" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">Manage employees <ArrowRight/></Link>
                             </TableCell>
                           </TableRow>
                            <TableRow>
