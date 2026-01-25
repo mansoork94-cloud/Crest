@@ -46,30 +46,6 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
                 <SidebarMenuItem>
-                    <SidebarMenuButton 
-                        asChild
-                        isActive={pathname.startsWith('/projects')}
-                        tooltip="Projects"
-                    >
-                        <Link href="/projects">
-                            <FolderKanban />
-                            <span>Projects</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname === '/employees'}
-                        tooltip="Employees"
-                    >
-                        <Link href="/employees">
-                            <Briefcase />
-                            <span>Employees</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
                     <SidebarMenuButton
                         asChild
                         isActive={pathname === '/clients'}
@@ -78,6 +54,18 @@ export default function AppSidebar() {
                         <Link href="/clients">
                             <Building />
                             <span>Clients</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton 
+                        asChild
+                        isActive={pathname.startsWith('/projects')}
+                        tooltip="Projects"
+                    >
+                        <Link href="/projects">
+                            <FolderKanban />
+                            <span>Projects</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -96,7 +84,19 @@ export default function AppSidebar() {
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         asChild
-                        isActive={pathname === '/settings'}
+                        isActive={pathname === '/employees'}
+                        tooltip="Employees"
+                    >
+                        <Link href="/employees">
+                            <Briefcase />
+                            <span>Employees</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/settings')}
                         tooltip="Settings"
                     >
                         <Link href="/settings">
