@@ -42,8 +42,6 @@ const userSchema = z.object({
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
   role: z.enum(['admin', 'member']),
   photoUrl: z.string().optional(),
-  joiningType: z.enum(['Permanent', 'Temporary']).optional().or(z.literal('')),
-  joiningDate: z.string().optional().or(z.literal('')),
 });
 
 
@@ -62,8 +60,6 @@ export default function AddUserPage() {
       password: '',
       role: 'member',
       photoUrl: '',
-      joiningType: '',
-      joiningDate: '',
     },
   });
 
@@ -99,8 +95,6 @@ export default function AddUserPage() {
         lastName: values.lastName,
         role: values.role,
         photoUrl: values.photoUrl,
-        joiningType: values.joiningType ? (values.joiningType as 'Permanent' | 'Temporary') : undefined,
-        joiningDate: values.joiningDate,
       };
       setDocumentNonBlocking(userDocRef, {
         id: newUser.uid,
@@ -179,42 +173,6 @@ export default function AddUserPage() {
                                 <FormLabel>Last Name</FormLabel>
                                 <FormControl>
                                 <Input placeholder="Doe" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="joiningType"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Joining Type</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                    <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select joining type" />
-                                    </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                    <SelectItem value="Permanent">Permanent</SelectItem>
-                                    <SelectItem value="Temporary">Temporary</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="joiningDate"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Joining Date</FormLabel>
-                                <FormControl>
-                                <Input type="date" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>

@@ -146,13 +146,7 @@
           "enum": ["active", "disabled"],
           "description": "The user's account status."
         },
-        "photoUrl": { "type": "string", "description": "URL of the user's profile photo." },
-        "joiningType": {
-          "type": "string",
-          "enum": ["Permanent", "Temporary"],
-          "description": "The user's joining type."
-        },
-        "joiningDate": { "type": "string", "format": "date", "description": "The user's joining date." }
+        "photoUrl": { "type": "string", "description": "URL of the user's profile photo." }
       },
       "required": ["id", "email"]
     },
@@ -170,7 +164,13 @@
         "email": { "type": "string", "format": "email", "description": "Email address of the employee." },
         "jobTitle": { "type": "string", "description": "The employee's job title." },
         "dateOfBirth": { "type": "string", "format": "date", "description": "The employee's date of birth." },
-        "photoUrl": { "type": "string", "description": "URL of the employee's profile photo." }
+        "photoUrl": { "type": "string", "description": "URL of the employee's profile photo." },
+        "joiningType": {
+          "type": "string",
+          "enum": ["Permanent", "Temporary"],
+          "description": "The employee's joining type."
+        },
+        "joiningDate": { "type": "string", "format": "date", "description": "The employee's joining date." }
       },
       "required": ["id", "name", "mobileNumber", "jobTitle"]
     }

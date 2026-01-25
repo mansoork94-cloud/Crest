@@ -68,8 +68,6 @@ export type UserProfile = {
   role?: 'admin' | 'member';
   status?: 'active' | 'disabled';
   photoUrl?: string;
-  joiningType?: 'Permanent' | 'Temporary';
-  joiningDate?: string;
 };
 
 export type Employee = {
@@ -82,6 +80,8 @@ export type Employee = {
     jobTitle: string;
     dateOfBirth?: string;
     photoUrl?: string;
+    joiningType?: 'Permanent' | 'Temporary';
+    joiningDate?: string;
 };
 
 export type Client = {

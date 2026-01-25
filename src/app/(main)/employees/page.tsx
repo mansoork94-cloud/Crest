@@ -68,6 +68,8 @@ export default function EmployeesPage() {
                 <TableRow>
                   <TableHead>Full Name</TableHead>
                   <TableHead>Staff ID</TableHead>
+                  <TableHead>Joining Type</TableHead>
+                  <TableHead>Joining Date</TableHead>
                   <TableHead>Emirates ID</TableHead>
                   <TableHead>Mobile Number</TableHead>
                   <TableHead>Email</TableHead>
@@ -92,6 +94,8 @@ export default function EmployeesPage() {
                           </Link>
                         </TableCell>
                         <TableCell>{employee.staffId}</TableCell>
+                        <TableCell>{employee.joiningType || '-'}</TableCell>
+                        <TableCell>{employee.joiningDate || '-'}</TableCell>
                         <TableCell>{employee.emiratesId}</TableCell>
                         <TableCell>{employee.mobileNumber}</TableCell>
                         <TableCell>{employee.email}</TableCell>
@@ -102,7 +106,7 @@ export default function EmployeesPage() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center">
+                    <TableCell colSpan={9} className="text-center">
                       {isAdmin ? 'No employees found.' : 'You do not have permission to view employees.'}
                     </TableCell>
                   </TableRow>

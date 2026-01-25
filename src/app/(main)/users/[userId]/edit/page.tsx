@@ -32,8 +32,6 @@ const userSchema = z.object({
   lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   photoUrl: z.string().optional(),
-  joiningType: z.enum(['Permanent', 'Temporary']).optional().or(z.literal('')),
-  joiningDate: z.string().optional().or(z.literal('')),
 });
 
 
@@ -60,8 +58,6 @@ export default function EditUserPage() {
       lastName: '',
       email: '',
       photoUrl: '',
-      joiningType: '',
-      joiningDate: '',
     },
   });
 
@@ -72,8 +68,6 @@ export default function EditUserPage() {
         lastName: user.lastName || '',
         email: user.email || '',
         photoUrl: user.photoUrl || '',
-        joiningType: user.joiningType || '',
-        joiningDate: user.joiningDate || '',
       });
       setImagePreview(user.photoUrl || null);
     }
@@ -97,8 +91,6 @@ export default function EditUserPage() {
     const userDocRef = doc(firestore, 'users', user.id);
     const dataToUpdate = {
         ...values,
-        joiningType: values.joiningType ? (values.joiningType as 'Permanent' | 'Temporary') : null,
-        joiningDate: values.joiningDate || null,
     }
     updateDocumentNonBlocking(userDocRef, dataToUpdate);
     toast({
@@ -196,42 +188,6 @@ export default function EditUserPage() {
                                     </FormControl>
                                     <FormMessage />
                                     </FormItem>
-                                )}
-                            />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="joiningType"
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>Joining Type</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select joining type" />
-                                        </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                        <SelectItem value="Permanent">Permanent</SelectItem>
-                                        <SelectItem value="Temporary">Temporary</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="joiningDate"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Joining Date</FormLabel>
-                                    <FormControl>
-                                    <Input type="date" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
                                 )}
                             />
                         </div>
