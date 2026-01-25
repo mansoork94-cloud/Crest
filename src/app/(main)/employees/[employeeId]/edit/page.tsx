@@ -171,7 +171,7 @@ export default function EditEmployeePage() {
                             <User />
                         </AvatarFallback>
                     </Avatar>
-                    <Input id="picture-edit" type="file" accept="image/*" onChange={handleImageChange} className="w-auto" />
+                    <Input id="picture-edit" type="file" accept="image/*" onChange={handleImageChange} className="w-64" />
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
