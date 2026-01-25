@@ -41,7 +41,7 @@ import type { Employee } from '@/lib/types';
 const convertSchema = z.object({
   email: z.string().email({ message: 'A valid email is required to create a user.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  role: z.enum(['admin', 'member']),
+  role: z.enum(['admin', 'manager', 'user']),
 });
 
 interface ConvertToUserDialogProps {
@@ -59,7 +59,7 @@ export default function ConvertToUserDialog({ open, onOpenChange, employee }: Co
     defaultValues: {
       email: '',
       password: '',
-      role: 'member',
+      role: 'user',
     },
   });
   
@@ -68,7 +68,7 @@ export default function ConvertToUserDialog({ open, onOpenChange, employee }: Co
       form.reset({
         email: employee.email || '',
         password: '',
-        role: 'member',
+        role: 'user',
       });
     }
   }, [employee, open, form]);
@@ -192,7 +192,8 @@ export default function ConvertToUserDialog({ open, onOpenChange, employee }: Co
                             </SelectTrigger>
                             </FormControl>
                             <SelectContent>
-                            <SelectItem value="member">Member</SelectItem>
+                            <SelectItem value="user">User</SelectItem>
+                            <SelectItem value="manager">Manager</SelectItem>
                             <SelectItem value="admin">Admin</SelectItem>
                             </SelectContent>
                         </Select>

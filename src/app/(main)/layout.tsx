@@ -49,7 +49,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       const profileData: Partial<UserProfile> = {
         id: user.uid,
         email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
-        role: user.email === adminEmail ? 'admin' : 'member',
+        role: user.email === adminEmail ? 'admin' : 'user',
         status: 'active',
       };
 

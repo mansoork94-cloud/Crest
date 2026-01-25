@@ -65,7 +65,7 @@ export type UserProfile = {
   firstName?: string;
   lastName?: string;
   email: string;
-  role?: 'admin' | 'member';
+  role?: 'admin' | 'manager' | 'user';
   status?: 'active' | 'disabled';
   photoUrl?: string;
 };

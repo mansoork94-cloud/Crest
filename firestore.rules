@@ -18,6 +18,10 @@ service cloud.firestore {
       return getUserData(userId).role == 'admin';
     }
     
+    function isManager(userId) {
+      return getUserData(userId).role == 'manager';
+    }
+    
     function isProjectMember() {
       // User is a member if their UID is a key in the members map.
       return request.auth.uid in resource.data.members;
@@ -39,32 +43,32 @@ service cloud.firestore {
     match /users/{userId} {
       allow get: if isSignedIn();
       allow list: if isSignedIn(); // Allow signed-in users to list user profiles
-      allow create: if (isOwner(userId) && request.resource.data.id == userId) || isAdmin(request.auth.uid);
-      allow update: if isOwner(userId) || isAdmin(request.auth.uid);
-      allow delete: if isOwner(userId) || isAdmin(request.auth.uid);
+      allow create: if (isOwner(userId) && request.resource.data.id == userId) || isAdmin(request.auth.uid) || isManager(request.auth.uid);
+      allow update: if isOwner(userId) || isAdmin(request.auth.uid) || isManager(request.auth.uid);
+      allow delete: if isOwner(userId) || isAdmin(request.auth.uid) || isManager(request.auth.uid);
     }
     
     match /employees/{employeeId} {
-      allow read, list: if isSignedIn() && isAdmin(request.auth.uid);
-      allow create, update, delete: if isSignedIn() && isAdmin(request.auth.uid);
+      allow read, list: if isSignedIn() && (isAdmin(request.auth.uid) || isManager(request.auth.uid));
+      allow create, update, delete: if isSignedIn() && (isAdmin(request.auth.uid) || isManager(request.auth.uid));
     }
 
     match /projects/{projectId} {
-      allow get: if isSignedIn() && (isProjectMember() || isAdmin(request.auth.uid));
+      allow get: if isSignedIn() && (isProjectMember() || isAdmin(request.auth.uid) || isManager(request.auth.uid));
       allow list: if isSignedIn();
       allow create: if isSignedIn() && isCreatingAsOwner();
-      allow update: if isSignedIn() && (isProjectEditor() || isAdmin(request.auth.uid));
-      allow delete: if isSignedIn() && (isProjectOwner() || isAdmin(request.auth.uid));
+      allow update: if isSignedIn() && (isProjectEditor() || isAdmin(request.auth.uid) || isManager(request.auth.uid));
+      allow delete: if isSignedIn() && (isProjectOwner() || isAdmin(request.auth.uid) || isManager(request.auth.uid));
     }
     
     match /jobTitles/{jobTitleId} {
       allow read, list: if isSignedIn();
-      allow create, update, delete: if isSignedIn() && isAdmin(request.auth.uid);
+      allow create, update, delete: if isSignedIn() && (isAdmin(request.auth.uid) || isManager(request.auth.uid));
     }
 
     match /clients/{clientId} {
-      allow read, list: if isSignedIn() && isAdmin(request.auth.uid);
-      allow create, update, delete: if isSignedIn() && isAdmin(request.auth.uid);
+      allow read, list: if isSignedIn() && (isAdmin(request.auth.uid) || isManager(request.auth.uid));
+      allow create, update, delete: if isSignedIn() && (isAdmin(request.auth.uid) || isManager(request.auth.uid));
     }
   }
 }
