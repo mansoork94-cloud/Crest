@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { UserProfile, Project, UserRole } from '@/lib/types';
+import type { UserProfile } from '@/lib/types';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,13 +23,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import { ArrowLeft, User } from 'lucide-react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { ArrowLeft } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useProjects } from '@/context/projects-context';
-import { Checkbox } from '@/components/ui/checkbox';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Label } from '@/components/ui/label';
 
 const userSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
@@ -48,7 +43,6 @@ export default function EditUserPage() {
   const { toast } = useToast();
 
   const { user: authUser } = useUser();
-  const { projects, isLoading: isLoadingProjects, updateProject } = useProjects();
   
   const loggedInUserProfileRef = useMemoFirebase(() => {
     if (!firestore || !authUser) return null;
@@ -137,54 +131,7 @@ export default function EditUserPage() {
       });
   };
 
-  const handleProjectAssignmentChange = (project: Project, isAssigned: boolean) => {
-    if (!user) return;
-    const updatedMembers = { ...project.members };
-
-    if (isAssigned) {
-        updatedMembers[user.id] = 'viewer'; // Default role
-    } else {
-        // Prevent removing the last owner
-        if (updatedMembers[user.id] === 'owner' && Object.values(updatedMembers).filter(r => r === 'owner').length === 1) {
-            toast({
-                variant: 'destructive',
-                title: 'Action Denied',
-                description: 'Cannot remove the only owner of a project.',
-            });
-            return; // block the change
-        }
-        delete updatedMembers[user.id];
-    }
-    updateProject({ ...project, members: updatedMembers });
-    toast({
-        title: 'Project Assignment Updated',
-        description: `${user.firstName} is ${isAssigned ? 'now a member of' : 'no longer a member of'} ${project.name}.`
-    });
-  };
-
-  const handleRoleChange = (project: Project, newRole: UserRole) => {
-      if (!user) return;
-      const currentRole = project.members[user.id];
-      if (currentRole === 'owner' && newRole !== 'owner') {
-          const owners = Object.values(project.members).filter(r => r === 'owner').length;
-          if (owners <= 1) {
-              toast({
-                  variant: 'destructive',
-                  title: 'Action Denied',
-                  description: 'The project must have at least one owner.',
-              });
-              return; // block the change
-          }
-      }
-      const updatedMembers = { ...project.members, [user.id]: newRole };
-      updateProject({ ...project, members: updatedMembers });
-      toast({
-          title: 'Role Updated',
-          description: `${user.firstName}'s role in ${project.name} is now ${newRole}.`
-      });
-  };
-
-  const isLoading = isUserLoading || isAuthUserLoading || isLoadingProjects;
+  const isLoading = isUserLoading || isAuthUserLoading;
 
   if (isLoading) {
       return <div><Skeleton className="h-full w-full"/></div>
@@ -269,57 +216,6 @@ export default function EditUserPage() {
                     </Form>
                 </CardContent>
             </Card>
-
-            {isAdmin && (
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Project Assignments</CardTitle>
-                        <CardDescription>Assign or unassign this user from projects.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <ScrollArea className="h-72 rounded-md border">
-                            <div className="p-4 space-y-4">
-                                {projects.length > 0 ? projects.map((project) => {
-                                    const isMember = project.members[user.id] != null;
-                                    return (
-                                        <div key={project.id} className="flex items-center justify-between">
-                                            <div className="flex items-center gap-3">
-                                                <Checkbox
-                                                    id={`project-${project.id}`}
-                                                    checked={isMember}
-                                                    onCheckedChange={(checked) => handleProjectAssignmentChange(project, !!checked)}
-                                                />
-                                                <Label htmlFor={`project-${project.id}`} className="font-medium cursor-pointer">
-                                                    {project.name}
-                                                </Label>
-                                            </div>
-                                            {isMember && (
-                                                <Select
-                                                    value={project.members[user.id]}
-                                                    onValueChange={(role: UserRole) => handleRoleChange(project, role)}
-                                                >
-                                                    <SelectTrigger className="w-[120px]">
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                    <SelectContent>
-                                                        <SelectItem value="viewer">Viewer</SelectItem>
-                                                        <SelectItem value="editor">Editor</SelectItem>
-                                                        <SelectItem value="owner">Owner</SelectItem>
-                                                    </SelectContent>
-                                                </Select>
-                                            )}
-                                        </div>
-                                    )
-                                }) : (
-                                    <div className="text-center text-muted-foreground py-4">
-                                        No projects available.
-                                    </div>
-                                )}
-                            </div>
-                        </ScrollArea>
-                    </CardContent>
-                </Card>
-            )}
 
             <Card>
                 <CardHeader>
