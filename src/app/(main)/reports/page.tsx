@@ -4,29 +4,12 @@ import { useProjects } from '@/context/projects-context';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useMemo } from 'react';
-import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import Link from 'next/link';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle } from 'lucide-react';
 import type { Task, WorkLog } from '@/lib/types';
-
-
-const RADIAN = Math.PI / 180;
-const renderCustomizedLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent, index, name }: any) => {
-  const radius = innerRadius + (outerRadius - innerRadius) * 0.5;
-  const x = cx + radius * Math.cos(-midAngle * RADIAN);
-  const y = cy + radius * Math.sin(-midAngle * RADIAN);
-
-  if (percent * 100 < 5) return null;
-
-  return (
-    <text x={x} y={y} fill="white" textAnchor={x > cx ? 'start' : 'end'} dominantBaseline="central">
-      {`${(percent * 100).toFixed(0)}%`}
-    </text>
-  );
-};
 
 
 export default function ReportsPage() {
@@ -66,30 +49,6 @@ export default function ReportsPage() {
         return logs;
     }, [projects]);
 
-    const taskStatusData = useMemo(() => {
-        const statuses: { [key in Task['status']]: number } = { 'To-do': 0, 'In Progress': 0, 'Done': 0 };
-        allTasks.forEach(task => {
-        statuses[task.status]++;
-        });
-        return [
-            { name: 'To-do', value: statuses['To-do'] },
-            { name: 'In Progress', value: statuses['In Progress'] },
-            { name: 'Done', value: statuses['Done'] },
-        ].filter(d => d.value > 0);
-    }, [allTasks]);
-
-    const taskPriorityData = useMemo(() => {
-        const priorities: { [key in Task['priority']]: number } = { 'Low': 0, 'Medium': 0, 'High': 0 };
-        allTasks.forEach(task => {
-        priorities[task.priority]++;
-        });
-        return [
-            { name: 'Low', value: priorities['Low'] },
-            { name: 'Medium', value: priorities['Medium'] },
-            { name: 'High', value: priorities['High'] },
-        ].filter(d => d.value > 0);
-    }, [allTasks]);
-
     const projectSummaryData = useMemo(() => {
       return projects.map(project => {
           const tasks = project.workScopes?.flatMap(ws => ws.tasks) || [];
@@ -110,18 +69,6 @@ export default function ReportsPage() {
           };
       });
   }, [projects]);
-
-    const statusColors = {
-        'To-do': 'hsl(var(--muted-foreground) / 0.7)',
-        'In Progress': 'hsl(var(--chart-4))',
-        'Done': 'hsl(var(--chart-1))',
-    };
-
-    const priorityColors = {
-        'Low': 'hsl(var(--chart-2))',
-        'Medium': 'hsl(var(--chart-4))',
-        'High': 'hsl(var(--destructive))',
-    };
     
     const totalTasks = allTasks.length;
     const totalCompletedTasks = allTasks.filter(t => t.status === 'Done').length;
@@ -133,10 +80,6 @@ export default function ReportsPage() {
             <h1 className="text-3xl font-headline font-bold mb-6">Reports</h1>
             <div className="space-y-6">
                 <Skeleton className="h-48 w-full" />
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <Skeleton className="h-72 w-full" />
-                    <Skeleton className="h-72 w-full" />
-                </div>
                 <Skeleton className="h-96 w-full" />
             </div>
         </div>
@@ -192,80 +135,6 @@ export default function ReportsPage() {
                 </CardContent>
             </Card>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-                 <Card>
-                    <CardHeader>
-                        <CardTitle>Tasks by Status</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="w-full h-72">
-                            <ResponsiveContainer>
-                                <PieChart>
-                                <Pie
-                                    data={taskStatusData}
-                                    cx="50%"
-                                    cy="50%"
-                                    labelLine={false}
-                                    label={renderCustomizedLabel}
-                                    outerRadius={100}
-                                    fill="#8884d8"
-                                    dataKey="value"
-                                >
-                                    {taskStatusData.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={statusColors[entry.name as keyof typeof statusColors]} />
-                                    ))}
-                                </Pie>
-                                <Tooltip
-                                    contentStyle={{
-                                        background: "hsl(var(--card))",
-                                        border: "1px solid hsl(var(--border))",
-                                        borderRadius: "var(--radius)",
-                                    }}
-                                />
-                                <Legend />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Tasks by Priority</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="w-full h-72">
-                            <ResponsiveContainer>
-                                <PieChart>
-                                <Pie
-                                    data={taskPriorityData}
-                                    cx="50%"
-                                    cy="50%"
-                                    labelLine={false}
-                                    label={renderCustomizedLabel}
-                                    outerRadius={100}
-                                    fill="#8884d8"
-                                    dataKey="value"
-                                >
-                                    {taskPriorityData.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={priorityColors[entry.name as keyof typeof priorityColors]} />
-                                    ))}
-                                </Pie>
-                                 <Tooltip
-                                    contentStyle={{
-                                        background: "hsl(var(--card))",
-                                        border: "1px solid hsl(var(--border))",
-                                        borderRadius: "var(--radius)",
-                                    }}
-                                />
-                                <Legend />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-            
             <Card>
                 <CardHeader>
                     <CardTitle>Project Summary</CardTitle>
