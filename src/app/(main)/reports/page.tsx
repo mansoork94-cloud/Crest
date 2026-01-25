@@ -10,7 +10,7 @@ import { format } from 'date-fns';
 import Link from 'next/link';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle } from 'lucide-react';
-import type { Task } from '@/lib/types';
+import type { Task, WorkLog } from '@/lib/types';
 
 
 const RADIAN = Math.PI / 180;
@@ -40,6 +40,31 @@ export default function ReportsPage() {
         const now = new Date();
         return allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done');
     }, [allTasks]);
+
+    const dailyWorkLogs = useMemo(() => {
+        const todayStr = format(new Date(), 'yyyy-MM-dd');
+        const logs: (WorkLog & { taskName: string; projectName: string; projectId: string; workScopeId: string, taskId: string })[] = [];
+
+        projects.forEach(project => {
+            (project.workScopes || []).forEach(ws => {
+                (ws.tasks || []).forEach(task => {
+                    (task.workLogs || []).forEach(log => {
+                        if (log.date === todayStr) {
+                            logs.push({
+                                ...log,
+                                taskName: task.name,
+                                projectName: project.name,
+                                projectId: project.id,
+                                workScopeId: ws.id,
+                                taskId: task.id
+                            });
+                        }
+                    });
+                });
+            });
+        });
+        return logs;
+    }, [projects]);
 
     const taskStatusData = useMemo(() => {
         const statuses: { [key in Task['status']]: number } = { 'To-do': 0, 'In Progress': 0, 'Done': 0 };
@@ -276,6 +301,49 @@ export default function ReportsPage() {
                             ))}
                         </TableBody>
                     </Table>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Daily Work Log ({format(new Date(), 'MMM dd, yyyy')})</CardTitle>
+                    <CardDescription>A summary of all work logged today across all projects.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {dailyWorkLogs.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Project</TableHead>
+                                    <TableHead>Task</TableHead>
+                                    <TableHead>Employees</TableHead>
+                                    <TableHead>Time</TableHead>
+                                    <TableHead className="text-right">Hours</TableHead>
+                                    <TableHead className="text-right">Qty Done</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {dailyWorkLogs.map((log) => (
+                                    <TableRow key={log.id}>
+                                        <TableCell className="font-medium">
+                                            <Link href={`/projects/${log.projectId}`} className="hover:underline">{log.projectName}</Link>
+                                        </TableCell>
+                                        <TableCell>
+                                             <Link href={`/projects/${log.projectId}/work-scopes/${log.workScopeId}/tasks/${log.taskId}`} className="hover:underline">
+                                                {log.taskName}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell>{(log.employees || []).map(e => e.name).join(', ')}</TableCell>
+                                        <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
+                                        <TableCell className="text-right">{log.hours.toFixed(2)}</TableCell>
+                                        <TableCell className="text-right">{log.quantityDone ?? '-'}</TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    ) : (
+                        <p className="text-muted-foreground text-center py-4">No work has been logged today.</p>
+                    )}
                 </CardContent>
             </Card>
 
