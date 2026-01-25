@@ -69,6 +69,7 @@ export default function UsersPage() {
   };
 
   const getFullName = (user: UserProfile) => {
+    if (!user) return 'N/A';
     return [user.firstName, user.lastName].filter(Boolean).join(' ') || 'N/A';
   }
 

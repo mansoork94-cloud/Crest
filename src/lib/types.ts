@@ -10,8 +10,8 @@ export type WorkLog = {
   timeOut: string;
   hours: number;
   quantityDone?: number;
-  employeeIds: string[];
-  employeeNames: string[];
+  employeeIds?: string[];
+  employeeNames?: string[];
 };
 
 export type Task = {

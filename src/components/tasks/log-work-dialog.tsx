@@ -62,7 +62,8 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
           timeOut: logToEdit.timeOut,
           quantityDone: logToEdit.quantityDone?.toString() || '',
         });
-        setEmployeeIds(logToEdit.employeeIds || []);
+        const ids = logToEdit.employeeIds || ((logToEdit as any).employeeId ? [(logToEdit as any).employeeId] : []);
+        setEmployeeIds(ids);
       } else {
         setWorkLogData({
           date: new Date().toISOString().split('T')[0],
@@ -110,7 +111,7 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
 
     if (isEditMode && onUpdateLog && logToEdit) {
       onUpdateLog(task, {
-        ...logToEdit,
+        id: logToEdit.id,
         date: workLogData.date,
         timeIn: workLogData.timeIn,
         timeOut: workLogData.timeOut,
