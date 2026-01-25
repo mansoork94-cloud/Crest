@@ -21,7 +21,7 @@ import { PlusCircle, User, ArrowLeft } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AddJobTitleDialog from '@/components/job-titles/add-job-title-dialog';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
@@ -92,19 +92,22 @@ export default function AddEmployeePage() {
   }
 
   return (
-    <>
-      <Button variant="ghost" asChild className="mb-6">
-        <Link href="/employees">
-            <ArrowLeft />
-            Back to Employees
-        </Link>
-      </Button>
+    <div className="space-y-6">
+        <div className="flex items-center gap-4">
+            <Button variant="outline" size="icon" asChild>
+                <Link href="/employees">
+                    <ArrowLeft />
+                    <span className="sr-only">Back to Employees</span>
+                </Link>
+            </Button>
+            <div>
+                <h1 className="text-2xl font-bold font-headline">Add New Employee</h1>
+                <p className="text-muted-foreground">Enter the details for the new employee.</p>
+            </div>
+        </div>
+
       <Card>
-        <CardHeader>
-            <CardTitle className="font-headline text-2xl">Add New Employee</CardTitle>
-            <CardDescription>Enter the details for the new employee.</CardDescription>
-        </CardHeader>
-        <CardContent>
+        <CardContent className="pt-6">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <div className="flex flex-col items-center gap-4 pt-4">
@@ -243,6 +246,6 @@ export default function AddEmployeePage() {
         </CardContent>
       </Card>
       <AddJobTitleDialog open={showAddJobTitleDialog} onOpenChange={setShowAddJobTitleDialog} />
-    </>
+    </div>
   );
 }
