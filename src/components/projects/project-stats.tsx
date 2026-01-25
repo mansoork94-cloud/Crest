@@ -26,7 +26,7 @@ export default function ProjectStats({ project }: { project: Project }) {
   }, [allTasks]);
 
   const totalLoggedHours = allTasks.reduce((acc, t) => acc + t.loggedHours, 0);
-  const totalEstimatedHours = allTasks.reduce((acc, t) => acc + t.estimatedHours, 0);
+  const totalEstimatedHours = allTasks.reduce((acc, t) => acc + ((t.hoursPerQty || 0) * (t.quantity || 0)), 0);
   const hoursPercentage = totalEstimatedHours > 0 ? (totalLoggedHours / totalEstimatedHours) * 100 : 0;
 
   const totalQuantity = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
@@ -37,7 +37,7 @@ export default function ProjectStats({ project }: { project: Project }) {
   const chartData = allTasks.map(task => ({
     name: task.name.length > 15 ? `${task.name.substring(0, 15)}...` : task.name,
     Logged: task.loggedHours,
-    Estimated: task.estimatedHours,
+    Estimated: (task.hoursPerQty || 0) * (task.quantity || 0),
   }));
 
   return (
@@ -71,7 +71,7 @@ export default function ProjectStats({ project }: { project: Project }) {
             <Hourglass className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalLoggedHours.toFixed(1)} / {totalEstimatedHours}</div>
+            <div className="text-2xl font-bold">{totalLoggedHours.toFixed(1)} / {totalEstimatedHours.toFixed(1)}</div>
             <p className="text-xs text-muted-foreground">total hours logged</p>
             <Progress value={hoursPercentage} className="mt-2 h-2" />
           </CardContent>

@@ -27,7 +27,7 @@ const TaskSchema = z.object({
   priority: z.enum(['Low', 'Medium', 'High']),
   dueDate: z.string(),
   loggedHours: z.number(),
-  estimatedHours: z.number(),
+  hoursPerQty: z.number(),
   quantity: z.number().optional(),
   notes: z.string().optional(),
   updatedAt: z.string().optional(),

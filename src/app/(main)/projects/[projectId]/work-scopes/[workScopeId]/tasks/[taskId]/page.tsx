@@ -225,6 +225,8 @@ export default function TaskPage() {
   if (!project || !workScope || !task || !editedTask) {
       return <div>Task not found.</div>
   }
+  
+  const totalEstimatedHours = (editedTask.hoursPerQty || 0) * (editedTask.quantity || 0);
 
   return (
     <>
@@ -281,8 +283,8 @@ export default function TaskPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
-                        <Label htmlFor="estimated-hours">Estimated Hours</Label>
-                        <Input id="estimated-hours" type="number" value={editedTask.estimatedHours} onChange={e => setEditedTask({...editedTask, estimatedHours: parseFloat(e.target.value)})}/>
+                        <Label htmlFor="hours-per-qty">Hours/Qty</Label>
+                        <Input id="hours-per-qty" type="number" value={editedTask.hoursPerQty} onChange={e => setEditedTask({...editedTask, hoursPerQty: parseFloat(e.target.value) || 0})}/>
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="quantity">Quantity</Label>
@@ -312,9 +314,9 @@ export default function TaskPage() {
                         <div className="space-y-1">
                             <div className="flex items-center justify-between">
                                 <p className="text-sm text-muted-foreground">Logged Hours:</p>
-                                <p className="font-bold text-sm text-foreground">{editedTask.loggedHours.toFixed(2)} / {editedTask.estimatedHours}</p>
+                                <p className="font-bold text-sm text-foreground">{editedTask.loggedHours.toFixed(2)} / {totalEstimatedHours.toFixed(2)}</p>
                             </div>
-                             <Progress value={editedTask.estimatedHours > 0 ? (editedTask.loggedHours / editedTask.estimatedHours) * 100 : 0} className="h-2" />
+                             <Progress value={totalEstimatedHours > 0 ? (editedTask.loggedHours / totalEstimatedHours) * 100 : 0} className="h-2" />
                         </div>
                         {editedTask.quantity != null && (
                             <div className="space-y-1">

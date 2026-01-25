@@ -68,7 +68,7 @@ export default function TaskList({ tasks, projectId, workScopeId }: TaskListProp
                   {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
                 </TableCell>
                 <TableCell className="text-right">
-                  {task.loggedHours.toFixed(1)} / {task.estimatedHours}
+                  {task.loggedHours.toFixed(1)} / {(task.hoursPerQty * (task.quantity || 0)).toFixed(1)}
                 </TableCell>
               </TableRow>
             ))}

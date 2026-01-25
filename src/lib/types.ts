@@ -3,6 +3,11 @@ export type TaskPriority = 'Low' | 'Medium' | 'High';
 
 export type UserRole = 'owner' | 'editor' | 'viewer';
 
+export type WorkLogEmployee = {
+  id: string;
+  name: string;
+};
+
 export type WorkLog = {
   id: string;
   date: string;
@@ -10,8 +15,7 @@ export type WorkLog = {
   timeOut: string;
   hours: number;
   quantityDone?: number;
-  employeeIds?: string[];
-  employeeNames?: string[];
+  employees: WorkLogEmployee[];
 };
 
 export type Task = {
@@ -22,7 +26,7 @@ export type Task = {
   dueDate: string;
   startDate?: string;
   loggedHours: number;
-  estimatedHours: number;
+  hoursPerQty: number;
   quantity?: number;
   quantityDone?: number;
   notes?: string;

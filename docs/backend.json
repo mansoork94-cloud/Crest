@@ -108,7 +108,7 @@
         "dueDate": { "type": "string", "format": "date" },
         "startDate": { "type": "string", "format": "date" },
         "loggedHours": { "type": "number" },
-        "estimatedHours": { "type": "number" },
+        "hoursPerQty": { "type": "number", "description": "Hours required per unit of quantity." },
         "quantity": { "type": "number" },
         "quantityDone": { "type": "number" },
         "notes": { "type": "string" },
@@ -118,7 +118,7 @@
           "items": { "$ref": "#/backend/entities/WorkLog" }
         }
       },
-      "required": ["id", "name", "status", "priority", "dueDate", "loggedHours", "estimatedHours"]
+      "required": ["id", "name", "status", "priority", "dueDate", "loggedHours", "hoursPerQty"]
     },
     "WorkLog": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -132,18 +132,20 @@
         "timeOut": { "type": "string", "format": "time" },
         "hours": { "type": "number" },
         "quantityDone": { "type": "number" },
-        "employeeIds": {
+        "employees": {
           "type": "array",
-          "description": "The IDs of the employees who logged the work.",
-          "items": { "type": "string" }
-        },
-        "employeeNames": {
-          "type": "array",
-          "description": "The names of the employees who logged the work.",
-          "items": { "type": "string" }
+          "description": "The employees who logged the work.",
+          "items": { 
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" }
+            },
+            "required": ["id", "name"]
+          }
         }
       },
-      "required": ["id", "date", "timeIn", "timeOut", "hours", "employeeIds", "employeeNames"]
+      "required": ["id", "date", "timeIn", "timeOut", "hours", "employees"]
     },
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
