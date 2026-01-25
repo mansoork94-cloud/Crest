@@ -23,7 +23,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (!firestore || !user) return null;
     return doc(firestore, 'users', user.uid);
   }, [firestore, user]);
-  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
+  const { data: userProfile, isLoading: isUserProfileLoading } = useDoc<UserProfile>(userProfileRef);
 
   useEffect(() => {
     if (userProfile && userProfile.status === 'disabled' && auth) {
@@ -41,7 +41,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     if (!isUserLoading && !user) {
       router.push('/auth');
     }
-    if (firestore && user) {
+    if (firestore && user && !isUserProfileLoading) {
       const userRef = doc(firestore, 'users', user.uid);
       
       const adminEmail = 'admin@daylight.app';
@@ -49,9 +49,13 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       const profileData: Partial<UserProfile> = {
         id: user.uid,
         email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
-        role: user.email === adminEmail ? 'admin' : 'user',
         status: 'active',
       };
+
+      // Only set role if the profile doesn't exist yet
+      if(!userProfile){
+        profileData.role = user.email === adminEmail ? 'admin' : 'user';
+      }
 
       if (user.displayName) {
         const nameParts = user.displayName.split(' ');
@@ -59,16 +63,16 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         if (nameParts.length > 1) {
           profileData.lastName = nameParts.slice(1).join(' ');
         }
-      } else if (user.isAnonymous) {
+      } else if (user.isAnonymous && !userProfile) {
         profileData.firstName = 'Anonymous';
         profileData.lastName = 'User';
       }
 
       setDocumentNonBlocking(userRef, profileData, { merge: true });
     }
-  }, [user, isUserLoading, router, firestore]);
+  }, [user, isUserLoading, userProfile, isUserProfileLoading, router, firestore]);
 
-  if (isUserLoading || !user) {
+  if (isUserLoading || !user || isUserProfileLoading) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <div className="flex flex-col items-center gap-4">
