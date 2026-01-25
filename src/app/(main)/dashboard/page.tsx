@@ -4,11 +4,12 @@ import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Employee, Client } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, Users, Briefcase, AlertTriangle, CheckCircle2, Hourglass, Building } from 'lucide-react';
+import { FolderKanban, Users, Briefcase, AlertTriangle, CheckCircle2, Hourglass, Building, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 
 export default function DashboardPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -57,20 +58,34 @@ export default function DashboardPage() {
   if (isLoading) {
     return (
         <div className="space-y-6">
-            <div className="flex justify-between items-center mb-6">
-                <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
+            <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
+            <div className="grid gap-6">
+                <section>
+                    <h2 className="text-xl font-headline font-semibold mb-4">
+                        <Skeleton className="h-7 w-32" />
+                    </h2>
+                    <Card>
+                        <div className="p-6 space-y-4">
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                        </div>
+                    </Card>
+                </section>
+                <section>
+                    <h2 className="text-xl font-headline font-semibold mb-4">
+                        <Skeleton className="h-7 w-32" />
+                    </h2>
+                    <Card>
+                        <div className="p-6 space-y-4">
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                        </div>
+                    </Card>
+                </section>
             </div>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
-                <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
-                <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
-                <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
-            </div>
-             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
-                <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
-                <Card><CardHeader><Skeleton className="h-6 w-32" /></CardHeader><CardContent><Skeleton className="h-10 w-24" /></CardContent></Card>
-             </div>
         </div>
     )
   }
@@ -79,86 +94,85 @@ export default function DashboardPage() {
     <div>
         <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
         
-        <div className="grid gap-6">
+        <div className="grid gap-8">
             <section>
                 <h2 className="text-xl font-headline font-semibold mb-4">Overview</h2>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
-                            <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{projects?.length || 0}</div>
-                             <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View projects</Link>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Total Users</CardTitle>
-                            <Users className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{users?.length || 0}</div>
-                             <Link href="/users" className="text-xs text-muted-foreground hover:underline">Manage users</Link>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Total Employees</CardTitle>
-                            <Briefcase className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{employees?.length || 0}</div>
-                            <Link href="/employees" className="text-xs text-muted-foreground hover:underline">Manage employees</Link>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Total Clients</CardTitle>
-                            <Building className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{clients?.length || 0}</div>
-                            <Link href="/clients" className="text-xs text-muted-foreground hover:underline">Manage clients</Link>
-                        </CardContent>
-                    </Card>
-                </div>
+                <Card>
+                    <CardContent className="p-0">
+                      <Table>
+                        <TableBody>
+                          <TableRow>
+                            <TableCell className="font-medium">
+                              <div className="flex items-center gap-3"><FolderKanban className="text-muted-foreground" /> Total Projects</div>
+                            </TableCell>
+                            <TableCell className="font-bold text-2xl">{projects?.length || 0}</TableCell>
+                            <TableCell className="text-right">
+                              <Link href="/projects" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">View projects <ArrowRight/></Link>
+                            </TableCell>
+                          </TableRow>
+                          <TableRow>
+                            <TableCell className="font-medium">
+                              <div className="flex items-center gap-3"><Users className="text-muted-foreground" /> Total Users</div>
+                            </TableCell>
+                            <TableCell className="font-bold text-2xl">{users?.length || 0}</TableCell>
+                            <TableCell className="text-right">
+                              <Link href="/users" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">Manage users <ArrowRight/></Link>
+                            </TableCell>
+                          </TableRow>
+                          <TableRow>
+                            <TableCell className="font-medium">
+                              <div className="flex items-center gap-3"><Briefcase className="text-muted-foreground" /> Total Employees</div>
+                            </TableCell>
+                            <TableCell className="font-bold text-2xl">{employees?.length || 0}</TableCell>
+                            <TableCell className="text-right">
+                              <Link href="/employees" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">Manage employees <ArrowRight/></Link>
+                            </TableCell>
+                          </TableRow>
+                           <TableRow>
+                            <TableCell className="font-medium">
+                              <div className="flex items-center gap-3"><Building className="text-muted-foreground" /> Total Clients</div>
+                            </TableCell>
+                            <TableCell className="font-bold text-2xl">{clients?.length || 0}</TableCell>
+                            <TableCell className="text-right">
+                              <Link href="/clients" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">Manage clients <ArrowRight/></Link>
+                            </TableCell>
+                          </TableRow>
+                        </TableBody>
+                      </Table>
+                    </CardContent>
+                </Card>
             </section>
             <section>
                 <h2 className="text-xl font-headline font-semibold mb-4">Project Health</h2>
-                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Total Tasks</CardTitle>
-                            <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{totalTasks}</div>
-                            <p className="text-xs text-muted-foreground">{completedTasks} completed</p>
-                        </CardContent>
-                    </Card>
-                    <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Logged Hours</CardTitle>
-                            <Hourglass className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{totalLoggedHours.toFixed(1)}</div>
-                            <p className="text-xs text-muted-foreground">across all projects</p>
-                        </CardContent>
-                    </Card>
-                    <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
-                            <AlertTriangle className="h-4 w-4" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{overdueTasks}</div>
-                            <p className="text-xs text-muted-foreground">across all projects</p>
-                        </CardContent>
-                    </Card>
-                 </div>
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableBody>
+                        <TableRow>
+                          <TableCell className="font-medium">
+                            <div className="flex items-center gap-3"><CheckCircle2 className="text-muted-foreground" /> Total Tasks</div>
+                            <p className="text-xs text-muted-foreground pl-9">{completedTasks} completed</p>
+                          </TableCell>
+                          <TableCell className="text-right font-bold text-2xl">{totalTasks}</TableCell>
+                        </TableRow>
+                        <TableRow>
+                          <TableCell className="font-medium">
+                            <div className="flex items-center gap-3"><Hourglass className="text-muted-foreground" /> Logged Hours</div>
+                            <p className="text-xs text-muted-foreground pl-9">across all projects</p>
+                          </TableCell>
+                          <TableCell className="text-right font-bold text-2xl">{totalLoggedHours.toFixed(1)}</TableCell>
+                        </TableRow>
+                        <TableRow className={overdueTasks > 0 ? 'text-destructive' : ''}>
+                          <TableCell className="font-medium">
+                            <div className="flex items-center gap-3"><AlertTriangle /> Overdue Tasks</div>
+                            <p className="text-xs text-muted-foreground pl-9">across all projects</p>
+                          </TableCell>
+                          <TableCell className="text-right font-bold text-2xl">{overdueTasks}</TableCell>
+                        </TableRow>
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
             </section>
         </div>
     </div>
