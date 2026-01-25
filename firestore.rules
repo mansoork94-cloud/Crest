@@ -43,6 +43,11 @@ service cloud.firestore {
       allow update: if isOwner(userId) || isAdmin(request.auth.uid);
       allow delete: if isOwner(userId) || isAdmin(request.auth.uid);
     }
+    
+    match /employees/{employeeId} {
+      allow read, list: if isSignedIn() && isAdmin(request.auth.uid);
+      allow create, update, delete: if isSignedIn() && isAdmin(request.auth.uid);
+    }
 
     match /projects/{projectId} {
       allow get: if isSignedIn() && (isProjectMember() || isAdmin(request.auth.uid));

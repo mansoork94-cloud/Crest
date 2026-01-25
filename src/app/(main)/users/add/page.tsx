@@ -13,11 +13,11 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, setDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, setDocumentNonBlocking } from '@/firebase';
 import { firebaseConfig } from '@/firebase/config';
 import { initializeApp, deleteApp } from 'firebase/app';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
-import { collection, doc } from 'firebase/firestore';
+import { doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
@@ -30,8 +30,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { PlusCircle, User, ArrowLeft } from 'lucide-react';
-import AddJobTitleDialog from '@/components/job-titles/add-job-title-dialog';
+import { User, ArrowLeft } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import type { UserProfile } from '@/lib/types';
 
@@ -42,11 +41,6 @@ const userSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
   role: z.enum(['admin', 'member']),
-  staffId: z.string().optional().or(z.literal('')),
-  emiratesId: z.string().optional().or(z.literal('')),
-  mobileNumber: z.string().optional().or(z.literal('')),
-  jobTitle: z.string().optional().or(z.literal('')),
-  dateOfBirth: z.string().optional().or(z.literal('')),
   photoUrl: z.string().optional(),
   joiningType: z.enum(['Permanent', 'Temporary']).optional().or(z.literal('')),
   joiningDate: z.string().optional().or(z.literal('')),
@@ -58,28 +52,16 @@ export default function AddUserPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [showAddJobTitleDialog, setShowAddJobTitleDialog] = useState(false);
-
-  const jobTitlesCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'jobTitles');
-  }, [firestore]);
-  const { data: jobTitles, isLoading: isLoadingJobTitles } = useCollection<{name: string}>(jobTitlesCollection);
 
   const form = useForm<z.infer<typeof userSchema>>({
     resolver: zodResolver(userSchema),
     defaultValues: {
       firstName: '',
       lastName: '',
-      staffId: '',
-      emiratesId: '',
-      mobileNumber: '',
       email: '',
-      jobTitle: '',
-      dateOfBirth: '',
-      photoUrl: '',
       password: '',
       role: 'member',
+      photoUrl: '',
       joiningType: '',
       joiningDate: '',
     },
@@ -111,23 +93,20 @@ export default function AddUserPage() {
 
       const userDocRef = doc(firestore, 'users', newUser.uid);
       
-      const profileData: UserProfile = {
-        id: newUser.uid,
+      const profileData: Omit<UserProfile, 'id' | 'status'> = {
         email: values.email,
         firstName: values.firstName,
         lastName: values.lastName,
         role: values.role,
-        status: 'active',
-        staffId: values.staffId,
-        emiratesId: values.emiratesId,
-        mobileNumber: values.mobileNumber,
-        jobTitle: values.jobTitle,
-        dateOfBirth: values.dateOfBirth,
         photoUrl: values.photoUrl,
         joiningType: values.joiningType ? (values.joiningType as 'Permanent' | 'Temporary') : undefined,
         joiningDate: values.joiningDate,
       };
-      setDocumentNonBlocking(userDocRef, profileData, { merge: false });
+      setDocumentNonBlocking(userDocRef, {
+        id: newUser.uid,
+        status: 'active',
+        ...profileData
+      }, { merge: false });
 
       toast({
         title: 'User Created',
@@ -206,7 +185,7 @@ export default function AddUserPage() {
                             )}
                         />
                     </div>
-                    <div className="grid grid-cols-3 gap-4">
+                    <div className="grid grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="joiningType"
@@ -226,19 +205,6 @@ export default function AddUserPage() {
                                 </Select>
                                 <FormMessage />
                                 </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="staffId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Staff ID</FormLabel>
-                                <FormControl>
-                                <Input placeholder="e.g. 12345" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
                             )}
                         />
                          <FormField
@@ -281,88 +247,28 @@ export default function AddUserPage() {
                         </FormItem>
                         )}
                     />
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="mobileNumber"
-                            render={({ field }) => (
+                    
+                    <FormField
+                        control={form.control}
+                        name="role"
+                        render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Mobile Number</FormLabel>
+                            <FormLabel>User Type</FormLabel>
+                            <Select onValueChange={field.onChange} defaultValue={field.value}>
                                 <FormControl>
-                                <Input placeholder="123-456-7890" {...field} />
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select a role" />
+                                </SelectTrigger>
                                 </FormControl>
-                                <FormMessage />
+                                <SelectContent>
+                                <SelectItem value="member">Member</SelectItem>
+                                <SelectItem value="admin">Admin</SelectItem>
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
                             </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="dateOfBirth"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Date of Birth</FormLabel>
-                                <FormControl>
-                                <Input type="date" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="jobTitle"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Job Title</FormLabel>
-                                    <div className="flex items-center gap-2">
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select a job title" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {isLoadingJobTitles ? (
-                                                <SelectItem value="loading" disabled>Loading...</SelectItem>
-                                                ) : (
-                                                jobTitles?.map(jt => (
-                                                    <SelectItem key={jt.id} value={jt.name}>{jt.name}</SelectItem>
-                                                ))
-                                                )}
-                                            </SelectContent>
-                                        </Select>
-                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddJobTitleDialog(true)}>
-                                            <PlusCircle className="h-4 w-4" />
-                                        </Button>
-                                    </div>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="role"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>User Type</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select a role" />
-                                    </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                    <SelectItem value="member">Member</SelectItem>
-                                    <SelectItem value="admin">Admin</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    </div>
+                        )}
+                    />
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
                             {form.formState.isSubmitting ? 'Creating...' : 'Create User'}
@@ -372,7 +278,6 @@ export default function AddUserPage() {
             </Form>
         </CardContent>
       </Card>
-      <AddJobTitleDialog open={showAddJobTitleDialog} onOpenChange={setShowAddJobTitleDialog} />
     </>
   );
 }

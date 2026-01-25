@@ -111,8 +111,6 @@ export default function UsersPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
-                  <TableHead>Job Title</TableHead>
-                  <TableHead>Mobile</TableHead>
                   <TableHead>Joining Type</TableHead>
                   <TableHead>Joining Date</TableHead>
                   <TableHead>Role</TableHead>
@@ -134,8 +132,6 @@ export default function UsersPage() {
                           </Link>
                       </TableCell>
                       <TableCell>{u.email}</TableCell>
-                      <TableCell>{u.jobTitle}</TableCell>
-                      <TableCell>{u.mobileNumber}</TableCell>
                       <TableCell>{u.joiningType || '-'}</TableCell>
                       <TableCell>{u.joiningDate || '-'}</TableCell>
                       <TableCell>
@@ -189,7 +185,7 @@ export default function UsersPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center">No users found.</TableCell>
+                    <TableCell colSpan={7} className="text-center">No users found.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

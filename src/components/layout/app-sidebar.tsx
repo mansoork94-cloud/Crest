@@ -84,10 +84,10 @@ export default function AppSidebar() {
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         asChild
-                        isActive={pathname.startsWith('/users')}
+                        isActive={pathname.startsWith('/employees')}
                         tooltip="Employees"
                     >
-                        <Link href="/users">
+                        <Link href="/employees">
                             <Users />
                             <span>Employees</span>
                         </Link>

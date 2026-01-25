@@ -67,14 +67,21 @@ export type UserProfile = {
   email: string;
   role?: 'admin' | 'member';
   status?: 'active' | 'disabled';
-  staffId?: string;
-  emiratesId?: string;
-  mobileNumber?: string;
-  jobTitle?: JobTitle;
-  dateOfBirth?: string;
   photoUrl?: string;
   joiningType?: 'Permanent' | 'Temporary';
   joiningDate?: string;
+};
+
+export type Employee = {
+    id: string;
+    name: string;
+    staffId?: string;
+    emiratesId?: string;
+    mobileNumber: string;
+    email?: string;
+    jobTitle: string;
+    dateOfBirth?: string;
+    photoUrl?: string;
 };
 
 export type Client = {

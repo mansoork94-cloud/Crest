@@ -130,7 +130,7 @@
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "User",
       "type": "object",
-      "description": "Represents a user in the Daylight application, combining profile and employee information.",
+      "description": "Represents a user with system access.",
       "properties": {
         "id": { "type": "string", "description": "Unique identifier for the user." },
         "firstName": { "type": "string", "description": "First name of the user." },
@@ -146,23 +146,33 @@
           "enum": ["active", "disabled"],
           "description": "The user's account status."
         },
-        "staffId": { "type": "string", "description": "The user's staff ID." },
-        "emiratesId": { "type": "string", "description": "The user's Emirates ID number." },
-        "mobileNumber": { "type": "string", "description": "The user's mobile phone number." },
-        "jobTitle": {
-          "type": "string",
-          "description": "The user's job title."
-        },
+        "photoUrl": { "type": "string", "description": "URL of the user's profile photo." },
         "joiningType": {
           "type": "string",
           "enum": ["Permanent", "Temporary"],
           "description": "The user's joining type."
         },
-        "joiningDate": { "type": "string", "format": "date", "description": "The user's joining date." },
-        "dateOfBirth": { "type": "string", "format": "date", "description": "The user's date of birth." },
-        "photoUrl": { "type": "string", "description": "URL of the user's profile photo." }
+        "joiningDate": { "type": "string", "format": "date", "description": "The user's joining date." }
       },
       "required": ["id", "email"]
+    },
+    "Employee": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Employee",
+      "type": "object",
+      "description": "Represents an employee in the application.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the employee." },
+        "name": { "type": "string", "description": "Full name of the employee." },
+        "staffId": { "type": "string", "description": "The employee's staff ID." },
+        "emiratesId": { "type": "string", "description": "The employee's Emirates ID number." },
+        "mobileNumber": { "type": "string", "description": "The employee's mobile phone number." },
+        "email": { "type": "string", "format": "email", "description": "Email address of the employee." },
+        "jobTitle": { "type": "string", "description": "The employee's job title." },
+        "dateOfBirth": { "type": "string", "format": "date", "description": "The employee's date of birth." },
+        "photoUrl": { "type": "string", "description": "URL of the employee's profile photo." }
+      },
+      "required": ["id", "name", "mobileNumber", "jobTitle"]
     }
   },
   "auth": {
@@ -183,7 +193,11 @@
     },
     "/users/{userId}": {
       "schema": { "$ref": "#/backend/entities/User" },
-      "description": "Collection of user profiles."
+      "description": "Collection of user profiles with system access."
+    },
+    "/employees/{employeeId}": {
+        "schema": { "$ref": "#/backend/entities/Employee" },
+        "description": "Collection of company employees."
     }
   }
 }

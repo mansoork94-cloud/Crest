@@ -7,8 +7,8 @@ import type { UserProfile } from '@/lib/types';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { updateDocumentNonBlocking, useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { updateDocumentNonBlocking, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
+import { doc } from 'firebase/firestore';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import {
   Form,
@@ -23,20 +23,14 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import { ArrowLeft, PlusCircle, User } from 'lucide-react';
+import { ArrowLeft, User } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import AddJobTitleDialog from '@/components/job-titles/add-job-title-dialog';
 
 const userSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
-  staffId: z.string().optional().or(z.literal('')),
-  emiratesId: z.string().optional().or(z.literal('')),
-  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }).optional().or(z.literal('')),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
-  jobTitle: z.string().min(1, { message: 'Job title is required.' }),
-  dateOfBirth: z.string().optional().or(z.literal('')),
   photoUrl: z.string().optional(),
   joiningType: z.enum(['Permanent', 'Temporary']).optional().or(z.literal('')),
   joiningDate: z.string().optional().or(z.literal('')),
@@ -51,7 +45,6 @@ export default function EditUserPage() {
   const userId = params.userId;
   const { toast } = useToast();
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [showAddJobTitleDialog, setShowAddJobTitleDialog] = useState(false);
 
 
   const userRef = useMemoFirebase(() => {
@@ -59,24 +52,13 @@ export default function EditUserPage() {
     return doc(firestore, 'users', userId);
   }, [firestore, userId]);
   const { data: user, isLoading } = useDoc<UserProfile>(userRef);
-
-  const jobTitlesCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'jobTitles');
-  }, [firestore]);
-  const { data: jobTitles, isLoading: isLoadingJobTitles } = useCollection<{name: string}>(jobTitlesCollection);
   
   const form = useForm<z.infer<typeof userSchema>>({
     resolver: zodResolver(userSchema),
     defaultValues: {
       firstName: '',
       lastName: '',
-      staffId: '',
-      emiratesId: '',
-      mobileNumber: '',
       email: '',
-      jobTitle: '',
-      dateOfBirth: '',
       photoUrl: '',
       joiningType: '',
       joiningDate: '',
@@ -88,12 +70,7 @@ export default function EditUserPage() {
       form.reset({
         firstName: user.firstName || '',
         lastName: user.lastName || '',
-        staffId: user.staffId || '',
-        emiratesId: user.emiratesId || '',
-        mobileNumber: user.mobileNumber || '',
         email: user.email || '',
-        jobTitle: user.jobTitle || '',
-        dateOfBirth: user.dateOfBirth || '',
         photoUrl: user.photoUrl || '',
         joiningType: user.joiningType || '',
         joiningDate: user.joiningDate || '',
@@ -222,7 +199,7 @@ export default function EditUserPage() {
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-3 gap-4">
+                        <div className="grid grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
                                 name="joiningType"
@@ -242,19 +219,6 @@ export default function EditUserPage() {
                                     </Select>
                                     <FormMessage />
                                     </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="staffId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Staff ID</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="e.g. 12345" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
                                 )}
                             />
                              <FormField
@@ -285,67 +249,6 @@ export default function EditUserPage() {
                             </FormItem>
                             )}
                         />
-
-                        <div className="grid grid-cols-2 gap-4">
-                             <FormField
-                                control={form.control}
-                                name="mobileNumber"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Mobile Number</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="123-456-7890" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="dateOfBirth"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Date of Birth</FormLabel>
-                                    <FormControl>
-                                    <Input type="date" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                       
-                        <FormField
-                            control={form.control}
-                            name="jobTitle"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Job Title</FormLabel>
-                                    <div className="flex items-center gap-2">
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select a job title" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {isLoadingJobTitles ? (
-                                                <SelectItem value="loading" disabled>Loading...</SelectItem>
-                                                ) : (
-                                                jobTitles?.map(jt => (
-                                                    <SelectItem key={jt.id} value={jt.name}>{jt.name}</SelectItem>
-                                                ))
-                                                )}
-                                            </SelectContent>
-                                        </Select>
-                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddJobTitleDialog(true)}>
-                                            <PlusCircle className="h-4 w-4" />
-                                        </Button>
-                                    </div>
-                                    <FormMessage />
-                                </FormItem>
-                            )}
-                        />
                         
                         <div className="flex justify-end pt-4">
                             <Button type="submit">Save Changes</Button>
@@ -371,7 +274,6 @@ export default function EditUserPage() {
             </Card>
         </div>
     </div>
-    <AddJobTitleDialog open={showAddJobTitleDialog} onOpenChange={setShowAddJobTitleDialog} />
     </>
   );
 }
