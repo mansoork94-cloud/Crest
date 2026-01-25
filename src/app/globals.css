@@ -37,8 +37,8 @@ body {
     --sidebar-foreground: 240 5.3% 26.1%;
     --sidebar-primary: 130 36% 56%;
     --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 0 0% 92%;
-    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-accent: 130 36% 92%;
+    --sidebar-accent-foreground: 130 36% 20%;
     --sidebar-border: 220 13% 91%;
     --sidebar-ring: 130 36% 56%;
   }
@@ -66,8 +66,8 @@ body {
     --sidebar-foreground: 240 4.8% 95.9%;
     --sidebar-primary: 130 36% 56%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 15.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-accent: 130 30% 20%;
+    --sidebar-accent-foreground: 130 36% 85%;
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 130 36% 56%;
   }
