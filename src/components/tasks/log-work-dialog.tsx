@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Task, WorkLog, Employee } from '@/lib/types';
+import type { Task, WorkLog, Employee, WorkLogEmployee } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
@@ -21,6 +21,7 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { ChevronDown } from 'lucide-react';
@@ -48,7 +49,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
     timeOut: '',
     quantityDone: '',
   });
-  const [employeeIds, setEmployeeIds] = useState<string[]>([]);
+  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
 
   const activeTask = isEditMode ? taskForEdit : tasks.find(t => t.id === selectedTaskId);
 
@@ -68,7 +69,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
           timeOut: logToEdit.timeOut,
           quantityDone: logToEdit.quantityDone?.toString() || '',
         });
-        setEmployeeIds(logToEdit.employeeIds || []);
+        setSelectedEmployeeIds(logToEdit.employees?.map(e => e.id) || []);
       } else {
         // Reset for adding new log
         setSelectedTaskId(undefined);
@@ -78,7 +79,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
           timeOut: '',
           quantityDone: '',
         });
-        setEmployeeIds([]);
+        setSelectedEmployeeIds([]);
       }
     }
   }, [open, isEditMode, logToEdit, taskForEdit]);
@@ -93,7 +94,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
       return;
     }
 
-    if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut || employeeIds.length === 0) {
+    if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut || selectedEmployeeIds.length === 0) {
       toast({
         variant: 'destructive',
         title: 'Missing Fields',
@@ -117,12 +118,15 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
     
-    const selectedEmployees = employees?.filter(e => employeeIds.includes(e.id)) || [];
+    const selectedEmployees = employees?.filter(e => selectedEmployeeIds.includes(e.id)) || [];
     if (selectedEmployees.length === 0) {
         toast({ variant: 'destructive', title: 'No employees selected' });
         return;
     }
-    const employeeNames = selectedEmployees.map(e => e.name);
+    const employeeLogData: WorkLogEmployee[] = selectedEmployees.map(e => ({
+        id: e.id,
+        name: e.name,
+    }));
 
     if (isEditMode && onUpdateLog && logToEdit) {
       onUpdateLog(activeTask, {
@@ -132,8 +136,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
         timeOut: workLogData.timeOut,
         hours,
         quantityDone,
-        employeeIds,
-        employeeNames,
+        employees: employeeLogData,
       });
     } else {
         const newLog: Omit<WorkLog, 'id'> = {
@@ -142,8 +145,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
             timeOut: workLogData.timeOut,
             hours,
             quantityDone,
-            employeeIds,
-            employeeNames,
+            employees: employeeLogData,
         };
         onLogWork(activeTask, newLog);
     }
@@ -152,13 +154,13 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
   };
 
   const selectedEmployeesText =
-    employeeIds.length === 0
+    selectedEmployeeIds.length === 0
         ? 'Select employees'
-        : employeeIds.length === 1
-        ? employees?.find(e => e.id === employeeIds[0])?.name ?? '1 employee selected'
-        : `${employeeIds.length} employees selected`;
+        : selectedEmployeeIds.length === 1
+        ? employees?.find(e => e.id === selectedEmployeeIds[0])?.name ?? '1 employee selected'
+        : `${selectedEmployeeIds.length} employees selected`;
 
-  const isFormDisabled = !activeTask;
+  const isFormDisabled = !activeTask && !isEditMode;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -200,9 +202,9 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
                             employees?.map(emp => (
                                 <DropdownMenuCheckboxItem
                                     key={emp.id}
-                                    checked={employeeIds.includes(emp.id)}
+                                    checked={selectedEmployeeIds.includes(emp.id)}
                                     onCheckedChange={(checked) => {
-                                        setEmployeeIds(currentIds => 
+                                        setSelectedEmployeeIds(currentIds => 
                                             checked 
                                             ? [...currentIds, emp.id]
                                             : currentIds.filter(id => id !== emp.id)
@@ -242,7 +244,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleSubmit}>{isEditMode ? 'Update Log' : 'Log Work'}</Button>
+          <Button onClick={handleSubmit} disabled={isFormDisabled && !isEditMode}>{isEditMode ? 'Update Log' : 'Log Work'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
