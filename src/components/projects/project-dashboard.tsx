@@ -76,7 +76,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 {canManageMembers && (
                     <Button onClick={() => setShowAddMemberDialog(true)}>
                         <Users />
-                        Add Member
+                        Manage Members
                     </Button>
                 )}
             </div>
