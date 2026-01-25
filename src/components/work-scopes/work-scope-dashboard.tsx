@@ -108,14 +108,6 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
 
     handleTaskUpdate(updatedTask);
 };
-
-  const handleTaskDelete = (taskId: string) => {
-    const newTasks = workScope.tasks.filter(t => t.id !== taskId);
-    const newWorkScope = { ...workScope, tasks: newTasks };
-    const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
-    const updatedProject = { ...project, workScopes: newWorkScopes };
-    updateProject(updatedProject);
-  };
   
   const completionPercentage = workScope.tasks.length > 0 ? (workScope.tasks.filter(t=>t.status === 'Done').length / workScope.tasks.length) * 100 : 0;
 
@@ -159,7 +151,6 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                 </div>
                 <TaskList
                   tasks={workScope.tasks}
-                  onDeleteTask={handleTaskDelete}
                   projectId={project.id}
                   workScopeId={workScope.id}
                 />

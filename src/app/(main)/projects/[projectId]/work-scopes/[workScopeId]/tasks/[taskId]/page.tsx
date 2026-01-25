@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
-import type { Task, WorkLog, Project, WorkScope, TaskPriority, TaskStatus } from '@/lib/types';
+import type { Task, WorkLog, Project, WorkScope, TaskPriority, TaskStatus, WorkLogEmployee } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -114,16 +114,6 @@ export default function TaskPage() {
     }
   }
 
-  const handleDeleteTask = () => {
-    if (!project || !workScope || !task) return;
-    const newTasks = workScope.tasks.filter(t => t.id !== task.id);
-    const newWorkScope = { ...workScope, tasks: newTasks };
-    const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
-    const updatedProject = { ...project, workScopes: newWorkScopes };
-    updateProject(updatedProject);
-    router.push(`/projects/${projectId}/work-scopes/${workScopeId}`);
-  };
-
   const handleLogWork = (taskToUpdate: Task, newLogData: Omit<WorkLog, 'id'>) => {
     const newLog: WorkLog = {
       id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
@@ -162,8 +152,10 @@ export default function TaskPage() {
   };
   
   const handleUpdateLog = (taskToUpdate: Task, updatedLog: WorkLog) => {
-    if (taskToUpdate.quantity != null && logToEdit) {
-      const oldQuantityForLog = logToEdit.quantityDone || 0;
+    const existingLog = (taskToUpdate.workLogs || []).find(l => l.id === updatedLog.id);
+    const oldQuantityForLog = existingLog?.quantityDone || 0;
+
+    if (taskToUpdate.quantity != null) {
       const newQuantityForLog = updatedLog.quantityDone || 0;
       const currentTotalQuantityDone = taskToUpdate.quantityDone || 0;
       const newTotalQuantity = currentTotalQuantityDone - oldQuantityForLog + newQuantityForLog;
@@ -195,6 +187,12 @@ export default function TaskPage() {
         startDate: earliestLog ? earliestLog.date : undefined,
     };
     
+    // remove deprecated fields from worklogs
+    updatedTask.workLogs = updatedTask.workLogs?.map(log => {
+      const { employeeIds, employeeNames, ...rest } = log as any;
+      return rest;
+    });
+
     handleTaskPropertyUpdate(updatedTask);
   };
 
@@ -385,27 +383,7 @@ export default function TaskPage() {
                     )}
                 </div>
               </div>
-              <div className="flex justify-between pt-4">
-                  <AlertDialog>
-                      <AlertDialogTrigger asChild>
-                          <Button variant="destructive">
-                              <Trash2 />
-                              Delete Task
-                          </Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                      <AlertDialogHeader>
-                          <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                          <AlertDialogDescription>
-                          This action cannot be undone. This will permanently delete the task "{task.name}" and all of its work logs.
-                          </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                          <AlertDialogCancel>Cancel</AlertDialogCancel>
-                          <AlertDialogAction onClick={handleDeleteTask}>Delete</AlertDialogAction>
-                      </AlertDialogFooter>
-                      </AlertDialogContent>
-                  </AlertDialog>
+              <div className="flex justify-end pt-4">
                   <Button onClick={handleSaveChanges}>Save Changes</Button>
               </div>
           </CardContent>
