@@ -1,6 +1,6 @@
 'use client';
 
-import type { Project, WorkScope } from '@/lib/types';
+import type { Project, WorkScope, UserProfile } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
@@ -11,6 +11,8 @@ import WorkScopeList from '../work-scopes/work-scope-list';
 import ProjectMembers from './project-members';
 import ManageMembersDialog from './manage-members-dialog';
 import { formatDistanceToNow } from 'date-fns';
+import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -20,6 +22,14 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
   const [showManageMembersDialog, setShowManageMembersDialog] = useState(false);
+  const { user } = useUser();
+  const firestore = useFirestore();
+
+  const userProfileRef = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    return doc(firestore, 'users', user.uid);
+  }, [firestore, user]);
+  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
 
   const memberIds = useMemo(() => Object.keys(project.members), [project.members]);
 
@@ -40,6 +50,8 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     window.location.reload();
   }
 
+  const canManageMembers = userProfile?.role === 'admin' || project.members[user?.uid ?? ''] === 'owner';
+
   return (
     <div className="flex flex-col h-full">
       <header className="bg-card border-b p-4 sm:p-6">
@@ -59,10 +71,12 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
                 <ProjectMembers memberIds={memberIds} />
-                <Button onClick={() => setShowManageMembersDialog(true)}>
-                    <Users />
-                    Manage Members
-                </Button>
+                {canManageMembers && (
+                    <Button onClick={() => setShowManageMembersDialog(true)}>
+                        <Users />
+                        Manage Members
+                    </Button>
+                )}
             </div>
           </div>
         </div>
@@ -91,11 +105,13 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         onOpenChange={setShowAddWorkScopeDialog}
         onAddWorkScope={handleAddWorkScope}
       />
-      <ManageMembersDialog
-        open={showManageMembersDialog}
-        onOpenChange={setShowManageMembersDialog}
-        project={project}
-      />
+      {canManageMembers && (
+        <ManageMembersDialog
+            open={showManageMembersDialog}
+            onOpenChange={setShowManageMembersDialog}
+            project={project}
+        />
+      )}
     </div>
   );
 }
