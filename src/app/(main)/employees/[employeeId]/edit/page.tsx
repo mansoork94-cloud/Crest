@@ -220,7 +220,7 @@ export default function EditEmployeePage() {
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Joining Type</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
+                            <Select onValueChange={field.onChange} value={field.value || ''}>
                                 <FormControl>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select joining type" />
@@ -285,7 +285,7 @@ export default function EditEmployeePage() {
                             <FormItem>
                                 <FormLabel>Job Title</FormLabel>
                                 <div className="flex items-center gap-2">
-                                    <Select onValueChange={field.onChange} value={field.value}>
+                                    <Select onValueChange={field.onChange} value={field.value || ''}>
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select a job title" />
