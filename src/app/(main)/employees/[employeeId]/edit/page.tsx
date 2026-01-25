@@ -88,6 +88,14 @@ export default function EditEmployeePage() {
     },
   });
   
+  const joiningType = form.watch('joiningType');
+
+  useEffect(() => {
+    if (joiningType === 'Temporary') {
+      form.setValue('staffId', '');
+    }
+  }, [joiningType, form]);
+
   useEffect(() => {
     if (employee) {
         form.reset({
@@ -201,21 +209,6 @@ export default function EditEmployeePage() {
                     />
                     <FormField
                         control={form.control}
-                        name="staffId"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Staff ID</FormLabel>
-                            <FormControl>
-                            <Input placeholder="e.g. 12345" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                </div>
-                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField
-                        control={form.control}
                         name="joiningType"
                         render={({ field }) => (
                             <FormItem>
@@ -235,6 +228,21 @@ export default function EditEmployeePage() {
                             </FormItem>
                         )}
                     />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="staffId"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Staff ID</FormLabel>
+                            <FormControl>
+                            <Input placeholder="e.g. 12345" {...field} disabled={joiningType === 'Temporary'} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
                      <FormField
                         control={form.control}
                         name="joiningDate"
@@ -242,7 +250,7 @@ export default function EditEmployeePage() {
                         <FormItem>
                             <FormLabel>Joining Date</FormLabel>
                             <FormControl>
-                            <Input type="date" {...field} />
+                            <Input type="date" {...field} value={field.value || ''} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -331,7 +339,7 @@ export default function EditEmployeePage() {
                         <FormItem>
                             <FormLabel>Date of Birth</FormLabel>
                             <FormControl>
-                            <Input type="date" {...field} />
+                            <Input type="date" {...field} value={field.value || ''} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>

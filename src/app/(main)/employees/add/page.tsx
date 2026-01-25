@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/form';
 import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { PlusCircle, User, ArrowLeft } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -68,6 +68,14 @@ export default function AddEmployeePage() {
       joiningDate: '',
     },
   });
+
+  const joiningType = form.watch('joiningType');
+
+  useEffect(() => {
+    if (joiningType === 'Temporary') {
+      form.setValue('staffId', '');
+    }
+  }, [joiningType, form]);
 
   const handleImageChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -137,22 +145,7 @@ export default function AddEmployeePage() {
                         </FormItem>
                         )}
                     />
-                    <FormField
-                        control={form.control}
-                        name="staffId"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Staff ID</FormLabel>
-                            <FormControl>
-                            <Input placeholder="e.g. 12345" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <FormField
+                     <FormField
                         control={form.control}
                         name="joiningType"
                         render={({ field }) => (
@@ -171,6 +164,21 @@ export default function AddEmployeePage() {
                             </Select>
                             <FormMessage />
                             </FormItem>
+                        )}
+                    />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="staffId"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Staff ID</FormLabel>
+                            <FormControl>
+                            <Input placeholder="e.g. 12345" {...field} disabled={joiningType === 'Temporary'} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
                         )}
                     />
                      <FormField
