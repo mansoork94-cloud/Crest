@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase } from '@/firebase';
@@ -10,8 +9,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlusCircle } from 'lucide-react';
-import AddEmployeeDialog from '@/components/employees/add-employee-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Link from 'next/link';
 
 function getInitials(name: string = '') {
     const nameParts = name.split(' ');
@@ -24,7 +23,6 @@ export default function EmployeesPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const router = useRouter();
-  const [showAddEmployeeDialog, setShowAddEmployeeDialog] = useState(false);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -46,9 +44,11 @@ export default function EmployeesPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Employees</h1>
         {isAdmin && (
-            <Button onClick={() => setShowAddEmployeeDialog(true)}>
-                <PlusCircle />
-                Add New Employee
+            <Button asChild>
+                <Link href="/employees/add">
+                    <PlusCircle />
+                    Add New Employee
+                </Link>
             </Button>
         )}
       </div>
@@ -116,13 +116,6 @@ export default function EmployeesPage() {
           )}
         </CardContent>
       </Card>
-      
-      {isAdmin && (
-        <AddEmployeeDialog 
-            open={showAddEmployeeDialog} 
-            onOpenChange={setShowAddEmployeeDialog}
-        />
-      )}
     </div>
   );
 }
