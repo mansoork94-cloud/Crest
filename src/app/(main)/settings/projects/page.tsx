@@ -21,7 +21,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import type { Project } from '@/lib/types';
-import EditProjectDialog from '@/components/projects/edit-project-dialog';
 import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import type { UserProfile } from '@/lib/types';
 import { doc } from 'firebase/firestore';
@@ -30,7 +29,6 @@ import { doc } from 'firebase/firestore';
 export default function ManageProjectsPage() {
   const { projects, isLoading: isProjectsLoading, deleteProject } = useProjects();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
-  const [projectToEdit, setProjectToEdit] = useState<Project | null>(null);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
 
 
@@ -149,14 +147,16 @@ export default function ManageProjectsPage() {
                                     </DropdownMenuTrigger>
                                     <DropdownMenuContent align="end">
                                         <DropdownMenuItem asChild>
-                                            <Link href={`/projects/${project.id}`} className="w-full">
+                                            <Link href={`/projects/${project.id}`}>
                                                 <ArrowRight className="mr-2 h-4 w-4" />
                                                 View Project
                                             </Link>
                                         </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => setProjectToEdit(project)}>
+                                        <DropdownMenuItem asChild>
+                                          <Link href={`/settings/projects/${project.id}/edit`}>
                                             <Edit className="mr-2 h-4 w-4" />
                                             Edit
+                                          </Link>
                                         </DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => setProjectToDelete(project)} className="text-destructive focus:text-destructive">
                                             <Trash2 className="mr-2 h-4 w-4" />
@@ -188,14 +188,6 @@ export default function ManageProjectsPage() {
             </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {projectToEdit && (
-        <EditProjectDialog
-            open={!!projectToEdit}
-            onOpenChange={() => setProjectToEdit(null)}
-            project={projectToEdit}
-        />
-      )}
     </div>
   );
 }

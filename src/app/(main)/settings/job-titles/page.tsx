@@ -10,7 +10,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlusCircle, MoreHorizontal, Edit, Trash2, ArrowLeft } from 'lucide-react';
 import AddJobTitleDialog from '@/components/job-titles/add-job-title-dialog';
-import EditJobTitleDialog from '@/components/job-titles/edit-job-title-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,17 +25,14 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 
 export default function JobTitlesPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const [showAddDialog, setShowAddDialog] = useState(false);
-  const [jobTitleToEdit, setJobTitleToEdit] = useState<JobTitleDoc | null>(null);
-  const { toast } = useToast();
+  const [jobTitleToDelete, setJobTitleToDelete] = useState<JobTitleDoc | null>(null);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -53,10 +49,11 @@ export default function JobTitlesPage() {
 
   const isLoading = isUserLoading || (isAdmin && isJobTitlesLoading);
 
-  const handleDelete = (jobTitle: JobTitleDoc) => {
-    if (!firestore) return;
-    const docRef = doc(firestore, 'jobTitles', jobTitle.id);
+  const handleDelete = () => {
+    if (!firestore || !jobTitleToDelete) return;
+    const docRef = doc(firestore, 'jobTitles', jobTitleToDelete.id);
     deleteDocumentNonBlocking(docRef);
+    setJobTitleToDelete(null);
     window.location.reload();
   };
 
@@ -125,32 +122,16 @@ export default function JobTitlesPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setJobTitleToEdit(jobTitle)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit
+                            <DropdownMenuItem asChild>
+                              <Link href={`/settings/job-titles/${jobTitle.id}/edit`}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit
+                              </Link>
                             </DropdownMenuItem>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    This will permanently delete the job title "{jobTitle.name}". This action cannot be undone.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleDelete(jobTitle)}>
-                                    Delete
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
+                            <DropdownMenuItem onSelect={() => setJobTitleToDelete(jobTitle)} className="text-destructive focus:text-destructive">
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Delete
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -176,13 +157,22 @@ export default function JobTitlesPage() {
         />
       )}
 
-      {jobTitleToEdit && (
-        <EditJobTitleDialog
-            open={!!jobTitleToEdit}
-            onOpenChange={() => setJobTitleToEdit(null)}
-            jobTitle={jobTitleToEdit}
-        />
-      )}
+      <AlertDialog open={!!jobTitleToDelete} onOpenChange={() => setJobTitleToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the job title "{jobTitleToDelete?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

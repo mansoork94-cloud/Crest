@@ -10,7 +10,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlusCircle, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
-import EditClientDialog from '@/components/clients/edit-client-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,9 +25,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { useToast } from '@/hooks/use-toast';
 import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
 
@@ -36,8 +33,7 @@ export default function ClientsPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
-  const [clientToEdit, setClientToEdit] = useState<Client | null>(null);
-  const { toast } = useToast();
+  const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
 
@@ -56,10 +52,11 @@ export default function ClientsPage() {
 
   const isLoading = isUserLoading || (isAdmin && isClientsLoading) || isProjectsLoading;
 
-  const handleDeleteClient = (clientId: string) => {
-    if (!firestore) return;
-    const clientDocRef = doc(firestore, 'clients', clientId);
+  const handleDeleteClient = () => {
+    if (!firestore || !clientToDelete) return;
+    const clientDocRef = doc(firestore, 'clients', clientToDelete.id);
     deleteDocumentNonBlocking(clientDocRef);
+    setClientToDelete(null);
     window.location.reload();
   };
 
@@ -130,32 +127,16 @@ export default function ClientsPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => setClientToEdit(client)}>
-                                <Edit className="mr-2 h-4 w-4" />
-                                Edit
+                              <DropdownMenuItem asChild>
+                                <Link href={`/clients/${client.id}/edit`}>
+                                  <Edit className="mr-2 h-4 w-4" />
+                                  Edit
+                                </Link>
                               </DropdownMenuItem>
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
-                                  </DropdownMenuItem>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                      This will permanently delete the client "{client.name}". This action cannot be undone.
-                                    </AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDeleteClient(client.id)}>
-                                      Delete
-                                    </AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
+                              <DropdownMenuItem onSelect={() => setClientToDelete(client)} className="text-destructive focus:text-destructive">
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete
+                              </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         </TableCell>
@@ -182,13 +163,22 @@ export default function ClientsPage() {
         />
       )}
 
-      {clientToEdit && (
-        <EditClientDialog
-            open={!!clientToEdit}
-            onOpenChange={() => setClientToEdit(null)}
-            client={clientToEdit}
-        />
-      )}
+      <AlertDialog open={!!clientToDelete} onOpenChange={() => setClientToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the client "{clientToDelete?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteClient}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

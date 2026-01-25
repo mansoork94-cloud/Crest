@@ -8,7 +8,6 @@ import { FolderKanban, Users } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
-import EditWorkScopeDialog from '../work-scopes/edit-work-scope-dialog';
 import ProjectMembers from './project-members';
 import ManageMembersDialog from './manage-members-dialog';
 import { formatDistanceToNow } from 'date-fns';
@@ -20,7 +19,6 @@ interface ProjectDashboardProps {
 export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
-  const [workScopeToEdit, setWorkScopeToEdit] = useState<WorkScope | null>(null);
   const [showManageMembersDialog, setShowManageMembersDialog] = useState(false);
 
   const memberIds = useMemo(() => Object.keys(project.members), [project.members]);
@@ -34,14 +32,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     const updatedProject = { ...project, workScopes: [...(project.workScopes || []), newWorkScope] };
     updateProject(updatedProject);
   };
-  
-  const handleUpdateWorkScope = (updatedWorkScope: WorkScope) => {
-    const newWorkScopes = (project.workScopes || []).map(ws => (ws.id === updatedWorkScope.id ? updatedWorkScope : ws));
-    const updatedProject = { ...project, workScopes: newWorkScopes };
-    updateProject(updatedProject);
-    setWorkScopeToEdit(null);
-    window.location.reload();
-  }
 
   const handleDeleteWorkScope = (workScopeId: string) => {
     const newWorkScopes = (project.workScopes || []).filter(ws => ws.id !== workScopeId);
@@ -89,7 +79,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             </div>
             <WorkScopeList 
               project={project}
-              onEditWorkScope={setWorkScopeToEdit}
               onDeleteWorkScope={handleDeleteWorkScope}
             />
           </div>
@@ -102,14 +91,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         onOpenChange={setShowAddWorkScopeDialog}
         onAddWorkScope={handleAddWorkScope}
       />
-      {workScopeToEdit && (
-        <EditWorkScopeDialog
-            open={!!workScopeToEdit}
-            onOpenChange={() => setWorkScopeToEdit(null)}
-            workScope={workScopeToEdit}
-            onUpdateWorkScope={handleUpdateWorkScope}
-        />
-      )}
       <ManageMembersDialog
         open={showManageMembersDialog}
         onOpenChange={setShowManageMembersDialog}

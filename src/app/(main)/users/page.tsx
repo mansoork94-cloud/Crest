@@ -8,7 +8,6 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { MoreHorizontal, Edit, Trash2, UserCheck, UserX, PlusCircle } from 'lucide-react';
@@ -21,17 +20,15 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import EditUserDialog from '@/components/users/edit-user-dialog';
 import { Badge } from '@/components/ui/badge';
 import AddUserDialog from '@/components/users/add-user-dialog';
+import Link from 'next/link';
 
 export default function UsersPage() {
   const firestore = useFirestore();
   const { user } = useUser();
-  const { toast } = useToast();
-  const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
+  const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
   const [showAddUserDialog, setShowAddUserDialog] = useState(false);
 
   const userProfileRef = useMemoFirebase(() => {
@@ -63,10 +60,11 @@ export default function UsersPage() {
     window.location.reload();
   };
 
-  const handleDeleteUser = (userId: string) => {
-    if (!firestore || !user || userId === user.uid) return;
-    const userDocRef = doc(firestore, 'users', userId);
+  const handleDeleteUser = () => {
+    if (!firestore || !user || !userToDelete || userToDelete.id === user.uid) return;
+    const userDocRef = doc(firestore, 'users', userToDelete.id);
     deleteDocumentNonBlocking(userDocRef);
+    setUserToDelete(null);
     window.location.reload();
   };
 
@@ -144,31 +142,19 @@ export default function UsersPage() {
                               </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => setUserToEdit(u)}>
-                                <Edit /> Edit User
+                              <DropdownMenuItem asChild>
+                                <Link href={`/users/${u.id}/edit`}>
+                                  <Edit /> Edit User
+                                </Link>
                               </DropdownMenuItem>
                               <DropdownMenuItem onClick={() => handleStatusChange(u.id, u.status === 'active' || u.status === undefined ? 'disabled' : 'active')}>
                                 {u.status === 'active' || u.status === undefined ? <UserX /> : <UserCheck />}
                                 {u.status === 'active' || u.status === undefined ? 'Disable' : 'Enable'}
                               </DropdownMenuItem>
                               <DropdownMenuSeparator />
-                              <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                  <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
-                                    <Trash2 /> Delete User
-                                  </DropdownMenuItem>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                  <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                    <AlertDialogDescription>This will permanently delete the user and their data. This action cannot be undone.</AlertDialogDescription>
-                                  </AlertDialogHeader>
-                                  <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => handleDeleteUser(u.id)}>Delete</AlertDialogAction>
-                                  </AlertDialogFooter>
-                                </AlertDialogContent>
-                              </AlertDialog>
+                              <DropdownMenuItem onSelect={() => setUserToDelete(u)} className="text-destructive focus:text-destructive">
+                                <Trash2 /> Delete User
+                              </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
                         ) : null}
@@ -193,13 +179,18 @@ export default function UsersPage() {
         />
       )}
 
-      {userToEdit && (
-        <EditUserDialog 
-          open={!!userToEdit} 
-          onOpenChange={() => setUserToEdit(null)}
-          user={userToEdit}
-        />
-      )}
+      <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>This will permanently delete the user and their data. This action cannot be undone.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteUser}>Delete</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

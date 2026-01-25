@@ -10,7 +10,6 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlusCircle, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import AddEmployeeDialog from '@/components/employees/add-employee-dialog';
-import EditEmployeeDialog from '@/components/employees/edit-employee-dialog';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -26,10 +25,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import Link from 'next/link';
 
 function getInitials(name: string = '') {
     const nameParts = name.split(' ');
@@ -42,8 +40,7 @@ export default function EmployeesPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const [showAddEmployeeDialog, setShowAddEmployeeDialog] = useState(false);
-  const [employeeToEdit, setEmployeeToEdit] = useState<Employee | null>(null);
-  const { toast } = useToast();
+  const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -60,10 +57,11 @@ export default function EmployeesPage() {
 
   const isLoading = isUserLoading || (isAdmin && isEmployeesLoading);
   
-  const handleDeleteEmployee = (employeeId: string) => {
-    if (!firestore) return;
-    const employeeDocRef = doc(firestore, 'employees', employeeId);
+  const handleDeleteEmployee = () => {
+    if (!firestore || !employeeToDelete) return;
+    const employeeDocRef = doc(firestore, 'employees', employeeToDelete.id);
     deleteDocumentNonBlocking(employeeDocRef);
+    setEmployeeToDelete(null);
     window.location.reload();
   };
 
@@ -131,32 +129,16 @@ export default function EmployeesPage() {
                             </Button>
                           </DropdownMenuTrigger>
                           <DropdownMenuContent align="end">
-                            <DropdownMenuItem onClick={() => setEmployeeToEdit(employee)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit
+                            <DropdownMenuItem asChild>
+                              <Link href={`/employees/${employee.id}/edit`}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit
+                              </Link>
                             </DropdownMenuItem>
-                            <AlertDialog>
-                              <AlertDialogTrigger asChild>
-                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
-                                  <Trash2 className="mr-2 h-4 w-4" />
-                                  Delete
-                                </DropdownMenuItem>
-                              </AlertDialogTrigger>
-                              <AlertDialogContent>
-                                <AlertDialogHeader>
-                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                  <AlertDialogDescription>
-                                    This will permanently delete the employee "{employee.name}". This action cannot be undone.
-                                  </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                  <AlertDialogAction onClick={() => handleDeleteEmployee(employee.id)}>
-                                    Delete
-                                  </AlertDialogAction>
-                                </AlertDialogFooter>
-                              </AlertDialogContent>
-                            </AlertDialog>
+                            <DropdownMenuItem onSelect={() => setEmployeeToDelete(employee)} className="text-destructive focus:text-destructive">
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Delete
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </TableCell>
@@ -182,13 +164,22 @@ export default function EmployeesPage() {
         />
       )}
 
-      {employeeToEdit && (
-        <EditEmployeeDialog
-            open={!!employeeToEdit}
-            onOpenChange={() => setEmployeeToEdit(null)}
-            employee={employeeToEdit}
-        />
-      )}
+      <AlertDialog open={!!employeeToDelete} onOpenChange={() => setEmployeeToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the employee "{employeeToDelete?.name}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteEmployee}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

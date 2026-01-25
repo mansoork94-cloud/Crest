@@ -16,16 +16,17 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { useState } from 'react';
 
 interface WorkScopeListProps {
   project: Project;
-  onEditWorkScope: (workScope: WorkScope) => void;
   onDeleteWorkScope: (workScopeId: string) => void;
 }
 
-export default function WorkScopeList({ project, onEditWorkScope, onDeleteWorkScope }: WorkScopeListProps) {
+export default function WorkScopeList({ project, onDeleteWorkScope }: WorkScopeListProps) {
+  const [scopeToDelete, setScopeToDelete] = useState<WorkScope | null>(null);
+
   if (!project.workScopes || project.workScopes.length === 0) {
     return (
       <div className="text-center py-12 border border-dashed rounded-lg">
@@ -35,78 +36,82 @@ export default function WorkScopeList({ project, onEditWorkScope, onDeleteWorkSc
   }
 
   return (
-    <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-      {project.workScopes.map(ws => {
-        const totalTasks = ws.tasks.length;
-        const completedTasks = ws.tasks.filter(t => t.status === 'Done').length;
-        const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-        
-        return (
-          <Card key={ws.id}>
-            <CardHeader>
-              <div className="flex justify-between items-start">
-                  <div>
-                      <CardTitle className="font-headline">{ws.name}</CardTitle>
-                      <CardDescription>{totalTasks} task{totalTasks !== 1 && 's'}</CardDescription>
-                  </div>
-                  <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <MoreVertical className="h-4 w-4" />
-                          </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => onEditWorkScope(ws)}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit
-                          </DropdownMenuItem>
-                          <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <DropdownMenuItem onSelect={(e) => e.preventDefault()} className="text-destructive focus:text-destructive">
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
-                                </DropdownMenuItem>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        This will permanently delete the "{ws.name}" work scope and all its tasks. This action cannot be undone.
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction onClick={() => onDeleteWorkScope(ws.id)}>
-                                        Delete
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                          </AlertDialog>
-                      </DropdownMenuContent>
-                  </DropdownMenu>
-              </div>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground mb-4 line-clamp-2 h-10">{ws.description}</p>
-              
-              <div>
-                <div className="flex justify-between items-center mb-1">
-                  <span className="text-xs text-muted-foreground">Progress</span>
-                  <span className="text-xs font-semibold">{completionPercentage.toFixed(0)}%</span>
+    <>
+      <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {project.workScopes.map(ws => {
+          const totalTasks = ws.tasks.length;
+          const completedTasks = ws.tasks.filter(t => t.status === 'Done').length;
+          const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+          
+          return (
+            <Card key={ws.id}>
+              <CardHeader>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle className="font-headline">{ws.name}</CardTitle>
+                        <CardDescription>{totalTasks} task{totalTasks !== 1 && 's'}</CardDescription>
+                    </div>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" size="icon" className="h-8 w-8">
+                                <MoreVertical className="h-4 w-4" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuItem asChild>
+                              <Link href={`/projects/${project.id}/work-scopes/${ws.id}/edit`}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Edit
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onSelect={() => setScopeToDelete(ws)} className="text-destructive focus:text-destructive">
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Delete
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
                 </div>
-                <Progress value={completionPercentage} className="h-2" />
-              </div>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground mb-4 line-clamp-2 h-10">{ws.description}</p>
+                
+                <div>
+                  <div className="flex justify-between items-center mb-1">
+                    <span className="text-xs text-muted-foreground">Progress</span>
+                    <span className="text-xs font-semibold">{completionPercentage.toFixed(0)}%</span>
+                  </div>
+                  <Progress value={completionPercentage} className="h-2" />
+                </div>
 
-              <Button asChild variant="outline" className="w-full mt-4">
-                <Link href={`/projects/${project.id}/work-scopes/${ws.id}`}>
-                  View Work Scope
-                  <ArrowRight className="ml-2" />
-                </Link>
-              </Button>
-            </CardContent>
-          </Card>
-        )
-      })}
-    </div>
+                <Button asChild variant="outline" className="w-full mt-4">
+                  <Link href={`/projects/${project.id}/work-scopes/${ws.id}`}>
+                    View Work Scope
+                    <ArrowRight className="ml-2" />
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          )
+        })}
+      </div>
+       <AlertDialog open={!!scopeToDelete} onOpenChange={() => setScopeToDelete(null)}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                      This will permanently delete the "{scopeToDelete?.name}" work scope and all its tasks. This action cannot be undone.
+                  </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => {
+                    if (scopeToDelete) onDeleteWorkScope(scopeToDelete.id)
+                  }}>
+                      Delete
+                  </AlertDialogAction>
+              </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+    </>
   );
 }

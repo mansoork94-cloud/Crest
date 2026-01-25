@@ -1,0 +1,186 @@
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { useEffect } from 'react';
+import type { Client } from '@/lib/types';
+import { useParams, useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+
+const clientSchema = z.object({
+  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  email: z.string().email({ message: 'Please enter a valid email address.' }),
+  companyName: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
+  mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }).optional().or(z.literal('')),
+});
+
+export default function EditClientPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const params = useParams<{ clientId: string }>();
+  const clientId = params.clientId;
+  const { toast } = useToast();
+
+  const clientRef = useMemoFirebase(() => {
+    if (!firestore || !clientId) return null;
+    return doc(firestore, 'clients', clientId);
+  }, [firestore, clientId]);
+  const { data: client, isLoading } = useDoc<Client>(clientRef);
+
+  const form = useForm<z.infer<typeof clientSchema>>({
+    resolver: zodResolver(clientSchema),
+    defaultValues: {
+      name: '',
+      email: '',
+      companyName: '',
+      mobileNumber: '',
+    },
+  });
+  
+  useEffect(() => {
+    if (client) {
+      form.reset({
+        name: client.name,
+        email: client.email,
+        companyName: client.companyName,
+        mobileNumber: client.mobileNumber || '',
+      });
+    }
+  }, [client, form]);
+
+  function onSubmit(values: z.infer<typeof clientSchema>) {
+    if (!firestore || !client) return;
+    const clientDocRef = doc(firestore, 'clients', client.id);
+    
+    updateDocumentNonBlocking(clientDocRef, values);
+    toast({
+      title: 'Client Updated',
+      description: 'The client details have been saved.',
+    });
+    router.push('/clients');
+    window.location.reload();
+  }
+
+  if (isLoading) {
+    return (
+      <div>
+        <Skeleton className="h-8 w-36 mb-6" />
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!client) {
+    return <div>Client not found.</div>;
+  }
+
+  return (
+    <div>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/clients">
+                <ArrowLeft />
+                Back to Clients
+            </Link>
+        </Button>
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline text-2xl">Edit Client</CardTitle>
+                <CardDescription>
+                    Update the details for {client.name}.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+                    <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Full Name</FormLabel>
+                            <FormControl>
+                            <Input placeholder="Jane Smith" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="email"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Email</FormLabel>
+                            <FormControl>
+                            <Input placeholder="jane.smith@example.com" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="companyName"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Company Name</FormLabel>
+                            <FormControl>
+                            <Input placeholder="Acme Inc." {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="mobileNumber"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Mobile Number (Optional)</FormLabel>
+                            <FormControl>
+                            <Input placeholder="123-456-7890" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <div className="flex justify-end pt-4">
+                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </div>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
+    </div>
+  );
+}
