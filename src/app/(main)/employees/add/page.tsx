@@ -106,8 +106,8 @@ export default function AddEmployeePage() {
         </CardHeader>
         <CardContent>
           <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-                <div className="flex flex-col items-center gap-4">
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <div className="flex flex-col items-center gap-4 pt-4">
                     <Avatar className="w-24 h-24">
                         <AvatarImage src={imagePreview ?? undefined} />
                         <AvatarFallback className="text-3xl">
@@ -129,7 +129,7 @@ export default function AddEmployeePage() {
                     </FormItem>
                     )}
                 />
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                         control={form.control}
                         name="staffId"
@@ -157,7 +157,7 @@ export default function AddEmployeePage() {
                         )}
                     />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                         control={form.control}
                         name="mobileNumber"
@@ -185,7 +185,7 @@ export default function AddEmployeePage() {
                         )}
                     />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                         control={form.control}
                         name="jobTitle"
