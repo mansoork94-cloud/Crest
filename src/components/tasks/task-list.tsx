@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Button } from '../ui/button';
-import { Eye, MoreHorizontal, PlusCircle, Trash2 } from 'lucide-react';
+import { Eye, MoreHorizontal, Trash2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import {
     AlertDialog,
@@ -35,11 +35,10 @@ const statusStyles = {
 interface TaskListProps {
   tasks: Task[];
   onSelectTask: (task: Task) => void;
-  onLogWorkClick: (task: Task) => void;
   onDeleteTask: (taskId: string) => void;
 }
 
-export default function TaskList({ tasks, onSelectTask, onLogWorkClick, onDeleteTask }: TaskListProps) {
+export default function TaskList({ tasks, onSelectTask, onDeleteTask }: TaskListProps) {
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
   
   return (
@@ -84,9 +83,6 @@ export default function TaskList({ tasks, onSelectTask, onLogWorkClick, onDelete
                 </TableCell>
                 <TableCell className="text-right">
                     <div className="flex items-center justify-end gap-1">
-                        <Button variant="outline" size="sm" onClick={() => onLogWorkClick(task)}>
-                            Log Work
-                        </Button>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                                 <Button variant="ghost" size="icon" className="h-8 w-8">

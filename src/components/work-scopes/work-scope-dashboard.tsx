@@ -22,7 +22,7 @@ interface WorkScopeDashboardProps {
 export default function WorkScopeDashboard({ project, workScope }: WorkScopeDashboardProps) {
   const { updateProject } = useProjects();
   const [selectedTask, setSelectedTask] = useState<Task | null>(null);
-  const [taskToLog, setTaskToLog] = useState<Task | null>(null);
+  const [isLogWorkDialogOpen, setIsLogWorkDialogOpen] = useState(false);
   const [logToEdit, setLogToEdit] = useState<{ task: Task, log: WorkLog } | null>(null);
   const { toast } = useToast();
 
@@ -219,12 +219,14 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
             <div className="mb-6">
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-2xl font-headline font-bold">Tasks</h2>
-                    <AddTaskDialog onAddTask={handleAddTask} />
+                    <div className="flex items-center gap-2">
+                        <Button variant="outline" onClick={() => setIsLogWorkDialogOpen(true)}>Log Work</Button>
+                        <AddTaskDialog onAddTask={handleAddTask} />
+                    </div>
                 </div>
                 <TaskList
                   tasks={workScope.tasks}
                   onSelectTask={setSelectedTask}
-                  onLogWorkClick={setTaskToLog}
                   onDeleteTask={handleTaskDelete}
                 />
             </div>
@@ -241,12 +243,15 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
       />
 
       <LogWorkDialog
-        task={taskToLog || logToEdit?.task || null}
+        tasks={workScope.tasks}
+        task={logToEdit?.task || null}
         logToEdit={logToEdit?.log}
-        open={!!taskToLog || !!logToEdit}
-        onOpenChange={() => {
-            setTaskToLog(null);
-            setLogToEdit(null);
+        open={isLogWorkDialogOpen || !!logToEdit}
+        onOpenChange={(isOpen) => {
+            if (!isOpen) {
+                setIsLogWorkDialogOpen(false);
+                setLogToEdit(null);
+            }
         }}
         onLogWork={handleLogWork}
         onUpdateLog={handleUpdateLog}

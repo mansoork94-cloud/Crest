@@ -24,9 +24,11 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { ChevronDown } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 interface LogWorkDialogProps {
-  task: Task | null;
+  task: Task | null; // The task when editing a log
+  tasks?: Task[]; // All tasks in the scope for adding a new log
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLogWork: (task: Task, workLog: Omit<WorkLog, 'id'>) => void;
@@ -34,11 +36,12 @@ interface LogWorkDialogProps {
   onUpdateLog?: (task: Task, workLog: WorkLog) => void;
 }
 
-export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, logToEdit, onUpdateLog }: LogWorkDialogProps) {
+export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onOpenChange, onLogWork, logToEdit, onUpdateLog }: LogWorkDialogProps) {
   const isEditMode = !!logToEdit;
   const { toast } = useToast();
   const firestore = useFirestore();
 
+  const [selectedTaskId, setSelectedTaskId] = useState<string | undefined>(undefined);
   const [workLogData, setWorkLogData] = useState({
     date: new Date().toISOString().split('T')[0],
     timeIn: '',
@@ -46,6 +49,8 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
     quantityDone: '',
   });
   const [employeeIds, setEmployeeIds] = useState<string[]>([]);
+
+  const activeTask = isEditMode ? taskForEdit : tasks.find(t => t.id === selectedTaskId);
 
   const employeesCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -56,15 +61,17 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
   useEffect(() => {
     if (open) {
       if (isEditMode && logToEdit) {
+        setSelectedTaskId(taskForEdit?.id);
         setWorkLogData({
           date: logToEdit.date,
           timeIn: logToEdit.timeIn,
           timeOut: logToEdit.timeOut,
           quantityDone: logToEdit.quantityDone?.toString() || '',
         });
-        const ids = logToEdit.employeeIds || ((logToEdit as any).employeeId ? [(logToEdit as any).employeeId] : []);
-        setEmployeeIds(ids);
+        setEmployeeIds(logToEdit.employeeIds || []);
       } else {
+        // Reset for adding new log
+        setSelectedTaskId(undefined);
         setWorkLogData({
           date: new Date().toISOString().split('T')[0],
           timeIn: '',
@@ -74,10 +81,19 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
         setEmployeeIds([]);
       }
     }
-  }, [open, isEditMode, logToEdit]);
+  }, [open, isEditMode, logToEdit, taskForEdit]);
 
   const handleSubmit = () => {
-    if (!task || !workLogData.date || !workLogData.timeIn || !workLogData.timeOut || employeeIds.length === 0) {
+    if (!activeTask) {
+      toast({
+        variant: 'destructive',
+        title: 'No Task Selected',
+        description: 'Please select a task to log work for.',
+      });
+      return;
+    }
+
+    if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut || employeeIds.length === 0) {
       toast({
         variant: 'destructive',
         title: 'Missing Fields',
@@ -108,35 +124,32 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
     }
     const employeeNames = selectedEmployees.map(e => e.name);
 
-
     if (isEditMode && onUpdateLog && logToEdit) {
-      onUpdateLog(task, {
+      onUpdateLog(activeTask, {
         id: logToEdit.id,
         date: workLogData.date,
         timeIn: workLogData.timeIn,
         timeOut: workLogData.timeOut,
         hours,
         quantityDone,
-        employeeIds: employeeIds,
-        employeeNames: employeeNames,
+        employeeIds,
+        employeeNames,
       });
     } else {
         const newLog: Omit<WorkLog, 'id'> = {
             date: workLogData.date,
             timeIn: workLogData.timeIn,
             timeOut: workLogData.timeOut,
-            hours: hours,
-            quantityDone: quantityDone,
-            employeeIds: employeeIds,
-            employeeNames: employeeNames,
+            hours,
+            quantityDone,
+            employeeIds,
+            employeeNames,
         };
-        onLogWork(task, newLog);
+        onLogWork(activeTask, newLog);
     }
     
     onOpenChange(false);
   };
-
-  if (!task) return null;
 
   const selectedEmployeesText =
     employeeIds.length === 0
@@ -145,67 +158,85 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
         ? employees?.find(e => e.id === employeeIds[0])?.name ?? '1 employee selected'
         : `${employeeIds.length} employees selected`;
 
+  const isFormDisabled = !activeTask;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="font-headline text-2xl">{isEditMode ? 'Edit' : 'Log'} Work</DialogTitle>
-          <DialogDescription>Log progress for: {task.name}</DialogDescription>
+          <DialogDescription>
+            {isEditMode ? `Editing log for: ${activeTask?.name}` : 'Select a task to log work against.'}
+          </DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 py-6">
-          <div className="grid gap-2">
-            <Label htmlFor="employee">Employee(s)</Label>
-            <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button variant="outline" className="w-full justify-between">
-                        <span>{selectedEmployeesText}</span>
-                        <ChevronDown className="h-4 w-4 opacity-50" />
-                    </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]">
-                    {isLoadingEmployees ? (
-                        <DropdownMenuItem disabled>Loading...</DropdownMenuItem>
-                    ) : (
-                        employees?.map(emp => (
-                            <DropdownMenuCheckboxItem
-                                key={emp.id}
-                                checked={employeeIds.includes(emp.id)}
-                                onCheckedChange={(checked) => {
-                                    setEmployeeIds(currentIds => 
-                                        checked 
-                                        ? [...currentIds, emp.id]
-                                        : currentIds.filter(id => id !== emp.id)
-                                    )
-                                }}
-                            >
-                                {emp.name}
-                            </DropdownMenuCheckboxItem>
-                        ))
-                    )}
-                </DropdownMenuContent>
-              </DropdownMenu>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="log-date">Date</Label>
-            <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({...workLogData, date: e.target.value})} />
-          </div>
-          <div className="grid grid-cols-2 gap-4">
-            <div className="grid gap-2">
-              <Label htmlFor="time-in">Time In</Label>
-              <Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({...workLogData, timeIn: e.target.value})} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="time-out">Time Out</Label>
-              <Input id="time-out" type="time" value={workLogData.timeOut} onChange={e => setWorkLogData({...workLogData, timeOut: e.target.value})} />
-            </div>
-          </div>
-          {task.quantity != null && (
-            <div className="grid gap-2">
-              <Label htmlFor="quantity-done">Quantity Done</Label>
-              <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({...workLogData, quantityDone: e.target.value})} />
+          {!isEditMode && (
+             <div className="grid gap-2">
+                <Label htmlFor="task-select">Task</Label>
+                <Select value={selectedTaskId} onValueChange={setSelectedTaskId}>
+                    <SelectTrigger id="task-select" className="w-full">
+                        <SelectValue placeholder="Select a task" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {tasks.map(t => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
+                    </SelectContent>
+                </Select>
             </div>
           )}
+          <fieldset disabled={isFormDisabled} className="grid gap-6 disabled:opacity-50">
+            <div className="grid gap-2">
+                <Label htmlFor="employee">Employee(s)</Label>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="w-full justify-between">
+                            <span>{selectedEmployeesText}</span>
+                            <ChevronDown className="h-4 w-4 opacity-50" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]">
+                        {isLoadingEmployees ? (
+                            <DropdownMenuItem disabled>Loading...</DropdownMenuItem>
+                        ) : (
+                            employees?.map(emp => (
+                                <DropdownMenuCheckboxItem
+                                    key={emp.id}
+                                    checked={employeeIds.includes(emp.id)}
+                                    onCheckedChange={(checked) => {
+                                        setEmployeeIds(currentIds => 
+                                            checked 
+                                            ? [...currentIds, emp.id]
+                                            : currentIds.filter(id => id !== emp.id)
+                                        )
+                                    }}
+                                >
+                                    {emp.name}
+                                </DropdownMenuCheckboxItem>
+                            ))
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
+            <div className="grid gap-2">
+                <Label htmlFor="log-date">Date</Label>
+                <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({...workLogData, date: e.target.value})} />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                <Label htmlFor="time-in">Time In</Label>
+                <Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({...workLogData, timeIn: e.target.value})} />
+                </div>
+                <div className="grid gap-2">
+                <Label htmlFor="time-out">Time Out</Label>
+                <Input id="time-out" type="time" value={workLogData.timeOut} onChange={e => setWorkLogData({...workLogData, timeOut: e.target.value})} />
+                </div>
+            </div>
+            {activeTask?.quantity != null && (
+                <div className="grid gap-2">
+                <Label htmlFor="quantity-done">Quantity Done</Label>
+                <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({...workLogData, quantityDone: e.target.value})} />
+                </div>
+            )}
+          </fieldset>
         </div>
         <DialogFooter>
           <DialogClose asChild>
