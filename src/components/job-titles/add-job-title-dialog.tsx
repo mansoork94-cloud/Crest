@@ -20,9 +20,10 @@ import { useToast } from '@/hooks/use-toast';
 interface AddJobTitleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onJobTitleAdded?: (name: string) => void;
 }
 
-export default function AddJobTitleDialog({ open, onOpenChange }: AddJobTitleDialogProps) {
+export default function AddJobTitleDialog({ open, onOpenChange, onJobTitleAdded }: AddJobTitleDialogProps) {
   const [name, setName] = useState('');
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -44,6 +45,7 @@ export default function AddJobTitleDialog({ open, onOpenChange }: AddJobTitleDia
       description: `"${name}" has been added to the list of job titles.`,
     });
 
+    onJobTitleAdded?.(name);
     onOpenChange(false);
   };
 

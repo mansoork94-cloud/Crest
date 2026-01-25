@@ -245,7 +245,13 @@ export default function AddEmployeePage() {
           </Form>
         </CardContent>
       </Card>
-      <AddJobTitleDialog open={showAddJobTitleDialog} onOpenChange={setShowAddJobTitleDialog} />
+      <AddJobTitleDialog
+        open={showAddJobTitleDialog}
+        onOpenChange={setShowAddJobTitleDialog}
+        onJobTitleAdded={(newTitle) => {
+          form.setValue('jobTitle', newTitle, { shouldValidate: true });
+        }}
+      />
     </div>
   );
 }
