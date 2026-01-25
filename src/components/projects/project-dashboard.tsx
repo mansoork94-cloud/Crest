@@ -50,7 +50,9 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     window.location.reload();
   }
 
-  const canManageMembers = userProfile?.role === 'admin' || project.members[user?.uid ?? ''] === 'owner';
+  const memberRole = project.members[user?.uid ?? ''];
+  const canManageMembers = userProfile?.role === 'admin' || memberRole === 'owner';
+  const canManageContent = userProfile?.role === 'admin' || memberRole === 'owner' || memberRole === 'editor';
 
   return (
     <div className="flex flex-col h-full">
@@ -89,7 +91,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
                 <FolderKanban /> Work Scopes
               </h2>
-              <Button onClick={() => setShowAddWorkScopeDialog(true)}>Add Work Scope</Button>
+              {canManageContent && <Button onClick={() => setShowAddWorkScopeDialog(true)}>Add Work Scope</Button>}
             </div>
             <WorkScopeList 
               project={project}
