@@ -284,7 +284,7 @@ export default function TaskPage() {
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="hours-per-qty">Hours/Qty</Label>
-                        <Input id="hours-per-qty" type="number" value={editedTask.hoursPerQty} onChange={e => setEditedTask({...editedTask, hoursPerQty: parseFloat(e.target.value) || 0})}/>
+                        <Input id="hours-per-qty" type="number" value={editedTask.hoursPerQty || ''} onChange={e => setEditedTask({...editedTask, hoursPerQty: parseFloat(e.target.value) || 0})}/>
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="quantity">Quantity</Label>
