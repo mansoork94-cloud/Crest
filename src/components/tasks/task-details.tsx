@@ -165,7 +165,7 @@ export default function TaskDetails({ task, onOpenChange, onUpdateTask, onDelete
                                                         {log.quantityDone != null && <span>Qty: {log.quantityDone}</span>}
                                                     </div>
                                                      <div className="text-muted-foreground mt-1">
-                                                        Logged by: <span className="font-medium text-foreground">{log.employeeName}</span>
+                                                        Logged by: <span className="font-medium text-foreground">{log.employeeNames.join(', ')}</span>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">

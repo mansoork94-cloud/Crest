@@ -74,20 +74,18 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     updateProject(updatedProject);
   };
 
-  const handleLogWork = (task: Task, newLogsData: Omit<WorkLog, 'id'>[]) => {
-    if (newLogsData.length === 0) return;
-
-    const newLogs: WorkLog[] = newLogsData.map((logData, index) => ({
-        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}-${index}`,
-        ...logData,
-    }));
+  const handleLogWork = (task: Task, newLogData: Omit<WorkLog, 'id'>) => {
+    const newLog: WorkLog = {
+        id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        ...newLogData,
+    };
 
     const existingLogs = task.workLogs || [];
-
-    const newQuantityTotal = newLogs.reduce((sum, log) => sum + (log.quantityDone || 0), 0);
+    
+    const newQuantity = newLog.quantityDone || 0;
     const currentTotalQuantityDone = task.quantityDone || 0;
 
-    if (task.quantity != null && newQuantityTotal > 0 && (currentTotalQuantityDone + newQuantityTotal > task.quantity)) {
+    if (task.quantity != null && newQuantity > 0 && (currentTotalQuantityDone + newQuantity > task.quantity)) {
         toast({
             variant: 'destructive',
             title: 'Quantity Exceeded',
@@ -95,12 +93,12 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
         });
         return;
     }
-
-    const allLogs = [...existingLogs, ...newLogs];
+    
+    const allLogs = [...existingLogs, newLog];
     const totalLoggedHours = allLogs.reduce((acc, l) => acc + l.hours, 0);
     const totalQuantityDone = allLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
 
-    const earliestNewLog = newLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
+    const earliestNewLog = allLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
 
     const updatedTask: Task = {
         ...task,

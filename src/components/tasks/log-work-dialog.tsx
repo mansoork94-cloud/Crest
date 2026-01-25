@@ -17,7 +17,6 @@ import type { Task, WorkLog, Employee } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -30,7 +29,7 @@ interface LogWorkDialogProps {
   task: Task | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onLogWork: (task: Task, workLogs: Omit<WorkLog, 'id'>[]) => void;
+  onLogWork: (task: Task, workLog: Omit<WorkLog, 'id'>) => void;
   logToEdit?: WorkLog;
   onUpdateLog?: (task: Task, workLog: WorkLog) => void;
 }
@@ -63,7 +62,7 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
           timeOut: logToEdit.timeOut,
           quantityDone: logToEdit.quantityDone?.toString() || '',
         });
-        setEmployeeIds(logToEdit.employeeId ? [logToEdit.employeeId] : []);
+        setEmployeeIds(logToEdit.employeeIds || []);
       } else {
         setWorkLogData({
           date: new Date().toISOString().split('T')[0],
@@ -100,13 +99,16 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
 
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
+    
+    const selectedEmployees = employees?.filter(e => employeeIds.includes(e.id)) || [];
+    if (selectedEmployees.length === 0) {
+        toast({ variant: 'destructive', title: 'No employees selected' });
+        return;
+    }
+    const employeeNames = selectedEmployees.map(e => e.name);
+
 
     if (isEditMode && onUpdateLog && logToEdit) {
-       const selectedEmployee = employees?.find(e => e.id === employeeIds[0]);
-        if (!selectedEmployee) {
-            toast({ variant: 'destructive', title: 'Employee not found' });
-            return;
-        }
       onUpdateLog(task, {
         ...logToEdit,
         date: workLogData.date,
@@ -114,29 +116,20 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
         timeOut: workLogData.timeOut,
         hours,
         quantityDone,
-        employeeId: selectedEmployee.id,
-        employeeName: selectedEmployee.name,
+        employeeIds: employeeIds,
+        employeeNames: employeeNames,
       });
     } else {
-        const newLogs: Omit<WorkLog, 'id'>[] = [];
-        employeeIds.forEach(id => {
-            const selectedEmployee = employees?.find(e => e.id === id);
-            if (selectedEmployee) {
-                const log: Omit<WorkLog, 'id'> = {
-                    date: workLogData.date,
-                    timeIn: workLogData.timeIn,
-                    timeOut: workLogData.timeOut,
-                    hours: hours,
-                    quantityDone: quantityDone,
-                    employeeId: selectedEmployee.id,
-                    employeeName: selectedEmployee.name,
-                };
-                newLogs.push(log);
-            }
-        });
-        if (newLogs.length > 0) {
-            onLogWork(task, newLogs);
-        }
+        const newLog: Omit<WorkLog, 'id'> = {
+            date: workLogData.date,
+            timeIn: workLogData.timeIn,
+            timeOut: workLogData.timeOut,
+            hours: hours,
+            quantityDone: quantityDone,
+            employeeIds: employeeIds,
+            employeeNames: employeeNames,
+        };
+        onLogWork(task, newLog);
     }
     
     onOpenChange(false);
@@ -161,24 +154,8 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
         </DialogHeader>
         <div className="grid gap-6 py-6">
           <div className="grid gap-2">
-            <Label htmlFor="employee">Employee</Label>
-            {isEditMode ? (
-              <Select value={employeeIds[0] || ''} onValueChange={(id) => setEmployeeIds(id ? [id] : [])}>
-                  <SelectTrigger id="employee">
-                      <SelectValue placeholder="Select an employee" />
-                  </SelectTrigger>
-                  <SelectContent>
-                      {isLoadingEmployees ? (
-                          <SelectItem value="loading" disabled>Loading...</SelectItem>
-                      ) : (
-                          employees?.map(emp => (
-                              <SelectItem key={emp.id} value={emp.id}>{emp.name}</SelectItem>
-                          ))
-                      )}
-                  </SelectContent>
-              </Select>
-            ) : (
-              <DropdownMenu>
+            <Label htmlFor="employee">Employee(s)</Label>
+            <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="outline" className="w-full justify-between">
                         <span>{selectedEmployeesText}</span>
@@ -207,7 +184,6 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
                     )}
                 </DropdownMenuContent>
               </DropdownMenu>
-            )}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="log-date">Date</Label>
@@ -225,7 +201,7 @@ export default function LogWorkDialog({ task, open, onOpenChange, onLogWork, log
           </div>
           {task.quantity != null && (
             <div className="grid gap-2">
-              <Label htmlFor="quantity-done">Quantity Done (per employee)</Label>
+              <Label htmlFor="quantity-done">Quantity Done</Label>
               <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({...workLogData, quantityDone: e.target.value})} />
             </div>
           )}
