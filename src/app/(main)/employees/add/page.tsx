@@ -16,8 +16,7 @@ import {
 import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useState, useEffect } from 'react';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { PlusCircle, User, ArrowLeft } from 'lucide-react';
+import { PlusCircle, ArrowLeft } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AddJobTitleDialog from '@/components/job-titles/add-job-title-dialog';
 import { useRouter } from 'next/navigation';
@@ -43,7 +42,6 @@ export default function AddEmployeePage() {
   const router = useRouter();
   const { toast } = useToast();
 
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [showAddJobTitleDialog, setShowAddJobTitleDialog] = useState(false);
 
   const jobTitlesCollection = useMemoFirebase(() => {
@@ -83,7 +81,6 @@ export default function AddEmployeePage() {
       const reader = new FileReader();
       reader.onloadend = () => {
         const dataUrl = reader.result as string;
-        setImagePreview(dataUrl);
         form.setValue('photoUrl', dataUrl);
       };
       reader.readAsDataURL(file);
@@ -122,15 +119,6 @@ export default function AddEmployeePage() {
         <CardContent className="pt-6">
           <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <div className="flex flex-col items-center gap-4 pt-4">
-                    <Avatar className="w-24 h-24">
-                        <AvatarImage src={imagePreview ?? undefined} />
-                        <AvatarFallback className="text-3xl">
-                            <User />
-                        </AvatarFallback>
-                    </Avatar>
-                    <Input id="picture" type="file" accept="image/*" onChange={handleImageChange} className="w-64" />
-                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                         control={form.control}
@@ -283,6 +271,13 @@ export default function AddEmployeePage() {
                         </FormItem>
                         )}
                     />
+                     <FormItem>
+                        <FormLabel>Photo (Optional)</FormLabel>
+                        <FormControl>
+                            <Input id="picture" type="file" accept="image/*" onChange={handleImageChange} />
+                        </FormControl>
+                        <FormMessage />
+                    </FormItem>
                 </div>
                 <div className="flex justify-end pt-4">
                     <Button type="submit" disabled={form.formState.isSubmitting}>
