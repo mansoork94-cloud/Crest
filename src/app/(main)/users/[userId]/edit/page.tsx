@@ -7,8 +7,9 @@ import type { UserProfile } from '@/lib/types';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { updateDocumentNonBlocking, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { updateDocumentNonBlocking, useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
+import { sendPasswordResetEmail } from 'firebase/auth';
 import {
   Form,
   FormControl,
@@ -31,6 +32,7 @@ const userSchema = z.object({
 
 export default function EditUserPage() {
   const firestore = useFirestore();
+  const auth = useAuth();
   const router = useRouter();
   const params = useParams<{ userId: string }>();
   const userId = params.userId;
@@ -73,6 +75,32 @@ export default function EditUserPage() {
     router.push('/users');
   }
 
+  const handlePasswordReset = () => {
+    if (!auth || !user?.email) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Could not send password reset email. User email not found.',
+      });
+      return;
+    }
+
+    sendPasswordResetEmail(auth, user.email)
+      .then(() => {
+        toast({
+          title: 'Password Reset Email Sent',
+          description: `An email has been sent to ${user.email} with instructions to reset the password.`,
+        });
+      })
+      .catch((error) => {
+        toast({
+          variant: 'destructive',
+          title: 'Error Sending Email',
+          description: error.message || 'An unknown error occurred.',
+        });
+      });
+  };
+
   if (isLoading) {
       return <div><Skeleton className="h-full w-full"/></div>
   }
@@ -89,49 +117,66 @@ export default function EditUserPage() {
                 Back to Users
             </Link>
         </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
-                <CardDescription>
-                    Update the details for {user.email}.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-                    <FormField
-                    control={form.control}
-                    name="firstName"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>First Name</FormLabel>
-                        <FormControl>
-                            <Input placeholder="John" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <FormField
-                    control={form.control}
-                    name="lastName"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Last Name</FormLabel>
-                        <FormControl>
-                            <Input placeholder="Doe" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                        </FormItem>
-                    )}
-                    />
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit">Save Changes</Button>
+        <div className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
+                    <CardDescription>
+                        Update the details for {user.email}.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
+                        <FormField
+                        control={form.control}
+                        name="firstName"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>First Name</FormLabel>
+                            <FormControl>
+                                <Input placeholder="John" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                        <FormField
+                        control={form.control}
+                        name="lastName"
+                        render={({ field }) => (
+                            <FormItem>
+                            <FormLabel>Last Name</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Doe" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                            </FormItem>
+                        )}
+                        />
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit">Save Changes</Button>
+                        </div>
+                    </form>
+                    </Form>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Security</CardTitle>
+                    <CardDescription>Manage user account security settings.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex items-center justify-between">
+                        <p className="text-sm text-muted-foreground">Send a password reset email to the user.</p>
+                        <Button variant="outline" onClick={handlePasswordReset}>
+                            Send Reset Email
+                        </Button>
                     </div>
-                </form>
-                </Form>
-            </CardContent>
-        </Card>
+                </CardContent>
+            </Card>
+        </div>
     </div>
   );
 }
