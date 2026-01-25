@@ -213,7 +213,7 @@ export default function EditEmployeePage() {
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Joining Type</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value || ''} disabled>
+                            <Select onValueChange={field.onChange} value={field.value || ''}>
                                 <FormControl>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select joining type" />
