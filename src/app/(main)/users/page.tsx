@@ -111,7 +111,11 @@ export default function UsersPage() {
                 {users && users.length > 0 ? (
                   users.map(u => (
                     <TableRow key={u.id} className={u.status === 'disabled' ? 'text-muted-foreground opacity-60' : ''}>
-                      <TableCell className="font-medium">{getFullName(u)}</TableCell>
+                      <TableCell className="font-medium">
+                        <Link href={`/users/${u.id}/edit`} className="hover:underline">
+                          {getFullName(u)}
+                        </Link>
+                      </TableCell>
                       <TableCell>{u.email}</TableCell>
                       <TableCell>
                         {isAdmin && u.id !== user?.uid ? (
