@@ -83,29 +83,30 @@ export default function TaskList({ tasks, onSelectTask, onLogWorkClick, onDelete
                   {task.loggedHours.toFixed(1)} / {task.estimatedHours}
                 </TableCell>
                 <TableCell className="text-right">
-                  <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                              <MoreHorizontal className="h-4 w-4" />
-                              <span className="sr-only">Actions</span>
-                          </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => onSelectTask(task)}>
-                              <Eye className="mr-2 h-4 w-4" />
-                              View/Edit Details
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => onLogWorkClick(task)}>
-                              <PlusCircle className="mr-2 h-4 w-4" />
-                              Log Work
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={() => setTaskToDelete(task)} className="text-destructive focus:text-destructive">
-                              <Trash2 className="mr-2 h-4 w-4" />
-                              Delete Task
-                          </DropdownMenuItem>
-                      </DropdownMenuContent>
-                  </DropdownMenu>
+                    <div className="flex items-center justify-end gap-1">
+                        <Button variant="outline" size="sm" onClick={() => onLogWorkClick(task)}>
+                            Log Work
+                        </Button>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon" className="h-8 w-8">
+                                    <MoreHorizontal className="h-4 w-4" />
+                                    <span className="sr-only">Actions</span>
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem onClick={() => onSelectTask(task)}>
+                                    <Eye className="mr-2 h-4 w-4" />
+                                    View/Edit Details
+                                </DropdownMenuItem>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem onClick={() => setTaskToDelete(task)} className="text-destructive focus:text-destructive">
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete Task
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                 </TableCell>
               </TableRow>
             ))}
