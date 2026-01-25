@@ -7,8 +7,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, Trash2 } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { Trash2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -39,21 +38,12 @@ interface TaskListProps {
   tasks: Task[];
   projectId: string;
   workScopeId: string;
-  onDeleteTask: (taskId: string) => void;
   onDeleteTasks: (taskIds: string[]) => void;
 }
 
-export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask, onDeleteTasks }: TaskListProps) {
-  const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks }: TaskListProps) {
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
 
-  const handleDelete = () => {
-    if (taskToDelete) {
-      onDeleteTask(taskToDelete.id);
-      setTaskToDelete(null);
-    }
-  };
-  
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
       setSelectedTaskIds(tasks.map(t => t.id));
@@ -122,7 +112,6 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask, 
               <TableHead>Due Date</TableHead>
               <TableHead className="text-center">Qty</TableHead>
               <TableHead className="text-right">Hours</TableHead>
-              <TableHead className="w-[50px] text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -161,43 +150,11 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask, 
                 <TableCell className="text-right">
                   {task.loggedHours.toFixed(1)} / {(task.hoursPerQty * (task.quantity || 0)).toFixed(1)}
                 </TableCell>
-                 <TableCell className="text-right">
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="icon" className="h-8 w-8">
-                        <MoreHorizontal className="h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={() => setTaskToDelete(task)} className="text-destructive focus:text-destructive">
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
       </div>
-
-       <AlertDialog open={!!taskToDelete} onOpenChange={() => setTaskToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the task "{taskToDelete?.name}". This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete}>
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
