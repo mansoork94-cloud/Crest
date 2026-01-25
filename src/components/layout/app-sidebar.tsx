@@ -29,7 +29,6 @@ export default function AppSidebar() {
   const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
 
   const isAdmin = userProfile?.role === 'admin';
-  const isManager = userProfile?.role === 'manager';
   
   return (
     <Sidebar>
@@ -99,7 +98,7 @@ export default function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
-                {(isAdmin || isManager) && (
+                {isAdmin && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
@@ -127,7 +126,7 @@ export default function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
-                {(isAdmin || isManager) && (
+                {isAdmin && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild

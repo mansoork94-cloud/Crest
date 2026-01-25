@@ -53,7 +53,7 @@ export default function UsersPage() {
 
   const isLoading = isUserLoading || isUsersLoading;
 
-  const handleRoleChange = (userId: string, newRole: 'admin' | 'manager' | 'user') => {
+  const handleRoleChange = (userId: string, newRole: 'admin' | 'user') => {
     if (!firestore || !user || userId === user.uid) return;
     const userDocRef = doc(firestore, 'users', userId);
     updateDocumentNonBlocking(userDocRef, { role: newRole });
@@ -134,14 +134,13 @@ export default function UsersPage() {
                         {isAdmin && u.id !== user?.uid ? (
                           <Select 
                             value={u.role || 'user'} 
-                            onValueChange={(newRole: 'admin' | 'manager' | 'user') => handleRoleChange(u.id, newRole)}
+                            onValueChange={(newRole: 'admin' | 'user') => handleRoleChange(u.id, newRole)}
                           >
                             <SelectTrigger className="w-[120px]">
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value="admin">Admin</SelectItem>
-                              <SelectItem value="manager">Manager</SelectItem>
                               <SelectItem value="user">User</SelectItem>
                             </SelectContent>
                           </Select>

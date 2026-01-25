@@ -138,7 +138,7 @@
         "email": { "type": "string", "format": "email", "description": "Email address of the user." },
         "role": {
           "type": "string",
-          "enum": ["admin", "manager", "user"],
+          "enum": ["admin", "user"],
           "description": "The user's global role in the application."
         },
         "status": {
