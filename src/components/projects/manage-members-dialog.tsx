@@ -11,17 +11,16 @@ import {
   DialogClose,
   DialogDescription,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { Project, UserProfile, UserRole } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where, getDocs, limit, documentId } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useProjects } from '@/context/projects-context';
 import { Avatar, AvatarFallback } from '../ui/avatar';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { Trash2 } from 'lucide-react';
-import { Separator } from '../ui/separator';
+import { ScrollArea } from '../ui/scroll-area';
 
 interface ManageMembersDialogProps {
   open: boolean;
@@ -41,52 +40,13 @@ export default function ManageMembersDialog({ open, onOpenChange, project }: Man
   const firestore = useFirestore();
   const { toast } = useToast();
   const { updateProject } = useProjects();
-  const [email, setEmail] = useState('');
-  const [isSearching, setIsSearching] = useState(false);
-  const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
   
-  const memberIds = useMemo(() => Object.keys(project.members), [project.members]);
+  const usersCollectionRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
 
-  const usersQuery = useMemoFirebase(() => {
-    if (!firestore || memberIds.length === 0) return null;
-    return query(collection(firestore, 'users'), where(documentId(), 'in', memberIds));
-  }, [firestore, memberIds]);
-
-  const { data: members, isLoading } = useCollection<UserProfile>(usersQuery);
-
-  const handleSearch = async () => {
-    if (!email || !firestore) return;
-    setIsSearching(true);
-    setSearchResults([]);
-    try {
-      const usersRef = collection(firestore, 'users');
-      const q = query(usersRef, where('email', '==', email.toLowerCase()), limit(10));
-      const querySnapshot = await getDocs(q);
-      const users: UserProfile[] = [];
-      querySnapshot.forEach((doc) => {
-        users.push({ id: doc.id, ...doc.data() } as UserProfile);
-      });
-
-      if (users.length === 0) {
-        toast({
-          variant: 'destructive',
-          title: 'User not found',
-          description: `No user with email "${email}" found.`,
-        });
-      }
-      setSearchResults(users);
-
-    } catch (error) {
-      console.error("Error searching for user:", error);
-      toast({
-        variant: 'destructive',
-        title: 'Search failed',
-        description: 'An error occurred while searching for the user.',
-      });
-    } finally {
-      setIsSearching(false);
-    }
-  };
+  const { data: allUsers, isLoading } = useCollection<UserProfile>(usersCollectionRef);
 
   const handleAddMember = (user: UserProfile) => {
     if (project.members[user.id]) {
@@ -108,15 +68,11 @@ export default function ManageMembersDialog({ open, onOpenChange, project }: Man
       title: 'Member Added',
       description: `${user.email} has been added to the project as a viewer.`,
     });
-    
-    setEmail('');
-    setSearchResults([]);
-    // Don't close dialog onOpenChange(false);
   };
   
   const handleRoleChange = (userId: string, newRole: UserRole) => {
     const owners = Object.values(project.members).filter(role => role === 'owner').length;
-    if (project.members[userId] === 'owner' && owners <= 1) {
+    if (project.members[userId] === 'owner' && owners <= 1 && newRole !== 'owner') {
         toast({
             variant: 'destructive',
             title: 'Cannot change role',
@@ -152,14 +108,6 @@ export default function ManageMembersDialog({ open, onOpenChange, project }: Man
         description: 'The user has been removed from the project.',
     });
   };
-  
-  useEffect(() => {
-    if (!open) {
-      setEmail('');
-      setSearchResults([]);
-      setIsSearching(false);
-    }
-  }, [open]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -173,27 +121,16 @@ export default function ManageMembersDialog({ open, onOpenChange, project }: Man
         
         <div className="py-4 space-y-6">
             <div>
-                <Label htmlFor="email" className="text-base font-medium">Add New Member</Label>
-                <div className="flex items-center space-x-2 mt-2">
-                    <div className="grid flex-1 gap-2">
-                        <Input
-                            id="email"
-                            type="email"
-                            placeholder="user@example.com"
-                            value={email}
-                            onChange={(e) => setEmail(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-                        />
-                    </div>
-                    <Button type="submit" onClick={handleSearch} disabled={isSearching || !email}>
-                        {isSearching ? 'Searching...' : 'Search'}
-                    </Button>
-                </div>
-                {searchResults.length > 0 && (
-                    <div className="mt-4 space-y-2">
-                        <div className="rounded-md border">
-                            {searchResults.map(user => (
-                                <div key={user.id} className="flex items-center justify-between p-2 border-b last:border-b-0">
+                <Label className="text-base font-medium mb-3">All Users</Label>
+                <ScrollArea className="h-72 rounded-md border mt-2">
+                    <div className="p-2 space-y-2">
+                        {isLoading && <p className="text-muted-foreground text-center p-4">Loading users...</p>}
+                        {allUsers && allUsers.map(user => {
+                            const userRole = project.members[user.id];
+                            const isMember = !!userRole;
+
+                            return (
+                                <div key={user.id} className="flex items-center justify-between p-1">
                                     <div className="flex items-center gap-3">
                                         <Avatar className="h-8 w-8">
                                             <AvatarFallback>{getInitials(user.firstName, user.lastName)}</AvatarFallback>
@@ -203,49 +140,30 @@ export default function ManageMembersDialog({ open, onOpenChange, project }: Man
                                             <p className="text-xs text-muted-foreground">{user.email}</p>
                                         </div>
                                     </div>
-                                    <Button size="sm" onClick={() => handleAddMember(user)} disabled={!!project.members[user.id]}>
-                                        {project.members[user.id] ? 'Member' : 'Add'}
-                                    </Button>
+                                    {isMember ? (
+                                        <div className="flex items-center gap-2">
+                                            <Select value={userRole} onValueChange={(role: UserRole) => handleRoleChange(user.id, role)}>
+                                                <SelectTrigger className="w-[110px] h-8">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {roles.map(r => <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive h-8 w-8" onClick={() => handleRemoveMember(user.id)}>
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    ) : (
+                                        <Button size="sm" variant="outline" onClick={() => handleAddMember(user)}>
+                                            Add
+                                        </Button>
+                                    )}
                                 </div>
-                            ))}
-                        </div>
+                            );
+                        })}
                     </div>
-                )}
-            </div>
-
-            <Separator />
-
-            <div>
-                <h3 className="text-base font-medium mb-3">Project Members</h3>
-                <div className="space-y-2">
-                    {isLoading && <p>Loading members...</p>}
-                    {members && members.map(member => (
-                        <div key={member.id} className="flex items-center justify-between">
-                             <div className="flex items-center gap-3">
-                                <Avatar className="h-8 w-8">
-                                    <AvatarFallback>{getInitials(member.firstName, member.lastName)}</AvatarFallback>
-                                </Avatar>
-                                <div>
-                                    <p className="font-semibold text-sm">{member.firstName} {member.lastName}</p>
-                                    <p className="text-xs text-muted-foreground">{member.email}</p>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Select value={project.members[member.id]} onValueChange={(role: UserRole) => handleRoleChange(member.id, role)}>
-                                    <SelectTrigger className="w-[110px]">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {roles.map(r => <SelectItem key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                                <Button variant="ghost" size="icon" className="text-destructive hover:text-destructive" onClick={() => handleRemoveMember(member.id)}>
-                                    <Trash2 className="h-4 w-4" />
-                                </Button>
-                            </div>
-                        </div>
-                    ))}
-                </div>
+                </ScrollArea>
             </div>
         </div>
         <DialogFooter>
