@@ -166,13 +166,15 @@ export default function EditProjectPage() {
         </CardHeader>
         <CardContent>
           <div className="grid gap-6 py-6">
-            <div className="grid gap-2">
-              <Label htmlFor="project-name-edit">Project Name</Label>
-              <Input id="project-name-edit" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="project-category-edit">Project Category</Label>
-              <Input id="project-category-edit" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Web Development" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="project-name-edit">Project Name</Label>
+                    <Input id="project-name-edit" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="project-category-edit">Project Category</Label>
+                    <Input id="project-category-edit" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Web Development" />
+                </div>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="project-description-edit">Description</Label>

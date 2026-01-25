@@ -46,7 +46,6 @@ export default function EditUserPage() {
   const params = useParams<{ userId: string }>();
   const userId = params.userId;
   const { toast } = useToast();
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
 
   const { user: authUser } = useUser();
   const { projects, isLoading: isLoadingProjects, updateProject } = useProjects();
@@ -83,7 +82,6 @@ export default function EditUserPage() {
         email: user.email || '',
         photoUrl: user.photoUrl || '',
       });
-      setImagePreview(user.photoUrl || null);
     }
   }, [user, form]);
 
@@ -93,7 +91,6 @@ export default function EditUserPage() {
       const reader = new FileReader();
       reader.onloadend = () => {
         const dataUrl = reader.result as string;
-        setImagePreview(dataUrl);
         form.setValue('photoUrl', dataUrl);
       };
       reader.readAsDataURL(file);
@@ -216,17 +213,8 @@ export default function EditUserPage() {
                 </CardHeader>
                 <CardContent>
                     <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-                        <div className="flex flex-col items-center gap-4">
-                            <Avatar className="w-24 h-24">
-                                <AvatarImage src={imagePreview || user.photoUrl || undefined} />
-                                <AvatarFallback className="text-3xl">
-                                    <User />
-                                </AvatarFallback>
-                            </Avatar>
-                            <Input id="picture-edit" type="file" accept="image/*" onChange={handleImageChange} className="w-auto" />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 py-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
                                 name="firstName"
@@ -253,22 +241,27 @@ export default function EditUserPage() {
                                     </FormItem>
                                 )}
                             />
-                        </div>
-                        
-                        <FormField
-                            control={form.control}
-                            name="email"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Email</FormLabel>
+                            <FormField
+                                control={form.control}
+                                name="email"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Email</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="john.doe@example.com" {...field} disabled />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                             <FormItem>
+                                <FormLabel>Photo</FormLabel>
                                 <FormControl>
-                                <Input placeholder="john.doe@example.com" {...field} disabled />
+                                    <Input id="picture-edit" type="file" accept="image/*" onChange={handleImageChange} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
-                            )}
-                        />
-                        
+                        </div>
                         <div className="flex justify-end pt-4">
                             <Button type="submit">Save Changes</Button>
                         </div>
