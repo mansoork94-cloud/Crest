@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
 import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -22,7 +21,6 @@ function getInitials(name: string = '') {
 export default function EmployeesPage() {
   const firestore = useFirestore();
   const { user } = useUser();
-  const router = useRouter();
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -83,17 +81,15 @@ export default function EmployeesPage() {
                     return (
                       <TableRow 
                         key={employee.id} 
-                        onClick={() => router.push(`/employees/${employee.id}/edit`)}
-                        className="cursor-pointer"
                       >
                         <TableCell className="font-medium">
-                          <div className="flex items-center gap-3">
+                          <Link href={`/employees/${employee.id}/edit`} className="flex items-center gap-3 hover:underline">
                             <Avatar>
                               <AvatarImage src={employee.photoUrl} />
                               <AvatarFallback>{getInitials(employee.name)}</AvatarFallback>
                             </Avatar>
                             <span>{employee.name}</span>
-                          </div>
+                          </Link>
                         </TableCell>
                         <TableCell>{employee.staffId}</TableCell>
                         <TableCell>{employee.emiratesId}</TableCell>
