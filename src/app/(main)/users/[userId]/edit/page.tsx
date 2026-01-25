@@ -97,8 +97,8 @@ export default function EditUserPage() {
     const userDocRef = doc(firestore, 'users', user.id);
     const dataToUpdate = {
         ...values,
-        joiningType: values.joiningType ? (values.joiningType as 'Permanent' | 'Temporary') : undefined,
-        joiningDate: values.joiningDate || undefined,
+        joiningType: values.joiningType ? (values.joiningType as 'Permanent' | 'Temporary') : null,
+        joiningDate: values.joiningDate || null,
     }
     updateDocumentNonBlocking(userDocRef, dataToUpdate);
     toast({
