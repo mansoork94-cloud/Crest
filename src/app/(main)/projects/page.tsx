@@ -111,8 +111,8 @@ export default function ProjectsPage() {
                     <TableHead>Name</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Client</TableHead>
-                    <TableHead>Number of Tasks</TableHead>
                     <TableHead>Work Scopes</TableHead>
+                    <TableHead>Number of Tasks</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -125,13 +125,13 @@ export default function ProjectsPage() {
                             </TableCell>
                             <TableCell>{project.category}</TableCell>
                             <TableCell>{project.clientName || 'N/A'}</TableCell>
-                            <TableCell>
-                                {(project.workScopes || []).reduce((acc, ws) => acc + (ws.tasks?.length || 0), 0)}
-                            </TableCell>
                             <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
                                 {project.workScopes && project.workScopes.length > 0 
                                 ? project.workScopes.map(ws => ws.name).join(', ') 
                                 : 'No scopes'}
+                            </TableCell>
+                            <TableCell>
+                                {(project.workScopes || []).reduce((acc, ws) => acc + (ws.tasks?.length || 0), 0)}
                             </TableCell>
                         </TableRow>
                     ))}
