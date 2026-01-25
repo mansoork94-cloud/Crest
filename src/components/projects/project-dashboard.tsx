@@ -43,11 +43,10 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     updateProject(updatedProject);
   };
 
-  const handleDeleteWorkScope = (workScopeId: string) => {
-    const newWorkScopes = (project.workScopes || []).filter(ws => ws.id !== workScopeId);
+  const handleDeleteWorkScopes = (workScopeIds: string[]) => {
+    const newWorkScopes = (project.workScopes || []).filter(ws => !workScopeIds.includes(ws.id));
     const updatedProject = { ...project, workScopes: newWorkScopes };
     updateProject(updatedProject);
-    window.location.reload();
   }
 
   const memberRole = project.members[user?.uid ?? ''];
@@ -95,7 +94,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             </div>
             <WorkScopeList 
               project={project}
-              onDeleteWorkScope={handleDeleteWorkScope}
+              onDeleteWorkScopes={handleDeleteWorkScopes}
             />
           </div>
           <ProjectStats project={project} />

@@ -4,9 +4,8 @@ import type { Project, WorkScope } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Edit, MoreVertical, Trash2 } from 'lucide-react';
+import { ArrowRight, Trash2 } from 'lucide-react';
 import { Progress } from '../ui/progress';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,17 +15,38 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Checkbox } from '../ui/checkbox';
 
 interface WorkScopeListProps {
   project: Project;
-  onDeleteWorkScope: (workScopeId: string) => void;
+  onDeleteWorkScopes: (workScopeIds: string[]) => void;
 }
 
-export default function WorkScopeList({ project, onDeleteWorkScope }: WorkScopeListProps) {
-  const [scopeToDelete, setScopeToDelete] = useState<WorkScope | null>(null);
+export default function WorkScopeList({ project, onDeleteWorkScopes }: WorkScopeListProps) {
+  const [selectedWorkScopeIds, setSelectedWorkScopeIds] = useState<string[]>([]);
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedWorkScopeIds(project.workScopes?.map(ws => ws.id) || []);
+    } else {
+      setSelectedWorkScopeIds([]);
+    }
+  };
+
+  const handleSelect = (workScopeId: string, checked: boolean) => {
+    setSelectedWorkScopeIds(prev =>
+      checked ? [...prev, workScopeId] : prev.filter(id => id !== workScopeId)
+    );
+  };
+  
+  const numSelected = selectedWorkScopeIds.length;
+  const allSelected = project.workScopes && project.workScopes.length > 0 && numSelected === project.workScopes.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (project.workScopes?.length || 0);
+
 
   if (!project.workScopes || project.workScopes.length === 0) {
     return (
@@ -38,16 +58,53 @@ export default function WorkScopeList({ project, onDeleteWorkScope }: WorkScopeL
 
   return (
     <>
+       {numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} work scope{numSelected > 1 ? 's' : ''} selected</span>
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="sm">
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Selected
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the {numSelected} selected work scopes and all their tasks. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => {
+                            onDeleteWorkScopes(selectedWorkScopeIds);
+                            setSelectedWorkScopeIds([]);
+                        }}>
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+      )}
       <Card>
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-[50px] px-4">
+                  <Checkbox
+                    checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                    onCheckedChange={handleSelectAll}
+                    aria-label="Select all work scopes"
+                  />
+                </TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead>Tasks</TableHead>
                 <TableHead className="w-[200px]">Progress</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
+                <TableHead className="text-right">View</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -57,7 +114,17 @@ export default function WorkScopeList({ project, onDeleteWorkScope }: WorkScopeL
                 const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
 
                 return (
-                  <TableRow key={ws.id}>
+                  <TableRow 
+                    key={ws.id}
+                    data-state={selectedWorkScopeIds.includes(ws.id) ? "selected" : ""}
+                  >
+                     <TableCell className="px-4">
+                      <Checkbox
+                        checked={selectedWorkScopeIds.includes(ws.id)}
+                        onCheckedChange={(checked) => handleSelect(ws.id, !!checked)}
+                        aria-label={`Select work scope "${ws.name}"`}
+                      />
+                    </TableCell>
                     <TableCell className="font-medium">
                       <Link href={`/projects/${project.id}/work-scopes/${ws.id}`} className="hover:underline">
                         {ws.name}
@@ -74,31 +141,11 @@ export default function WorkScopeList({ project, onDeleteWorkScope }: WorkScopeL
                       </div>
                     </TableCell>
                     <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
-                            <MoreVertical className="h-4 w-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                           <DropdownMenuItem asChild>
-                              <Link href={`/projects/${project.id}/work-scopes/${ws.id}`}>
-                                <ArrowRight className="mr-2 h-4 w-4" />
-                                View
-                              </Link>
-                            </DropdownMenuItem>
-                          <DropdownMenuItem asChild>
-                            <Link href={`/projects/${project.id}/work-scopes/${ws.id}/edit`}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => setScopeToDelete(ws)} className="text-destructive focus:text-destructive">
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                       <Button asChild variant="outline" size="sm">
+                          <Link href={`/projects/${project.id}/work-scopes/${ws.id}`}>
+                              View <ArrowRight className="ml-2 h-4 w-4" />
+                          </Link>
+                      </Button>
                     </TableCell>
                   </TableRow>
                 )
@@ -107,24 +154,6 @@ export default function WorkScopeList({ project, onDeleteWorkScope }: WorkScopeL
           </Table>
         </CardContent>
       </Card>
-      <AlertDialog open={!!scopeToDelete} onOpenChange={() => setScopeToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the "{scopeToDelete?.name}" work scope and all its tasks. This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={() => {
-              if (scopeToDelete) onDeleteWorkScope(scopeToDelete.id)
-            }}>
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
