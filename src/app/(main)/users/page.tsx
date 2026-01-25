@@ -1,16 +1,15 @@
 'use client';
 
 import { useState } from 'react';
-import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, updateDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useUser, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, Trash2, UserCheck, UserX, PlusCircle } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { MoreHorizontal, Edit, Trash2, PlusCircle } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,7 +20,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
@@ -38,34 +36,11 @@ export default function UsersPage() {
   const { user } = useUser();
   const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
 
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-  const isAdmin = userProfile?.role === 'admin';
-
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'users');
   }, [firestore]);
-  const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
-  const isLoading = isUserLoading || isUsersLoading;
-
-  const handleRoleChange = (userId: string, newRole: 'admin' | 'user') => {
-    if (!firestore || !user || userId === user.uid) return;
-    const userDocRef = doc(firestore, 'users', userId);
-    updateDocumentNonBlocking(userDocRef, { role: newRole });
-    window.location.reload();
-  };
-
-  const handleStatusChange = (userId: string, newStatus: 'active' | 'disabled') => {
-    if (!firestore || !user || userId === user.uid) return;
-    const userDocRef = doc(firestore, 'users', userId);
-    updateDocumentNonBlocking(userDocRef, { status: newStatus });
-    window.location.reload();
-  };
+  const { data: users, isLoading } = useCollection<UserProfile>(usersCollection);
 
   const handleDeleteUser = () => {
     if (!firestore || !user || !userToDelete || userToDelete.id === user.uid) return;
@@ -84,14 +59,12 @@ export default function UsersPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Users</h1>
-        {isAdmin && (
-          <Button asChild>
-            <Link href="/users/add">
-              <PlusCircle />
-              Add User
-            </Link>
-          </Button>
-        )}
+        <Button asChild>
+          <Link href="/users/add">
+            <PlusCircle />
+            Add User
+          </Link>
+        </Button>
       </div>
       
       <Card>
@@ -111,15 +84,13 @@ export default function UsersPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
-                  <TableHead>Role</TableHead>
-                  <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {users && users.length > 0 ? (
                   users.map(u => (
-                    <TableRow key={u.id} className={u.status === 'disabled' ? 'text-muted-foreground opacity-60' : ''}>
+                    <TableRow key={u.id}>
                       <TableCell className="font-medium">
                         <Link href={`/users/${u.id}/edit`} className="flex items-center gap-3 hover:underline">
                             <Avatar>
@@ -130,29 +101,8 @@ export default function UsersPage() {
                           </Link>
                       </TableCell>
                       <TableCell>{u.email}</TableCell>
-                      <TableCell>
-                        {isAdmin && u.id !== user?.uid ? (
-                          <Select 
-                            value={u.role || 'user'} 
-                            onValueChange={(newRole: 'admin' | 'user') => handleRoleChange(u.id, newRole)}
-                          >
-                            <SelectTrigger className="w-[120px]">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="admin">Admin</SelectItem>
-                              <SelectItem value="user">User</SelectItem>
-                            </SelectContent>
-                          </Select>
-                        ) : (
-                          u.role
-                        )}
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={u.status === 'disabled' ? 'destructive' : 'outline'}>{u.status || 'active'}</Badge>
-                      </TableCell>
                       <TableCell className="text-right">
-                        {isAdmin && u.id !== user?.uid ? (
+                        {u.id !== user?.uid ? (
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
                               <Button variant="ghost" size="icon">
@@ -165,11 +115,6 @@ export default function UsersPage() {
                                   <Edit /> Edit User
                                 </Link>
                               </DropdownMenuItem>
-                              <DropdownMenuItem onClick={() => handleStatusChange(u.id, u.status === 'active' || u.status === undefined ? 'disabled' : 'active')}>
-                                {u.status === 'active' || u.status === undefined ? <UserX /> : <UserCheck />}
-                                {u.status === 'active' || u.status === undefined ? 'Disable' : 'Enable'}
-                              </DropdownMenuItem>
-                              <DropdownMenuSeparator />
                               <DropdownMenuItem onSelect={() => setUserToDelete(u)} className="text-destructive focus:text-destructive">
                                 <Trash2 /> Delete User
                               </DropdownMenuItem>
@@ -181,7 +126,7 @@ export default function UsersPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center">No users found.</TableCell>
+                    <TableCell colSpan={3} className="text-center">No users found.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Employee, UserProfile } from '@/lib/types';
+import type { Employee } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -37,23 +37,13 @@ function getInitials(name: string = '') {
 
 export default function EmployeesPage() {
   const firestore = useFirestore();
-  const { user } = useUser();
   const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
 
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-  const isAdmin = userProfile?.role === 'admin';
-
   const employeesCollection = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
+    if (!firestore) return null;
     return collection(firestore, 'employees');
-  }, [firestore, isAdmin]);
-  const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(employeesCollection);
-
-  const isLoading = isUserLoading || isEmployeesLoading;
+  }, [firestore]);
+  const { data: employees, isLoading } = useCollection<Employee>(employeesCollection);
 
   const handleDeleteEmployee = () => {
     if (!firestore || !employeeToDelete) return;
@@ -67,14 +57,12 @@ export default function EmployeesPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Employees</h1>
-        {isAdmin && (
-            <Button asChild>
-                <Link href="/employees/add">
-                    <PlusCircle />
-                    Add New Employee
-                </Link>
-            </Button>
-        )}
+        <Button asChild>
+            <Link href="/employees/add">
+                <PlusCircle />
+                Add New Employee
+            </Link>
+        </Button>
       </div>
       
       <Card>
@@ -155,7 +143,7 @@ export default function EmployeesPage() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={10} className="text-center">
-                      {isAdmin ? 'No employees found.' : 'You do not have permission to view employees.'}
+                      No employees found.
                     </TableCell>
                   </TableRow>
                 )}

@@ -21,30 +21,16 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import type { Project } from '@/lib/types';
-import { useUser, useDoc, useFirestore, useMemoFirebase } from '@/firebase';
-import type { UserProfile } from '@/lib/types';
-import { doc } from 'firebase/firestore';
-
 
 export default function ManageProjectsPage() {
-  const { projects, isLoading: isProjectsLoading, deleteProject } = useProjects();
+  const { projects, isLoading, deleteProject } = useProjects();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
-
-
-  const firestore = useFirestore();
-  const { user } = useUser();
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-  const isAdmin = userProfile?.role === 'admin';
-  const isLoading = isProjectsLoading || isUserLoading;
 
   const handleDelete = () => {
     if (projectToDelete) {
         deleteProject(projectToDelete.id);
+        setProjectToDelete(null);
         window.location.reload();
     }
   };
@@ -75,18 +61,6 @@ export default function ManageProjectsPage() {
         </Card>
       </div>
     )
-  }
-  
-  if (!isAdmin) {
-      return (
-          <div className="flex flex-col items-center justify-center h-full text-center">
-              <h2 className="text-2xl font-bold">Access Denied</h2>
-              <p className="text-muted-foreground">You do not have permission to view this page.</p>
-              <Button asChild className="mt-4">
-                  <Link href="/dashboard">Go to Dashboard</Link>
-              </Button>
-        </div>
-      );
   }
 
   return (

@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { JobTitleDoc, UserProfile } from '@/lib/types';
+import type { JobTitleDoc } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -30,24 +30,14 @@ import Link from 'next/link';
 
 export default function JobTitlesPage() {
   const firestore = useFirestore();
-  const { user } = useUser();
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [jobTitleToDelete, setJobTitleToDelete] = useState<JobTitleDoc | null>(null);
 
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-  const isAdmin = userProfile?.role === 'admin';
-
   const jobTitlesCollection = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
+    if (!firestore) return null;
     return collection(firestore, 'jobTitles');
-  }, [firestore, isAdmin]);
-  const { data: jobTitles, isLoading: isJobTitlesLoading } = useCollection<JobTitleDoc>(jobTitlesCollection);
-
-  const isLoading = isUserLoading || (isAdmin && isJobTitlesLoading);
+  }, [firestore]);
+  const { data: jobTitles, isLoading } = useCollection<JobTitleDoc>(jobTitlesCollection);
 
   const handleDelete = () => {
     if (!firestore || !jobTitleToDelete) return;
@@ -56,18 +46,6 @@ export default function JobTitlesPage() {
     setJobTitleToDelete(null);
     window.location.reload();
   };
-
-  if (!isAdmin && !isLoading) {
-    return (
-        <div className="flex flex-col items-center justify-center h-full text-center">
-            <h2 className="text-2xl font-bold">Access Denied</h2>
-            <p className="text-muted-foreground">You do not have permission to view this page.</p>
-            <Button asChild className="mt-4">
-                <Link href="/dashboard">Go to Dashboard</Link>
-            </Button>
-      </div>
-    );
-  }
 
   return (
     <div>
@@ -81,12 +59,10 @@ export default function JobTitlesPage() {
       </div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Job Titles</h1>
-        {isAdmin && (
-            <Button onClick={() => setShowAddDialog(true)}>
-                <PlusCircle />
-                Add New Job Title
-            </Button>
-        )}
+        <Button onClick={() => setShowAddDialog(true)}>
+            <PlusCircle />
+            Add New Job Title
+        </Button>
       </div>
       
       <Card>
@@ -140,7 +116,7 @@ export default function JobTitlesPage() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={2} className="text-center">
-                      {isAdmin ? 'No job titles found.' : 'You do not have permission to view job titles.'}
+                      No job titles found.
                     </TableCell>
                   </TableRow>
                 )}
@@ -150,12 +126,10 @@ export default function JobTitlesPage() {
         </CardContent>
       </Card>
       
-      {isAdmin && (
-        <AddJobTitleDialog 
-            open={showAddDialog} 
-            onOpenChange={setShowAddDialog}
-        />
-      )}
+      <AddJobTitleDialog 
+          open={showAddDialog} 
+          onOpenChange={setShowAddDialog}
+      />
 
       <AlertDialog open={!!jobTitleToDelete} onOpenChange={() => setJobTitleToDelete(null)}>
         <AlertDialogContent>

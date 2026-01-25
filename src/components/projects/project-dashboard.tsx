@@ -1,17 +1,14 @@
 'use client';
 
-import type { Project, WorkScope, UserProfile } from '@/lib/types';
-import { useState, useMemo } from 'react';
+import type { Project, WorkScope } from '@/lib/types';
+import { useState } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
 import { FolderKanban } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
-import ProjectMembers from './project-members';
 import { formatDistanceToNow } from 'date-fns';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -20,16 +17,6 @@ interface ProjectDashboardProps {
 export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
-
-  const memberIds = useMemo(() => Object.keys(project.members), [project.members]);
 
   const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {
     const newWorkScope: WorkScope = {
@@ -47,8 +34,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     updateProject(updatedProject);
   }
 
-  const memberRole = project.members[user?.uid ?? ''];
-  const canManageContent = userProfile?.role === 'admin' || memberRole === 'owner' || memberRole === 'editor';
+  const canManageContent = true;
 
   return (
     <div className="flex flex-col h-full">
@@ -68,7 +54,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               )}
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
-                <ProjectMembers memberIds={memberIds} />
             </div>
           </div>
         </div>

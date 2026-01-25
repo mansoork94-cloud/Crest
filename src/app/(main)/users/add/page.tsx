@@ -21,13 +21,6 @@ import { doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { ArrowLeft } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import type { UserProfile } from '@/lib/types';
@@ -38,7 +31,6 @@ const userSchema = z.object({
   lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  role: z.enum(['admin', 'user']),
   photoUrl: z.string().optional(),
 });
 
@@ -55,7 +47,6 @@ export default function AddUserPage() {
       lastName: '',
       email: '',
       password: '',
-      role: 'user',
       photoUrl: '',
     },
   });
@@ -85,16 +76,14 @@ export default function AddUserPage() {
 
       const userDocRef = doc(firestore, 'users', newUser.uid);
       
-      const profileData: Omit<UserProfile, 'id' | 'status'> = {
+      const profileData: Omit<UserProfile, 'id'> = {
         email: values.email,
         firstName: values.firstName,
         lastName: values.lastName,
-        role: values.role,
         photoUrl: values.photoUrl,
       };
       setDocumentNonBlocking(userDocRef, {
         id: newUser.uid,
-        status: 'active',
         ...profileData
       }, { merge: false });
 
@@ -189,28 +178,6 @@ export default function AddUserPage() {
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
-                            )}
-                        />
-                        
-                        <FormField
-                            control={form.control}
-                            name="role"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>User Type</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select a role" />
-                                    </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                    <SelectItem value="user">User</SelectItem>
-                                    <SelectItem value="admin">Admin</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                                </FormItem>
                             )}
                         />
                          <FormItem>

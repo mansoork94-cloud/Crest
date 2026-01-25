@@ -29,19 +29,11 @@ import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import type { Employee } from '@/lib/types';
 
 const convertSchema = z.object({
   email: z.string().email({ message: 'A valid email is required to create a user.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  role: z.enum(['admin', 'user']),
 });
 
 interface ConvertToUserDialogProps {
@@ -59,7 +51,6 @@ export default function ConvertToUserDialog({ open, onOpenChange, employee }: Co
     defaultValues: {
       email: '',
       password: '',
-      role: 'user',
     },
   });
   
@@ -68,7 +59,6 @@ export default function ConvertToUserDialog({ open, onOpenChange, employee }: Co
       form.reset({
         email: employee.email || '',
         password: '',
-        role: 'user',
       });
     }
   }, [employee, open, form]);
@@ -103,8 +93,6 @@ export default function ConvertToUserDialog({ open, onOpenChange, employee }: Co
         email: values.email,
         firstName: firstName,
         lastName: lastName,
-        role: values.role,
-        status: 'active',
       };
       setDocumentNonBlocking(userDocRef, profileData, { merge: false });
       
@@ -177,27 +165,6 @@ export default function ConvertToUserDialog({ open, onOpenChange, employee }: Co
                         </FormControl>
                         <FormMessage />
                     </FormItem>
-                    )}
-                />
-                <FormField
-                    control={form.control}
-                    name="role"
-                    render={({ field }) => (
-                        <FormItem>
-                        <FormLabel>Role</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select a role" />
-                            </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                            <SelectItem value="user">User</SelectItem>
-                            <SelectItem value="admin">Admin</SelectItem>
-                            </SelectContent>
-                        </Select>
-                        <FormMessage />
-                        </FormItem>
                     )}
                 />
                 <DialogFooter className="pt-4">

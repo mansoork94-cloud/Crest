@@ -1,8 +1,6 @@
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
-export type UserRole = 'owner' | 'editor' | 'viewer';
-
 export type WorkLogEmployee = {
   id: string;
   name: string;
@@ -46,7 +44,6 @@ export type Project = {
   name:string;
   description: string;
   category: string;
-  members: Record<string, UserRole>;
   workScopes: WorkScope[];
   clientId: string;
   clientName: string;
@@ -65,8 +62,6 @@ export type UserProfile = {
   firstName?: string;
   lastName?: string;
   email: string;
-  role?: 'admin' | 'user';
-  status?: 'active' | 'disabled';
   photoUrl?: string;
 };
 

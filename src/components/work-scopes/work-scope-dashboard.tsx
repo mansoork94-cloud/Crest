@@ -1,6 +1,6 @@
 'use client';
 
-import type { Project, Task, WorkScope, UserProfile } from '@/lib/types';
+import type { Project, Task, WorkScope } from '@/lib/types';
 import TaskList from '../tasks/task-list';
 import AddTaskDialog from '../tasks/add-task-dialog';
 import { useProjects } from '@/context/projects-context';
@@ -9,8 +9,6 @@ import { Button } from '../ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Progress } from '../ui/progress';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
 
 interface WorkScopeDashboardProps {
   project: Project;
@@ -19,14 +17,6 @@ interface WorkScopeDashboardProps {
 
 export default function WorkScopeDashboard({ project, workScope }: WorkScopeDashboardProps) {
   const { updateProject } = useProjects();
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
   
   const handleAddTask = (newTaskData: Omit<Task, 'id' | 'loggedHours' | 'quantityDone'>) => {
     const newTask: Task = {
@@ -55,8 +45,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
 
   const completionPercentage = workScope.tasks.length > 0 ? (workScope.tasks.filter(t=>t.status === 'Done').length / workScope.tasks.length) * 100 : 0;
 
-  const memberRole = project.members[user?.uid ?? ''];
-  const canManageContent = userProfile?.role === 'admin' || memberRole === 'owner' || memberRole === 'editor';
+  const canManageContent = true;
 
   return (
     <div className="flex flex-col h-full">

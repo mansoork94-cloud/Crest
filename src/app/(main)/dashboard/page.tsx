@@ -1,9 +1,9 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Client, Employee } from '@/lib/types';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { Client, Employee, UserProfile } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, Users, AlertTriangle, CheckCircle2, Hourglass, Building, ArrowRight } from 'lucide-react';
@@ -14,20 +14,12 @@ import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 export default function DashboardPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
-  const { user } = useUser();
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 60000); // update every minute
     return () => clearInterval(timer);
   }, []);
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-  const isAdmin = userProfile?.role === 'admin';
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -36,18 +28,18 @@ export default function DashboardPage() {
   const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
   
   const employeesCollection = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
+    if (!firestore) return null;
     return collection(firestore, 'employees');
-  }, [firestore, isAdmin]);
+  }, [firestore]);
   const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(employeesCollection);
 
   const clientsCollection = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
+    if (!firestore) return null;
     return collection(firestore, 'clients');
-  }, [firestore, isAdmin]);
+  }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isProjectsLoading || isUserLoading || isUsersLoading || isEmployeesLoading || (isAdmin && isClientsLoading);
+  const isLoading = isProjectsLoading || isUsersLoading || isEmployeesLoading || isClientsLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;

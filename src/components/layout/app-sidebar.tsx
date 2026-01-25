@@ -13,22 +13,9 @@ import {
 import Link from 'next/link';
 import { FolderKanban, LayoutDashboard, Sun, Users, Building, Settings, FileText } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import type { UserProfile } from '@/lib/types';
 
 export default function AppSidebar() {
   const pathname = usePathname();
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile } = useDoc<UserProfile>(userProfileRef);
-
-  const isAdmin = userProfile?.role === 'admin';
   
   return (
     <Sidebar>
@@ -58,20 +45,18 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/clients')}
-                            tooltip="Clients"
-                        >
-                            <Link href="/clients">
-                                <Building />
-                                <span>Clients</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/clients')}
+                        tooltip="Clients"
+                    >
+                        <Link href="/clients">
+                            <Building />
+                            <span>Clients</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
                 <SidebarMenuItem>
                     <SidebarMenuButton 
                         asChild
@@ -84,62 +69,54 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/users')}
-                            tooltip="Users"
-                        >
-                            <Link href="/users">
-                                <Users />
-                                <span>Users</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/employees')}
-                            tooltip="Employees"
-                        >
-                            <Link href="/employees">
-                                <Users />
-                                <span>Employees</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/reports')}
-                            tooltip="Reports"
-                        >
-                            <Link href="/reports">
-                                <FileText />
-                                <span>Reports</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/settings')}
-                            tooltip="Settings"
-                        >
-                            <Link href="/settings">
-                                <Settings />
-                                <span>Settings</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/users')}
+                        tooltip="Users"
+                    >
+                        <Link href="/users">
+                            <Users />
+                            <span>Users</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/employees')}
+                        tooltip="Employees"
+                    >
+                        <Link href="/employees">
+                            <Users />
+                            <span>Employees</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/reports')}
+                        tooltip="Reports"
+                    >
+                        <Link href="/reports">
+                            <FileText />
+                            <span>Reports</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/settings')}
+                        tooltip="Settings"
+                    >
+                        <Link href="/settings">
+                            <Settings />
+                            <span>Settings</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
             </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>

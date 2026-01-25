@@ -9,26 +9,10 @@ import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useUser, useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import type { UserProfile } from '@/lib/types';
-import { doc } from 'firebase/firestore';
-
 
 export default function ProjectsPage() {
-  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const { projects, isLoading } = useProjects();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
-
-  const { user } = useUser();
-  const firestore = useFirestore();
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-
-  const isAdmin = userProfile?.role === 'admin';
-  const isLoading = isProjectsLoading || isUserLoading;
 
   if (isLoading) {
     return (
@@ -60,23 +44,19 @@ export default function ProjectsPage() {
       <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm m-6">
         <div className="flex flex-col items-center gap-1 text-center p-4">
           <h3 className="text-2xl font-bold tracking-tight font-headline">
-            {isAdmin ? "No Projects Yet" : "Welcome to Daylight"}
+            No Projects Yet
           </h3>
           <p className="text-sm text-muted-foreground">
-            {isAdmin ? "Get started by creating your first project." : "You currently don't have any projects assigned to you."}
+            Get started by creating your first project.
           </p>
-          {isAdmin && (
-            <>
-                <Button className="mt-4" onClick={() => setShowAddProjectDialog(true)}>
-                    <PlusCircle />
-                    Create Project
-                </Button>
-                <AddProjectDialog 
-                    open={showAddProjectDialog} 
-                    onOpenChange={setShowAddProjectDialog}
-                />
-            </>
-          )}
+          <Button className="mt-4" onClick={() => setShowAddProjectDialog(true)}>
+              <PlusCircle />
+              Create Project
+          </Button>
+          <AddProjectDialog 
+              open={showAddProjectDialog} 
+              onOpenChange={setShowAddProjectDialog}
+          />
         </div>
       </div>
     );
@@ -86,18 +66,14 @@ export default function ProjectsPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Projects</h1>
-        {isAdmin && (
-          <>
-            <Button onClick={() => setShowAddProjectDialog(true)}>
-              <PlusCircle />
-              Create Project
-            </Button>
-            <AddProjectDialog 
-              open={showAddProjectDialog} 
-              onOpenChange={setShowAddProjectDialog}
-            />
-          </>
-        )}
+        <Button onClick={() => setShowAddProjectDialog(true)}>
+          <PlusCircle />
+          Create Project
+        </Button>
+        <AddProjectDialog 
+          open={showAddProjectDialog} 
+          onOpenChange={setShowAddProjectDialog}
+        />
       </div>
 
       <Card>

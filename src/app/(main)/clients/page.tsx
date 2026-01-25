@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Client, UserProfile } from '@/lib/types';
+import type { Client } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -31,26 +31,17 @@ import Link from 'next/link';
 
 export default function ClientsPage() {
   const firestore = useFirestore();
-  const { user } = useUser();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-  const isAdmin = userProfile?.role === 'admin';
-
   const clientsCollection = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
+    if (!firestore) return null;
     return collection(firestore, 'clients');
-  }, [firestore, isAdmin]);
+  }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isUserLoading || (isAdmin && isClientsLoading) || isProjectsLoading;
+  const isLoading = isClientsLoading || isProjectsLoading;
 
   const handleDeleteClient = () => {
     if (!firestore || !clientToDelete) return;
@@ -64,12 +55,10 @@ export default function ClientsPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Clients</h1>
-        {isAdmin && (
-            <Button onClick={() => setShowAddClientDialog(true)}>
-                <PlusCircle />
-                Add New Client
-            </Button>
-        )}
+        <Button onClick={() => setShowAddClientDialog(true)}>
+            <PlusCircle />
+            Add New Client
+        </Button>
       </div>
       
       <Card>
@@ -146,7 +135,7 @@ export default function ClientsPage() {
                 ) : (
                   <TableRow>
                     <TableCell colSpan={6} className="text-center">
-                      {isAdmin ? 'No clients found.' : 'You do not have permission to view clients.'}
+                      No clients found.
                     </TableCell>
                   </TableRow>
                 )}
@@ -156,12 +145,10 @@ export default function ClientsPage() {
         </CardContent>
       </Card>
       
-      {isAdmin && (
-        <AddClientDialog 
-            open={showAddClientDialog} 
-            onOpenChange={setShowAddClientDialog}
-        />
-      )}
+      <AddClientDialog 
+          open={showAddClientDialog} 
+          onOpenChange={setShowAddClientDialog}
+      />
 
       <AlertDialog open={!!clientToDelete} onOpenChange={() => setClientToDelete(null)}>
         <AlertDialogContent>

@@ -36,14 +36,6 @@
         "category": { "type": "string", "description": "Category the project belongs to." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
-        "members": {
-          "type": "object",
-          "description": "An object where keys are user IDs and values are their roles ('owner', 'editor', 'viewer').",
-          "additionalProperties": {
-            "type": "string",
-            "enum": ["owner", "editor", "viewer"]
-          }
-        },
         "workScopes": {
           "type": "array",
           "description": "List of work scopes within the project.",
@@ -55,7 +47,7 @@
           "description": "Timestamp of the last project update."
         }
       },
-      "required": ["id", "name", "description", "category", "members", "workScopes", "clientId", "clientName"]
+      "required": ["id", "name", "description", "category", "workScopes", "clientId", "clientName"]
     },
     "WorkScope": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -136,16 +128,6 @@
         "firstName": { "type": "string", "description": "First name of the user." },
         "lastName": { "type": "string", "description": "Last name of the user." },
         "email": { "type": "string", "format": "email", "description": "Email address of the user." },
-        "role": {
-          "type": "string",
-          "enum": ["admin", "user"],
-          "description": "The user's global role in the application."
-        },
-        "status": {
-          "type": "string",
-          "enum": ["active", "disabled"],
-          "description": "The user's account status."
-        },
         "photoUrl": { "type": "string", "description": "URL of the user's profile photo." }
       },
       "required": ["id", "email"]
