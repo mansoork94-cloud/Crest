@@ -126,7 +126,6 @@ export default function ConvertToUserDialog({ open, onOpenChange, employee }: Co
       onOpenChange(false);
       window.location.reload();
     } catch (error: any) {
-      console.error("Error converting employee to user:", error);
       let description = 'An unexpected error occurred.';
       if (error.code === 'auth/email-already-in-use') {
           description = 'This email is already in use by another account.';
