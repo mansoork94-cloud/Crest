@@ -20,6 +20,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
+import Link from 'next/link';
 
 
 const priorityStyles = {
@@ -128,7 +129,9 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks 
                   />
                 </TableCell>
                 <TableCell className="font-medium">
-                    {task.name}
+                    <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${task.id}`} className="hover:underline">
+                      {task.name}
+                    </Link>
                 </TableCell>
                 <TableCell>
                   <Badge variant="outline" className={cn('font-semibold', statusStyles[task.status])}>
