@@ -4,7 +4,7 @@ import type { Project, WorkScope } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowRight, Trash2 } from 'lucide-react';
+import { Trash2 } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -104,7 +104,6 @@ export default function WorkScopeList({ project, onDeleteWorkScopes }: WorkScope
                 <TableHead>Description</TableHead>
                 <TableHead>Tasks</TableHead>
                 <TableHead className="w-[200px]">Progress</TableHead>
-                <TableHead className="text-right">View</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -139,13 +138,6 @@ export default function WorkScopeList({ project, onDeleteWorkScopes }: WorkScope
                         <Progress value={completionPercentage} className="h-2 w-full" />
                         <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
                       </div>
-                    </TableCell>
-                    <TableCell className="text-right">
-                       <Button asChild variant="outline" size="sm">
-                          <Link href={`/projects/${project.id}/work-scopes/${ws.id}`}>
-                              View <ArrowRight className="ml-2 h-4 w-4" />
-                          </Link>
-                      </Button>
                     </TableCell>
                   </TableRow>
                 )
