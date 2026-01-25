@@ -19,7 +19,9 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 
 
 const priorityStyles = {
@@ -39,10 +41,12 @@ interface TaskListProps {
   projectId: string;
   workScopeId: string;
   onDeleteTask: (taskId: string) => void;
+  onDeleteTasks: (taskIds: string[]) => void;
 }
 
-export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask }: TaskListProps) {
+export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask, onDeleteTasks }: TaskListProps) {
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
 
   const handleDelete = () => {
     if (taskToDelete) {
@@ -51,12 +55,67 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask }
     }
   };
   
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedTaskIds(tasks.map(t => t.id));
+    } else {
+      setSelectedTaskIds([]);
+    }
+  };
+
+  const handleSelect = (taskId: string, checked: boolean) => {
+    setSelectedTaskIds(prev =>
+      checked ? [...prev, taskId] : prev.filter(id => id !== taskId)
+    );
+  };
+  
+  const numSelected = selectedTaskIds.length;
+  const allSelected = tasks.length > 0 && numSelected === tasks.length;
+  const isIndeterminate = numSelected > 0 && numSelected < tasks.length;
+
   return (
     <>
+      {numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} task{numSelected > 1 ? 's' : ''} selected</span>
+            <AlertDialog>
+                <AlertDialogTrigger asChild>
+                    <Button variant="destructive" size="sm">
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Selected
+                    </Button>
+                </AlertDialogTrigger>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the {numSelected} selected tasks. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={() => {
+                            onDeleteTasks(selectedTaskIds);
+                            setSelectedTaskIds([]);
+                        }}>
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+      )}
       <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-[50px] px-4">
+                 <Checkbox
+                    checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                    onCheckedChange={handleSelectAll}
+                    aria-label="Select all"
+                  />
+              </TableHead>
               <TableHead className="w-[35%]">Task</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Priority</TableHead>
@@ -69,7 +128,17 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask }
           </TableHeader>
           <TableBody>
             {tasks.map((task) => (
-              <TableRow key={task.id}>
+              <TableRow 
+                key={task.id}
+                data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
+              >
+                 <TableCell className="px-4">
+                  <Checkbox
+                    checked={selectedTaskIds.includes(task.id)}
+                    onCheckedChange={(checked) => handleSelect(task.id, !!checked)}
+                    aria-label={`Select task "${task.name}"`}
+                  />
+                </TableCell>
                 <TableCell className="font-medium">
                    <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${task.id}`} className="hover:underline">
                         {task.name}

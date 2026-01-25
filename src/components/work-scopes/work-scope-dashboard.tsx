@@ -44,7 +44,11 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   };
   
   const handleDeleteTask = (taskId: string) => {
-    const newTasks = workScope.tasks.filter((task) => task.id !== taskId);
+    handleDeleteMultipleTasks([taskId]);
+  };
+  
+  const handleDeleteMultipleTasks = (taskIds: string[]) => {
+    const newTasks = workScope.tasks.filter((task) => !taskIds.includes(task.id));
     const newWorkScope = { ...workScope, tasks: newTasks };
     const newWorkScopes = project.workScopes.map((ws) =>
       ws.id === newWorkScope.id ? newWorkScope : ws
@@ -100,6 +104,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                   projectId={project.id}
                   workScopeId={workScope.id}
                   onDeleteTask={handleDeleteTask}
+                  onDeleteTasks={handleDeleteMultipleTasks}
                 />
             </div>
         </div>
