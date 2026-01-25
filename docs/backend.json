@@ -153,6 +153,11 @@
           "type": "string",
           "description": "The user's job title."
         },
+        "joiningType": {
+          "type": "string",
+          "enum": ["Permanent", "Temporary"],
+          "description": "The user's joining type."
+        },
         "dateOfBirth": { "type": "string", "format": "date", "description": "The user's date of birth." },
         "photoUrl": { "type": "string", "description": "URL of the user's profile photo." }
       },

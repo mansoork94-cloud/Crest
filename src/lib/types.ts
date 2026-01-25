@@ -73,6 +73,7 @@ export type UserProfile = {
   jobTitle?: JobTitle;
   dateOfBirth?: string;
   photoUrl?: string;
+  joiningType?: 'Permanent' | 'Temporary';
 };
 
 export type Client = {

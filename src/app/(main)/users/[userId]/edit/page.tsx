@@ -38,6 +38,7 @@ const userSchema = z.object({
   jobTitle: z.string().min(1, { message: 'Job title is required.' }),
   dateOfBirth: z.string().optional().or(z.literal('')),
   photoUrl: z.string().optional(),
+  joiningType: z.enum(['Permanent', 'Temporary']).optional().or(z.literal('')),
 });
 
 
@@ -76,6 +77,7 @@ export default function EditUserPage() {
       jobTitle: '',
       dateOfBirth: '',
       photoUrl: '',
+      joiningType: '',
     },
   });
 
@@ -91,6 +93,7 @@ export default function EditUserPage() {
         jobTitle: user.jobTitle || '',
         dateOfBirth: user.dateOfBirth || '',
         photoUrl: user.photoUrl || '',
+        joiningType: user.joiningType || '',
       });
       setImagePreview(user.photoUrl || null);
     }
@@ -112,7 +115,11 @@ export default function EditUserPage() {
   function onSubmit(values: z.infer<typeof userSchema>) {
     if (!firestore || !user) return;
     const userDocRef = doc(firestore, 'users', user.id);
-    updateDocumentNonBlocking(userDocRef, values);
+    const dataToUpdate = {
+        ...values,
+        joiningType: values.joiningType ? (values.joiningType as 'Permanent' | 'Temporary') : undefined,
+    }
+    updateDocumentNonBlocking(userDocRef, dataToUpdate);
     toast({
         title: 'User Updated',
         description: 'The user details have been saved.'
@@ -283,37 +290,60 @@ export default function EditUserPage() {
                             />
                         </div>
                        
-                        <FormField
-                            control={form.control}
-                            name="jobTitle"
-                            render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Job Title</FormLabel>
-                                    <div className="flex items-center gap-2">
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select a job title" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {isLoadingJobTitles ? (
-                                                <SelectItem value="loading" disabled>Loading...</SelectItem>
-                                                ) : (
-                                                jobTitles?.map(jt => (
-                                                    <SelectItem key={jt.id} value={jt.name}>{jt.name}</SelectItem>
-                                                ))
-                                                )}
-                                            </SelectContent>
-                                        </Select>
-                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddJobTitleDialog(true)}>
-                                            <PlusCircle className="h-4 w-4" />
-                                        </Button>
-                                    </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="jobTitle"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Job Title</FormLabel>
+                                        <div className="flex items-center gap-2">
+                                            <Select onValueChange={field.onChange} value={field.value}>
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select a job title" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {isLoadingJobTitles ? (
+                                                    <SelectItem value="loading" disabled>Loading...</SelectItem>
+                                                    ) : (
+                                                    jobTitles?.map(jt => (
+                                                        <SelectItem key={jt.id} value={jt.name}>{jt.name}</SelectItem>
+                                                    ))
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button variant="outline" size="icon" type="button" onClick={() => setShowAddJobTitleDialog(true)}>
+                                                <PlusCircle className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="joiningType"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Joining Type</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select joining type" />
+                                        </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                        <SelectItem value="Permanent">Permanent</SelectItem>
+                                        <SelectItem value="Temporary">Temporary</SelectItem>
+                                        </SelectContent>
+                                    </Select>
                                     <FormMessage />
-                                </FormItem>
-                            )}
-                        />
+                                    </FormItem>
+                                )}
+                            />
+                        </div>
                         
                         <div className="flex justify-end pt-4">
                             <Button type="submit">Save Changes</Button>

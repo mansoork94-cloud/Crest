@@ -48,6 +48,7 @@ const userSchema = z.object({
   jobTitle: z.string().optional().or(z.literal('')),
   dateOfBirth: z.string().optional().or(z.literal('')),
   photoUrl: z.string().optional(),
+  joiningType: z.enum(['Permanent', 'Temporary']).optional().or(z.literal('')),
 });
 
 
@@ -78,6 +79,7 @@ export default function AddUserPage() {
       photoUrl: '',
       password: '',
       role: 'member',
+      joiningType: '',
     },
   });
 
@@ -120,6 +122,7 @@ export default function AddUserPage() {
         jobTitle: values.jobTitle,
         dateOfBirth: values.dateOfBirth,
         photoUrl: values.photoUrl,
+        joiningType: values.joiningType ? (values.joiningType as 'Permanent' | 'Temporary') : undefined,
       };
       setDocumentNonBlocking(userDocRef, profileData, { merge: false });
 
@@ -314,6 +317,29 @@ export default function AddUserPage() {
                                 </FormItem>
                             )}
                         />
+                        <FormField
+                            control={form.control}
+                            name="joiningType"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Joining Type</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select joining type" />
+                                    </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                    <SelectItem value="Permanent">Permanent</SelectItem>
+                                    <SelectItem value="Temporary">Temporary</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                    </div>
+                     <div className="grid grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="role"

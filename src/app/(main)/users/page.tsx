@@ -113,6 +113,7 @@ export default function UsersPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Job Title</TableHead>
                   <TableHead>Mobile</TableHead>
+                  <TableHead>Joining Type</TableHead>
                   <TableHead>Role</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
@@ -134,6 +135,7 @@ export default function UsersPage() {
                       <TableCell>{u.email}</TableCell>
                       <TableCell>{u.jobTitle}</TableCell>
                       <TableCell>{u.mobileNumber}</TableCell>
+                      <TableCell>{u.joiningType || '-'}</TableCell>
                       <TableCell>
                         {isAdmin && u.id !== user?.uid ? (
                           <Select 
@@ -185,7 +187,7 @@ export default function UsersPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center">No users found.</TableCell>
+                    <TableCell colSpan={8} className="text-center">No users found.</TableCell>
                   </TableRow>
                 )}
               </TableBody>
