@@ -22,7 +22,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
-import AddUserDialog from '@/components/users/add-user-dialog';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
@@ -38,7 +37,6 @@ export default function UsersPage() {
   const firestore = useFirestore();
   const { user } = useUser();
   const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
-  const [showAddUserDialog, setShowAddUserDialog] = useState(false);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -87,9 +85,11 @@ export default function UsersPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Users</h1>
         {isAdmin && (
-          <Button onClick={() => setShowAddUserDialog(true)}>
-            <PlusCircle />
-            Add User
+          <Button asChild>
+            <Link href="/users/add">
+              <PlusCircle />
+              Add User
+            </Link>
           </Button>
         )}
       </div>
@@ -194,13 +194,6 @@ export default function UsersPage() {
         </CardContent>
       </Card>
       
-      {isAdmin && (
-        <AddUserDialog
-          open={showAddUserDialog}
-          onOpenChange={setShowAddUserDialog}
-        />
-      )}
-
       <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
