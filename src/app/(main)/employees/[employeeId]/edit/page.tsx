@@ -187,8 +187,6 @@ export default function EditEmployeePage() {
                         </FormItem>
                         )}
                     />
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                         control={form.control}
                         name="staffId"
@@ -197,19 +195,6 @@ export default function EditEmployeePage() {
                             <FormLabel>Staff ID</FormLabel>
                             <FormControl>
                             <Input placeholder="e.g. 12345" {...field} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                    <FormField
-                        control={form.control}
-                        name="emiratesId"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Emirates ID</FormLabel>
-                            <FormControl>
-                            <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -232,12 +217,12 @@ export default function EditEmployeePage() {
                     />
                     <FormField
                         control={form.control}
-                        name="email"
+                        name="emiratesId"
                         render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Email (Optional)</FormLabel>
+                            <FormLabel>Emirates ID</FormLabel>
                             <FormControl>
-                            <Input placeholder="john.doe@example.com" {...field} />
+                            <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -276,6 +261,21 @@ export default function EditEmployeePage() {
                             </FormItem>
                         )}
                     />
+                    <FormField
+                        control={form.control}
+                        name="email"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Email (Optional)</FormLabel>
+                            <FormControl>
+                            <Input placeholder="john.doe@example.com" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                         control={form.control}
                         name="dateOfBirth"
