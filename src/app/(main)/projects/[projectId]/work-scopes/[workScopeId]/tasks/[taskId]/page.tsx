@@ -333,7 +333,7 @@ export default function TaskPage() {
                 <div>
                     <div className="flex justify-between items-center mb-2">
                         <h3 className="text-lg font-medium">Work History</h3>
-                        <Button variant="outline" size="sm" onClick={() => setIsLogWorkDialogOpen(true)}>Log Work</Button>
+                        <Button onClick={() => setIsLogWorkDialogOpen(true)}>Log Work</Button>
                     </div>
                     {editedTask.workLogs && editedTask.workLogs.length > 0 ? (
                       <div className="max-h-60 overflow-y-auto space-y-2 rounded-md bg-background p-2 border">
