@@ -111,6 +111,7 @@ export default function TaskPage() {
         title: "Task Updated",
         description: "The task has been saved."
       })
+      router.push(`/projects/${projectId}/work-scopes/${workScopeId}`);
     }
   }
 
