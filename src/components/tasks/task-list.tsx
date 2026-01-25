@@ -5,10 +5,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import Link from 'next/link';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { MoreHorizontal, Edit, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Trash2 } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
@@ -140,9 +139,7 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask, 
                   />
                 </TableCell>
                 <TableCell className="font-medium">
-                   <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${task.id}`} className="hover:underline">
-                        {task.name}
-                    </Link>
+                    {task.name}
                 </TableCell>
                 <TableCell>
                   <Badge variant="outline" className={cn('font-semibold', statusStyles[task.status])}>
@@ -172,12 +169,6 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTask, 
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem asChild>
-                         <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${task.id}`}>
-                          <Edit className="mr-2 h-4 w-4" />
-                          Edit
-                        </Link>
-                      </DropdownMenuItem>
                       <DropdownMenuItem onSelect={() => setTaskToDelete(task)} className="text-destructive focus:text-destructive">
                         <Trash2 className="mr-2 h-4 w-4" />
                         Delete
