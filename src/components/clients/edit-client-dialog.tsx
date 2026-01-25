@@ -24,7 +24,6 @@ import {
 } from '@/components/ui/dialog';
 import { useFirestore, updateDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
 import type { Client } from '@/lib/types';
 
@@ -43,7 +42,6 @@ interface EditClientDialogProps {
 
 export default function EditClientDialog({ open, onOpenChange, client }: EditClientDialogProps) {
   const firestore = useFirestore();
-  const { toast } = useToast();
 
   const form = useForm<z.infer<typeof clientSchema>>({
     resolver: zodResolver(clientSchema),
@@ -72,11 +70,8 @@ export default function EditClientDialog({ open, onOpenChange, client }: EditCli
     
     updateDocumentNonBlocking(clientDocRef, values);
     
-    toast({
-      title: 'Client Updated',
-      description: `${values.name} has been updated.`,
-    });
     onOpenChange(false);
+    window.location.reload();
   }
 
   return (

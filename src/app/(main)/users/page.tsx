@@ -53,31 +53,21 @@ export default function UsersPage() {
     if (!firestore || !user || userId === user.uid) return;
     const userDocRef = doc(firestore, 'users', userId);
     updateDocumentNonBlocking(userDocRef, { role: newRole });
-    toast({
-      title: 'User role updated',
-      description: `The user role has been changed to ${newRole}.`,
-    });
+    window.location.reload();
   };
 
   const handleStatusChange = (userId: string, newStatus: 'active' | 'disabled') => {
     if (!firestore || !user || userId === user.uid) return;
     const userDocRef = doc(firestore, 'users', userId);
     updateDocumentNonBlocking(userDocRef, { status: newStatus });
-    toast({
-      title: 'User Status Updated',
-      description: `The user has been ${newStatus === 'active' ? 'enabled' : 'disabled'}.`,
-    });
+    window.location.reload();
   };
 
   const handleDeleteUser = (userId: string) => {
     if (!firestore || !user || userId === user.uid) return;
     const userDocRef = doc(firestore, 'users', userId);
     deleteDocumentNonBlocking(userDocRef);
-    toast({
-      variant: 'destructive',
-      title: 'User Deleted',
-      description: 'The user has been permanently deleted.',
-    });
+    window.location.reload();
   };
 
   const getFullName = (user: UserProfile) => {

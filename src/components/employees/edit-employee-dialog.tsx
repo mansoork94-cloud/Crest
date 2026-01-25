@@ -24,7 +24,6 @@ import {
 } from '@/components/ui/dialog';
 import { useFirestore, updateDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
 import { useEffect, useState } from 'react';
 import type { Employee } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
@@ -51,7 +50,6 @@ interface EditEmployeeDialogProps {
 
 export default function EditEmployeeDialog({ open, onOpenChange, employee }: EditEmployeeDialogProps) {
   const firestore = useFirestore();
-  const { toast } = useToast();
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [showAddJobTitleDialog, setShowAddJobTitleDialog] = useState(false);
 
@@ -111,11 +109,8 @@ export default function EditEmployeeDialog({ open, onOpenChange, employee }: Edi
     
     updateDocumentNonBlocking(employeeDocRef, values);
     
-    toast({
-      title: 'Employee Updated',
-      description: `${values.name} has been updated.`,
-    });
     onOpenChange(false);
+    window.location.reload();
   }
 
   return (

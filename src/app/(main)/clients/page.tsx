@@ -60,11 +60,7 @@ export default function ClientsPage() {
     if (!firestore) return;
     const clientDocRef = doc(firestore, 'clients', clientId);
     deleteDocumentNonBlocking(clientDocRef);
-    toast({
-      variant: 'destructive',
-      title: 'Client Deleted',
-      description: 'The client has been permanently deleted.',
-    });
+    window.location.reload();
   };
 
   return (

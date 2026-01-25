@@ -57,11 +57,7 @@ export default function JobTitlesPage() {
     if (!firestore) return;
     const docRef = doc(firestore, 'jobTitles', jobTitle.id);
     deleteDocumentNonBlocking(docRef);
-    toast({
-      variant: 'destructive',
-      title: 'Job Title Deleted',
-      description: `The job title "${jobTitle.name}" has been deleted.`,
-    });
+    window.location.reload();
   };
 
   if (!isAdmin && !isLoading) {

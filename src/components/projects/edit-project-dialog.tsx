@@ -136,6 +136,7 @@ export default function EditProjectDialog({ open, onOpenChange, project }: EditP
         clientName: selectedClient.name,
       });
       onOpenChange(false);
+      window.location.reload();
     }
   };
   

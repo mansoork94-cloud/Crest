@@ -15,7 +15,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useFirestore, updateDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
 import type { JobTitleDoc } from '@/lib/types';
 
 interface EditJobTitleDialogProps {
@@ -27,7 +26,6 @@ interface EditJobTitleDialogProps {
 export default function EditJobTitleDialog({ open, onOpenChange, jobTitle }: EditJobTitleDialogProps) {
   const [name, setName] = useState('');
   const firestore = useFirestore();
-  const { toast } = useToast();
 
   useEffect(() => {
     if (jobTitle && open) {
@@ -41,12 +39,8 @@ export default function EditJobTitleDialog({ open, onOpenChange, jobTitle }: Edi
     const docRef = doc(firestore, 'jobTitles', jobTitle.id);
     updateDocumentNonBlocking(docRef, { name });
 
-    toast({
-      title: 'Job Title Updated',
-      description: `The job title has been updated to "${name}".`,
-    });
-
     onOpenChange(false);
+    window.location.reload();
   };
 
   return (

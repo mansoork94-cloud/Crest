@@ -40,12 +40,14 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     const updatedProject = { ...project, workScopes: newWorkScopes };
     updateProject(updatedProject);
     setWorkScopeToEdit(null);
+    window.location.reload();
   }
 
   const handleDeleteWorkScope = (workScopeId: string) => {
     const newWorkScopes = (project.workScopes || []).filter(ws => ws.id !== workScopeId);
     const updatedProject = { ...project, workScopes: newWorkScopes };
     updateProject(updatedProject);
+    window.location.reload();
   }
 
   return (

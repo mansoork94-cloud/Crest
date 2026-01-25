@@ -64,11 +64,7 @@ export default function EmployeesPage() {
     if (!firestore) return;
     const employeeDocRef = doc(firestore, 'employees', employeeId);
     deleteDocumentNonBlocking(employeeDocRef);
-    toast({
-      variant: 'destructive',
-      title: 'Employee Deleted',
-      description: 'The employee has been permanently deleted.',
-    });
+    window.location.reload();
   };
 
   return (

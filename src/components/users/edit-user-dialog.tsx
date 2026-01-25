@@ -18,7 +18,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { updateDocumentNonBlocking, useFirestore } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { useToast } from '@/hooks/use-toast';
 import {
   Form,
   FormControl,
@@ -41,7 +40,6 @@ interface EditUserDialogProps {
 
 export default function EditUserDialog({ open, onOpenChange, user }: EditUserDialogProps) {
   const firestore = useFirestore();
-  const { toast } = useToast();
   
   const form = useForm<z.infer<typeof userSchema>>({
     resolver: zodResolver(userSchema),
@@ -67,11 +65,8 @@ export default function EditUserDialog({ open, onOpenChange, user }: EditUserDia
         firstName: values.firstName,
         lastName: values.lastName,
     });
-    toast({
-      title: 'User Updated',
-      description: 'The user details have been saved.',
-    });
     onOpenChange(false);
+    window.location.reload();
   }
 
   return (

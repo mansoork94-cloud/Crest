@@ -58,9 +58,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
     updateProject(updatedProject);
     
-    if (selectedTask?.id === taskWithStatusCheck.id) {
-        setSelectedTask(taskWithStatusCheck);
-    }
+    window.location.reload();
   };
 
   const handleAddTask = (newTaskData: Omit<Task, 'id' | 'loggedHours' | 'quantityDone'>) => {
@@ -116,11 +114,6 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     };
 
     handleTaskUpdate(updatedTask);
-
-    toast({
-        title: "Work Logged",
-        description: `Logged work for ${newLogs.length} employee(s).`,
-    });
 };
 
   const handleUpdateLog = (task: Task, updatedLog: WorkLog) => {
@@ -158,12 +151,6 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     };
     
     handleTaskUpdate(updatedTask);
-
-    toast({
-        title: "Work Log Updated",
-        description: `The work log has been successfully updated.`,
-    });
-    setLogToEdit(null);
   };
 
   const handleDeleteLog = (task: Task, logId: string) => {
@@ -185,7 +172,6 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     };
 
     handleTaskUpdate(updatedTask);
-    window.location.reload();
   };
 
   const handleEditLog = (task: Task, log: WorkLog) => {
