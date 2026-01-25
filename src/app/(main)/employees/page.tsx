@@ -8,7 +8,7 @@ import type { Employee, UserProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, MoreHorizontal, Edit, Trash2, UserPlus } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import AddEmployeeDialog from '@/components/employees/add-employee-dialog';
 import {
   DropdownMenu,
@@ -28,7 +28,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
-import ConvertToUserDialog from '@/components/employees/convert-to-user-dialog';
 
 function getInitials(name: string = '') {
     const nameParts = name.split(' ');
@@ -42,7 +41,6 @@ export default function EmployeesPage() {
   const { user } = useUser();
   const [showAddEmployeeDialog, setShowAddEmployeeDialog] = useState(false);
   const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
-  const [employeeToConvert, setEmployeeToConvert] = useState<Employee | null>(null);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -57,13 +55,7 @@ export default function EmployeesPage() {
   }, [firestore, isAdmin]);
   const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(employeesCollection);
 
-  const usersCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'users');
-  }, [firestore]);
-  const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
-  const isLoading = isUserLoading || isEmployeesLoading || isUsersLoading;
+  const isLoading = isUserLoading || isEmployeesLoading;
   
   const handleDeleteEmployee = () => {
     if (!firestore || !employeeToDelete) return;
@@ -113,7 +105,6 @@ export default function EmployeesPage() {
               <TableBody>
                 {employees && employees.length > 0 ? (
                   employees.map(employee => {
-                    const isUser = users?.some(u => u.id === employee.id);
                     return (
                       <TableRow key={employee.id}>
                         <TableCell className="font-medium">
@@ -145,12 +136,6 @@ export default function EmployeesPage() {
                                   Edit
                                 </Link>
                               </DropdownMenuItem>
-                              {!isUser && (
-                                <DropdownMenuItem onSelect={() => setEmployeeToConvert(employee)}>
-                                  <UserPlus className="mr-2 h-4 w-4" />
-                                  Convert to User
-                                </DropdownMenuItem>
-                              )}
                               <DropdownMenuItem onSelect={() => setEmployeeToDelete(employee)} className="text-destructive focus:text-destructive">
                                 <Trash2 className="mr-2 h-4 w-4" />
                                 Delete
@@ -197,14 +182,6 @@ export default function EmployeesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      {employeeToConvert && (
-        <ConvertToUserDialog
-            open={!!employeeToConvert}
-            onOpenChange={(isOpen) => { if (!isOpen) setEmployeeToConvert(null); }}
-            employee={employeeToConvert}
-        />
-      )}
     </div>
   );
 }

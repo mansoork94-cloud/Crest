@@ -16,9 +16,9 @@ import {
 import { useFirestore, updateDocumentNonBlocking, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
-import type { Employee } from '@/lib/types';
+import type { Employee, UserProfile } from '@/lib/types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { PlusCircle, User, ArrowLeft } from 'lucide-react';
+import { PlusCircle, User, ArrowLeft, UserPlus } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AddJobTitleDialog from '@/components/job-titles/add-job-title-dialog';
 import { useParams, useRouter } from 'next/navigation';
@@ -26,6 +26,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+import ConvertToUserDialog from '@/components/employees/convert-to-user-dialog';
 
 const employeeSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -47,12 +48,20 @@ export default function EditEmployeePage() {
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [showAddJobTitleDialog, setShowAddJobTitleDialog] = useState(false);
+  const [showConvertToUserDialog, setShowConvertToUserDialog] = useState(false);
 
   const employeeRef = useMemoFirebase(() => {
     if (!firestore || !employeeId) return null;
     return doc(firestore, 'employees', employeeId);
   }, [firestore, employeeId]);
-  const { data: employee, isLoading } = useDoc<Employee>(employeeRef);
+  const { data: employee, isLoading: isLoadingEmployee } = useDoc<Employee>(employeeRef);
+  
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersCollection);
+
 
   const jobTitlesCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -117,6 +126,9 @@ export default function EditEmployeePage() {
     router.push('/employees');
   }
 
+  const isUser = users?.some(u => u.id === employee?.id);
+  const isLoading = isLoadingEmployee || isLoadingUsers;
+
   if (isLoading) {
     return <div><Skeleton className="h-full w-full" /></div>
   }
@@ -135,8 +147,18 @@ export default function EditEmployeePage() {
       </Button>
       <Card>
         <CardHeader>
-          <CardTitle className="font-headline text-2xl">Edit Employee</CardTitle>
-          <CardDescription>Update details for {employee.name}.</CardDescription>
+          <div className="flex justify-between items-start">
+            <div>
+              <CardTitle className="font-headline text-2xl">Edit Employee</CardTitle>
+              <CardDescription>Update details for {employee.name}.</CardDescription>
+            </div>
+            {!isUser && (
+              <Button onClick={() => setShowConvertToUserDialog(true)}>
+                <UserPlus />
+                Convert to User
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <Form {...form}>
@@ -275,6 +297,13 @@ export default function EditEmployeePage() {
         </CardContent>
       </Card>
       <AddJobTitleDialog open={showAddJobTitleDialog} onOpenChange={setShowAddJobTitleDialog} />
+      {employee && (
+        <ConvertToUserDialog
+            open={showConvertToUserDialog}
+            onOpenChange={setShowConvertToUserDialog}
+            employee={employee}
+        />
+      )}
     </>
   );
 }
