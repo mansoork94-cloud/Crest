@@ -115,7 +115,6 @@ export default function EditEmployeePage() {
       description: 'The employee details have been saved.',
     });
     router.push('/employees');
-    window.location.reload();
   }
 
   if (isLoading) {

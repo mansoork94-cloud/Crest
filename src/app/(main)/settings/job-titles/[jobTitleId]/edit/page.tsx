@@ -51,7 +51,6 @@ export default function EditJobTitlePage() {
       description: 'The job title has been saved.',
     });
     router.push('/settings/job-titles');
-    window.location.reload();
   };
 
   if (isLoading) {

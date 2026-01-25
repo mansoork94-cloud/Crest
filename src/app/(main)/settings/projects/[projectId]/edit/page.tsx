@@ -137,7 +137,6 @@ export default function EditProjectPage() {
         description: 'The project details have been saved.',
       });
       router.push('/settings/projects');
-      window.location.reload();
     }
   };
   

@@ -57,8 +57,6 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
     const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
     updateProject(updatedProject);
-    
-    window.location.reload();
   };
 
   const handleAddTask = (newTaskData: Omit<Task, 'id' | 'loggedHours' | 'quantityDone'>) => {

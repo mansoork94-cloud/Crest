@@ -71,7 +71,6 @@ export default function EditUserPage() {
         description: 'The user details have been saved.'
     });
     router.push('/users');
-    window.location.reload();
   }
 
   if (isLoading) {

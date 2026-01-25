@@ -75,7 +75,6 @@ export default function EditClientPage() {
       description: 'The client details have been saved.',
     });
     router.push('/clients');
-    window.location.reload();
   }
 
   if (isLoading) {

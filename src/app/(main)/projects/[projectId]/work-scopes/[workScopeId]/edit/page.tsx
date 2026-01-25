@@ -60,7 +60,6 @@ export default function EditWorkScopePage() {
         description: "The work scope has been saved."
       })
       router.push(`/projects/${projectId}`);
-      window.location.reload();
     }
   };
   
