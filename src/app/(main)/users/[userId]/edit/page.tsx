@@ -190,6 +190,34 @@ export default function EditUserPage() {
                             </Avatar>
                             <Input id="picture-edit" type="file" accept="image/*" onChange={handleImageChange} className="w-auto" />
                         </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="staffId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Staff ID</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="e.g. 12345" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="emiratesId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Emirates ID</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
                          <div className="grid grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
@@ -233,34 +261,6 @@ export default function EditUserPage() {
                             )}
                         />
 
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="staffId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Staff ID</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="e.g. 12345" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="emiratesId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Emirates ID</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
                         <div className="grid grid-cols-2 gap-4">
                              <FormField
                                 control={form.control}

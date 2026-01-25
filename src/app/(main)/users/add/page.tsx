@@ -178,6 +178,34 @@ export default function AddUserPage() {
                     <div className="grid grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
+                            name="staffId"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Staff ID</FormLabel>
+                                <FormControl>
+                                <Input placeholder="e.g. 12345" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="emiratesId"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Emirates ID</FormLabel>
+                                <FormControl>
+                                <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
                             name="firstName"
                             render={({ field }) => (
                             <FormItem>
@@ -229,34 +257,6 @@ export default function AddUserPage() {
                         </FormItem>
                         )}
                     />
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="staffId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Staff ID</FormLabel>
-                                <FormControl>
-                                <Input placeholder="e.g. 12345" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="emiratesId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Emirates ID</FormLabel>
-                                <FormControl>
-                                <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
                     <div className="grid grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
