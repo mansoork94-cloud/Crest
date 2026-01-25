@@ -6,8 +6,8 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Button } from '../ui/button';
-import { Eye, MoreHorizontal, Trash2 } from 'lucide-react';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../ui/dropdown-menu';
+import { MoreHorizontal, Trash2 } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '../ui/dropdown-menu';
 import {
     AlertDialog,
     AlertDialogAction,
@@ -19,6 +19,7 @@ import {
     AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useState } from 'react';
+import Link from 'next/link';
 
 const priorityStyles = {
   High: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-500/50',
@@ -34,11 +35,12 @@ const statusStyles = {
 
 interface TaskListProps {
   tasks: Task[];
-  onSelectTask: (task: Task) => void;
   onDeleteTask: (taskId: string) => void;
+  projectId: string;
+  workScopeId: string;
 }
 
-export default function TaskList({ tasks, onSelectTask, onDeleteTask }: TaskListProps) {
+export default function TaskList({ tasks, onDeleteTask, projectId, workScopeId }: TaskListProps) {
   const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
   
   return (
@@ -60,7 +62,11 @@ export default function TaskList({ tasks, onSelectTask, onDeleteTask }: TaskList
           <TableBody>
             {tasks.map((task) => (
               <TableRow key={task.id} className="group">
-                <TableCell className="font-medium">{task.name}</TableCell>
+                <TableCell className="font-medium">
+                   <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${task.id}`} className="hover:underline">
+                        {task.name}
+                    </Link>
+                </TableCell>
                 <TableCell>
                   <Badge variant="outline" className={cn('font-semibold', statusStyles[task.status])}>
                     {task.status}
@@ -91,11 +97,6 @@ export default function TaskList({ tasks, onSelectTask, onDeleteTask }: TaskList
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                                <DropdownMenuItem onClick={() => onSelectTask(task)}>
-                                    <Eye className="mr-2 h-4 w-4" />
-                                    View/Edit Details
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
                                 <DropdownMenuItem onClick={() => setTaskToDelete(task)} className="text-destructive focus:text-destructive">
                                     <Trash2 className="mr-2 h-4 w-4" />
                                     Delete Task

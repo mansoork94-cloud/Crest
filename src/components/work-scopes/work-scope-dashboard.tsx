@@ -3,7 +3,6 @@
 import type { Project, Task, WorkLog, WorkScope } from '@/lib/types';
 import { useState } from 'react';
 import TaskList from '../tasks/task-list';
-import TaskDetails from '../tasks/task-details';
 import AddTaskDialog from '../tasks/add-task-dialog';
 import LogWorkDialog from '../tasks/log-work-dialog';
 import { useToast } from '@/hooks/use-toast';
@@ -21,9 +20,7 @@ interface WorkScopeDashboardProps {
 
 export default function WorkScopeDashboard({ project, workScope }: WorkScopeDashboardProps) {
   const { updateProject } = useProjects();
-  const [selectedTask, setSelectedTask] = useState<Task | null>(null);
   const [isLogWorkDialogOpen, setIsLogWorkDialogOpen] = useState(false);
-  const [logToEdit, setLogToEdit] = useState<{ task: Task, log: WorkLog } | null>(null);
   const { toast } = useToast();
 
   const handleTaskUpdate = (updatedTask: Task) => {
@@ -112,76 +109,12 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     handleTaskUpdate(updatedTask);
 };
 
-  const handleUpdateLog = (task: Task, updatedLog: WorkLog) => {
-    if (task.quantity != null && logToEdit) {
-      const oldQuantityForLog = logToEdit.log.quantityDone || 0;
-      const newQuantityForLog = updatedLog.quantityDone || 0;
-      const currentTotalQuantityDone = task.quantityDone || 0;
-      const newTotalQuantity = currentTotalQuantityDone - oldQuantityForLog + newQuantityForLog;
-
-      if (newTotalQuantity > task.quantity) {
-        toast({
-          variant: 'destructive',
-          title: 'Quantity Exceeded',
-          description: `This update would exceed the total quantity. You can add up to ${task.quantity - (currentTotalQuantityDone - oldQuantityForLog)} more.`,
-        });
-        return;
-      }
-    }
-
-    const newLogs = (task.workLogs || []).map(l => (l.id === updatedLog.id ? updatedLog : l));
-    const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
-    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
-
-    const earliestLog = newLogs.length > 0 
-        ? newLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0] 
-        : null;
-
-    const updatedTask: Task = {
-        ...task,
-        workLogs: newLogs,
-        loggedHours: totalLoggedHours,
-        quantityDone: totalQuantityDone,
-        updatedAt: new Date().toISOString(),
-        startDate: earliestLog ? earliestLog.date : undefined,
-    };
-    
-    handleTaskUpdate(updatedTask);
-  };
-
-  const handleDeleteLog = (task: Task, logId: string) => {
-    const newLogs = (task.workLogs || []).filter(l => l.id !== logId);
-    const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
-    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
-    
-    const earliestLog = newLogs.length > 0 
-        ? newLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0] 
-        : null;
-    
-    const updatedTask = {
-        ...task,
-        workLogs: newLogs,
-        loggedHours: totalLoggedHours,
-        quantityDone: totalQuantityDone,
-        updatedAt: new Date().toISOString(),
-        startDate: earliestLog ? earliestLog.date : undefined,
-    };
-
-    handleTaskUpdate(updatedTask);
-  };
-
-  const handleEditLog = (task: Task, log: WorkLog) => {
-    setLogToEdit({ task, log });
-  };
-
   const handleTaskDelete = (taskId: string) => {
     const newTasks = workScope.tasks.filter(t => t.id !== taskId);
     const newWorkScope = { ...workScope, tasks: newTasks };
     const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
     const updatedProject = { ...project, workScopes: newWorkScopes };
     updateProject(updatedProject);
-    setSelectedTask(null);
-    window.location.reload();
   };
   
   const completionPercentage = workScope.tasks.length > 0 ? (workScope.tasks.filter(t=>t.status === 'Done').length / workScope.tasks.length) * 100 : 0;
@@ -226,35 +159,19 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                 </div>
                 <TaskList
                   tasks={workScope.tasks}
-                  onSelectTask={setSelectedTask}
                   onDeleteTask={handleTaskDelete}
+                  projectId={project.id}
+                  workScopeId={workScope.id}
                 />
             </div>
         </div>
       </div>
 
-      <TaskDetails 
-        task={selectedTask} 
-        onOpenChange={(isOpen) => !isOpen && setSelectedTask(null)}
-        onUpdateTask={handleTaskUpdate}
-        onDeleteTask={handleTaskDelete}
-        onEditLog={handleEditLog}
-        onDeleteLog={handleDeleteLog}
-      />
-
       <LogWorkDialog
         tasks={workScope.tasks}
-        task={logToEdit?.task || null}
-        logToEdit={logToEdit?.log}
-        open={isLogWorkDialogOpen || !!logToEdit}
-        onOpenChange={(isOpen) => {
-            if (!isOpen) {
-                setIsLogWorkDialogOpen(false);
-                setLogToEdit(null);
-            }
-        }}
+        open={isLogWorkDialogOpen}
+        onOpenChange={setIsLogWorkDialogOpen}
         onLogWork={handleLogWork}
-        onUpdateLog={handleUpdateLog}
       />
     </div>
   );

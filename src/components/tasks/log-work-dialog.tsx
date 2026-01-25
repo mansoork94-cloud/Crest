@@ -28,8 +28,8 @@ import { ChevronDown } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 interface LogWorkDialogProps {
-  task: Task | null; // The task when editing a log
-  tasks?: Task[]; // All tasks in the scope for adding a new log
+  task?: Task | null;
+  tasks?: Task[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onLogWork: (task: Task, workLog: Omit<WorkLog, 'id'>) => void;
@@ -37,8 +37,10 @@ interface LogWorkDialogProps {
   onUpdateLog?: (task: Task, workLog: WorkLog) => void;
 }
 
-export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onOpenChange, onLogWork, logToEdit, onUpdateLog }: LogWorkDialogProps) {
+export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpenChange, onLogWork, logToEdit, onUpdateLog }: LogWorkDialogProps) {
   const isEditMode = !!logToEdit;
+  const isSingleTaskMode = !!taskProp && !isEditMode;
+  
   const { toast } = useToast();
   const firestore = useFirestore();
 
@@ -51,7 +53,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
   });
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
 
-  const activeTask = isEditMode ? taskForEdit : tasks.find(t => t.id === selectedTaskId);
+  const activeTask = isEditMode || isSingleTaskMode ? taskProp : tasks.find(t => t.id === selectedTaskId);
 
   const employeesCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -59,10 +61,21 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
   }, [firestore]);
   const { data: employees, isLoading: isLoadingEmployees } = useCollection<Employee>(employeesCollection);
 
+  const resetForm = () => {
+    setWorkLogData({
+      date: new Date().toISOString().split('T')[0],
+      timeIn: '',
+      timeOut: '',
+      quantityDone: '',
+    });
+    setSelectedEmployeeIds([]);
+    setSelectedTaskId(undefined);
+  };
+
   useEffect(() => {
     if (open) {
       if (isEditMode && logToEdit) {
-        setSelectedTaskId(taskForEdit?.id);
+        setSelectedTaskId(taskProp?.id);
         setWorkLogData({
           date: logToEdit.date,
           timeIn: logToEdit.timeIn,
@@ -70,9 +83,8 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
           quantityDone: logToEdit.quantityDone?.toString() || '',
         });
         setSelectedEmployeeIds(logToEdit.employees?.map(e => e.id) || []);
-      } else {
-        // Reset for adding new log
-        setSelectedTaskId(undefined);
+      } else if (isSingleTaskMode) {
+        setSelectedTaskId(taskProp?.id);
         setWorkLogData({
           date: new Date().toISOString().split('T')[0],
           timeIn: '',
@@ -80,9 +92,11 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
           quantityDone: '',
         });
         setSelectedEmployeeIds([]);
+      } else {
+        resetForm();
       }
     }
-  }, [open, isEditMode, logToEdit, taskForEdit]);
+  }, [open, isEditMode, logToEdit, taskProp, isSingleTaskMode]);
 
   const handleSubmit = () => {
     if (!activeTask) {
@@ -160,7 +174,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
         ? employees?.find(e => e.id === selectedEmployeeIds[0])?.name ?? '1 employee selected'
         : `${selectedEmployeeIds.length} employees selected`;
 
-  const isFormDisabled = !activeTask && !isEditMode;
+  const isFormDisabled = !activeTask && !isEditMode && !isSingleTaskMode;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -168,11 +182,11 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
         <DialogHeader>
           <DialogTitle className="font-headline text-2xl">{isEditMode ? 'Edit' : 'Log'} Work</DialogTitle>
           <DialogDescription>
-            {isEditMode ? `Editing log for: ${activeTask?.name}` : 'Select a task to log work against.'}
+            {isEditMode ? `Editing log for: ${activeTask?.name}` : isSingleTaskMode ? `Logging work for: ${activeTask?.name}` : 'Select a task to log work against.'}
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-6 py-6">
-          {!isEditMode && (
+          {!isEditMode && !isSingleTaskMode && (
              <div className="grid gap-2">
                 <Label htmlFor="task-select">Task</Label>
                 <Select value={selectedTaskId} onValueChange={setSelectedTaskId}>
@@ -244,7 +258,7 @@ export default function LogWorkDialog({ task: taskForEdit, tasks = [], open, onO
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleSubmit} disabled={isFormDisabled && !isEditMode}>{isEditMode ? 'Update Log' : 'Log Work'}</Button>
+          <Button onClick={handleSubmit} disabled={isFormDisabled}>{isEditMode ? 'Update Log' : 'Log Work'}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
