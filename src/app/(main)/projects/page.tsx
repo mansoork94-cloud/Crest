@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, ArrowRight } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
@@ -112,7 +112,6 @@ export default function ProjectsPage() {
                     <TableHead>Category</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Description</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -126,13 +125,6 @@ export default function ProjectsPage() {
                             <TableCell>{project.category}</TableCell>
                             <TableCell>{project.clientName || 'N/A'}</TableCell>
                             <TableCell className="text-sm text-muted-foreground max-w-xs truncate">{project.description}</TableCell>
-                            <TableCell className="text-right">
-                                <Button asChild variant="outline" size="sm">
-                                    <Link href={`/projects/${project.id}`}>
-                                        View <ArrowRight className="ml-2 h-4 w-4" />
-                                    </Link>
-                                </Button>
-                            </TableCell>
                         </TableRow>
                     ))}
                 </TableBody>
