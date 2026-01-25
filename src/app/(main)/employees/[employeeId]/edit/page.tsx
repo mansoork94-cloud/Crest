@@ -104,7 +104,7 @@ export default function EditEmployeePage() {
             emiratesId: employee.emiratesId || '',
             mobileNumber: employee.mobileNumber,
             email: employee.email || '',
-            jobTitle: employee.jobTitle,
+            jobTitle: employee.jobTitle || 'Engineer',
             dateOfBirth: employee.dateOfBirth || '',
             photoUrl: employee.photoUrl || '',
             joiningType: employee.joiningType || '',

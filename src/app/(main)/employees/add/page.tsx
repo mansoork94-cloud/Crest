@@ -61,7 +61,7 @@ export default function AddEmployeePage() {
       emiratesId: '',
       mobileNumber: '',
       email: '',
-      jobTitle: 'Engineer',
+      jobTitle: '',
       dateOfBirth: '',
       photoUrl: '',
       joiningType: '',
