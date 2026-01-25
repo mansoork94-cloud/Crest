@@ -193,34 +193,6 @@ export default function EditUserPage() {
                         <div className="grid grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
-                                name="staffId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Staff ID</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="e.g. 12345" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="emiratesId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Emirates ID</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                         <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
                                 name="firstName"
                                 render={({ field }) => (
                                     <FormItem>
@@ -246,7 +218,43 @@ export default function EditUserPage() {
                                 )}
                             />
                         </div>
-
+                        <div className="grid grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="joiningType"
+                                render={({ field }) => (
+                                    <FormItem>
+                                    <FormLabel>Joining Type</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select joining type" />
+                                        </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                        <SelectItem value="Permanent">Permanent</SelectItem>
+                                        <SelectItem value="Temporary">Temporary</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="staffId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Staff ID</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="e.g. 12345" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                        
                         <FormField
                             control={form.control}
                             name="email"
@@ -290,60 +298,37 @@ export default function EditUserPage() {
                             />
                         </div>
                        
-                        <div className="grid grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="jobTitle"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Job Title</FormLabel>
-                                        <div className="flex items-center gap-2">
-                                            <Select onValueChange={field.onChange} value={field.value}>
-                                                <FormControl>
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Select a job title" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    {isLoadingJobTitles ? (
-                                                    <SelectItem value="loading" disabled>Loading...</SelectItem>
-                                                    ) : (
-                                                    jobTitles?.map(jt => (
-                                                        <SelectItem key={jt.id} value={jt.name}>{jt.name}</SelectItem>
-                                                    ))
-                                                    )}
-                                                </SelectContent>
-                                            </Select>
-                                            <Button variant="outline" size="icon" type="button" onClick={() => setShowAddJobTitleDialog(true)}>
-                                                <PlusCircle className="h-4 w-4" />
-                                            </Button>
-                                        </div>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="joiningType"
-                                render={({ field }) => (
-                                    <FormItem>
-                                    <FormLabel>Joining Type</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select joining type" />
-                                        </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                        <SelectItem value="Permanent">Permanent</SelectItem>
-                                        <SelectItem value="Temporary">Temporary</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                        <FormField
+                            control={form.control}
+                            name="jobTitle"
+                            render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Job Title</FormLabel>
+                                    <div className="flex items-center gap-2">
+                                        <Select onValueChange={field.onChange} value={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select a job title" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {isLoadingJobTitles ? (
+                                                <SelectItem value="loading" disabled>Loading...</SelectItem>
+                                                ) : (
+                                                jobTitles?.map(jt => (
+                                                    <SelectItem key={jt.id} value={jt.name}>{jt.name}</SelectItem>
+                                                ))
+                                                )}
+                                            </SelectContent>
+                                        </Select>
+                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddJobTitleDialog(true)}>
+                                            <PlusCircle className="h-4 w-4" />
+                                        </Button>
+                                    </div>
                                     <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                        </div>
+                                </FormItem>
+                            )}
+                        />
                         
                         <div className="flex justify-end pt-4">
                             <Button type="submit">Save Changes</Button>

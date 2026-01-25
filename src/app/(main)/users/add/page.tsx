@@ -178,34 +178,6 @@ export default function AddUserPage() {
                     <div className="grid grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
-                            name="staffId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Staff ID</FormLabel>
-                                <FormControl>
-                                <Input placeholder="e.g. 12345" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="emiratesId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Emirates ID</FormLabel>
-                                <FormControl>
-                                <Input placeholder="784-XXXX-XXXXXXX-X" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
                             name="firstName"
                             render={({ field }) => (
                             <FormItem>
@@ -225,6 +197,42 @@ export default function AddUserPage() {
                                 <FormLabel>Last Name</FormLabel>
                                 <FormControl>
                                 <Input placeholder="Doe" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="joiningType"
+                            render={({ field }) => (
+                                <FormItem>
+                                <FormLabel>Joining Type</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder="Select joining type" />
+                                    </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                    <SelectItem value="Permanent">Permanent</SelectItem>
+                                    <SelectItem value="Temporary">Temporary</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                                </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="staffId"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Staff ID</FormLabel>
+                                <FormControl>
+                                <Input placeholder="e.g. 12345" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -319,33 +327,10 @@ export default function AddUserPage() {
                         />
                         <FormField
                             control={form.control}
-                            name="joiningType"
-                            render={({ field }) => (
-                                <FormItem>
-                                <FormLabel>Joining Type</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                    <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select joining type" />
-                                    </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                    <SelectItem value="Permanent">Permanent</SelectItem>
-                                    <SelectItem value="Temporary">Temporary</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                    </div>
-                     <div className="grid grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
                             name="role"
                             render={({ field }) => (
                                 <FormItem>
-                                <FormLabel>Role</FormLabel>
+                                <FormLabel>User Type</FormLabel>
                                 <Select onValueChange={field.onChange} defaultValue={field.value}>
                                     <FormControl>
                                     <SelectTrigger>
