@@ -74,6 +74,7 @@ export type UserProfile = {
   dateOfBirth?: string;
   photoUrl?: string;
   joiningType?: 'Permanent' | 'Temporary';
+  joiningDate?: string;
 };
 
 export type Client = {

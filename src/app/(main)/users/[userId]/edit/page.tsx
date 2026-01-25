@@ -39,6 +39,7 @@ const userSchema = z.object({
   dateOfBirth: z.string().optional().or(z.literal('')),
   photoUrl: z.string().optional(),
   joiningType: z.enum(['Permanent', 'Temporary']).optional().or(z.literal('')),
+  joiningDate: z.string().optional().or(z.literal('')),
 });
 
 
@@ -78,6 +79,7 @@ export default function EditUserPage() {
       dateOfBirth: '',
       photoUrl: '',
       joiningType: '',
+      joiningDate: '',
     },
   });
 
@@ -94,6 +96,7 @@ export default function EditUserPage() {
         dateOfBirth: user.dateOfBirth || '',
         photoUrl: user.photoUrl || '',
         joiningType: user.joiningType || '',
+        joiningDate: user.joiningDate || '',
       });
       setImagePreview(user.photoUrl || null);
     }
@@ -118,6 +121,7 @@ export default function EditUserPage() {
     const dataToUpdate = {
         ...values,
         joiningType: values.joiningType ? (values.joiningType as 'Permanent' | 'Temporary') : undefined,
+        joiningDate: values.joiningDate || undefined,
     }
     updateDocumentNonBlocking(userDocRef, dataToUpdate);
     toast({
@@ -218,7 +222,7 @@ export default function EditUserPage() {
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-2 gap-4">
+                        <div className="grid grid-cols-3 gap-4">
                             <FormField
                                 control={form.control}
                                 name="joiningType"
@@ -248,6 +252,19 @@ export default function EditUserPage() {
                                     <FormLabel>Staff ID</FormLabel>
                                     <FormControl>
                                     <Input placeholder="e.g. 12345" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="joiningDate"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Joining Date</FormLabel>
+                                    <FormControl>
+                                    <Input type="date" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>

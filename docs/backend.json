@@ -158,6 +158,7 @@
           "enum": ["Permanent", "Temporary"],
           "description": "The user's joining type."
         },
+        "joiningDate": { "type": "string", "format": "date", "description": "The user's joining date." },
         "dateOfBirth": { "type": "string", "format": "date", "description": "The user's date of birth." },
         "photoUrl": { "type": "string", "description": "URL of the user's profile photo." }
       },
