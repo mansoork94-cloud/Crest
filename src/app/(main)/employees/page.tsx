@@ -1,33 +1,17 @@
 'use client';
 
 import { useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { Button } from '@/components/ui/button';
-import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useUser, useDoc, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Employee, UserProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
+import { PlusCircle } from 'lucide-react';
 import AddEmployeeDialog from '@/components/employees/add-employee-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import Link from 'next/link';
 
 function getInitials(name: string = '') {
     const nameParts = name.split(' ');
@@ -39,8 +23,8 @@ function getInitials(name: string = '') {
 export default function EmployeesPage() {
   const firestore = useFirestore();
   const { user } = useUser();
+  const router = useRouter();
   const [showAddEmployeeDialog, setShowAddEmployeeDialog] = useState(false);
-  const [employeeToDelete, setEmployeeToDelete] = useState<Employee | null>(null);
 
   const userProfileRef = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -56,14 +40,6 @@ export default function EmployeesPage() {
   const { data: employees, isLoading: isEmployeesLoading } = useCollection<Employee>(employeesCollection);
 
   const isLoading = isUserLoading || isEmployeesLoading;
-  
-  const handleDeleteEmployee = () => {
-    if (!firestore || !employeeToDelete) return;
-    const employeeDocRef = doc(firestore, 'employees', employeeToDelete.id);
-    deleteDocumentNonBlocking(employeeDocRef);
-    setEmployeeToDelete(null);
-    window.location.reload();
-  };
 
   return (
     <div>
@@ -99,14 +75,17 @@ export default function EmployeesPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Job Title</TableHead>
                   <TableHead>Date of Birth</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {employees && employees.length > 0 ? (
                   employees.map(employee => {
                     return (
-                      <TableRow key={employee.id}>
+                      <TableRow 
+                        key={employee.id} 
+                        onClick={() => router.push(`/employees/${employee.id}/edit`)}
+                        className="cursor-pointer"
+                      >
                         <TableCell className="font-medium">
                           <div className="flex items-center gap-3">
                             <Avatar>
@@ -122,33 +101,12 @@ export default function EmployeesPage() {
                         <TableCell>{employee.email}</TableCell>
                         <TableCell>{employee.jobTitle}</TableCell>
                         <TableCell>{employee.dateOfBirth}</TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
-                                <MoreHorizontal />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem asChild>
-                                <Link href={`/employees/${employee.id}/edit`}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit
-                                </Link>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => setEmployeeToDelete(employee)} className="text-destructive focus:text-destructive">
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
                       </TableRow>
                     );
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center">
+                    <TableCell colSpan={7} className="text-center">
                       {isAdmin ? 'No employees found.' : 'You do not have permission to view employees.'}
                     </TableCell>
                   </TableRow>
@@ -165,23 +123,6 @@ export default function EmployeesPage() {
             onOpenChange={setShowAddEmployeeDialog}
         />
       )}
-
-      <AlertDialog open={!!employeeToDelete} onOpenChange={() => setEmployeeToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the employee "{employeeToDelete?.name}". This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteEmployee}>
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
