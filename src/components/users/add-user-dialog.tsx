@@ -39,13 +39,14 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import { PlusCircle, User } from 'lucide-react';
 import AddJobTitleDialog from '../job-titles/add-job-title-dialog';
+import type { UserProfile } from '@/lib/types';
 
 const userSchema = z.object({
   firstName: z.string().min(1, 'First name is required.'),
   lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
-  role: z.enum(['admin', 'member']),
+  role: z.enum(['admin', 'user']),
   staffId: z.string().optional().or(z.literal('')),
   emiratesId: z.string().optional().or(z.literal('')),
   mobileNumber: z.string().optional().or(z.literal('')),
@@ -84,7 +85,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
       dateOfBirth: '',
       photoUrl: '',
       password: '',
-      role: 'member',
+      role: 'user',
     },
   });
   
@@ -121,21 +122,15 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
 
       const userDocRef = doc(firestore, 'users', newUser.uid);
       
-      const profileData: UserProfile = {
+      const profileData: Omit<UserProfile, 'status'> = {
         id: newUser.uid,
         email: values.email,
         firstName: values.firstName,
         lastName: values.lastName,
         role: values.role,
-        status: 'active',
-        staffId: values.staffId,
-        emiratesId: values.emiratesId,
-        mobileNumber: values.mobileNumber,
-        jobTitle: values.jobTitle,
-        dateOfBirth: values.dateOfBirth,
         photoUrl: values.photoUrl,
       };
-      setDocumentNonBlocking(userDocRef, profileData, { merge: false });
+      setDocumentNonBlocking(userDocRef, { ...profileData, status: 'active' }, { merge: false });
 
       toast({
         title: 'User Created',
@@ -336,7 +331,7 @@ export default function AddUserDialog({ open, onOpenChange }: AddUserDialogProps
                                 </SelectTrigger>
                                 </FormControl>
                                 <SelectContent>
-                                <SelectItem value="member">Member</SelectItem>
+                                <SelectItem value="user">User</SelectItem>
                                 <SelectItem value="admin">Admin</SelectItem>
                                 </SelectContent>
                             </Select>
