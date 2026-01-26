@@ -63,7 +63,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 <Button asChild variant="outline">
                   <Link href={`/projects/${project.id}/log-work`}>
                     <Timer className="mr-2 h-4 w-4" />
-                    Log Work
+                    Group Task
                   </Link>
                 </Button>
                )}

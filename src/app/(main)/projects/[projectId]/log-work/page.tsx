@@ -222,9 +222,9 @@ export default function LogWorkPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Log Work</CardTitle>
+                <CardTitle className="font-headline text-2xl">Group Task</CardTitle>
                 <CardDescription>
-                    Select tasks in the "{project.name}" project to log your work.
+                    Log work for multiple tasks at once.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -283,7 +283,7 @@ export default function LogWorkPage() {
                     </div>
                 </div>
                 <div className="flex justify-end pt-6">
-                    <Button onClick={handleSubmit} disabled={logEntries.every(e => !e.taskScopeId)}>Log Work</Button>
+                    <Button onClick={handleSubmit} disabled={logEntries.every(e => !e.taskScopeId)}>Log Task Group</Button>
                 </div>
             </CardContent>
         </Card>
