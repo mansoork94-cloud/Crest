@@ -1,15 +1,14 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
-import type { Task, WorkLog, Project, WorkScope, TaskPriority, TaskStatus } from '@/lib/types';
+import type { Task, WorkLog, Project, WorkScope } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ArrowLeft, Edit, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
@@ -26,23 +25,23 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
-
-const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
-const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
+import EditTaskDialog from '@/components/tasks/edit-task-dialog';
+import LogWorkDialog from '@/components/tasks/log-work-dialog';
 
 export default function TaskPage() {
-  const router = useRouter();
   const params = useParams<{ projectId: string; workScopeId: string; taskId: string }>();
   const { projectId, workScopeId, taskId } = params;
   
   const { projects, isLoading, updateProject } = useProjects();
-  const { toast } = useToast();
 
   const [project, setProject] = useState<Project | null>(null);
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
   const [task, setTask] = useState<Task | null>(null);
+
+  const [isEditTaskDialogOpen, setIsEditTaskDialogOpen] = useState(false);
+  const [isLogWorkDialogOpen, setIsLogWorkDialogOpen] = useState(false);
+  const [logToEdit, setLogToEdit] = useState<WorkLog | null>(null);
 
   useEffect(() => {
     if (projects.length > 0) {
@@ -145,11 +144,9 @@ export default function TaskPage() {
                           View the task details.
                       </CardDescription>
                   </div>
-                  <Button asChild>
-                      <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}/edit`}>
-                          <Edit />
-                          Edit Task
-                      </Link>
+                  <Button onClick={() => setIsEditTaskDialogOpen(true)}>
+                      <Edit />
+                      Edit Task
                   </Button>
               </div>
           </CardHeader>
@@ -163,21 +160,11 @@ export default function TaskPage() {
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="status">Status</Label>
-                        <Select value={task.status} disabled>
-                            <SelectTrigger id="status"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
+                        <Input id="status" value={task.status} disabled />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="priority">Priority</Label>
-                          <Select value={task.priority} disabled>
-                            <SelectTrigger id="priority"><SelectValue /></SelectTrigger>
-                            <SelectContent>
-                                {priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
+                        <Input id="priority" value={task.priority} disabled />
                     </div>
                 </div>
                 
@@ -194,14 +181,14 @@ export default function TaskPage() {
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="hours-per-qty">Hours/Qty</Label>
-                        <Input id="hours-per-qty" type="number" value={task.hoursPerQty || ''} disabled/>
+                        <Input id="hours-per-qty" type="number" value={task.hoursPerQty ?? ''} disabled/>
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="quantity">Quantity</Label>
                         <Input 
                             id="quantity" 
                             type="number" 
-                            value={task.quantity || ''} 
+                            value={task.quantity ?? ''} 
                             placeholder="e.g. 1"
                             disabled
                         />
@@ -240,8 +227,8 @@ export default function TaskPage() {
                 <div>
                     <div className="flex justify-between items-center mb-2">
                         <h3 className="text-lg font-medium">Work History</h3>
-                        <Button asChild>
-                           <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}/log-work`}>Log Work</Link>
+                        <Button onClick={() => { setLogToEdit(null); setIsLogWorkDialogOpen(true); }}>
+                          Log Work
                         </Button>
                     </div>
                     {task.workLogs && task.workLogs.length > 0 ? (
@@ -262,10 +249,8 @@ export default function TaskPage() {
                                       </div>
                                   </div>
                                   <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                      <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
-                                        <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}/log-work?edit=${log.id}`}>
-                                            <Edit className="h-3 w-3" />
-                                        </Link>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setLogToEdit(log); setIsLogWorkDialogOpen(true); }}>
+                                        <Edit className="h-3 w-3" />
                                       </Button>
                                       <AlertDialog>
                                           <AlertDialogTrigger asChild>
@@ -299,6 +284,23 @@ export default function TaskPage() {
               </div>
           </CardContent>
       </Card>
+      
+      <EditTaskDialog
+        open={isEditTaskDialogOpen}
+        onOpenChange={setIsEditTaskDialogOpen}
+        project={project}
+        workScope={workScope}
+        task={task}
+      />
+      
+      <LogWorkDialog
+        open={isLogWorkDialogOpen}
+        onOpenChange={setIsLogWorkDialogOpen}
+        project={project}
+        workScope={workScope}
+        task={task}
+        logToEdit={logToEdit}
+      />
     </>
   );
 }

@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
 import type { Task, WorkLog, Project, WorkScope, UserProfile } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -9,38 +8,34 @@ import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { ArrowLeft } from 'lucide-react';
-import Link from 'next/link';
-import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import {
   DropdownMenu,
-  DropdownMenuCheckboxItem,
+  DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
+  DropdownMenuCheckboxItem
 } from '@/components/ui/dropdown-menu';
 
-export default function LogWorkPage() {
-  const router = useRouter();
-  const params = useParams<{ projectId: string; workScopeId: string, taskId: string }>();
-  const searchParams = useSearchParams();
-  const { projectId, workScopeId, taskId } = params;
-  const logId = searchParams.get('edit');
-  const isEditMode = !!logId;
+interface LogWorkDialogProps {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  project: Project;
+  workScope: WorkScope;
+  task: Task;
+  logToEdit: WorkLog | null;
+}
 
-  const { projects, isLoading: isProjectsLoading, updateProject } = useProjects();
-  const { user, profile } = useAuth();
+export default function LogWorkDialog({ open, onOpenChange, project, workScope, task, logToEdit }: LogWorkDialogProps) {
+  const { updateProject } = useProjects();
+  const { user } = useAuth();
   const { toast } = useToast();
   const firestore = useFirestore();
 
-  const [project, setProject] = useState<Project | null>(null);
-  const [workScope, setWorkScope] = useState<WorkScope | null>(null);
-  const [task, setTask] = useState<Task | null>(null);
-  const [logToEdit, setLogToEdit] = useState<WorkLog | null>(null);
+  const isEditMode = !!logToEdit;
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   const usersCollection = useMemoFirebase(() => {
@@ -57,46 +52,34 @@ export default function LogWorkPage() {
   });
 
   useEffect(() => {
-    if (!isEditMode) {
-        setSelectedUserIds([]);
-    }
-  }, [isEditMode]);
-
-  useEffect(() => {
-    if (projects.length > 0) {
-      const currentProject = projects.find(p => p.id === projectId);
-      if (currentProject) {
-        setProject(currentProject);
-        const currentWorkScope = currentProject.workScopes.find(ws => ws.id === workScopeId);
-        if (currentWorkScope) {
-          setWorkScope(currentWorkScope);
-          const currentTask = currentWorkScope.tasks.find(t => t.id === taskId);
-          if (currentTask) {
-            setTask(currentTask);
-            if (isEditMode) {
-              const currentLog = currentTask.workLogs?.find(l => l.id === logId);
-              if (currentLog) {
-                setLogToEdit(currentLog);
-                setWorkLogData({
-                  date: currentLog.date,
-                  timeIn: currentLog.timeIn,
-                  timeOut: currentLog.timeOut,
-                  quantityDone: currentLog.quantityDone?.toString() ?? '',
-                });
-                if (currentLog.users && currentLog.users.length > 0) {
-                    setSelectedUserIds(currentLog.users.map(u => u.uid));
-                }
-              }
-            }
-          }
+    if (open) {
+      if (isEditMode && logToEdit) {
+        setWorkLogData({
+          date: logToEdit.date,
+          timeIn: logToEdit.timeIn,
+          timeOut: logToEdit.timeOut,
+          quantityDone: logToEdit.quantityDone?.toString() ?? '',
+        });
+        if (logToEdit.users && logToEdit.users.length > 0) {
+          setSelectedUserIds(logToEdit.users.map(u => u.uid));
+        } else {
+            setSelectedUserIds([]);
         }
+      } else {
+        // Reset for new log
+        setWorkLogData({
+          date: new Date().toISOString().split('T')[0],
+          timeIn: '',
+          timeOut: '',
+          quantityDone: '',
+        });
+        setSelectedUserIds([]);
       }
     }
-  }, [projects, projectId, workScopeId, taskId, isEditMode, logId]);
+  }, [open, isEditMode, logToEdit]);
+
 
   const handleTaskPropertyUpdate = (updatedTask: Task) => {
-    if (!project || !workScope) return;
-
     // This logic is copied from the original TaskPage to keep status updates consistent
     const taskWithStatusCheck = { ...updatedTask };
     const originalTask = workScope.tasks.find(t => t.id === updatedTask.id);
@@ -160,7 +143,7 @@ export default function LogWorkPage() {
     };
 
     handleTaskPropertyUpdate(updatedTask);
-    router.back();
+    onOpenChange(false);
   };
   
   const handleUpdateLog = (taskToUpdate: Task, updatedLog: WorkLog) => {
@@ -200,17 +183,16 @@ export default function LogWorkPage() {
     };
     
     handleTaskPropertyUpdate(updatedTask);
-    router.back();
+    onOpenChange(false);
   };
 
   const handleSubmit = () => {
-    if (!task || !project) return;
-    if (!user || !profile) {
+    if (!user) {
       toast({ variant: 'destructive', title: 'Not Authenticated' });
       return;
     }
     if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut) {
-      toast({ variant: 'destructive', title: 'Missing Fields' });
+      toast({ variant: 'destructive', title: 'Missing Fields', description: 'Please fill out date, time in, and time out.' });
       return;
     }
     
@@ -232,7 +214,7 @@ export default function LogWorkPage() {
     const timeOutDate = new Date(`${workLogData.date}T${workLogData.timeOut}`);
 
     if (timeOutDate <= timeInDate) {
-      toast({ variant: 'destructive', title: 'Invalid Time' });
+      toast({ variant: 'destructive', title: 'Invalid Time', description: 'Time out must be after time in.' });
       return;
     }
 
@@ -262,97 +244,84 @@ export default function LogWorkPage() {
     }
   };
 
-  const isLoading = isProjectsLoading || isUsersLoading;
-
-  if (isLoading) {
-    return <Skeleton className="h-full w-full" />
-  }
-
-  if (!task) {
-    return <div>Task not found</div>
-  }
-  
-  const backHref = `/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}`;
 
   return (
-    <div>
-      <Button variant="ghost" asChild className="mb-6">
-        <Link href={backHref}>
-          <ArrowLeft />
-          Back to Task
-        </Link>
-      </Button>
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-headline text-2xl">{isEditMode ? 'Edit' : 'Log'} Work</CardTitle>
-          <CardDescription>
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="font-headline text-2xl">{isEditMode ? 'Edit' : 'Log'} Work</DialogTitle>
+          <DialogDescription>
             {isEditMode ? 'Editing log for' : 'Logging work for'}: {task.name}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="space-y-4 py-4">
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="log-date">Date</Label>
-                        <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({ ...workLogData, date: e.target.value })} />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label>Users</Label>
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                            <Button variant="outline" className="w-full justify-start text-left font-normal">
-                                {selectedUserIds.length > 0
-                                ? `${selectedUserIds.length} user(s) selected`
-                                : "Select users"}
-                            </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]" align="start">
-                            <DropdownMenuLabel>Assign Users</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            {(allUsers || [])
-                                .filter(u => u.role === 'staff' || u.role === 'manager')
-                                .map(member => (
-                                <DropdownMenuCheckboxItem
-                                    key={member.uid}
-                                    checked={selectedUserIds.includes(member.uid)}
-                                    onCheckedChange={(checked) => {
-                                        return checked
-                                            ? setSelectedUserIds([...selectedUserIds, member.uid])
-                                            : setSelectedUserIds(selectedUserIds.filter(id => id !== member.uid));
-                                    }}
-                                >
-                                    {member.displayName || member.email}
-                                </DropdownMenuCheckboxItem>
-                            ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                </div>
+          </DialogDescription>
+        </DialogHeader>
+          <div className="space-y-4 py-2">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="log-date">Date</Label>
+                <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({ ...workLogData, date: e.target.value })} />
+              </div>
+              <div className="grid gap-2">
+                <Label>Users</Label>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="w-full justify-start text-left font-normal">
+                            {selectedUserIds.length > 0
+                            ? `${selectedUserIds.length} user(s) selected`
+                            : "Select users"}
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]" align="start">
+                        <DropdownMenuLabel>Assign Users</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {isUsersLoading ? (
+                          <DropdownMenuLabel>Loading...</DropdownMenuLabel>
+                        ) : (
+                          (allUsers || [])
+                              .filter(u => u.role === 'staff' || u.role === 'manager')
+                              .map(member => (
+                              <DropdownMenuCheckboxItem
+                                  key={member.uid}
+                                  checked={selectedUserIds.includes(member.uid)}
+                                  onCheckedChange={(checked) => {
+                                      return checked
+                                          ? setSelectedUserIds([...selectedUserIds, member.uid])
+                                          : setSelectedUserIds(selectedUserIds.filter(id => id !== member.uid));
+                                  }}
+                              >
+                                  {member.displayName || member.email}
+                              </DropdownMenuCheckboxItem>
+                          ))
+                        )}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+              </div>
+            </div>
 
-                <div className="grid grid-cols-2 gap-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="time-in">Time In</Label>
-                        <Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({ ...workLogData, timeIn: e.target.value })} />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="time-out">Time Out</Label>
-                        <Input id="time-out" type="time" value={workLogData.timeOut} onChange={e => setWorkLogData({ ...workLogData, timeOut: e.target.value })} />
-                    </div>
-                </div>
-                
-                {task?.quantity != null && (
-                <div className="grid gap-2">
-                    <Label htmlFor="quantity-done">Quantity Done</Label>
-                    <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })} />
-                </div>
-                )}
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="time-in">Time In</Label>
+                <Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({ ...workLogData, timeIn: e.target.value })} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="time-out">Time Out</Label>
+                <Input id="time-out" type="time" value={workLogData.timeOut} onChange={e => setWorkLogData({ ...workLogData, timeOut: e.target.value })} />
+              </div>
             </div>
-            <div className="flex justify-end gap-2 pt-2">
-                <Button variant="outline" onClick={() => router.back()}>Cancel</Button>
-                <Button onClick={handleSubmit}>{isEditMode ? 'Update Log' : 'Log Work'}</Button>
-            </div>
-        </CardContent>
-      </Card>
-    </div>
+            
+            {task?.quantity != null && (
+              <div className="grid gap-2">
+                <Label htmlFor="quantity-done">Quantity Done</Label>
+                <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })} />
+              </div>
+            )}
+          </div>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button variant="outline">Cancel</Button>
+          </DialogClose>
+          <Button onClick={handleSubmit}>{isEditMode ? 'Update Log' : 'Log Work'}</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
