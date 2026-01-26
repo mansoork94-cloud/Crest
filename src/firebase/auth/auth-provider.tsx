@@ -16,14 +16,16 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { user, isLoading, error } = useUser();
+  const { user, isLoading: isUserLoading, error } = useUser();
   const [profile, setProfile] = useState<UserProfile | null>(null);
+
+  const isLoading = isUserLoading || (!!user && !profile);
 
   const value = {
     user,
     profile,
     setProfile,
-    isLoading: isLoading || (!!user && !profile), // Also loading if user exists but profile hasn't been fetched yet
+    isLoading,
     error,
   };
 
