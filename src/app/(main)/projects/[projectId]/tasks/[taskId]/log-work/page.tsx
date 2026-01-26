@@ -290,7 +290,7 @@ export default function LogWorkPage() {
                   <SelectValue placeholder="Select a user" />
                 </SelectTrigger>
                 <SelectContent>
-                  {project?.members.map(member => (
+                  {(project?.members || []).map(member => (
                     <SelectItem key={member.uid} value={member.uid}>
                       {member.displayName || member.email}
                     </SelectItem>
