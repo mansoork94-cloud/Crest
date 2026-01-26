@@ -9,6 +9,8 @@ import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
+import { useAuth } from '@/firebase/auth/auth-provider';
+import ProjectMembers from './project-members';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -16,7 +18,11 @@ interface ProjectDashboardProps {
 
 export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
+  const { profile } = useAuth();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
+
+  const currentUserProjectRole = project.members.find(m => m.uid === profile?.uid)?.role;
+  const canManageContent = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
 
   const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {
     const newWorkScope: WorkScope = {
@@ -33,8 +39,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     const updatedProject = { ...project, workScopes: newWorkScopes };
     updateProject(updatedProject);
   }
-
-  const canManageContent = true;
 
   return (
     <div className="flex flex-col h-full">
@@ -73,6 +77,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               onDeleteWorkScopes={handleDeleteWorkScopes}
             />
           </div>
+
+          <div className="mb-6">
+            <ProjectMembers project={project} />
+          </div>
+          
           <ProjectStats project={project} />
         </div>
       </div>
