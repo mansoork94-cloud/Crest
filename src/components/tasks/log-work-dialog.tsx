@@ -122,7 +122,7 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
     
-    const workLogUsers = [{ uid: user.uid, displayName: profile.displayName || profile.email }];
+    const workLogUsers = [{ uid: user.uid, displayName: profile.displayName || profile.email! }];
 
     if (isEditMode && onUpdateLog && logToEdit) {
       onUpdateLog(activeTask, {
