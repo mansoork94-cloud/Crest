@@ -13,6 +13,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function LogWorkPage() {
   const router = useRouter();
@@ -30,6 +31,7 @@ export default function LogWorkPage() {
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
   const [task, setTask] = useState<Task | null>(null);
   const [logToEdit, setLogToEdit] = useState<WorkLog | null>(null);
+  const [selectedUserId, setSelectedUserId] = useState<string>('');
 
   const [workLogData, setWorkLogData] = useState({
     date: new Date().toISOString().split('T')[0],
@@ -60,13 +62,18 @@ export default function LogWorkPage() {
                   timeOut: currentLog.timeOut,
                   quantityDone: currentLog.quantityDone?.toString() || '',
                 });
+                if (currentLog.users && currentLog.users.length > 0) {
+                    setSelectedUserId(currentLog.users[0].uid);
+                }
               }
+            } else if (user) {
+                setSelectedUserId(user.uid);
             }
           }
         }
       }
     }
-  }, [projects, projectId, taskId, isEditMode, logId]);
+  }, [projects, projectId, taskId, isEditMode, logId, user]);
 
   const handleTaskPropertyUpdate = (updatedTask: Task) => {
     if (!project || !workScope) return;
@@ -178,7 +185,7 @@ export default function LogWorkPage() {
   };
 
   const handleSubmit = () => {
-    if (!task) return;
+    if (!task || !project) return;
     if (!user || !profile) {
       toast({ variant: 'destructive', title: 'Not Authenticated' });
       return;
@@ -186,6 +193,12 @@ export default function LogWorkPage() {
     if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut) {
       toast({ variant: 'destructive', title: 'Missing Fields' });
       return;
+    }
+
+    const selectedUser = project.members.find(m => m.uid === selectedUserId);
+    if (!selectedUser) {
+        toast({ variant: 'destructive', title: 'User not selected', description: 'Please select a user for the work log.' });
+        return;
     }
     
     const timeInDate = new Date(`${workLogData.date}T${workLogData.timeIn}`);
@@ -198,7 +211,7 @@ export default function LogWorkPage() {
 
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
-    const workLogUsers = [{ uid: user.uid, displayName: profile.displayName || profile.email! }];
+    const workLogUsers = [{ uid: selectedUser.uid, displayName: selectedUser.displayName || selectedUser.email! }];
 
     if (isEditMode && logToEdit) {
       handleUpdateLog(task, {
@@ -270,6 +283,21 @@ export default function LogWorkPage() {
                 <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })} />
               </div>
             )}
+            <div className="grid gap-2">
+              <Label htmlFor="log-user">User</Label>
+              <Select value={selectedUserId} onValueChange={setSelectedUserId}>
+                <SelectTrigger id="log-user">
+                  <SelectValue placeholder="Select a user" />
+                </SelectTrigger>
+                <SelectContent>
+                  {project?.members.map(member => (
+                    <SelectItem key={member.uid} value={member.uid}>
+                      {member.displayName || member.email}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div className="flex justify-end gap-2">
             <Button variant="outline" onClick={() => router.back()}>Cancel</Button>
