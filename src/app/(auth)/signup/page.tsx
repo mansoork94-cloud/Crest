@@ -18,9 +18,6 @@ export default function SignupPage() {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [staffId, setStaffId] = useState('');
-  const [emiratesId, setEmiratesId] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const router = useRouter();
@@ -52,9 +49,6 @@ export default function SignupPage() {
         displayName,
         photoURL: user.photoURL,
         phoneNumber,
-        staffId: staffId || undefined,
-        emiratesId: emiratesId || undefined,
-        jobTitle: jobTitle || undefined,
         role: 'user', // Default role
         status: 'disabled', // Account is disabled until approved by admin
       };
@@ -139,33 +133,6 @@ export default function SignupPage() {
               placeholder="123-456-7890"
               value={phoneNumber}
               onChange={(e) => setPhoneNumber(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="staffId">Staff ID (Optional)</Label>
-            <Input
-              id="staffId"
-              type="text"
-              value={staffId}
-              onChange={(e) => setStaffId(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="emiratesId">Emirates ID (Optional)</Label>
-            <Input
-              id="emiratesId"
-              type="text"
-              value={emiratesId}
-              onChange={(e) => setEmiratesId(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="jobTitle">Job Title (Optional)</Label>
-            <Input
-              id="jobTitle"
-              type="text"
-              value={jobTitle}
-              onChange={(e) => setJobTitle(e.target.value)}
             />
           </div>
           <div className="grid gap-2">
