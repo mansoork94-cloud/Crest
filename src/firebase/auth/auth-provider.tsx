@@ -43,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                       email: user.email!,
                       displayName: user.displayName,
                       photoURL: user.photoURL,
+                      phoneNumber: user.phoneNumber || undefined,
                       role: user.email === 'admin@daylight.app' ? 'admin' : 'user',
                       status: 'active',
                   };

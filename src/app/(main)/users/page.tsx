@@ -312,6 +312,7 @@ export default function UsersPage() {
                   />
                 </TableHead>
                 <TableHead>User</TableHead>
+                <TableHead>Phone Number</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -342,6 +343,7 @@ export default function UsersPage() {
                         </div>
                       </div>
                     </TableCell>
+                    <TableCell>{user.phoneNumber || 'N/A'}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2 capitalize">
                         {roleIcons[user.role || 'unassigned']}
@@ -392,7 +394,7 @@ export default function UsersPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">
+                  <TableCell colSpan={6} className="text-center">
                     No users found.
                   </TableCell>
                 </TableRow>

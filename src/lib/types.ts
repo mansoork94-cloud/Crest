@@ -75,6 +75,7 @@ export type UserProfile = {
     email: string;
     displayName: string | null;
     photoURL: string | null;
+    phoneNumber?: string;
     role: UserRole;
     status: UserStatus;
 };

@@ -35,6 +35,7 @@ export default function EditUserPage() {
   const { data: userToEdit, isLoading: isUserLoading } = useDoc<UserProfile>(userDocRef);
 
   const [displayName, setDisplayName] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
   const [role, setRole] = useState<UserRole>('user');
   const [status, setStatus] = useState<UserStatus>('active');
   const [isSaving, setIsSaving] = useState(false);
@@ -42,6 +43,7 @@ export default function EditUserPage() {
   useEffect(() => {
     if (userToEdit) {
       setDisplayName(userToEdit.displayName || '');
+      setPhoneNumber(userToEdit.phoneNumber || '');
       setRole(userToEdit.role);
       setStatus(userToEdit.status);
     }
@@ -59,6 +61,7 @@ export default function EditUserPage() {
     try {
       await updateDoc(userDocRef, {
         displayName,
+        phoneNumber,
         role,
         status,
       });
@@ -89,6 +92,7 @@ export default function EditUserPage() {
                 <Skeleton className="h-4 w-64 mt-2" />
             </CardHeader>
             <CardContent className="space-y-6 pt-6">
+                <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
@@ -124,6 +128,15 @@ export default function EditUserPage() {
                         id="displayName" 
                         value={displayName} 
                         onChange={(e) => setDisplayName(e.target.value)}
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="phoneNumber">Phone Number</Label>
+                    <Input 
+                        id="phoneNumber" 
+                        type="tel"
+                        value={phoneNumber} 
+                        onChange={(e) => setPhoneNumber(e.target.value)}
                     />
                 </div>
                 <div className="grid gap-2">
