@@ -25,6 +25,7 @@ import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
 
 
 const userSchema = z.object({
