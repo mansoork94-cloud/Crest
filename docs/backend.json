@@ -15,6 +15,18 @@
         "staffId": { "type": "string", "description": "The user's staff ID." },
         "emiratesId": { "type": "string", "description": "The user's Emirates ID." },
         "jobTitle": { "type": "string", "description": "The user's job title." },
+        "dateOfBirth": { "type": "string", "format": "date", "description": "The user's date of birth." },
+        "gender": {
+          "type": "string",
+          "description": "The user's gender.",
+          "enum": ["Male", "Female", "Other", "Prefer not to say"]
+        },
+        "jobType": {
+            "type": "string",
+            "description": "The user's job type.",
+            "enum": ["Full-time", "Part-time", "Contract"]
+        },
+        "joinDate": { "type": "string", "format": "date", "description": "The date the user joined." },
         "role": {
           "type": "string",
           "description": "The user's role in the application.",

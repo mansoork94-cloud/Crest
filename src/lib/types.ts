@@ -3,6 +3,8 @@ export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user';
 export type UserStatus = 'active' | 'disabled';
 export type ProjectRole = 'owner' | 'editor' | 'viewer';
+export type UserGender = 'Male' | 'Female' | 'Other' | 'Prefer not to say';
+export type UserJobType = 'Full-time' | 'Part-time' | 'Contract';
 
 export type WorkLogUser = {
   uid: string;
@@ -82,6 +84,10 @@ export type UserProfile = {
     staffId?: string | null;
     emiratesId?: string | null;
     jobTitle?: string | null;
+    dateOfBirth?: string | null;
+    gender?: UserGender | null;
+    jobType?: UserJobType | null;
+    joinDate?: string | null;
     role: UserRole;
     status: UserStatus;
 };

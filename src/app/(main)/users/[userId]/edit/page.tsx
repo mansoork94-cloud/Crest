@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
-import type { UserProfile, UserRole, UserStatus } from '@/lib/types';
+import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,6 +20,8 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'user'];
 const statuses: UserStatus[] = ['active', 'disabled'];
+const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
+const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract'];
 
 export default function EditUserPage() {
   const { profile: currentUserProfile, isLoading: isAuthLoading } = useAuth();
@@ -42,6 +44,10 @@ export default function EditUserPage() {
   const [staffId, setStaffId] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
   const [jobTitle, setJobTitle] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [gender, setGender] = useState<UserGender | ''>('');
+  const [jobType, setJobType] = useState<UserJobType | ''>('');
+  const [joinDate, setJoinDate] = useState('');
   const [role, setRole] = useState<UserRole>('user');
   const [status, setStatus] = useState<UserStatus>('active');
   const [isSaving, setIsSaving] = useState(false);
@@ -55,6 +61,10 @@ export default function EditUserPage() {
       setStaffId(userToEdit.staffId || '');
       setEmiratesId(userToEdit.emiratesId || '');
       setJobTitle(userToEdit.jobTitle || '');
+      setDateOfBirth(userToEdit.dateOfBirth || '');
+      setGender(userToEdit.gender || '');
+      setJobType(userToEdit.jobType || '');
+      setJoinDate(userToEdit.joinDate || '');
       setRole(userToEdit.role);
       setStatus(userToEdit.status);
     }
@@ -101,6 +111,10 @@ export default function EditUserPage() {
         staffId,
         emiratesId,
         jobTitle,
+        dateOfBirth,
+        gender,
+        jobType,
+        joinDate,
         role,
         status,
       });
@@ -198,11 +212,55 @@ export default function EditUserPage() {
                         />
                     </div>
                      <div className="grid gap-2">
+                        <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                        <Input 
+                            id="dateOfBirth" 
+                            type="date"
+                            value={dateOfBirth} 
+                            onChange={(e) => setDateOfBirth(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="gender">Gender</Label>
+                        <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
+                            <SelectTrigger id="gender">
+                                <SelectValue placeholder="Select a gender" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {genders.map(g => (
+                                    <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                     <div className="grid gap-2">
                         <Label htmlFor="jobTitle">Job Title</Label>
                         <Input 
                             id="jobTitle" 
                             value={jobTitle} 
                             onChange={(e) => setJobTitle(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="jobType">Job Type</Label>
+                        <Select value={jobType || ''} onValueChange={(value: UserJobType) => setJobType(value)}>
+                            <SelectTrigger id="jobType">
+                                <SelectValue placeholder="Select a job type" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {jobTypes.map(jt => (
+                                    <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="joinDate">Join Date</Label>
+                        <Input 
+                            id="joinDate" 
+                            type="date"
+                            value={joinDate} 
+                            onChange={(e) => setJoinDate(e.target.value)}
                         />
                     </div>
                     <div className="grid gap-2">
@@ -243,9 +301,9 @@ export default function EditUserPage() {
                             </SelectContent>
                         </Select>
                     </div>
-                    <div className="grid gap-2 md:col-span-2">
+                    <div className="grid gap-2">
                         <Label>Status</Label>
-                        <div className="flex items-center space-x-2">
+                        <div className="flex items-center space-x-2 pt-2">
                             <Switch
                                 id="status-switch"
                                 checked={status === 'active'}
