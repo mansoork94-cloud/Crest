@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { useUser, useFirestore, setDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
+import { useUser, useFirestore, setDocumentNonBlocking, updateDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import AppSidebar from '@/components/layout/app-sidebar';
 import { ProjectsProvider } from '@/context/projects-context';
@@ -33,10 +33,12 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       const firstName = nameParts[0] || (user.isAnonymous ? 'Anonymous' : '');
       const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : (user.isAnonymous ? 'User' : '');
       
-      const profileData: Partial<UserProfile> = {
+      const isAdminByEmail = user.email === 'admin@daylight.app';
+
+      const profileData: UserProfile = {
         id: user.uid,
         email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
-        role: 'user',
+        role: isAdminByEmail ? 'admin' : 'user',
         status: 'active',
         firstName,
         lastName,
@@ -49,6 +51,14 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       setDocumentNonBlocking(userRef, profileData, { merge: true });
     }
   }, [user, isUserLoading, userProfile, isUserProfileLoading, router, firestore]);
+
+  // Ensure admin@daylight.app always has the admin role if the profile already exists
+  useEffect(() => {
+      if (firestore && userProfile && userProfile.email === 'admin@daylight.app' && userProfile.role !== 'admin') {
+          const userRef = doc(firestore, 'users', userProfile.id);
+          updateDocumentNonBlocking(userRef, { role: 'admin' });
+      }
+  }, [firestore, userProfile]);
 
   if (isUserLoading || !user || isUserProfileLoading) {
     return (
