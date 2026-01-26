@@ -98,6 +98,7 @@ export default function ProjectsPage() {
                 <TableHeader>
                     <TableRow>
                     <TableHead>Name</TableHead>
+                    <TableHead>Project Owner</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Work Scopes</TableHead>
@@ -105,25 +106,29 @@ export default function ProjectsPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {projects.map(project => (
-                        <TableRow key={project.id}>
-                            <TableCell className="font-medium">
-                                <Link href={`/projects/${project.id}`} className="hover:underline">
-                                    {project.name}
-                                </Link>
-                            </TableCell>
-                            <TableCell>{project.category}</TableCell>
-                            <TableCell>{project.clientName || 'N/A'}</TableCell>
-                            <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                                {project.workScopes && project.workScopes.length > 0 
-                                ? project.workScopes.map(ws => ws.name).join(', ') 
-                                : 'No scopes'}
-                            </TableCell>
-                            <TableCell>
-                                {(project.workScopes || []).reduce((acc, ws) => acc + (ws.tasks?.length || 0), 0)}
-                            </TableCell>
-                        </TableRow>
-                    ))}
+                    {projects.map(project => {
+                        const owner = project.members.find(m => m.role === 'owner');
+                        return (
+                            <TableRow key={project.id}>
+                                <TableCell className="font-medium">
+                                    <Link href={`/projects/${project.id}`} className="hover:underline">
+                                        {project.name}
+                                    </Link>
+                                </TableCell>
+                                <TableCell>{owner?.displayName || 'N/A'}</TableCell>
+                                <TableCell>{project.category}</TableCell>
+                                <TableCell>{project.clientName || 'N/A'}</TableCell>
+                                <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                                    {project.workScopes && project.workScopes.length > 0 
+                                    ? project.workScopes.map(ws => ws.name).join(', ') 
+                                    : 'No scopes'}
+                                </TableCell>
+                                <TableCell>
+                                    {(project.workScopes || []).reduce((acc, ws) => acc + (ws.tasks?.length || 0), 0)}
+                                </TableCell>
+                            </TableRow>
+                        );
+                    })}
                 </TableBody>
             </Table>
         </CardContent>
