@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, ChangeEvent } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
@@ -63,6 +63,27 @@ export default function EditUserPage() {
       router.push('/dashboard');
     }
   }, [currentUserProfile, isAuthLoading, router]);
+
+  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 250 * 1024) { // 250KB limit
+        toast({
+          variant: 'destructive',
+          title: 'Image too large',
+          description: 'Please upload an image smaller than 250KB.',
+        });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setPhotoURL(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   const handleSaveChanges = async () => {
     if (!userDocRef) return;
@@ -142,15 +163,17 @@ export default function EditUserPage() {
                         <AvatarImage src={photoURL || undefined} alt={displayName} />
                         <AvatarFallback>{displayName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
                     </Avatar>
-                    <div className="grid gap-2 w-full max-w-sm">
-                        <Label htmlFor="photoURL">Photo URL</Label>
-                        <Input 
-                            id="photoURL" 
-                            value={photoURL} 
-                            onChange={(e) => setPhotoURL(e.target.value)}
-                            placeholder="https://example.com/photo.jpg"
-                        />
-                    </div>
+                    <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                        Upload Photo
+                    </Button>
+                    <input 
+                        id="photo-upload"
+                        type="file"
+                        accept="image/png, image/jpeg, image/gif"
+                        className="hidden"
+                        onChange={handlePhotoUpload}
+                    />
+                    <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="grid gap-2">
