@@ -21,7 +21,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { profile } = useAuth();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
 
-  const currentUserProjectRole = project.members.find(m => m.uid === profile?.uid)?.role;
+  const currentUserProjectRole = (project.members || []).find(m => m.uid === profile?.uid)?.role;
   const canManageContent = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
 
   const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {

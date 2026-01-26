@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import type { Project, ProjectMember, UserProfile, ProjectRole } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useProjects } from '@/context/projects-context';
@@ -37,10 +37,14 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const [members, setMembers] = useState<ProjectMember[]>(project.members);
+  const [members, setMembers] = useState<ProjectMember[]>(project.members || []);
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<ProjectRole>('viewer');
   const [memberToRemove, setMemberToRemove] = useState<ProjectMember | null>(null);
+
+  useEffect(() => {
+    setMembers(project.members || []);
+  }, [project.members]);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
