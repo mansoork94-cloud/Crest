@@ -43,7 +43,6 @@ export default function TaskPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
   const [task, setTask] = useState<Task | null>(null);
-  const [editedTask, setEditedTask] = useState<Task | null>(null);
 
   useEffect(() => {
     if (projects.length > 0) {
@@ -57,7 +56,6 @@ export default function TaskPage() {
           const currentTask = currentWorkScope.tasks.find(t => t.id === taskId);
           if (currentTask) {
             setTask(currentTask);
-            setEditedTask(currentTask);
           }
         }
       }
@@ -97,24 +95,8 @@ export default function TaskPage() {
     const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
     const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
     updateProject(updatedProject);
-    setEditedTask(taskWithStatusCheck); // update local state
     setTask(taskWithStatusCheck); // update local state
   };
-
-  const handleSaveChanges = () => {
-    if (editedTask) {
-      handleTaskPropertyUpdate({ ...editedTask, notes: editedTask.notes || null, updatedAt: new Date().toISOString() });
-      toast({
-        title: "Task Updated",
-        description: "The task has been saved."
-      })
-      if(workScope) {
-        router.push(`/projects/${projectId}/work-scopes/${workScope.id}`);
-      } else {
-        router.push(`/projects/${projectId}`);
-      }
-    }
-  }
 
   const handleDeleteLog = (taskToUpdate: Task, logId: string) => {
     const newLogs = (taskToUpdate.workLogs || []).filter(l => l.id !== logId);
@@ -141,11 +123,11 @@ export default function TaskPage() {
     return <Skeleton className="h-full w-full" />
   }
 
-  if (!project || !workScope || !task || !editedTask) {
+  if (!project || !workScope || !task) {
       return <div>Task not found.</div>
   }
   
-  const totalEstimatedHours = (editedTask.hoursPerQty || 0) * (editedTask.quantity || 0);
+  const totalEstimatedHours = (task.hoursPerQty || 0) * (task.quantity || 0);
 
   return (
     <>
@@ -157,22 +139,22 @@ export default function TaskPage() {
       </Button>
       <Card>
           <CardHeader>
-              <CardTitle className="font-headline text-2xl">{editedTask.name}</CardTitle>
+              <CardTitle className="font-headline text-2xl">{task.name}</CardTitle>
               <CardDescription>
-                  View, edit, or delete the task details.
+                  View the task details.
               </CardDescription>
           </CardHeader>
           <CardContent>
               <div className="grid gap-6 py-6">
                 <div className="grid gap-2">
                     <Label htmlFor="task-name">Task Name</Label>
-                    <Input id="task-name" value={editedTask.name} onChange={e => setEditedTask({...editedTask, name: e.target.value})} />
+                    <Input id="task-name" value={task.name} disabled />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="status">Status</Label>
-                        <Select value={editedTask.status} onValueChange={(value: TaskStatus) => setEditedTask({...editedTask, status: value})}>
+                        <Select value={task.status} disabled>
                             <SelectTrigger id="status"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -181,7 +163,7 @@ export default function TaskPage() {
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="priority">Priority</Label>
-                          <Select value={editedTask.priority} onValueChange={(value: TaskPriority) => setEditedTask({...editedTask, priority: value})}>
+                          <Select value={task.priority} disabled>
                             <SelectTrigger id="priority"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 {priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
@@ -193,36 +175,33 @@ export default function TaskPage() {
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="start-date">Start Date</Label>
-                        <Input id="start-date" type="text" value={editedTask.startDate ? format(new Date(editedTask.startDate), 'MMM dd, yyyy') : 'Not started'} disabled />
+                        <Input id="start-date" type="text" value={task.startDate ? format(new Date(task.startDate), 'MMM dd, yyyy') : 'Not started'} disabled />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="due-date">Due Date</Label>
-                        <Input id="due-date" type="date" value={editedTask.dueDate} onChange={e => setEditedTask({...editedTask, dueDate: e.target.value})}/>
+                        <Input id="due-date" type="date" value={task.dueDate} disabled />
                     </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="hours-per-qty">Hours/Qty</Label>
-                        <Input id="hours-per-qty" type="number" value={editedTask.hoursPerQty || ''} onChange={e => setEditedTask({...editedTask, hoursPerQty: parseFloat(e.target.value) || 0})}/>
+                        <Input id="hours-per-qty" type="number" value={task.hoursPerQty || ''} disabled />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="quantity">Quantity</Label>
                         <Input 
                             id="quantity" 
                             type="number" 
-                            value={editedTask.quantity || ''} 
-                            onChange={e => {
-                                const qty = parseInt(e.target.value);
-                                setEditedTask({...editedTask, quantity: isNaN(qty) ? null : qty});
-                            }}
+                            value={task.quantity || ''} 
                             placeholder="e.g. 1"
+                            disabled
                         />
                     </div>
                 </div>
 
                 <div className="grid gap-2">
                     <Label htmlFor="notes">Notes</Label>
-                    <Textarea id="notes" placeholder="Add any notes about this task..." value={editedTask.notes || ''} onChange={e => setEditedTask({...editedTask, notes: e.target.value})}/>
+                    <Textarea id="notes" placeholder="Add any notes about this task..." value={task.notes || ''} disabled />
                 </div>
 
                 <Separator />
@@ -233,17 +212,17 @@ export default function TaskPage() {
                         <div className="space-y-1">
                             <div className="flex items-center justify-between">
                                 <p className="text-sm text-muted-foreground">Logged Hours:</p>
-                                <p className="font-bold text-sm text-foreground">{editedTask.loggedHours.toFixed(2)} / {totalEstimatedHours.toFixed(2)}</p>
+                                <p className="font-bold text-sm text-foreground">{task.loggedHours.toFixed(2)} / {totalEstimatedHours.toFixed(2)}</p>
                             </div>
-                             <Progress value={totalEstimatedHours > 0 ? (editedTask.loggedHours / totalEstimatedHours) * 100 : 0} className="h-2" />
+                             <Progress value={totalEstimatedHours > 0 ? (task.loggedHours / totalEstimatedHours) * 100 : 0} className="h-2" />
                         </div>
-                        {editedTask.quantity != null && (
+                        {task.quantity != null && (
                             <div className="space-y-1">
                                 <div className="flex items-center justify-between">
                                     <p className="text-sm text-muted-foreground">Quantity Done:</p>
-                                    <p className="font-bold text-sm text-foreground">{editedTask.quantityDone || 0} / {editedTask.quantity}</p>
+                                    <p className="font-bold text-sm text-foreground">{task.quantityDone || 0} / {task.quantity}</p>
                                 </div>
-                                <Progress value={editedTask.quantity > 0 ? ((editedTask.quantityDone || 0) / editedTask.quantity) * 100 : 0} className="h-2" />
+                                <Progress value={task.quantity > 0 ? ((task.quantityDone || 0) / task.quantity) * 100 : 0} className="h-2" />
                             </div>
                         )}
                     </div>
@@ -256,9 +235,9 @@ export default function TaskPage() {
                            <Link href={`/projects/${projectId}/tasks/${taskId}/log-work`}>Log Work</Link>
                         </Button>
                     </div>
-                    {editedTask.workLogs && editedTask.workLogs.length > 0 ? (
+                    {task.workLogs && task.workLogs.length > 0 ? (
                       <div className="max-h-60 overflow-y-auto space-y-2 rounded-md bg-background p-2 border">
-                          {editedTask.workLogs.slice().reverse().map(log => (
+                          {task.workLogs.slice().reverse().map(log => (
                               <div key={log.id} className="text-xs p-2 bg-muted/50 rounded-md border group flex items-center justify-between">
                                   <div className="flex-grow">
                                       <div className="flex justify-between items-center font-medium">
@@ -294,7 +273,7 @@ export default function TaskPage() {
                                               </AlertDialogHeader>
                                               <AlertDialogFooter>
                                                   <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                  <AlertDialogAction onClick={() => handleDeleteLog(editedTask, log.id)}>Delete</AlertDialogAction>
+                                                  <AlertDialogAction onClick={() => handleDeleteLog(task, log.id)}>Delete</AlertDialogAction>
                                               </AlertDialogFooter>
                                           </AlertDialogContent>
                                       </AlertDialog>
@@ -308,9 +287,6 @@ export default function TaskPage() {
                       </div>
                     )}
                 </div>
-              </div>
-              <div className="flex justify-end pt-4">
-                  <Button onClick={handleSaveChanges}>Save Changes</Button>
               </div>
           </CardContent>
       </Card>
