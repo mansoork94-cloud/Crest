@@ -77,6 +77,9 @@ export type UserProfile = {
     displayName: string | null;
     photoURL: string | null;
     phoneNumber?: string | null;
+    staffId?: string | null;
+    emiratesId?: string | null;
+    jobTitle?: string | null;
     role: UserRole;
     status: UserStatus;
 };

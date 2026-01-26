@@ -36,6 +36,9 @@ export default function EditUserPage() {
 
   const [displayName, setDisplayName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [staffId, setStaffId] = useState('');
+  const [emiratesId, setEmiratesId] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
   const [role, setRole] = useState<UserRole>('user');
   const [status, setStatus] = useState<UserStatus>('active');
   const [isSaving, setIsSaving] = useState(false);
@@ -44,6 +47,9 @@ export default function EditUserPage() {
     if (userToEdit) {
       setDisplayName(userToEdit.displayName || '');
       setPhoneNumber(userToEdit.phoneNumber || '');
+      setStaffId(userToEdit.staffId || '');
+      setEmiratesId(userToEdit.emiratesId || '');
+      setJobTitle(userToEdit.jobTitle || '');
       setRole(userToEdit.role);
       setStatus(userToEdit.status);
     }
@@ -62,6 +68,9 @@ export default function EditUserPage() {
       await updateDoc(userDocRef, {
         displayName,
         phoneNumber,
+        staffId,
+        emiratesId,
+        jobTitle,
         role,
         status,
       });
@@ -137,6 +146,30 @@ export default function EditUserPage() {
                         type="tel"
                         value={phoneNumber} 
                         onChange={(e) => setPhoneNumber(e.target.value)}
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="staffId">Staff ID</Label>
+                    <Input 
+                        id="staffId" 
+                        value={staffId} 
+                        onChange={(e) => setStaffId(e.target.value)}
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="emiratesId">Emirates ID</Label>
+                    <Input 
+                        id="emiratesId" 
+                        value={emiratesId} 
+                        onChange={(e) => setEmiratesId(e.target.value)}
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="jobTitle">Job Title</Label>
+                    <Input 
+                        id="jobTitle" 
+                        value={jobTitle} 
+                        onChange={(e) => setJobTitle(e.target.value)}
                     />
                 </div>
                 <div className="grid gap-2">

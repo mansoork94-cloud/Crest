@@ -10,6 +10,9 @@
         "displayName": { "type": "string", "description": "The user's display name." },
         "photoURL": { "type": "string", "format": "uri", "description": "URL of the user's profile picture." },
         "phoneNumber": { "type": "string", "description": "The user's phone number." },
+        "staffId": { "type": "string", "description": "The user's staff ID." },
+        "emiratesId": { "type": "string", "description": "The user's Emirates ID." },
+        "jobTitle": { "type": "string", "description": "The user's job title." },
         "role": {
           "type": "string",
           "description": "The user's role in the application.",
