@@ -26,13 +26,14 @@ export default function ReportsPage() {
 
     const dailyWorkLogs = useMemo(() => {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
-        const logs: (WorkLog & { taskName: string; projectName: string; projectId: string; workScopeId: string, taskId: string, workScopeName: string })[] = [];
+        const logs: (WorkLog & { taskName: string; projectName: string; projectId: string; workScopeId: string, taskId: string, workScopeName: string, qtyRemain: number | null })[] = [];
 
         projects.forEach(project => {
             (project.workScopes || []).forEach(ws => {
                 (ws.tasks || []).forEach(task => {
                     (task.workLogs || []).forEach(log => {
                         if (log.date === todayStr) {
+                            const qtyRemain = task.quantity != null ? task.quantity - (task.quantityDone || 0) : null;
                             logs.push({
                                 ...log,
                                 taskName: task.name,
@@ -40,7 +41,8 @@ export default function ReportsPage() {
                                 projectId: project.id,
                                 workScopeId: ws.id,
                                 workScopeName: ws.name,
-                                taskId: task.id
+                                taskId: task.id,
+                                qtyRemain
                             });
                         }
                     });
@@ -190,6 +192,7 @@ export default function ReportsPage() {
                                     <TableHead>Time</TableHead>
                                     <TableHead className="text-right">Hours</TableHead>
                                     <TableHead className="text-right">Qty Done</TableHead>
+                                    <TableHead className="text-right">Qty Remain</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -211,6 +214,7 @@ export default function ReportsPage() {
                                         <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
                                         <TableCell className="text-right">{log.hours.toFixed(2)}</TableCell>
                                         <TableCell className="text-right">{log.quantityDone ?? '-'}</TableCell>
+                                        <TableCell className="text-right">{log.qtyRemain ?? '-'}</TableCell>
                                     </TableRow>
                                 ))}
                             </TableBody>
