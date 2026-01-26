@@ -9,6 +9,7 @@ import { Button } from '../ui/button';
 import { ArrowLeft } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Progress } from '../ui/progress';
+import { useAuth } from '@/firebase/auth/auth-provider';
 
 interface WorkScopeDashboardProps {
   project: Project;
@@ -17,6 +18,7 @@ interface WorkScopeDashboardProps {
 
 export default function WorkScopeDashboard({ project, workScope }: WorkScopeDashboardProps) {
   const { updateProject } = useProjects();
+  const { profile } = useAuth();
   
   const handleAddTask = (newTaskData: Omit<Task, 'id' | 'loggedHours' | 'quantityDone'>) => {
     const newTask: Task = {
@@ -45,7 +47,8 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
 
   const completionPercentage = workScope.tasks.length > 0 ? (workScope.tasks.filter(t=>t.status === 'Done').length / workScope.tasks.length) * 100 : 0;
 
-  const canManageContent = true;
+  const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
+  const canManageContent = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
 
   return (
     <div className="flex flex-col h-full">
