@@ -11,7 +11,7 @@ import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import ProjectMembers from './project-members';
-import LogWorkDialog from '../tasks/log-work-dialog';
+import Link from 'next/link';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -21,7 +21,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const { profile } = useAuth();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
-  const [showLogWorkDialog, setShowLogWorkDialog] = useState(false);
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManageContent = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
@@ -61,9 +60,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
                {canManageContent && (
-                <Button onClick={() => setShowLogWorkDialog(true)} variant="outline">
-                  <Timer className="mr-2 h-4 w-4" />
-                  Log Work
+                <Button asChild variant="outline">
+                  <Link href={`/projects/${project.id}/log-work`}>
+                    <Timer className="mr-2 h-4 w-4" />
+                    Log Work
+                  </Link>
                 </Button>
                )}
             </div>
@@ -98,13 +99,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         open={showAddWorkScopeDialog}
         onOpenChange={setShowAddWorkScopeDialog}
         onAddWorkScope={handleAddWorkScope}
-      />
-      
-      <LogWorkDialog
-        open={showLogWorkDialog}
-        onOpenChange={setShowLogWorkDialog}
-        project={project}
-        logToEdit={null}
       />
     </div>
   );
