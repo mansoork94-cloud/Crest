@@ -26,7 +26,6 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import LogWorkDialog from '@/components/tasks/log-work-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Progress } from '@/components/ui/progress';
 
@@ -45,9 +44,6 @@ export default function TaskPage() {
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
   const [task, setTask] = useState<Task | null>(null);
   const [editedTask, setEditedTask] = useState<Task | null>(null);
-
-  const [isLogWorkDialogOpen, setIsLogWorkDialogOpen] = useState(false);
-  const [logToEdit, setLogToEdit] = useState<WorkLog | null>(null);
 
   useEffect(() => {
     if (projects.length > 0) {
@@ -119,82 +115,6 @@ export default function TaskPage() {
       }
     }
   }
-
-  const handleLogWork = (taskToUpdate: Task, newLogData: Omit<WorkLog, 'id'>) => {
-    const newLog: WorkLog = {
-      id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-      ...newLogData,
-    };
-    const existingLogs = taskToUpdate.workLogs || [];
-    
-    const newQuantity = newLog.quantityDone || 0;
-    const currentTotalQuantityDone = taskToUpdate.quantityDone || 0;
-
-    if (taskToUpdate.quantity != null && newQuantity > 0 && (currentTotalQuantityDone + newQuantity > taskToUpdate.quantity)) {
-        toast({
-            variant: 'destructive',
-            title: 'Quantity Exceeded',
-            description: `Logging this amount would exceed the total quantity. You can log up to ${taskToUpdate.quantity - currentTotalQuantityDone} more.`,
-        });
-        return;
-    }
-    
-    const allLogs = [...existingLogs, newLog];
-    const totalLoggedHours = allLogs.reduce((acc, l) => acc + l.hours, 0);
-    const totalQuantityDone = allLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
-
-    const earliestNewLog = allLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
-
-    const updatedTask: Task = {
-        ...taskToUpdate,
-        workLogs: allLogs,
-        loggedHours: totalLoggedHours,
-        quantityDone: totalQuantityDone,
-        updatedAt: new Date().toISOString(),
-        startDate: taskToUpdate.startDate || (earliestNewLog ? earliestNewLog.date : undefined),
-    };
-
-    handleTaskPropertyUpdate(updatedTask);
-  };
-  
-  const handleUpdateLog = (taskToUpdate: Task, updatedLog: WorkLog) => {
-    const existingLog = (taskToUpdate.workLogs || []).find(l => l.id === updatedLog.id);
-    const oldQuantityForLog = existingLog?.quantityDone || 0;
-
-    if (taskToUpdate.quantity != null) {
-      const newQuantityForLog = updatedLog.quantityDone || 0;
-      const currentTotalQuantityDone = taskToUpdate.quantityDone || 0;
-      const newTotalQuantity = currentTotalQuantityDone - oldQuantityForLog + newQuantityForLog;
-
-      if (newTotalQuantity > taskToUpdate.quantity) {
-        toast({
-          variant: 'destructive',
-          title: 'Quantity Exceeded',
-          description: `This update would exceed the total quantity. You can add up to ${taskToUpdate.quantity - (currentTotalQuantityDone - oldQuantityForLog)} more.`,
-        });
-        return;
-      }
-    }
-
-    const newLogs = (taskToUpdate.workLogs || []).map(l => (l.id === updatedLog.id ? updatedLog : l));
-    const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
-    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
-
-    const earliestLog = newLogs.length > 0 
-        ? newLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0] 
-        : null;
-
-    const updatedTask: Task = {
-        ...taskToUpdate,
-        workLogs: newLogs,
-        loggedHours: totalLoggedHours,
-        quantityDone: totalQuantityDone,
-        updatedAt: new Date().toISOString(),
-        startDate: earliestLog ? earliestLog.date : undefined,
-    };
-    
-    handleTaskPropertyUpdate(updatedTask);
-  };
 
   const handleDeleteLog = (taskToUpdate: Task, logId: string) => {
     const newLogs = (taskToUpdate.workLogs || []).filter(l => l.id !== logId);
@@ -332,7 +252,9 @@ export default function TaskPage() {
                 <div>
                     <div className="flex justify-between items-center mb-2">
                         <h3 className="text-lg font-medium">Work History</h3>
-                        <Button onClick={() => setIsLogWorkDialogOpen(true)}>Log Work</Button>
+                        <Button asChild>
+                           <Link href={`/projects/${projectId}/tasks/${taskId}/log-work`}>Log Work</Link>
+                        </Button>
                     </div>
                     {editedTask.workLogs && editedTask.workLogs.length > 0 ? (
                       <div className="max-h-60 overflow-y-auto space-y-2 rounded-md bg-background p-2 border">
@@ -352,8 +274,10 @@ export default function TaskPage() {
                                       </div>
                                   </div>
                                   <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setLogToEdit(log); setIsLogWorkDialogOpen(true); }}>
-                                          <Edit className="h-3 w-3" />
+                                      <Button variant="ghost" size="icon" className="h-6 w-6" asChild>
+                                        <Link href={`/projects/${projectId}/tasks/${taskId}/log-work?edit=${log.id}`}>
+                                            <Edit className="h-3 w-3" />
+                                        </Link>
                                       </Button>
                                       <AlertDialog>
                                           <AlertDialogTrigger asChild>
@@ -390,22 +314,6 @@ export default function TaskPage() {
               </div>
           </CardContent>
       </Card>
-      
-      <LogWorkDialog
-        task={task}
-        logToEdit={logToEdit ?? undefined}
-        open={isLogWorkDialogOpen}
-        onOpenChange={(isOpen) => {
-            if (!isOpen) {
-                setIsLogWorkDialogOpen(false);
-                setLogToEdit(null);
-            } else {
-              setIsLogWorkDialogOpen(true);
-            }
-        }}
-        onLogWork={handleLogWork}
-        onUpdateLog={handleUpdateLog}
-      />
     </>
   );
 }
