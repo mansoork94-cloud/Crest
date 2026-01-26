@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, Trash2, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, Edit, Trash2, PlusCircle, ShieldCheck, User as UserIcon } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +22,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
 
 function getInitials(name: string = '') {
     const nameParts = name.split(' ');
@@ -84,6 +85,8 @@ export default function UsersPage() {
                 <TableRow>
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
@@ -101,6 +104,17 @@ export default function UsersPage() {
                           </Link>
                       </TableCell>
                       <TableCell>{u.email}</TableCell>
+                      <TableCell>
+                         <Badge variant={u.role === 'admin' ? 'default' : 'secondary'} className="capitalize">
+                            {u.role === 'admin' ? <ShieldCheck className="mr-1" /> : <UserIcon className="mr-1" /> }
+                            {u.role}
+                        </Badge>
+                      </TableCell>
+                       <TableCell>
+                         <Badge variant={u.status === 'active' ? 'secondary' : 'destructive'} className="capitalize">
+                            {u.status}
+                        </Badge>
+                      </TableCell>
                       <TableCell className="text-right">
                         {u.id !== user?.uid ? (
                           <DropdownMenu>
@@ -120,13 +134,13 @@ export default function UsersPage() {
                               </DropdownMenuItem>
                             </DropdownMenuContent>
                           </DropdownMenu>
-                        ) : null}
+                        ) : <Badge variant="outline">You</Badge>}
                       </TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center">No users found.</TableCell>
+                    <TableCell colSpan={5} className="text-center">No users found.</TableCell>
                   </TableRow>
                 )}
               </TableBody>

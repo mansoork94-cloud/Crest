@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import type { UserProfile } from '@/lib/types';
+import type { UserProfile, UserSystemRole } from '@/lib/types';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -31,6 +31,8 @@ const userSchema = z.object({
   lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   photoUrl: z.string().optional(),
+  role: z.enum(['admin', 'user']),
+  status: z.enum(['active', 'disabled']),
 });
 
 
@@ -65,6 +67,8 @@ export default function EditUserPage() {
       lastName: '',
       email: '',
       photoUrl: '',
+      role: 'user',
+      status: 'active',
     },
   });
 
@@ -75,6 +79,8 @@ export default function EditUserPage() {
         lastName: user.lastName || '',
         email: user.email || '',
         photoUrl: user.photoUrl || '',
+        role: user.role,
+        status: user.status,
       });
     }
   }, [user, form]);
@@ -94,9 +100,21 @@ export default function EditUserPage() {
   function onSubmit(values: z.infer<typeof userSchema>) {
     if (!firestore || !user) return;
     const userDocRef = doc(firestore, 'users', user.id);
-    const dataToUpdate = {
-        ...values,
+    
+    const dataToUpdate: Partial<UserProfile> = {
+        firstName: values.firstName,
+        lastName: values.lastName,
+    };
+
+    if (values.photoUrl) {
+        dataToUpdate.photoUrl = values.photoUrl;
     }
+
+    if (isAdmin) {
+        dataToUpdate.role = values.role;
+        dataToUpdate.status = values.status;
+    }
+
     updateDocumentNonBlocking(userDocRef, dataToUpdate);
     toast({
         title: 'User Updated',
@@ -208,6 +226,52 @@ export default function EditUserPage() {
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
+                            {isAdmin && (
+                                <>
+                                    <FormField
+                                        control={form.control}
+                                        name="role"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                            <FormLabel>Role</FormLabel>
+                                            <Select onValueChange={field.onChange} value={field.value}>
+                                                <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select a role" />
+                                                </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                <SelectItem value="user">User</SelectItem>
+                                                <SelectItem value="admin">Admin</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="status"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                            <FormLabel>Status</FormLabel>
+                                            <Select onValueChange={field.onChange} value={field.value}>
+                                                <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select a status" />
+                                                </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                <SelectItem value="active">Active</SelectItem>
+                                                <SelectItem value="disabled">Disabled</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                            <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                </>
+                            )}
                         </div>
                         <div className="flex justify-end pt-4">
                             <Button type="submit">Save Changes</Button>

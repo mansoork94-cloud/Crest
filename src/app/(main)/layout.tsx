@@ -33,21 +33,24 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       const firstName = nameParts[0] || (user.isAnonymous ? 'Anonymous' : '');
       const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : (user.isAnonymous ? 'User' : '');
       
-      const profileData: UserProfile = {
+      const profileData: Partial<UserProfile> = {
         id: user.uid,
         email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
         role: 'user',
         status: 'active',
         firstName,
         lastName,
-        photoUrl: user.photoURL || undefined,
       };
+
+      if (user.photoURL) {
+        profileData.photoUrl = user.photoURL;
+      }
 
       setDocumentNonBlocking(userRef, profileData, { merge: true });
     }
   }, [user, isUserLoading, userProfile, isUserProfileLoading, router, firestore]);
 
-  if (isUserLoading || !user || isUserProfileLoading || !userProfile) {
+  if (isUserLoading || !user || isUserProfileLoading) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -61,10 +64,21 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     );
   }
   
+  if (!userProfile) {
+    // This can happen briefly while the profile is being created.
+    return (
+       <div className="flex h-screen w-screen items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <p>Creating user profile...</p>
+        </div>
+      </div>
+    )
+  }
+  
   return (
     <ProjectsProvider>
       <SidebarProvider>
-        <AppSidebar />
+        <AppSidebar userProfile={userProfile} />
         <div className="flex flex-1 flex-col">
             <AppHeader />
             <main className="flex-1 overflow-y-auto p-4 sm:p-6">
