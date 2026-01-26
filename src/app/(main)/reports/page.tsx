@@ -189,6 +189,7 @@ export default function ReportsPage() {
                                     <TableHead>Project</TableHead>
                                     <TableHead>Scope</TableHead>
                                     <TableHead>Task</TableHead>
+                                    <TableHead>Users</TableHead>
                                     <TableHead>Time</TableHead>
                                     <TableHead className="text-right">Hours</TableHead>
                                     <TableHead className="text-right">Qty Done</TableHead>
@@ -211,6 +212,7 @@ export default function ReportsPage() {
                                                 {log.taskName}
                                             </Link>
                                         </TableCell>
+                                        <TableCell>{(log.users || []).map(u => u.displayName).join(', ')}</TableCell>
                                         <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
                                         <TableCell className="text-right">{log.hours.toFixed(2)}</TableCell>
                                         <TableCell className="text-right">{log.quantityDone ?? '-'}</TableCell>
