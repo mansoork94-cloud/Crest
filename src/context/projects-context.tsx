@@ -4,7 +4,7 @@ import {
   useContext,
   ReactNode,
 } from 'react';
-import type { Project } from '@/lib/types';
+import type { Project, UserProfile } from '@/lib/types';
 import {
   useFirestore,
   useCollection,
@@ -28,6 +28,13 @@ const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined
 export function ProjectsProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
   const { user, profile } = useAuth();
+
+  // Fetch all users to find managers
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const projectsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
@@ -53,6 +60,19 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
         role: 'owner' as const
     };
 
+    const managers = (allUsers || [])
+        .filter(u => u.role === 'manager')
+        .map(u => ({
+            uid: u.uid,
+            email: u.email,
+            displayName: u.displayName || u.email,
+            role: 'editor' as const
+        }));
+
+    // Combine creator and managers, ensuring creator is owner and no duplicates
+    const members = [creatorAsOwner, ...managers];
+    const uniqueMembers = Array.from(new Map(members.map(m => [m.uid, m])).values());
+
     const newProject: Omit<Project, 'id'> = {
       name: projectData.name,
       description: projectData.description,
@@ -60,8 +80,8 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       workScopes: [],
       clientId: projectData.clientId,
       clientName: projectData.clientName,
-      members: [creatorAsOwner],
-      memberUids: [user.uid],
+      members: uniqueMembers,
+      memberUids: uniqueMembers.map(m => m.uid),
       updatedAt: new Date().toISOString(),
     };
     
@@ -92,7 +112,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
 
   const contextValue = {
     projects: projects || [],
-    isLoading: isProjectsLoading || !user,
+    isLoading: isProjectsLoading || !user || isUsersLoading,
     addProject,
     updateProject,
     deleteProject,
