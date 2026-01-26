@@ -73,10 +73,12 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     const projectRef = doc(firestore, 'projects', updatedProject.id);
     const { id, ...dataToUpdate } = updatedProject;
     
-    const memberUids = dataToUpdate.members.map(m => m.uid);
+    const members = Array.isArray(dataToUpdate.members) ? dataToUpdate.members : [];
+    const memberUids = members.map(m => m.uid);
 
     updateDocumentNonBlocking(projectRef, {
       ...dataToUpdate,
+      members,
       memberUids,
       updatedAt: new Date().toISOString(),
     });
