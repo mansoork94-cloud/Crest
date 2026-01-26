@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2 } from 'lucide-react';
+import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -267,6 +267,12 @@ export default function UsersPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">User Management</h1>
+        <Button asChild>
+          <Link href="/signup">
+            <PlusCircle />
+            Add User
+          </Link>
+        </Button>
       </div>
       
       {numSelected > 0 && (
