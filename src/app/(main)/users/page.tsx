@@ -3,13 +3,13 @@
 import { useState } from 'react';
 import { useFirestore, useUser, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile } from '@/lib/types';
+import type { UserProfile, UserSystemRole } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, Trash2, PlusCircle, ShieldCheck, User as UserIcon } from 'lucide-react';
+import { MoreHorizontal, Edit, Trash2, PlusCircle, ShieldCheck, User as UserIcon, Briefcase, Cog } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -55,6 +55,24 @@ export default function UsersPage() {
     if (!user) return 'N/A';
     return [user.firstName, user.lastName].filter(Boolean).join(' ') || 'N/A';
   }
+
+  const RoleBadge = ({ role }: { role: UserSystemRole }) => {
+    const roleConfig = {
+      admin: { icon: ShieldCheck, variant: 'default' as const, label: 'Admin' },
+      manager: { icon: Briefcase, variant: 'secondary' as const, label: 'Manager' },
+      staff: { icon: Cog, variant: 'secondary' as const, label: 'Staff' },
+      user: { icon: UserIcon, variant: 'secondary' as const, label: 'User' },
+    };
+
+    const { icon: Icon, variant, label } = roleConfig[role] || roleConfig.user;
+
+    return (
+      <Badge variant={variant} className="capitalize">
+        <Icon className="mr-1 h-4 w-4" />
+        {label}
+      </Badge>
+    );
+  };
 
   return (
     <div>
@@ -105,10 +123,7 @@ export default function UsersPage() {
                       </TableCell>
                       <TableCell>{u.email}</TableCell>
                       <TableCell>
-                         <Badge variant={u.role === 'admin' ? 'default' : 'secondary'} className="capitalize">
-                            {u.role === 'admin' ? <ShieldCheck className="mr-1" /> : <UserIcon className="mr-1" /> }
-                            {u.role}
-                        </Badge>
+                         <RoleBadge role={u.role} />
                       </TableCell>
                        <TableCell>
                          <Badge variant={u.status === 'active' ? 'secondary' : 'destructive'} className="capitalize">

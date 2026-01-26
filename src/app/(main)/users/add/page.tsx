@@ -33,7 +33,7 @@ const userSchema = z.object({
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   password: z.string().min(6, { message: 'Password must be at least 6 characters.' }),
   photoUrl: z.string().optional(),
-  role: z.enum(['admin', 'user']),
+  role: z.enum(['admin', 'manager', 'staff', 'user']),
 });
 
 
@@ -200,8 +200,10 @@ export default function AddUserPage() {
                                     </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
-                                    <SelectItem value="user">User</SelectItem>
-                                    <SelectItem value="admin">Admin</SelectItem>
+                                        <SelectItem value="admin">Admin</SelectItem>
+                                        <SelectItem value="manager">Manager</SelectItem>
+                                        <SelectItem value="staff">Staff</SelectItem>
+                                        <SelectItem value="user">User</SelectItem>
                                     </SelectContent>
                                 </Select>
                                 <FormMessage />

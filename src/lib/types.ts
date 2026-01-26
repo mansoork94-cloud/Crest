@@ -60,7 +60,7 @@ export type JobTitleDoc = {
   name: string;
 };
 
-export type UserSystemRole = 'admin' | 'user';
+export type UserSystemRole = 'admin' | 'manager' | 'staff' | 'user';
 
 export type UserProfile = {
   id: string;

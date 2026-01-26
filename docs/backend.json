@@ -139,7 +139,7 @@
         "photoUrl": { "type": "string", "description": "URL of the user's profile photo." },
         "role": {
           "type": "string",
-          "enum": ["admin", "user"],
+          "enum": ["admin", "manager", "staff", "user"],
           "description": "The system-wide role of the user."
         },
         "status": {

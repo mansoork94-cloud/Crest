@@ -31,7 +31,7 @@ const userSchema = z.object({
   lastName: z.string().min(1, 'Last name is required.'),
   email: z.string().email({ message: 'Please enter a valid email address.' }),
   photoUrl: z.string().optional(),
-  role: z.enum(['admin', 'user']),
+  role: z.enum(['admin', 'manager', 'staff', 'user']),
   status: z.enum(['active', 'disabled']),
 });
 
@@ -241,8 +241,10 @@ export default function EditUserPage() {
                                                 </SelectTrigger>
                                                 </FormControl>
                                                 <SelectContent>
-                                                <SelectItem value="user">User</SelectItem>
-                                                <SelectItem value="admin">Admin</SelectItem>
+                                                    <SelectItem value="admin">Admin</SelectItem>
+                                                    <SelectItem value="manager">Manager</SelectItem>
+                                                    <SelectItem value="staff">Staff</SelectItem>
+                                                    <SelectItem value="user">User</SelectItem>
                                                 </SelectContent>
                                             </Select>
                                             <FormMessage />
