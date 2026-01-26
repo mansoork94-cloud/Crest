@@ -138,10 +138,20 @@ export default function TaskPage() {
       </Button>
       <Card>
           <CardHeader>
-              <CardTitle className="font-headline text-2xl">{task.name}</CardTitle>
-              <CardDescription>
-                  View the task details.
-              </CardDescription>
+              <div className="flex justify-between items-start">
+                  <div>
+                      <CardTitle className="font-headline text-2xl">{task.name}</CardTitle>
+                      <CardDescription>
+                          View the task details.
+                      </CardDescription>
+                  </div>
+                  <Button asChild>
+                      <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}/edit`}>
+                          <Edit />
+                          Edit Task
+                      </Link>
+                  </Button>
+              </div>
           </CardHeader>
           <CardContent>
               <div className="grid gap-6 py-6">
