@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
+import { Textarea } from '@/components/ui/textarea';
 
 export default function LogWorkPage() {
   const params = useParams<{ projectId: string }>();
@@ -40,6 +41,7 @@ export default function LogWorkPage() {
 
   const [selectedTaskAndScope, setSelectedTaskAndScope] = useState<string | undefined>();
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [showTaskField, setShowTaskField] = useState(false);
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -78,6 +80,7 @@ export default function LogWorkPage() {
         quantityDone: '',
         description: '',
     }));
+    setShowTaskField(false);
   }, [activeTask]);
 
 
@@ -355,13 +358,26 @@ export default function LogWorkPage() {
                                             onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })}
                                             className="w-32"
                                         />
-                                        <Button type="button" size="icon" variant="outline">
-                                            <Plus className="h-4 w-4" />
-                                        </Button>
+                                        {!showTaskField && (
+                                            <Button type="button" size="icon" variant="outline" onClick={() => setShowTaskField(true)}>
+                                                <Plus className="h-4 w-4" />
+                                            </Button>
+                                        )}
                                     </div>
                                 </div>
                             )}
                         </div>
+                        {showTaskField && (
+                            <div className="grid gap-2">
+                                <Label htmlFor="task-description">Task Description</Label>
+                                <Textarea
+                                    id="task-description"
+                                    placeholder="Describe the work done..."
+                                    value={workLogData.description}
+                                    onChange={e => setWorkLogData({ ...workLogData, description: e.target.value })}
+                                />
+                            </div>
+                        )}
                     </div>
                 </div>
                 <div className="flex justify-end pt-6">
