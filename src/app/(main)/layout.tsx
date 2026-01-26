@@ -28,28 +28,26 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     }
     if (firestore && user && !isUserProfileLoading && !userProfile) {
       const userRef = doc(firestore, 'users', user.uid);
+
+      const nameParts = user.displayName ? user.displayName.split(' ') : [];
+      const firstName = nameParts[0] || (user.isAnonymous ? 'Anonymous' : '');
+      const lastName = nameParts.length > 1 ? nameParts.slice(1).join(' ') : (user.isAnonymous ? 'User' : '');
       
-      const profileData: Partial<UserProfile> = {
+      const profileData: UserProfile = {
         id: user.uid,
         email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
+        role: 'user',
+        status: 'active',
+        firstName,
+        lastName,
+        photoUrl: user.photoURL || undefined,
       };
-
-      if (user.displayName) {
-        const nameParts = user.displayName.split(' ');
-        profileData.firstName = nameParts[0];
-        if (nameParts.length > 1) {
-          profileData.lastName = nameParts.slice(1).join(' ');
-        }
-      } else if (user.isAnonymous) {
-        profileData.firstName = 'Anonymous';
-        profileData.lastName = 'User';
-      }
 
       setDocumentNonBlocking(userRef, profileData, { merge: true });
     }
   }, [user, isUserLoading, userProfile, isUserProfileLoading, router, firestore]);
 
-  if (isUserLoading || !user || isUserProfileLoading) {
+  if (isUserLoading || !user || isUserProfileLoading || !userProfile) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <div className="flex flex-col items-center gap-4">

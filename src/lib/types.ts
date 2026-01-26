@@ -39,11 +39,14 @@ export type WorkScope = {
   tasks: Task[];
 };
 
+export type ProjectRole = 'owner' | 'editor' | 'viewer';
+
 export type Project = {
   id: string;
   name:string;
   description: string;
   category: string;
+  members: Record<string, ProjectRole>;
   workScopes: WorkScope[];
   clientId: string;
   clientName: string;
@@ -57,12 +60,16 @@ export type JobTitleDoc = {
   name: string;
 };
 
+export type UserSystemRole = 'admin' | 'user';
+
 export type UserProfile = {
   id: string;
   firstName?: string;
   lastName?: string;
   email: string;
   photoUrl?: string;
+  role: UserSystemRole;
+  status: 'active' | 'disabled';
 };
 
 export type Employee = {

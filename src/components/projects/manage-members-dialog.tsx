@@ -12,7 +12,7 @@ import {
   DialogDescription,
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
-import type { Project, UserProfile, UserRole } from '@/lib/types';
+import type { Project, UserProfile, ProjectRole } from '@/lib/types';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
@@ -34,7 +34,7 @@ function getInitials(firstName?: string, lastName?: string) {
     return `${first}${last}`.toUpperCase();
 }
 
-const roles: UserRole[] = ['owner', 'editor', 'viewer'];
+const roles: ProjectRole[] = ['owner', 'editor', 'viewer'];
 
 export default function ManageMembersDialog({ open, onOpenChange, project }: ManageMembersDialogProps) {
   const firestore = useFirestore();
@@ -70,7 +70,7 @@ export default function ManageMembersDialog({ open, onOpenChange, project }: Man
     });
   };
   
-  const handleRoleChange = (userId: string, newRole: UserRole) => {
+  const handleRoleChange = (userId: string, newRole: ProjectRole) => {
     const owners = Object.values(project.members).filter(role => role === 'owner').length;
     if (project.members[userId] === 'owner' && owners <= 1 && newRole !== 'owner') {
         toast({
@@ -142,7 +142,7 @@ export default function ManageMembersDialog({ open, onOpenChange, project }: Man
                                     </div>
                                     {isMember ? (
                                         <div className="flex items-center gap-2">
-                                            <Select value={userRole} onValueChange={(role: UserRole) => handleRoleChange(user.id, role)}>
+                                            <Select value={userRole} onValueChange={(role: ProjectRole) => handleRoleChange(user.id, role)}>
                                                 <SelectTrigger className="w-[110px] h-8">
                                                     <SelectValue />
                                                 </SelectTrigger>

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Project, UserProfile, UserRole, Client } from '@/lib/types';
+import type { Project, UserProfile, ProjectRole, Client } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -98,7 +98,7 @@ export default function EditProjectPage() {
 
   const handleSaveChanges = () => {
     if (name && selectedClientId && category && project) {
-      const newMembers: Record<string, UserRole> = {};
+      const newMembers: Record<string, ProjectRole> = {};
       
       selectedMemberIds.forEach(id => {
         newMembers[id] = project.members[id] || 'viewer';
