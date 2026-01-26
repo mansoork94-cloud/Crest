@@ -6,22 +6,47 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function getRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return getRole() == 'admin';
+    }
+
+    function getProject(projectId) {
+      return get(/databases/$(database)/documents/projects/$(projectId));
+    }
+
+    function isProjectMember(projectId) {
+      return request.auth.uid in getProject(projectId).data.members;
+    }
+
+    function getProjectRole(projectId) {
+        return getProject(projectId).data.members[request.auth.uid];
+    }
+    
+    function isProjectEditor(projectId) {
+        let role = getProjectRole(projectId);
+        return role == 'owner' || role == 'editor';
+    }
+
     match /users/{userId} {
-      allow read, write: if isSignedIn();
+      // Admins can write to any user profile.
+      allow write: if isAdmin();
+      // Any signed-in user can update their own profile.
+      allow update: if request.auth.uid == userId;
+      // Admins can read any profile. Users can read profiles for member lists etc.
+      allow read: if isSignedIn();
     }
     
-    match /employees/{employeeId} {
-      allow read, write: if isSignedIn();
-    }
-
     match /projects/{projectId} {
-      allow read, write: if isSignedIn();
+      // Admins and project members can read the project.
+      allow read: if isAdmin() || isProjectMember(projectId);
+      // Admins and project editors/owners can write to the project.
+      allow write: if isAdmin() || isProjectEditor(projectId);
     }
     
-    match /jobTitles/{jobTitleId} {
-      allow read, write: if isSignedIn();
-    }
-
     match /clients/{clientId} {
       allow read, write: if isSignedIn();
     }

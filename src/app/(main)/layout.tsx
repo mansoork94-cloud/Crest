@@ -35,7 +35,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
       
       const isAdminByEmail = user.email === 'admin@daylight.app';
 
-      const profileData: UserProfile = {
+      const profileData: Partial<UserProfile> = {
         id: user.uid,
         email: user.email || `anon-${user.uid.slice(0, 5)}@daylight.app`,
         role: isAdminByEmail ? 'admin' : 'user',

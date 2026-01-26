@@ -4,14 +4,14 @@ import {
   useContext,
   ReactNode,
 } from 'react';
-import type { Project } from '@/lib/types';
+import type { Project, ProjectRole } from '@/lib/types';
 import {
   useFirestore,
   useUser,
   useCollection,
   useMemoFirebase,
 } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, query, where } from 'firebase/firestore';
 import { updateDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 
@@ -29,12 +29,21 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
   const { user, isUserLoading } = useUser();
 
-  const projectsCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'projects');
-  }, [firestore]);
+  const projectsQuery = useMemoFirebase(() => {
+    if (!firestore || !user) return null;
+    
+    // This is a placeholder. In a real app, you'd check for an admin role.
+    // For now, we query based on project membership.
+    const projectRoles: ProjectRole[] = ['owner', 'editor', 'viewer'];
+    return query(
+      collection(firestore, 'projects'),
+      where(`members.${user.uid}`, 'in', projectRoles)
+    );
+  }, [firestore, user]);
 
-  const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsCollection);
+  const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsQuery, {
+      listen: true,
+  });
 
   const addProject = (projectData: { name: string, description: string, category: string, clientId: string, clientName: string }) => {
     if (!firestore || !user) return;
@@ -46,6 +55,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       workScopes: [],
       clientId: projectData.clientId,
       clientName: projectData.clientName,
+      members: { [user.uid]: 'owner' },
       updatedAt: new Date().toISOString(),
     };
     

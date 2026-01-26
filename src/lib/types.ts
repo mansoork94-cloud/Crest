@@ -1,7 +1,7 @@
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
-export type WorkLogEmployee = {
+export type WorkLogUser = {
   id: string;
   name: string;
 };
@@ -13,7 +13,7 @@ export type WorkLog = {
   timeOut: string;
   hours: number;
   quantityDone?: number;
-  employees: WorkLogEmployee[];
+  users: WorkLogUser[];
 };
 
 export type Task = {
@@ -53,13 +53,6 @@ export type Project = {
   updatedAt?: string;
 };
 
-export type JobTitle = string;
-
-export type JobTitleDoc = {
-  id: string;
-  name: string;
-};
-
 export type UserSystemRole = 'admin' | 'manager' | 'staff' | 'user';
 
 export type UserProfile = {
@@ -70,20 +63,6 @@ export type UserProfile = {
   photoUrl?: string;
   role: UserSystemRole;
   status: 'active' | 'disabled';
-};
-
-export type Employee = {
-    id: string;
-    name: string;
-    staffId?: string;
-    emiratesId?: string;
-    mobileNumber: string;
-    email?: string;
-    jobTitle: string;
-    dateOfBirth?: string;
-    photoUrl?: string;
-    joiningType?: 'Permanent' | 'Temporary';
-    joiningDate?: string;
 };
 
 export type Client = {

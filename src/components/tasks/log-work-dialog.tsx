@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Task, WorkLog, Employee, WorkLogEmployee } from '@/lib/types';
+import type { Task, WorkLog, UserProfile, WorkLogUser } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
@@ -51,15 +51,15 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
     timeOut: '',
     quantityDone: '',
   });
-  const [selectedEmployeeIds, setSelectedEmployeeIds] = useState<string[]>([]);
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   const activeTask = isEditMode || isSingleTaskMode ? taskProp : tasks.find(t => t.id === selectedTaskId);
 
-  const employeesCollection = useMemoFirebase(() => {
+  const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'employees');
+    return collection(firestore, 'users');
   }, [firestore]);
-  const { data: employees, isLoading: isLoadingEmployees } = useCollection<Employee>(employeesCollection);
+  const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersCollection);
 
   const resetForm = () => {
     setWorkLogData({
@@ -68,7 +68,7 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
       timeOut: '',
       quantityDone: '',
     });
-    setSelectedEmployeeIds([]);
+    setSelectedUserIds([]);
     setSelectedTaskId(undefined);
   };
 
@@ -82,7 +82,7 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
           timeOut: logToEdit.timeOut,
           quantityDone: logToEdit.quantityDone?.toString() || '',
         });
-        setSelectedEmployeeIds(logToEdit.employees?.map(e => e.id) || []);
+        setSelectedUserIds(logToEdit.users?.map(e => e.id) || []);
       } else if (isSingleTaskMode) {
         setSelectedTaskId(taskProp?.id);
         setWorkLogData({
@@ -91,7 +91,7 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
           timeOut: '',
           quantityDone: '',
         });
-        setSelectedEmployeeIds([]);
+        setSelectedUserIds([]);
       } else {
         resetForm();
       }
@@ -108,11 +108,11 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
       return;
     }
 
-    if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut || selectedEmployeeIds.length === 0) {
+    if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut || selectedUserIds.length === 0) {
       toast({
         variant: 'destructive',
         title: 'Missing Fields',
-        description: 'Please fill out all fields, including selecting at least one employee.',
+        description: 'Please fill out all fields, including selecting at least one user.',
       });
       return;
     }
@@ -132,14 +132,14 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
     
-    const selectedEmployees = employees?.filter(u => selectedEmployeeIds.includes(u.id)) || [];
-    if (selectedEmployees.length === 0) {
-        toast({ variant: 'destructive', title: 'No employees selected' });
+    const selectedUsers = users?.filter(u => selectedUserIds.includes(u.id)) || [];
+    if (selectedUsers.length === 0) {
+        toast({ variant: 'destructive', title: 'No users selected' });
         return;
     }
-    const employeeLogData: WorkLogEmployee[] = selectedEmployees.map(e => ({
-        id: e.id,
-        name: e.name,
+    const userLogData: WorkLogUser[] = selectedUsers.map(u => ({
+        id: u.id,
+        name: `${u.firstName} ${u.lastName}`,
     }));
 
     if (isEditMode && onUpdateLog && logToEdit) {
@@ -150,7 +150,7 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
         timeOut: workLogData.timeOut,
         hours,
         quantityDone,
-        employees: employeeLogData,
+        users: userLogData,
       });
     } else {
         const newLog: Omit<WorkLog, 'id'> = {
@@ -159,7 +159,7 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
             timeOut: workLogData.timeOut,
             hours,
             quantityDone,
-            employees: employeeLogData,
+            users: userLogData,
         };
         onLogWork(activeTask, newLog);
     }
@@ -167,12 +167,12 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
     onOpenChange(false);
   };
 
-  const selectedEmployeesText =
-    selectedEmployeeIds.length === 0
-        ? 'Select employees'
-        : selectedEmployeeIds.length === 1
-        ? employees?.find(u => u.id === selectedEmployeeIds[0])?.name ?? '1 employee selected'
-        : `${selectedEmployeeIds.length} employees selected`;
+  const selectedUsersText =
+    selectedUserIds.length === 0
+        ? 'Select users'
+        : selectedUserIds.length === 1
+        ? users?.find(u => u.id === selectedUserIds[0])?.email ?? '1 user selected'
+        : `${selectedUserIds.length} users selected`;
 
   const isFormDisabled = !activeTask && !isEditMode && !isSingleTaskMode;
 
@@ -201,31 +201,31 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
           )}
           <fieldset disabled={isFormDisabled} className="grid gap-6 disabled:opacity-50">
             <div className="grid gap-2">
-                <Label htmlFor="employee">Employee(s)</Label>
+                <Label htmlFor="user">User(s)</Label>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline" className="w-full justify-between">
-                            <span>{selectedEmployeesText}</span>
+                            <span>{selectedUsersText}</span>
                             <ChevronDown className="h-4 w-4 opacity-50" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]">
-                        {isLoadingEmployees ? (
+                        {isLoadingUsers ? (
                             <DropdownMenuItem disabled>Loading...</DropdownMenuItem>
                         ) : (
-                            employees?.map(employee => (
+                            users?.map(user => (
                                 <DropdownMenuCheckboxItem
-                                    key={employee.id}
-                                    checked={selectedEmployeeIds.includes(employee.id)}
+                                    key={user.id}
+                                    checked={selectedUserIds.includes(user.id)}
                                     onCheckedChange={(checked) => {
-                                        setSelectedEmployeeIds(currentIds => 
+                                        setSelectedUserIds(currentIds => 
                                             checked 
-                                            ? [...currentIds, employee.id]
-                                            : currentIds.filter(id => id !== employee.id)
+                                            ? [...currentIds, user.id]
+                                            : currentIds.filter(id => id !== user.id)
                                         )
                                     }}
                                 >
-                                    {employee.name}
+                                    {user.firstName} {user.lastName} ({user.email})
                                 </DropdownMenuCheckboxItem>
                             ))
                         )}

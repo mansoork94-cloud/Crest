@@ -14,16 +14,6 @@
       },
       "required": ["id", "name", "email", "companyName"]
     },
-    "JobTitle": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "JobTitle",
-      "type": "object",
-      "description": "Represents a single job title.",
-      "properties": {
-        "name": { "type": "string", "description": "The name of the job title." }
-      },
-      "required": ["name"]
-    },
     "Project": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Project",
@@ -111,9 +101,9 @@
         "timeOut": { "type": "string", "format": "time" },
         "hours": { "type": "number" },
         "quantityDone": { "type": "number" },
-        "employees": {
+        "users": {
           "type": "array",
-          "description": "The employees who logged the work.",
+          "description": "The users who logged the work.",
           "items": { 
             "type": "object",
             "properties": {
@@ -124,7 +114,7 @@
           }
         }
       },
-      "required": ["id", "date", "timeIn", "timeOut", "hours", "employees"]
+      "required": ["id", "date", "timeIn", "timeOut", "hours", "users"]
     },
     "User": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -149,30 +139,6 @@
         }
       },
       "required": ["id", "email", "role", "status"]
-    },
-    "Employee": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Employee",
-      "type": "object",
-      "description": "Represents an employee in the application.",
-      "properties": {
-        "id": { "type": "string", "description": "Unique identifier for the employee." },
-        "name": { "type": "string", "description": "Full name of the employee." },
-        "staffId": { "type": "string", "description": "The employee's staff ID." },
-        "emiratesId": { "type": "string", "description": "The employee's Emirates ID number." },
-        "mobileNumber": { "type": "string", "description": "The employee's mobile phone number." },
-        "email": { "type": "string", "format": "email", "description": "Email address of the employee." },
-        "jobTitle": { "type": "string", "description": "The employee's job title." },
-        "dateOfBirth": { "type": "string", "format": "date", "description": "The employee's date of birth." },
-        "photoUrl": { "type": "string", "description": "URL of the employee's profile photo." },
-        "joiningType": {
-          "type": "string",
-          "enum": ["Permanent", "Temporary"],
-          "description": "The employee's joining type."
-        },
-        "joiningDate": { "type": "string", "format": "date", "description": "The employee's joining date." }
-      },
-      "required": ["id", "name", "mobileNumber", "jobTitle"]
     }
   },
   "auth": {
@@ -183,10 +149,6 @@
       "schema": { "$ref": "#/backend/entities/Client" },
       "description": "Collection of clients."
     },
-     "/jobTitles/{jobTitleId}": {
-      "schema": { "$ref": "#/backend/entities/JobTitle" },
-      "description": "Collection of available job titles for employees."
-    },
     "/projects/{projectId}": {
       "schema": { "$ref": "#/backend/entities/Project" },
       "description": "Collection of projects. Each document contains all data for a project, including tasks."
@@ -194,10 +156,6 @@
     "/users/{userId}": {
       "schema": { "$ref": "#/backend/entities/User" },
       "description": "Collection of user profiles with system access."
-    },
-    "/employees/{employeeId}": {
-        "schema": { "$ref": "#/backend/entities/Employee" },
-        "description": "Collection of company employees."
     }
   }
 }
