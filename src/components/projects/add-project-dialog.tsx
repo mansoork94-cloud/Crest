@@ -20,6 +20,7 @@ import { collection } from 'firebase/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { PlusCircle } from 'lucide-react';
 import AddClientDialog from '../clients/add-client-dialog';
+import { useAuth } from '@/firebase/auth/auth-provider';
 
 interface AddProjectDialogProps {
   open: boolean;
@@ -29,6 +30,7 @@ interface AddProjectDialogProps {
 export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialogProps) {
   const { addProject } = useProjects();
   const firestore = useFirestore();
+  const { user, profile } = useAuth();
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
@@ -51,7 +53,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   }, [open]);
   
   const handleAddProject = () => {
-    if (name && selectedClientId && category) {
+    if (name && selectedClientId && category && user && profile) {
         const selectedClient = clients?.find(c => c.id === selectedClientId);
         if (!selectedClient) return;
 

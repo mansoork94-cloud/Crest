@@ -1,0 +1,164 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { useRouter, useParams } from 'next/navigation';
+import { useAuth } from '@/firebase/auth/auth-provider';
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
+import type { UserProfile, UserRole, UserStatus } from '@/lib/types';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+
+const roles: UserRole[] = ['admin', 'manager', 'staff', 'user'];
+const statuses: UserStatus[] = ['active', 'disabled'];
+
+export default function EditUserPage() {
+  const { profile: currentUserProfile, isLoading: isAuthLoading } = useAuth();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const params = useParams<{ userId: string }>();
+  const userId = params.userId;
+  const { toast } = useToast();
+
+  const userDocRef = useMemoFirebase(() => {
+    if (!firestore || !userId) return null;
+    return doc(firestore, 'users', userId);
+  }, [firestore, userId]);
+  const { data: userToEdit, isLoading: isUserLoading } = useDoc<UserProfile>(userDocRef);
+
+  const [displayName, setDisplayName] = useState('');
+  const [role, setRole] = useState<UserRole>('user');
+  const [status, setStatus] = useState<UserStatus>('active');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (userToEdit) {
+      setDisplayName(userToEdit.displayName || '');
+      setRole(userToEdit.role);
+      setStatus(userToEdit.status);
+    }
+  }, [userToEdit]);
+  
+  useEffect(() => {
+    if (!isAuthLoading && currentUserProfile?.role !== 'admin') {
+      router.push('/dashboard');
+    }
+  }, [currentUserProfile, isAuthLoading, router]);
+
+  const handleSaveChanges = async () => {
+    if (!userDocRef) return;
+    setIsSaving(true);
+    try {
+      await updateDoc(userDocRef, {
+        displayName,
+        role,
+        status,
+      });
+      toast({
+        title: 'User Updated',
+        description: 'The user details have been successfully saved.',
+      });
+      router.push('/users');
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: error.message,
+      });
+      setIsSaving(false);
+    }
+  };
+
+  const isLoading = isAuthLoading || isUserLoading;
+
+  if (isLoading || currentUserProfile?.role !== 'admin') {
+    return (
+        <div>
+            <Skeleton className="h-8 w-36 mb-6" />
+            <Card>
+            <CardHeader>
+                <Skeleton className="h-7 w-48" />
+                <Skeleton className="h-4 w-64 mt-2" />
+            </CardHeader>
+            <CardContent className="space-y-6 pt-6">
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+            </CardContent>
+            </Card>
+        </div>
+    );
+  }
+
+  if (!userToEdit) {
+    return <div>User not found.</div>;
+  }
+
+  return (
+    <div>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/users">
+                <ArrowLeft />
+                Back to Users
+            </Link>
+        </Button>
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
+                <CardDescription>
+                    Update details for {userToEdit.email}.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6 pt-6">
+                 <div className="grid gap-2">
+                    <Label htmlFor="displayName">Display Name</Label>
+                    <Input 
+                        id="displayName" 
+                        value={displayName} 
+                        onChange={(e) => setDisplayName(e.target.value)}
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="role">Role</Label>
+                    <Select value={role} onValueChange={(value: UserRole) => setRole(value)}>
+                        <SelectTrigger id="role">
+                            <SelectValue placeholder="Select a role" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {roles.map(r => (
+                                <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid gap-2">
+                    <Label>Status</Label>
+                     <div className="flex items-center space-x-2">
+                        <Switch
+                            id="status-switch"
+                            checked={status === 'active'}
+                            onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')}
+                        />
+                        <Label htmlFor="status-switch" className="capitalize">
+                            {status}
+                        </Label>
+                    </div>
+                </div>
+            </CardContent>
+            <CardFooter>
+                 <Button onClick={handleSaveChanges} disabled={isSaving}>
+                    {isSaving ? 'Saving...' : 'Save Changes'}
+                </Button>
+            </CardFooter>
+        </Card>
+    </div>
+  );
+}

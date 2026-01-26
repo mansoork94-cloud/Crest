@@ -3,7 +3,7 @@
 import React, { DependencyList, createContext, useContext, ReactNode, useMemo } from 'react';
 import { FirebaseApp } from 'firebase/app';
 import { Firestore } from 'firebase/firestore';
-import { Auth, User } from 'firebase/auth';
+import { Auth } from 'firebase/auth';
 import { FirebaseErrorListener } from '@/components/FirebaseErrorListener'
 
 interface FirebaseProviderProps {
@@ -82,7 +82,7 @@ export const useFirebase = (): FirebaseServices => {
 };
 
 /** Hook to access Firebase Auth instance. */
-export const useAuth = (): Auth => {
+export const useAuthInstance = (): Auth => {
   const { auth } = useFirebase();
   return auth;
 };
@@ -102,14 +102,3 @@ export const useFirebaseApp = (): FirebaseApp => {
 export function useMemoFirebase<T>(factory: () => T, deps: DependencyList): T {
   return useMemo(factory, deps);
 }
-
-// A stub for the useUser hook for cases where it might still be imported.
-export interface UserHookResult {
-  user: User | null;
-  isUserLoading: boolean;
-  userError: Error | null;
-}
-export const useUser = (): UserHookResult => {
-  return { user: null, isUserLoading: false, userError: null };
-};
-

@@ -11,11 +11,13 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users } from 'lucide-react';
 import { usePathname } from 'next/navigation';
+import { useAuth } from '@/firebase/auth/auth-provider';
 
 export default function AppSidebar() {
   const pathname = usePathname();
+  const { profile } = useAuth();
   
   return (
     <Sidebar>
@@ -81,6 +83,20 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
+                {profile?.role === 'admin' && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/users')}
+                            tooltip="Users"
+                        >
+                            <Link href="/users">
+                                <Users />
+                                <span>Users</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         asChild

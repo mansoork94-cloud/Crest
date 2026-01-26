@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
-import type { Task, WorkLog, Project, WorkScope, TaskPriority, TaskStatus, WorkLogUser } from '@/lib/types';
+import type { Task, WorkLog, Project, WorkScope, TaskPriority, TaskStatus } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -342,8 +342,8 @@ export default function TaskPage() {
                                           <span>{log.timeIn} - {log.timeOut}</span>
                                           {log.quantityDone != null && <span>Qty: {log.quantityDone}</span>}
                                       </div>
-                                        <div className="text-muted-foreground mt-1">
-                                          Logged by: <span className="font-medium text-foreground">{(log.users || []).map(e => e.name).join(', ')}</span>
+                                      <div className="text-muted-foreground mt-1">
+                                          Logged by: <span className="font-medium text-foreground">{(log.users || []).map(u => u.displayName).join(', ')}</span>
                                       </div>
                                   </div>
                                   <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">

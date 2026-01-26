@@ -54,7 +54,8 @@ export default function TaskPage() {
       const currentProject = projects.find(p => p.id === projectId);
       if (currentProject) {
         setProject(currentProject);
-        const currentWorkScope = currentProject.workScopes.find(ws => ws.id === workScopeId);
+        // This page has a simplified path, so we have to find the workscope containing the task
+        const currentWorkScope = currentProject.workScopes.find(ws => ws.tasks.some(t => t.id === taskId));
         if (currentWorkScope) {
           setWorkScope(currentWorkScope);
           const currentTask = currentWorkScope.tasks.find(t => t.id === taskId);
@@ -65,7 +66,7 @@ export default function TaskPage() {
         }
       }
     }
-  }, [projects, projectId, workScopeId, taskId]);
+  }, [projects, projectId, taskId]);
   
   const handleTaskPropertyUpdate = (updatedTask: Task) => {
     if (!project || !workScope) return;
@@ -111,7 +112,11 @@ export default function TaskPage() {
         title: "Task Updated",
         description: "The task has been saved."
       })
-      router.push(`/projects/${projectId}/work-scopes/${workScopeId}`);
+      if(workScope) {
+        router.push(`/projects/${projectId}/work-scopes/${workScope.id}`);
+      } else {
+        router.push(`/projects/${projectId}`);
+      }
     }
   }
 
@@ -225,7 +230,7 @@ export default function TaskPage() {
   return (
     <>
       <Button variant="ghost" asChild className="mb-6">
-          <Link href={`/projects/${projectId}/work-scopes/${workScopeId}`}>
+          <Link href={`/projects/${projectId}/work-scopes/${workScope.id}`}>
               <ArrowLeft />
               Back to {workScope.name}
           </Link>
@@ -341,6 +346,9 @@ export default function TaskPage() {
                                       <div className="flex justify-between text-muted-foreground">
                                           <span>{log.timeIn} - {log.timeOut}</span>
                                           {log.quantityDone != null && <span>Qty: {log.quantityDone}</span>}
+                                      </div>
+                                      <div className="text-muted-foreground mt-1">
+                                          Logged by: <span className="font-medium text-foreground">{(log.users || []).map(u => u.displayName).join(', ')}</span>
                                       </div>
                                   </div>
                                   <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">

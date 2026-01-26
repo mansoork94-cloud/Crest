@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import type { Task, WorkLog } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useAuth } from '@/firebase/auth/auth-provider';
 
 interface LogWorkDialogProps {
   task?: Task | null;
@@ -28,6 +29,7 @@ interface LogWorkDialogProps {
 }
 
 export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpenChange, onLogWork, logToEdit, onUpdateLog }: LogWorkDialogProps) {
+  const { user, profile } = useAuth();
   const isEditMode = !!logToEdit;
   const isSingleTaskMode = !!taskProp && !isEditMode;
   
@@ -86,6 +88,15 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
       });
       return;
     }
+    
+    if (!user || !profile) {
+      toast({
+        variant: 'destructive',
+        title: 'Not Authenticated',
+        description: 'You must be logged in to log work.',
+      });
+      return;
+    }
 
     if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut) {
       toast({
@@ -111,6 +122,8 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
     
+    const workLogUsers = [{ uid: user.uid, displayName: profile.displayName || profile.email }];
+
     if (isEditMode && onUpdateLog && logToEdit) {
       onUpdateLog(activeTask, {
         id: logToEdit.id,
@@ -119,6 +132,7 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
         timeOut: workLogData.timeOut,
         hours,
         quantityDone,
+        users: workLogUsers,
       });
     } else {
         const newLog: Omit<WorkLog, 'id'> = {
@@ -127,6 +141,7 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
             timeOut: workLogData.timeOut,
             hours,
             quantityDone,
+            users: workLogUsers,
         };
         onLogWork(activeTask, newLog);
     }

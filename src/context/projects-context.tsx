@@ -10,8 +10,9 @@ import {
   useCollection,
   useMemoFirebase,
 } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, query, where } from 'firebase/firestore';
 import { updateDocumentNonBlocking, addDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { useAuth } from '@/firebase/auth/auth-provider';
 
 
 interface ProjectsContextType {
@@ -26,19 +27,32 @@ const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined
 
 export function ProjectsProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
+  const { user, profile } = useAuth();
 
   const projectsQuery = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'projects');
-  }, [firestore]);
+    if (!firestore || !user) return null;
+    
+    if (profile?.role === 'admin') {
+        return collection(firestore, 'projects');
+    }
+
+    return query(collection(firestore, 'projects'), where('memberUids', 'array-contains', user.uid));
+  }, [firestore, user, profile]);
 
   const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsQuery, {
       listen: true,
   });
 
   const addProject = (projectData: { name: string, description: string, category: string, clientId: string, clientName: string }) => {
-    if (!firestore) return;
+    if (!firestore || !user || !profile) return;
     
+    const creatorAsOwner = {
+        uid: user.uid,
+        email: profile.email,
+        displayName: profile.displayName || profile.email,
+        role: 'owner' as const
+    };
+
     const newProject: Omit<Project, 'id'> = {
       name: projectData.name,
       description: projectData.description,
@@ -46,6 +60,8 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       workScopes: [],
       clientId: projectData.clientId,
       clientName: projectData.clientName,
+      members: [creatorAsOwner],
+      memberUids: [user.uid],
       updatedAt: new Date().toISOString(),
     };
     
@@ -56,8 +72,12 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     if (!firestore) return;
     const projectRef = doc(firestore, 'projects', updatedProject.id);
     const { id, ...dataToUpdate } = updatedProject;
+    
+    const memberUids = dataToUpdate.members.map(m => m.uid);
+
     updateDocumentNonBlocking(projectRef, {
       ...dataToUpdate,
+      memberUids,
       updatedAt: new Date().toISOString(),
     });
   };
@@ -70,7 +90,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
 
   const contextValue = {
     projects: projects || [],
-    isLoading: isProjectsLoading,
+    isLoading: isProjectsLoading || !user,
     addProject,
     updateProject,
     deleteProject,
