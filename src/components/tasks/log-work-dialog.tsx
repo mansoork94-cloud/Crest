@@ -304,12 +304,12 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
 
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="time-in">Time In</Label>
-                <Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({ ...workLogData, timeIn: e.target.value })} />
-              </div>
-              <div className="grid gap-2">
                 <Label htmlFor="time-out">Time Out</Label>
                 <Input id="time-out" type="time" value={workLogData.timeOut} onChange={e => setWorkLogData({ ...workLogData, timeOut: e.target.value })} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="time-in">Time In</Label>
+                <Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({ ...workLogData, timeIn: e.target.value })} />
               </div>
             </div>
             
