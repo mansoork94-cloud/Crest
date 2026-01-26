@@ -211,7 +211,7 @@ export default function LogWorkPage() {
 
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
-    const workLogUsers = [{ uid: selectedUser.uid, displayName: selectedUser.displayName || selectedUser.email! }];
+    const workLogUsers = [{ uid: selectedUser.uid, displayName: selectedUser.displayName || selectedUser.email }];
 
     if (isEditMode && logToEdit) {
       handleUpdateLog(task, {
@@ -290,7 +290,7 @@ export default function LogWorkPage() {
                   <SelectValue placeholder="Select a user" />
                 </SelectTrigger>
                 <SelectContent>
-                  {(project?.members || []).map(member => (
+                  {(Array.isArray(project?.members) ? project.members : []).map(member => (
                     <SelectItem key={member.uid} value={member.uid}>
                       {member.displayName || member.email}
                     </SelectItem>
