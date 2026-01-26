@@ -17,11 +17,10 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem
 } from '@/components/ui/dropdown-menu';
-import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
@@ -347,22 +346,22 @@ export default function LogWorkPage() {
                             {activeTask && activeTask.quantity != null && (
                                 <div className="grid gap-2">
                                     <Label htmlFor="quantity-done">Quantity Done</Label>
-                                    <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })} />
+                                    <div className="flex items-center gap-2">
+                                        <Input
+                                            id="quantity-done"
+                                            type="number"
+                                            placeholder="e.g., 5"
+                                            value={workLogData.quantityDone}
+                                            onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })}
+                                            className="w-32"
+                                        />
+                                        <Button type="button" size="icon" variant="outline">
+                                            <Plus className="h-4 w-4" />
+                                        </Button>
+                                    </div>
                                 </div>
                             )}
                         </div>
-
-                        {activeTask && (workLogData.quantityDone || activeTask.quantity == null) && (
-                            <div className="grid gap-2">
-                                <Label htmlFor="log-description">Description (Optional)</Label>
-                                <Textarea
-                                    id="log-description"
-                                    placeholder="Describe the work that was done..."
-                                    value={workLogData.description}
-                                    onChange={e => setWorkLogData({ ...workLogData, description: e.target.value })}
-                                />
-                            </div>
-                        )}
                     </div>
                 </div>
                 <div className="flex justify-end pt-6">
