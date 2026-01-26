@@ -341,9 +341,13 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
                                   key={member.uid}
                                   checked={selectedUserIds.includes(member.uid)}
                                   onCheckedChange={(checked) => {
-                                      return checked
-                                          ? setSelectedUserIds([...selectedUserIds, member.uid])
-                                          : setSelectedUserIds(selectedUserIds.filter(id => id !== member.uid));
+                                    if (checked) {
+                                      setSelectedUserIds((prev) => [...prev, member.uid]);
+                                    } else {
+                                      setSelectedUserIds((prev) =>
+                                        prev.filter((id) => id !== member.uid)
+                                      );
+                                    }
                                   }}
                               >
                                   {member.displayName || member.email}
