@@ -13,9 +13,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuCheckboxItem
+} from '@/components/ui/dropdown-menu';
 
 export default function LogWorkPage() {
   const router = useRouter();
@@ -34,7 +41,7 @@ export default function LogWorkPage() {
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
   const [task, setTask] = useState<Task | null>(null);
   const [logToEdit, setLogToEdit] = useState<WorkLog | null>(null);
-  const [selectedUserId, setSelectedUserId] = useState<string>('');
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -69,14 +76,14 @@ export default function LogWorkPage() {
                   date: currentLog.date,
                   timeIn: currentLog.timeIn,
                   timeOut: currentLog.timeOut,
-                  quantityDone: currentLog.quantityDone?.toString() || '',
+                  quantityDone: currentLog.quantityDone?.toString() ?? '',
                 });
                 if (currentLog.users && currentLog.users.length > 0) {
-                    setSelectedUserId(currentLog.users[0].uid);
+                    setSelectedUserIds(currentLog.users.map(u => u.uid));
                 }
               }
             } else if (user) {
-                setSelectedUserId(user.uid);
+                setSelectedUserIds([user.uid]);
             }
           }
         }
@@ -122,8 +129,8 @@ export default function LogWorkPage() {
     };
     const existingLogs = taskToUpdate.workLogs || [];
     
-    const newQuantity = newLog.quantityDone || 0;
-    const currentTotalQuantityDone = taskToUpdate.quantityDone || 0;
+    const newQuantity = newLog.quantityDone ?? 0;
+    const currentTotalQuantityDone = taskToUpdate.quantityDone ?? 0;
 
     if (taskToUpdate.quantity != null && newQuantity > 0 && (currentTotalQuantityDone + newQuantity > taskToUpdate.quantity)) {
         toast({
@@ -136,7 +143,7 @@ export default function LogWorkPage() {
     
     const allLogs = [...existingLogs, newLog];
     const totalLoggedHours = allLogs.reduce((acc, l) => acc + l.hours, 0);
-    const totalQuantityDone = allLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
+    const totalQuantityDone = allLogs.reduce((acc, l) => acc + (l.quantityDone ?? 0), 0);
 
     const earliestNewLog = allLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
 
@@ -155,11 +162,11 @@ export default function LogWorkPage() {
   
   const handleUpdateLog = (taskToUpdate: Task, updatedLog: WorkLog) => {
     const existingLog = (taskToUpdate.workLogs || []).find(l => l.id === updatedLog.id);
-    const oldQuantityForLog = existingLog?.quantityDone || 0;
+    const oldQuantityForLog = existingLog?.quantityDone ?? 0;
 
     if (taskToUpdate.quantity != null) {
-      const newQuantityForLog = updatedLog.quantityDone || 0;
-      const currentTotalQuantityDone = taskToUpdate.quantityDone || 0;
+      const newQuantityForLog = updatedLog.quantityDone ?? 0;
+      const currentTotalQuantityDone = taskToUpdate.quantityDone ?? 0;
       const newTotalQuantity = currentTotalQuantityDone - oldQuantityForLog + newQuantityForLog;
 
       if (newTotalQuantity > taskToUpdate.quantity) {
@@ -174,7 +181,7 @@ export default function LogWorkPage() {
 
     const newLogs = (taskToUpdate.workLogs || []).map(l => (l.id === updatedLog.id ? updatedLog : l));
     const totalLoggedHours = newLogs.reduce((acc, l) => acc + l.hours, 0);
-    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone || 0), 0);
+    const totalQuantityDone = newLogs.reduce((acc, l) => acc + (l.quantityDone ?? 0), 0);
 
     const earliestLog = newLogs.length > 0 
         ? newLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0] 
@@ -203,13 +210,21 @@ export default function LogWorkPage() {
       toast({ variant: 'destructive', title: 'Missing Fields' });
       return;
     }
-
-    const selectedUser = allUsers?.find(m => m.uid === selectedUserId);
-    if (!selectedUser) {
-        toast({ variant: 'destructive', title: 'User not selected', description: 'Please select a user for the work log.' });
+    
+    if (selectedUserIds.length === 0) {
+        toast({ variant: 'destructive', title: 'User not selected', description: 'Please select at least one user for the work log.' });
         return;
     }
     
+    const workLogUsers = (allUsers || [])
+        .filter(u => selectedUserIds.includes(u.uid))
+        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email || '' }));
+
+    if (workLogUsers.length !== selectedUserIds.length) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Some selected users could not be found.' });
+        return;
+    }
+
     const timeInDate = new Date(`${workLogData.date}T${workLogData.timeIn}`);
     const timeOutDate = new Date(`${workLogData.date}T${workLogData.timeOut}`);
 
@@ -220,7 +235,6 @@ export default function LogWorkPage() {
 
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : null;
-    const workLogUsers = [{ uid: selectedUser.uid, displayName: selectedUser.displayName || selectedUser.email }];
 
     if (isEditMode && logToEdit) {
       handleUpdateLog(task, {
@@ -296,18 +310,34 @@ export default function LogWorkPage() {
             )}
             <div className="grid gap-2">
               <Label htmlFor="log-user">User</Label>
-              <Select value={selectedUserId} onValueChange={setSelectedUserId}>
-                <SelectTrigger id="log-user">
-                  <SelectValue placeholder="Select a user" />
-                </SelectTrigger>
-                <SelectContent>
-                  {(allUsers || []).filter(u => u.role === 'staff').map(member => (
-                    <SelectItem key={member.uid} value={member.uid}>
-                      {member.displayName || member.email}
-                    </SelectItem>
+              <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="w-full justify-start text-left font-normal">
+                      {selectedUserIds.length > 0
+                      ? `${selectedUserIds.length} user(s) selected`
+                      : "Select users"}
+                  </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent className="w-full" align="start">
+                  <DropdownMenuLabel>Assign Users</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {(allUsers || [])
+                      .filter(u => u.role === 'staff' || u.role === 'manager')
+                      .map(member => (
+                      <DropdownMenuCheckboxItem
+                          key={member.uid}
+                          checked={selectedUserIds.includes(member.uid)}
+                          onCheckedChange={(checked) => {
+                              return checked
+                                  ? setSelectedUserIds([...selectedUserIds, member.uid])
+                                  : setSelectedUserIds(selectedUserIds.filter(id => id !== member.uid));
+                          }}
+                      >
+                          {member.displayName || member.email}
+                      </DropdownMenuCheckboxItem>
                   ))}
-                </SelectContent>
-              </Select>
+                  </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
           <div className="flex justify-end gap-2">
