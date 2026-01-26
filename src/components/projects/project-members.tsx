@@ -37,13 +37,13 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
 
-  const [members, setMembers] = useState<ProjectMember[]>(project.members || []);
+  const [members, setMembers] = useState<ProjectMember[]>(Array.isArray(project.members) ? project.members : []);
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<ProjectRole>('viewer');
   const [memberToRemove, setMemberToRemove] = useState<ProjectMember | null>(null);
 
   useEffect(() => {
-    setMembers(project.members || []);
+    setMembers(Array.isArray(project.members) ? project.members : []);
   }, [project.members]);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
