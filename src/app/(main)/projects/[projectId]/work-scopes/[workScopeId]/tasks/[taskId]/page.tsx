@@ -28,12 +28,14 @@ import {
 import { Progress } from '@/components/ui/progress';
 import EditTaskDialog from '@/components/tasks/edit-task-dialog';
 import LogWorkDialog from '@/components/tasks/log-work-dialog';
+import { useAuth } from '@/firebase';
 
 export default function TaskPage() {
   const params = useParams<{ projectId: string; workScopeId: string; taskId: string }>();
   const { projectId, workScopeId, taskId } = params;
   
   const { projects, isLoading, updateProject } = useProjects();
+  const { profile } = useAuth();
 
   const [project, setProject] = useState<Project | null>(null);
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
@@ -117,6 +119,9 @@ export default function TaskPage() {
     handleTaskPropertyUpdate(updatedTask);
   };
 
+  const currentUserProjectRole = (Array.isArray(project?.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
+  const canEdit = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+
   if (isLoading) {
     return <Skeleton className="h-full w-full" />
   }
@@ -144,10 +149,12 @@ export default function TaskPage() {
                           View the task details.
                       </CardDescription>
                   </div>
-                  <Button onClick={() => setIsEditTaskDialogOpen(true)}>
-                      <Edit />
-                      Edit Task
-                  </Button>
+                  {canEdit && (
+                    <Button onClick={() => setIsEditTaskDialogOpen(true)}>
+                        <Edit />
+                        Edit Task
+                    </Button>
+                  )}
               </div>
           </CardHeader>
           <CardContent>
@@ -227,9 +234,11 @@ export default function TaskPage() {
                 <div>
                     <div className="flex justify-between items-center mb-2">
                         <h3 className="text-lg font-medium">Work History</h3>
-                        <Button onClick={() => { setLogToEdit(null); setIsLogWorkDialogOpen(true); }}>
-                          Log Work
-                        </Button>
+                        {canEdit && (
+                          <Button onClick={() => { setLogToEdit(null); setIsLogWorkDialogOpen(true); }}>
+                            Log Work
+                          </Button>
+                        )}
                     </div>
                     {task.workLogs && task.workLogs.length > 0 ? (
                       <div className="max-h-60 overflow-y-auto space-y-2 rounded-md bg-background p-2 border">
@@ -251,30 +260,32 @@ export default function TaskPage() {
                                         <p className="text-foreground mt-1 whitespace-pre-wrap">{log.description}</p>
                                       )}
                                   </div>
-                                  <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                                      <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setLogToEdit(log); setIsLogWorkDialogOpen(true); }}>
-                                        <Edit className="h-3 w-3" />
-                                      </Button>
-                                      <AlertDialog>
-                                          <AlertDialogTrigger asChild>
-                                              <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive">
-                                                  <Trash2 className="h-3 w-3" />
-                                              </Button>
-                                          </AlertDialogTrigger>
-                                          <AlertDialogContent>
-                                              <AlertDialogHeader>
-                                                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                                                  <AlertDialogDescription>
-                                                  This action cannot be undone. This will permanently delete this work log.
-                                                  </AlertDialogDescription>
-                                              </AlertDialogHeader>
-                                              <AlertDialogFooter>
-                                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                                  <AlertDialogAction onClick={() => handleDeleteLog(task, log.id)}>Delete</AlertDialogAction>
-                                              </AlertDialogFooter>
-                                          </AlertDialogContent>
-                                      </AlertDialog>
-                                  </div>
+                                  {canEdit && (
+                                    <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setLogToEdit(log); setIsLogWorkDialogOpen(true); }}>
+                                          <Edit className="h-3 w-3" />
+                                        </Button>
+                                        <AlertDialog>
+                                            <AlertDialogTrigger asChild>
+                                                <Button variant="ghost" size="icon" className="h-6 w-6 text-destructive hover:text-destructive">
+                                                    <Trash2 className="h-3 w-3" />
+                                                </Button>
+                                            </AlertDialogTrigger>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                                                    <AlertDialogDescription>
+                                                    This action cannot be undone. This will permanently delete this work log.
+                                                    </AlertDialogDescription>
+                                                </AlertDialogHeader>
+                                                <AlertDialogFooter>
+                                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                                    <AlertDialogAction onClick={() => handleDeleteLog(task, log.id)}>Delete</AlertDialogAction>
+                                                </AlertDialogFooter>
+                                            </AlertDialogContent>
+                                        </AlertDialog>
+                                    </div>
+                                  )}
                               </div>
                           ))}
                       </div>
