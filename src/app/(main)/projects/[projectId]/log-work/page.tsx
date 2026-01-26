@@ -354,10 +354,10 @@ export default function LogWorkPage() {
 
                         {activeTask && (workLogData.quantityDone || activeTask.quantity == null) && (
                             <div className="grid gap-2">
-                                <Label htmlFor="log-description">Description (Optional)</Label>
-                                <Textarea
-                                    id="log-description"
-                                    placeholder="Describe the work that was done..."
+                                <Label htmlFor="new-task">New Task</Label>
+                                <Input
+                                    id="new-task"
+                                    placeholder="Enter new task name..."
                                     value={workLogData.description}
                                     onChange={e => setWorkLogData({ ...workLogData, description: e.target.value })}
                                 />
@@ -373,3 +373,5 @@ export default function LogWorkPage() {
     </div>
   );
 }
+
+    
