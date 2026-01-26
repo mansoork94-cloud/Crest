@@ -16,6 +16,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'user'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -35,6 +36,7 @@ export default function EditUserPage() {
   const { data: userToEdit, isLoading: isUserLoading } = useDoc<UserProfile>(userDocRef);
 
   const [displayName, setDisplayName] = useState('');
+  const [photoURL, setPhotoURL] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [staffId, setStaffId] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
@@ -46,6 +48,7 @@ export default function EditUserPage() {
   useEffect(() => {
     if (userToEdit) {
       setDisplayName(userToEdit.displayName || '');
+      setPhotoURL(userToEdit.photoURL || '');
       setPhoneNumber(userToEdit.phoneNumber || '');
       setStaffId(userToEdit.staffId || '');
       setEmiratesId(userToEdit.emiratesId || '');
@@ -67,6 +70,7 @@ export default function EditUserPage() {
     try {
       await updateDoc(userDocRef, {
         displayName,
+        photoURL,
         phoneNumber,
         staffId,
         emiratesId,
@@ -85,6 +89,7 @@ export default function EditUserPage() {
         title: 'Update Failed',
         description: error.message,
       });
+    } finally {
       setIsSaving(false);
     }
   };
@@ -101,6 +106,7 @@ export default function EditUserPage() {
                 <Skeleton className="h-4 w-64 mt-2" />
             </CardHeader>
             <CardContent className="space-y-6 pt-6">
+                <Skeleton className="h-24 w-24 rounded-full mx-auto" />
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
                 <Skeleton className="h-10 w-full" />
@@ -131,6 +137,21 @@ export default function EditUserPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="pt-6">
+                 <div className="flex flex-col items-center gap-4 mb-6">
+                    <Avatar className="h-24 w-24">
+                        <AvatarImage src={photoURL || undefined} alt={displayName} />
+                        <AvatarFallback>{displayName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
+                    </Avatar>
+                    <div className="grid gap-2 w-full max-w-sm">
+                        <Label htmlFor="photoURL">Photo URL</Label>
+                        <Input 
+                            id="photoURL" 
+                            value={photoURL} 
+                            onChange={(e) => setPhotoURL(e.target.value)}
+                            placeholder="https://example.com/photo.jpg"
+                        />
+                    </div>
+                </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="grid gap-2">
                         <Label htmlFor="displayName">Display Name</Label>
