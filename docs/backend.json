@@ -7,7 +7,7 @@
       "properties": {
         "uid": { "type": "string", "description": "The user's unique ID from Firebase Auth." },
         "email": { "type": "string", "format": "email", "description": "The user's email address." },
-        "displayName": { "type": "string", "description": "The user's display name." },
+        "displayName": { "type": "string", "description": "The user's first name." },
         "photoURL": { "type": "string", "format": "uri", "description": "URL of the user's profile picture." },
         "phoneNumber": { "type": "string", "description": "The user's phone number." },
         "staffId": { "type": "string", "description": "The user's staff ID." },
@@ -80,7 +80,7 @@
         "properties": {
             "uid": { "type": "string", "description": "The user's unique ID." },
             "email": { "type": "string", "format": "email", "description": "The user's email." },
-            "displayName": { "type": "string", "description": "The user's display name." },
+            "displayName": { "type": "string", "description": "The user's first name." },
             "role": {
                 "type": "string",
                 "enum": ["owner", "editor", "viewer"]

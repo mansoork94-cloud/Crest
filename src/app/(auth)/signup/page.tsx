@@ -104,11 +104,11 @@ export default function SignupPage() {
        <form onSubmit={handleSignup}>
         <CardContent className="space-y-4">
            <div className="grid gap-2">
-            <Label htmlFor="displayName">Full Name</Label>
+            <Label htmlFor="displayName">First name</Label>
             <Input
               id="displayName"
               type="text"
-              placeholder="John Doe"
+              placeholder="John"
               required
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
