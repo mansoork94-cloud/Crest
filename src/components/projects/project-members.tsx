@@ -48,7 +48,10 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   const currentUserProjectRole = members.find(m => m.uid === currentUser?.uid)?.role;
   const canManageMembers = currentUserProjectRole === 'owner';
 
-  const potentialNewMembers = allUsers?.filter(user => !members.some(member => member.uid === user.uid)) || [];
+  const potentialNewMembers = allUsers?.filter(user => 
+    !members.some(member => member.uid === user.uid) &&
+    (user.role === 'manager' || user.role === 'staff')
+  ) || [];
 
   const handleAddMember = () => {
     if (!newMemberId) {
