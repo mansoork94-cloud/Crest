@@ -213,6 +213,11 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
     const timeInDate = new Date(`${workLogData.date}T${workLogData.timeIn}`);
     const timeOutDate = new Date(`${workLogData.date}T${workLogData.timeOut}`);
 
+    if (isNaN(timeInDate.getTime()) || isNaN(timeOutDate.getTime())) {
+      toast({ variant: 'destructive', title: 'Invalid Date/Time', description: 'Please enter valid date and times.' });
+      return;
+    }
+
     if (timeOutDate <= timeInDate) {
       toast({ variant: 'destructive', title: 'Invalid Time', description: 'Time out must be after time in.' });
       return;
