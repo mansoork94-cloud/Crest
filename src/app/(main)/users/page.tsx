@@ -8,7 +8,7 @@ import type { UserProfile, UserSystemRole } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, MoreHorizontal, Edit, UserCog, ShieldCheck, UserCheck, User as UserIcon } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Edit, UserCog, ShieldCheck, UserCheck, User as UserIcon, Trash2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import Link from 'next/link';
 import {
