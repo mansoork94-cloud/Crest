@@ -4,13 +4,14 @@ import type { Project, WorkScope } from '@/lib/types';
 import { useState } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { FolderKanban } from 'lucide-react';
+import { FolderKanban, Timer } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import ProjectMembers from './project-members';
+import LogWorkDialog from '../tasks/log-work-dialog';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -20,6 +21,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const { profile } = useAuth();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
+  const [showLogWorkDialog, setShowLogWorkDialog] = useState(false);
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManageContent = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
@@ -58,6 +60,12 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               )}
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
+               {canManageContent && (
+                <Button onClick={() => setShowLogWorkDialog(true)} variant="outline">
+                  <Timer className="mr-2 h-4 w-4" />
+                  Log Work
+                </Button>
+               )}
             </div>
           </div>
         </div>
@@ -90,6 +98,13 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         open={showAddWorkScopeDialog}
         onOpenChange={setShowAddWorkScopeDialog}
         onAddWorkScope={handleAddWorkScope}
+      />
+      
+      <LogWorkDialog
+        open={showLogWorkDialog}
+        onOpenChange={setShowLogWorkDialog}
+        project={project}
+        logToEdit={null}
       />
     </div>
   );

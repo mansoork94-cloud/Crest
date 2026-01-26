@@ -20,13 +20,14 @@ import {
   DropdownMenuCheckboxItem
 } from '@/components/ui/dropdown-menu';
 import { Textarea } from '@/components/ui/textarea';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../ui/select';
 
 interface LogWorkDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   project: Project;
-  workScope: WorkScope;
-  task: Task;
+  workScope?: WorkScope;
+  task?: Task;
   logToEdit: WorkLog | null;
 }
 
@@ -37,6 +38,8 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
   const firestore = useFirestore();
 
   const isEditMode = !!logToEdit;
+  const isContextual = !!(workScope && task);
+  const [selectedTaskAndScope, setSelectedTaskAndScope] = useState<string | undefined>();
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   const usersCollection = useMemoFirebase(() => {
@@ -55,6 +58,12 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
 
   useEffect(() => {
     if (open) {
+      if (isContextual && workScope && task) {
+        setSelectedTaskAndScope(`${workScope.id}|${task.id}`);
+      } else {
+        setSelectedTaskAndScope(undefined);
+      }
+
       if (isEditMode && logToEdit) {
         setWorkLogData({
           date: logToEdit.date,
@@ -80,13 +89,12 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
         setSelectedUserIds([]);
       }
     }
-  }, [open, isEditMode, logToEdit]);
+  }, [open, isContextual, workScope, task, isEditMode, logToEdit]);
 
 
-  const handleTaskPropertyUpdate = (updatedTask: Task) => {
-    // This logic is copied from the original TaskPage to keep status updates consistent
+  const handleTaskPropertyUpdate = (updatedTask: Task, owningWorkScope: WorkScope) => {
     const taskWithStatusCheck = { ...updatedTask };
-    const originalTask = workScope.tasks.find(t => t.id === updatedTask.id);
+    const originalTask = owningWorkScope.tasks.find(t => t.id === updatedTask.id);
     const workProgressChanged = originalTask && (updatedTask.loggedHours !== originalTask.loggedHours || updatedTask.quantityDone !== originalTask.quantityDone);
     if (updatedTask.workLogs && updatedTask.workLogs.length === 0) {
         taskWithStatusCheck.status = 'To-do';
@@ -105,14 +113,14 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
         }
     }
 
-    const newTasks = workScope.tasks.map(t => t.id === taskWithStatusCheck.id ? taskWithStatusCheck : t);
-    const newWorkScope = { ...workScope, tasks: newTasks };
+    const newTasks = owningWorkScope.tasks.map(t => t.id === taskWithStatusCheck.id ? taskWithStatusCheck : t);
+    const newWorkScope = { ...owningWorkScope, tasks: newTasks };
     const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
     const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
     updateProject(updatedProject);
   };
   
-  const handleLogWork = (taskToUpdate: Task, newLogData: Omit<WorkLog, 'id'>) => {
+  const handleLogWork = (taskToUpdate: Task, newLogData: Omit<WorkLog, 'id'>, owningWorkScope: WorkScope) => {
     const newLog: WorkLog = {
       id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
       ...newLogData,
@@ -146,11 +154,11 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
         startDate: taskToUpdate.startDate || (earliestNewLog ? earliestNewLog.date : null),
     };
 
-    handleTaskPropertyUpdate(updatedTask);
+    handleTaskPropertyUpdate(updatedTask, owningWorkScope);
     onOpenChange(false);
   };
   
-  const handleUpdateLog = (taskToUpdate: Task, updatedLog: WorkLog) => {
+  const handleUpdateLog = (taskToUpdate: Task, updatedLog: WorkLog, owningWorkScope: WorkScope) => {
     const existingLog = (taskToUpdate.workLogs || []).find(l => l.id === updatedLog.id);
     const oldQuantityForLog = existingLog?.quantityDone ?? 0;
 
@@ -186,7 +194,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
         startDate: earliestLog ? earliestLog.date : null,
     };
     
-    handleTaskPropertyUpdate(updatedTask);
+    handleTaskPropertyUpdate(updatedTask, owningWorkScope);
     onOpenChange(false);
   };
 
@@ -195,6 +203,21 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
       toast({ variant: 'destructive', title: 'Not Authenticated' });
       return;
     }
+
+    if (!selectedTaskAndScope) {
+      toast({ variant: 'destructive', title: 'Task not selected', description: 'Please select a task to log work against.' });
+      return;
+    }
+
+    const [scopeId, taskId] = selectedTaskAndScope.split('|');
+    const owningWorkScope = project.workScopes.find(ws => ws.id === scopeId);
+    const taskToUpdate = owningWorkScope?.tasks.find(t => t.id === taskId);
+
+    if (!owningWorkScope || !taskToUpdate) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Selected task could not be found.' });
+        return;
+    }
+
     if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut) {
       toast({ variant: 'destructive', title: 'Missing Fields', description: 'Please fill out date, time in, and time out.' });
       return;
@@ -231,7 +254,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : null;
 
     if (isEditMode && logToEdit) {
-      handleUpdateLog(task, {
+      handleUpdateLog(taskToUpdate, {
         id: logToEdit.id,
         date: workLogData.date,
         timeIn: workLogData.timeIn,
@@ -240,7 +263,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
         quantityDone,
         description: workLogData.description,
         users: workLogUsers,
-      });
+      }, owningWorkScope);
     } else {
         const newLog: Omit<WorkLog, 'id'> = {
             date: workLogData.date,
@@ -251,7 +274,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
             description: workLogData.description,
             users: workLogUsers,
         };
-        handleLogWork(task, newLog);
+        handleLogWork(taskToUpdate, newLog, owningWorkScope);
     }
   };
 
@@ -262,10 +285,34 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
         <DialogHeader>
           <DialogTitle className="font-headline text-2xl">{isEditMode ? 'Edit' : 'Log'} Work</DialogTitle>
           <DialogDescription>
-            {isEditMode ? 'Editing log for' : 'Logging work for'}: {task.name}
+            {isEditMode ? 'Editing log for' : 'Logging work for'}: {isContextual ? task.name : 'a selected task'}
           </DialogDescription>
         </DialogHeader>
           <div className="space-y-4 py-2">
+            <div className="grid gap-2">
+                <Label htmlFor="task-select">Task</Label>
+                <Select
+                    value={selectedTaskAndScope}
+                    onValueChange={setSelectedTaskAndScope}
+                    disabled={isContextual}
+                >
+                    <SelectTrigger id="task-select">
+                        <SelectValue placeholder="Select a scope / task" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {(project.workScopes || []).map(scope => (
+                            <SelectGroup key={scope.id}>
+                                <SelectLabel>{scope.name}</SelectLabel>
+                                {(scope.tasks || []).map(t => (
+                                    <SelectItem key={t.id} value={`${scope.id}|${t.id}`}>
+                                        {t.name}
+                                    </SelectItem>
+                                ))}
+                            </SelectGroup>
+                        ))}
+                    </SelectContent>
+                </Select>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="log-date">Date</Label>
