@@ -74,6 +74,8 @@ export type Client = {
 export type UserProfile = {
     uid: string;
     email: string;
+    firstName: string | null;
+    lastName: string | null;
     displayName: string | null;
     photoURL: string | null;
     phoneNumber?: string | null;

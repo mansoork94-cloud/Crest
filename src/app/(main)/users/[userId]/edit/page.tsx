@@ -35,7 +35,8 @@ export default function EditUserPage() {
   }, [firestore, userId]);
   const { data: userToEdit, isLoading: isUserLoading } = useDoc<UserProfile>(userDocRef);
 
-  const [displayName, setDisplayName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [photoURL, setPhotoURL] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [staffId, setStaffId] = useState('');
@@ -47,7 +48,8 @@ export default function EditUserPage() {
 
   useEffect(() => {
     if (userToEdit) {
-      setDisplayName(userToEdit.displayName || '');
+      setFirstName(userToEdit.firstName || '');
+      setLastName(userToEdit.lastName || '');
       setPhotoURL(userToEdit.photoURL || '');
       setPhoneNumber(userToEdit.phoneNumber || '');
       setStaffId(userToEdit.staffId || '');
@@ -89,7 +91,10 @@ export default function EditUserPage() {
     if (!userDocRef) return;
     setIsSaving(true);
     try {
+      const displayName = `${firstName} ${lastName}`.trim();
       await updateDoc(userDocRef, {
+        firstName,
+        lastName,
         displayName,
         photoURL,
         phoneNumber,
@@ -160,8 +165,8 @@ export default function EditUserPage() {
             <CardContent className="pt-6">
                  <div className="flex flex-col items-center gap-4 mb-6">
                     <Avatar className="h-24 w-24">
-                        <AvatarImage src={photoURL || undefined} alt={displayName} />
-                        <AvatarFallback>{displayName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
+                        <AvatarImage src={photoURL || undefined} alt={userToEdit.displayName || ''} />
+                        <AvatarFallback>{firstName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
                     </Avatar>
                     <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
                         Upload Photo
@@ -177,11 +182,19 @@ export default function EditUserPage() {
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="grid gap-2">
-                        <Label htmlFor="displayName">First name</Label>
+                        <Label htmlFor="firstName">First name</Label>
                         <Input 
-                            id="displayName" 
-                            value={displayName} 
-                            onChange={(e) => setDisplayName(e.target.value)}
+                            id="firstName" 
+                            value={firstName} 
+                            onChange={(e) => setFirstName(e.target.value)}
+                        />
+                    </div>
+                     <div className="grid gap-2">
+                        <Label htmlFor="lastName">Last name</Label>
+                        <Input 
+                            id="lastName" 
+                            value={lastName} 
+                            onChange={(e) => setLastName(e.target.value)}
                         />
                     </div>
                      <div className="grid gap-2">

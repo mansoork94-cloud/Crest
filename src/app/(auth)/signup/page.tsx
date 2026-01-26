@@ -16,7 +16,8 @@ import type { UserProfile } from '@/lib/types';
 export default function SignupPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [displayName, setDisplayName] = useState('');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
@@ -38,6 +39,8 @@ export default function SignupPage() {
     try {
       const userCredential = await createUserWithEmailAndPassword(auth, email, password);
       const user = userCredential.user;
+      
+      const displayName = `${firstName} ${lastName}`.trim();
 
       // Update Firebase Auth profile
       await updateProfile(user, { displayName });
@@ -46,6 +49,8 @@ export default function SignupPage() {
       const userProfile: UserProfile = {
         uid: user.uid,
         email: user.email!,
+        firstName,
+        lastName,
         displayName,
         photoURL: user.photoURL,
         phoneNumber,
@@ -103,16 +108,29 @@ export default function SignupPage() {
       </CardHeader>
        <form onSubmit={handleSignup}>
         <CardContent className="space-y-4">
-           <div className="grid gap-2">
-            <Label htmlFor="displayName">First name</Label>
-            <Input
-              id="displayName"
-              type="text"
-              placeholder="John"
-              required
-              value={displayName}
-              onChange={(e) => setDisplayName(e.target.value)}
-            />
+           <div className="grid grid-cols-2 gap-4">
+            <div className="grid gap-2">
+                <Label htmlFor="firstName">First name</Label>
+                <Input
+                id="firstName"
+                type="text"
+                placeholder="John"
+                required
+                value={firstName}
+                onChange={(e) => setFirstName(e.target.value)}
+                />
+            </div>
+            <div className="grid gap-2">
+                <Label htmlFor="lastName">Last name</Label>
+                <Input
+                id="lastName"
+                type="text"
+                placeholder="Doe"
+                required
+                value={lastName}
+                onChange={(e) => setLastName(e.target.value)}
+                />
+            </div>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="email">Email</Label>

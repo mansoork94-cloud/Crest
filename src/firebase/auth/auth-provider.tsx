@@ -31,17 +31,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               const docSnap = await getDoc(profileRef);
               if (docSnap.exists()) {
                   const userProfile = docSnap.data() as UserProfile;
+                  
                   // Self-healing for admin role
                   if (userProfile.email === 'admin@daylight.app' && userProfile.role !== 'admin') {
                       userProfile.role = 'admin';
-                      await setDoc(profileRef, userProfile);
+                      await setDoc(profileRef, userProfile, { merge: true });
                   }
+                  
+                  // Self-healing for missing name fields
+                  if (!userProfile.firstName && userProfile.displayName) {
+                    const nameParts = userProfile.displayName.split(' ');
+                    userProfile.firstName = nameParts[0] || '';
+                    userProfile.lastName = nameParts.slice(1).join(' ');
+                    await setDoc(profileRef, { 
+                        firstName: userProfile.firstName, 
+                        lastName: userProfile.lastName 
+                    }, { merge: true });
+                  }
+
                   setProfile(userProfile);
               } else {
+                  const displayName = user.displayName || '';
+                  const nameParts = displayName.split(' ');
+                  const firstName = nameParts[0] || '';
+                  const lastName = nameParts.slice(1).join(' ');
+
                   const newProfile: UserProfile = {
                       uid: user.uid,
                       email: user.email!,
-                      displayName: user.displayName,
+                      firstName: firstName,
+                      lastName: lastName,
+                      displayName: displayName,
                       photoURL: user.photoURL,
                       phoneNumber: user.phoneNumber || undefined,
                       role: user.email === 'admin@daylight.app' ? 'admin' : 'user',
@@ -52,7 +72,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               }
           } catch (e) {
               console.error("Failed to fetch or create user profile", e);
-              // Set profile to null or handle error state if needed
               setProfile(null);
           }
       };
@@ -60,7 +79,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       fetchProfile();
 
     } else if (!isUserLoading && !user) {
-      // When auth is done loading and there's no user, clear the profile.
       setProfile(null);
     }
   }, [user, firestore, isUserLoading]);
