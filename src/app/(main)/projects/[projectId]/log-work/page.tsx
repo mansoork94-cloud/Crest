@@ -7,7 +7,6 @@ import { useAuth } from '@/firebase/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import {
@@ -25,6 +24,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 
 export default function LogWorkPage() {
   const params = useParams<{ projectId: string }>();
@@ -265,7 +265,7 @@ export default function LogWorkPage() {
             <CardContent>
                 <div className="space-y-4 py-2">
                     <div className="grid gap-2">
-                        <Label htmlFor="task-select">Task</Label>
+                        <span className="text-sm font-medium">Task</span>
                         <Select
                             value={selectedTaskAndScope}
                             onValueChange={setSelectedTaskAndScope}
@@ -291,77 +291,82 @@ export default function LogWorkPage() {
                     {activeTask && (
                         <div className="border rounded-lg p-4 space-y-4 bg-muted/50">
                              <h3 className="font-medium text-lg">Log for: {activeTask.name}</h3>
-                             <div className="grid grid-cols-2 gap-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="log-date">Date</Label>
-                                    <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({ ...workLogData, date: e.target.value })} />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label>Users</Label>
-                                    <DropdownMenu>
-                                        <DropdownMenuTrigger asChild>
-                                            <Button variant="outline" className="w-full justify-start text-left font-normal bg-background">
-                                                {selectedUserIds.length > 0
-                                                ? `${selectedUserIds.length} user(s) selected`
-                                                : "Select users"}
-                                            </Button>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]" align="start">
-                                            <DropdownMenuLabel>Assign Users</DropdownMenuLabel>
-                                            <DropdownMenuSeparator />
-                                            {isUsersLoading ? (
-                                            <DropdownMenuLabel>Loading...</DropdownMenuLabel>
-                                            ) : (
-                                            (allUsers || [])
-                                                .filter(u => u.role === 'staff' || u.role === 'manager')
-                                                .map(member => (
-                                                <DropdownMenuCheckboxItem
-                                                    key={member.uid}
-                                                    checked={selectedUserIds.includes(member.uid)}
-                                                    onCheckedChange={(checked) => {
-                                                        if (checked) {
-                                                        setSelectedUserIds((prev) => [...prev, member.uid]);
-                                                        } else {
-                                                        setSelectedUserIds((prev) =>
-                                                            prev.filter((id) => id !== member.uid)
-                                                        );
-                                                        }
-                                                    }}
-                                                >
-                                                    {member.displayName || member.email}
-                                                </DropdownMenuCheckboxItem>
-                                            ))
-                                            )}
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
-                                </div>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="time-in">Time In</Label>
-                                    <Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({ ...workLogData, timeIn: e.target.value })} />
-                                </div>
-                                <div className="grid gap-2">
-                                    <Label htmlFor="time-out">Time Out</Label>
-                                    <Input id="time-out" type="time" value={workLogData.timeOut} onChange={e => setWorkLogData({ ...workLogData, timeOut: e.target.value })} />
-                                </div>
-                            </div>
-                            
-                            {activeTask.quantity != null && (
-                            <div className="grid gap-2">
-                                <Label htmlFor="quantity-done">Quantity Done</Label>
-                                <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })} />
-                            </div>
-                            )}
-                            <div className="grid gap-2">
-                                <Label htmlFor="log-description">Description (Optional)</Label>
-                                <Textarea
-                                    id="log-description"
-                                    placeholder="Describe the work that was done..."
-                                    value={workLogData.description}
-                                    onChange={e => setWorkLogData({ ...workLogData, description: e.target.value })}
-                                />
-                            </div>
+                             <Table>
+                                <TableBody>
+                                    <TableRow>
+                                        <TableCell className="font-medium w-[150px]">Date</TableCell>
+                                        <TableCell>
+                                            <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({ ...workLogData, date: e.target.value })} />
+                                        </TableCell>
+                                    </TableRow>
+                                     <TableRow>
+                                        <TableCell className="font-medium">Users</TableCell>
+                                        <TableCell>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="outline" className="w-full justify-start text-left font-normal bg-background">
+                                                        {selectedUserIds.length > 0
+                                                        ? `${selectedUserIds.length} user(s) selected`
+                                                        : "Select users"}
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]" align="start">
+                                                    <DropdownMenuLabel>Assign Users</DropdownMenuLabel>
+                                                    <DropdownMenuSeparator />
+                                                    {isUsersLoading ? (
+                                                    <DropdownMenuLabel>Loading...</DropdownMenuLabel>
+                                                    ) : (
+                                                    (allUsers || [])
+                                                        .filter(u => u.role === 'staff' || u.role === 'manager')
+                                                        .map(member => (
+                                                        <DropdownMenuCheckboxItem
+                                                            key={member.uid}
+                                                            checked={selectedUserIds.includes(member.uid)}
+                                                            onCheckedChange={(checked) => {
+                                                                if (checked) {
+                                                                setSelectedUserIds((prev) => [...prev, member.uid]);
+                                                                } else {
+                                                                setSelectedUserIds((prev) =>
+                                                                    prev.filter((id) => id !== member.uid)
+                                                                );
+                                                                }
+                                                            }}
+                                                        >
+                                                            {member.displayName || member.email}
+                                                        </DropdownMenuCheckboxItem>
+                                                    ))
+                                                    )}
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
+                                        </TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell className="font-medium">Time In</TableCell>
+                                        <TableCell><Input id="time-in" type="time" value={workLogData.timeIn} onChange={e => setWorkLogData({ ...workLogData, timeIn: e.target.value })} /></TableCell>
+                                    </TableRow>
+                                    <TableRow>
+                                        <TableCell className="font-medium">Time Out</TableCell>
+                                        <TableCell><Input id="time-out" type="time" value={workLogData.timeOut} onChange={e => setWorkLogData({ ...workLogData, timeOut: e.target.value })} /></TableCell>
+                                    </TableRow>
+                                    {activeTask.quantity != null && (
+                                        <TableRow>
+                                            <TableCell className="font-medium">Quantity Done</TableCell>
+                                            <TableCell><Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })} /></TableCell>
+                                        </TableRow>
+                                    )}
+                                    <TableRow>
+                                        <TableCell className="font-medium align-top">Description</TableCell>
+                                        <TableCell>
+                                            <Textarea
+                                                id="log-description"
+                                                placeholder="Describe the work that was done..."
+                                                value={workLogData.description}
+                                                onChange={e => setWorkLogData({ ...workLogData, description: e.target.value })}
+                                            />
+                                        </TableCell>
+                                    </TableRow>
+                                </TableBody>
+                             </Table>
                         </div>
                     )}
                 </div>
