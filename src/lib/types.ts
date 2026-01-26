@@ -1,6 +1,6 @@
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
-export type UserRole = 'admin' | 'manager' | 'staff' | 'user';
+export type UserRole = 'manager' | 'staff' | 'user';
 export type UserStatus = 'active' | 'disabled';
 export type ProjectRole = 'owner' | 'editor' | 'viewer';
 
@@ -16,6 +16,7 @@ export type WorkLog = {
   timeOut: string;
   hours: number;
   quantityDone?: number | null;
+  description?: string | null;
   users: WorkLogUser[];
 };
 

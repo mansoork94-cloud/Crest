@@ -247,6 +247,9 @@ export default function TaskPage() {
                                       <div className="text-muted-foreground mt-1">
                                           Logged by: <span className="font-medium text-foreground">{(log.users || []).map(u => u.displayName).join(', ')}</span>
                                       </div>
+                                      {log.description && (
+                                        <p className="text-foreground mt-1 whitespace-pre-wrap">{log.description}</p>
+                                      )}
                                   </div>
                                   <div className="flex items-center ml-2 opacity-0 group-hover:opacity-100 transition-opacity">
                                       <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => { setLogToEdit(log); setIsLogWorkDialogOpen(true); }}>

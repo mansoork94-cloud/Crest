@@ -13,7 +13,7 @@
         "role": {
           "type": "string",
           "description": "The user's role in the application.",
-          "enum": ["admin", "manager", "staff", "user"]
+          "enum": ["manager", "staff", "user"]
         },
         "status": {
           "type": "string",
@@ -136,6 +136,7 @@
         "timeOut": { "type": "string", "format": "time" },
         "hours": { "type": "number" },
         "quantityDone": { "type": "number" },
+        "description": { "type": "string", "description": "A description of the work performed." },
         "users": {
             "type": "array",
             "description": "Users who performed this work log.",

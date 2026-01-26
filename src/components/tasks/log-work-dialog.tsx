@@ -19,6 +19,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuCheckboxItem
 } from '@/components/ui/dropdown-menu';
+import { Textarea } from '@/components/ui/textarea';
 
 interface LogWorkDialogProps {
   open: boolean;
@@ -49,6 +50,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
     timeIn: '',
     timeOut: '',
     quantityDone: '',
+    description: '',
   });
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
           timeIn: logToEdit.timeIn,
           timeOut: logToEdit.timeOut,
           quantityDone: logToEdit.quantityDone?.toString() ?? '',
+          description: logToEdit.description || '',
         });
         if (logToEdit.users && logToEdit.users.length > 0) {
           setSelectedUserIds(logToEdit.users.map(u => u.uid));
@@ -72,6 +75,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
           timeIn: '',
           timeOut: '',
           quantityDone: '',
+          description: '',
         });
         setSelectedUserIds([]);
       }
@@ -234,6 +238,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
         timeOut: workLogData.timeOut,
         hours,
         quantityDone,
+        description: workLogData.description,
         users: workLogUsers,
       });
     } else {
@@ -243,6 +248,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
             timeOut: workLogData.timeOut,
             hours,
             quantityDone,
+            description: workLogData.description,
             users: workLogUsers,
         };
         handleLogWork(task, newLog);
@@ -319,6 +325,15 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
                 <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })} />
               </div>
             )}
+            <div className="grid gap-2">
+              <Label htmlFor="log-description">Description (Optional)</Label>
+              <Textarea
+                id="log-description"
+                placeholder="Describe the work that was done..."
+                value={workLogData.description}
+                onChange={e => setWorkLogData({ ...workLogData, description: e.target.value })}
+              />
+            </div>
           </div>
         <DialogFooter>
           <DialogClose asChild>
