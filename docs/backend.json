@@ -138,7 +138,7 @@
             "description": "The status of the user account."
         }
       },
-      "required": ["id", "email", "role", "status"]
+      "required": ["id", "email", "status"]
     }
   },
   "auth": {

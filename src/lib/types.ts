@@ -61,7 +61,7 @@ export type UserProfile = {
   lastName?: string;
   email: string;
   photoUrl?: string;
-  role: UserSystemRole;
+  role?: UserSystemRole;
   status: 'active' | 'disabled';
 };
 

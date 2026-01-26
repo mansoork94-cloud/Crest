@@ -54,7 +54,7 @@ export default function EditUserPage() {
       firstName: '',
       lastName: '',
       email: '',
-      role: 'user',
+      role: 'staff',
       status: 'active',
     },
   });
@@ -65,7 +65,7 @@ export default function EditUserPage() {
             firstName: user.firstName,
             lastName: user.lastName,
             email: user.email,
-            role: user.role,
+            role: user.role || 'staff',
             status: user.status,
         });
     }

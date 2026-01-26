@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { useFirestore, useCollection, useMemoFirebase, updateDocumentNonBlocking, useUser, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -70,6 +70,13 @@ export default function UsersPage() {
 
   const [userToToggle, setUserToToggle] = useState<UserProfile | null>(null);
 
+  useEffect(() => {
+    if (!isUserProfileLoading && userProfile && userProfile.role !== 'admin') {
+      router.push('/dashboard');
+    }
+  }, [isUserProfileLoading, userProfile, router]);
+
+
   const handleToggleStatus = () => {
     if (!firestore || !userToToggle) return;
     const userDocRef = doc(firestore, 'users', userToToggle.id);
@@ -90,10 +97,9 @@ export default function UsersPage() {
   }
 
   if (userProfile?.role !== 'admin') {
-      router.push('/dashboard');
       return (
           <div className="flex h-full w-full items-center justify-center">
-              <p>You do not have permission to view this page.</p>
+              <p>You do not have permission to view this page. Redirecting...</p>
           </div>
       );
   }
@@ -146,9 +152,9 @@ export default function UsersPage() {
                         </TableCell>
                         <TableCell>{user.email}</TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            {roleIcons[user.role]}
-                            <span>{roleNames[user.role]}</span>
+                           <div className="flex items-center gap-2">
+                            {user.role ? roleIcons[user.role] : <UserIcon className="h-4 w-4 text-gray-500" />}
+                            <span>{user.role ? roleNames[user.role] : 'Unassigned'}</span>
                           </div>
                         </TableCell>
                         <TableCell>
