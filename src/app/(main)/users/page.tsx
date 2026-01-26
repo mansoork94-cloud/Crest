@@ -4,19 +4,20 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, updateDoc, writeBatch } from 'firebase/firestore';
+import { collection, doc, updateDoc, writeBatch, deleteDoc } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon, Check, X } from 'lucide-react';
+import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -50,6 +51,8 @@ export default function UsersPage() {
 
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [userToToggle, setUserToToggle] = useState<UserProfile | null>(null);
+  const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -95,6 +98,35 @@ export default function UsersPage() {
     setUserToToggle(null);
   };
   
+  const handleDeleteUser = async () => {
+    if (!firestore || !userToDelete) return;
+    if (userToDelete.uid === userProfile?.uid) {
+        toast({
+            variant: 'destructive',
+            title: 'Action Forbidden',
+            description: "You cannot delete your own account.",
+        });
+        setUserToDelete(null);
+        return;
+    }
+
+    const userDocRef = doc(firestore, 'users', userToDelete.uid);
+    try {
+        await deleteDoc(userDocRef);
+        toast({
+            title: 'User Profile Deleted',
+            description: `The user profile for ${userToDelete.displayName || userToDelete.email} has been deleted.`,
+        });
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Delete Failed',
+            description: error.message,
+        });
+    }
+    setUserToDelete(null);
+  };
+
   const handleBatchStatusUpdate = async (status: 'active' | 'disabled') => {
       if (!firestore || !userProfile) return;
       
@@ -141,6 +173,56 @@ export default function UsersPage() {
               description: error.message,
           });
       }
+  }
+
+  const handleBatchDelete = async () => {
+      if (!firestore || !userProfile) return;
+      
+      const batch = writeBatch(firestore);
+      const usersToDelete = selectedUserIds.filter(id => id !== userProfile.uid);
+      const selfDeleteAttempt = selectedUserIds.some(id => id === userProfile.uid);
+
+      if (selfDeleteAttempt && usersToDelete.length < selectedUserIds.length) {
+          toast({
+              variant: 'destructive',
+              title: 'Action Partially Forbidden',
+              description: 'You cannot delete your own account. Other selected users will be deleted.',
+          });
+      }
+
+      if (usersToDelete.length === 0) {
+        setSelectedUserIds([]);
+        setShowBatchDeleteConfirm(false);
+        if (!selfDeleteAttempt) {
+            toast({
+              variant: 'destructive',
+              title: 'No users to delete',
+              description: 'No users were selected for deletion.',
+            });
+        }
+        return;
+      }
+
+      usersToDelete.forEach(userId => {
+          const userDocRef = doc(firestore, 'users', userId);
+          batch.delete(userDocRef);
+      });
+
+      try {
+          await batch.commit();
+          toast({
+              title: 'Batch Delete Successful',
+              description: `${usersToDelete.length} user profile(s) have been deleted.`
+          });
+          setSelectedUserIds([]);
+      } catch (error: any) {
+          toast({
+              variant: 'destructive',
+              title: 'Batch Delete Failed',
+              description: error.message,
+          });
+      }
+      setShowBatchDeleteConfirm(false);
   }
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
@@ -195,9 +277,13 @@ export default function UsersPage() {
                     <Check className="mr-2 h-4 w-4" />
                     Enable Selected
                 </Button>
-                <Button variant="destructive" size="sm" onClick={() => handleBatchStatusUpdate('disabled')}>
+                <Button variant="outline" size="sm" onClick={() => handleBatchStatusUpdate('disabled')}>
                     <X className="mr-2 h-4 w-4" />
                     Disable Selected
+                </Button>
+                 <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete Selected
                 </Button>
             </div>
         </div>
@@ -288,6 +374,11 @@ export default function UsersPage() {
                                 </>
                              )}
                           </DropdownMenuItem>
+                          <DropdownMenuSeparator />
+                          <DropdownMenuItem onSelect={() => setUserToDelete(user)} className="text-destructive focus:text-destructive">
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete
+                          </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </TableCell>
@@ -304,6 +395,7 @@ export default function UsersPage() {
           </Table>
         </CardContent>
       </Card>
+      
       <AlertDialog open={!!userToToggle} onOpenChange={() => setUserToToggle(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -316,6 +408,40 @@ export default function UsersPage() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleStatusToggle}>
               Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the user profile for "{userToDelete?.displayName || userToDelete?.email}". This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteUser} className={buttonVariants({ variant: "destructive" })}>
+              Delete Profile
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+                This will permanently delete the {numSelected} selected user profiles. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete Profiles
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
