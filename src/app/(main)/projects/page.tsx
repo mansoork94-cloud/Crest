@@ -99,6 +99,7 @@ export default function ProjectsPage() {
                     <TableRow>
                     <TableHead>Name</TableHead>
                     <TableHead>Project Owner</TableHead>
+                    <TableHead>Members</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Work Scopes</TableHead>
@@ -116,6 +117,9 @@ export default function ProjectsPage() {
                                     </Link>
                                 </TableCell>
                                 <TableCell>{owner?.displayName || 'N/A'}</TableCell>
+                                <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                                    {(project.members || []).map(m => m.displayName).join(', ')}
+                                </TableCell>
                                 <TableCell>{project.category}</TableCell>
                                 <TableCell>{project.clientName || 'N/A'}</TableCell>
                                 <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
