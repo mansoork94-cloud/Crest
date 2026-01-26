@@ -1,10 +1,10 @@
 'use client';
 
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, updateDoc } from 'firebase/firestore';
+import { collection, doc, updateDoc, writeBatch } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -16,17 +16,30 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon } from 'lucide-react';
+import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon, Check, X } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+
 
 const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
   manager: <UserCog className="h-4 w-4 text-blue-500" />,
   staff: <Briefcase className="h-4 w-4 text-green-500" />,
   user: <UserIcon className="h-4 w-4 text-gray-500" />,
+  unassigned: <UserIcon className="h-4 w-4 text-gray-500" />,
 };
 
 export default function UsersPage() {
@@ -34,6 +47,9 @@ export default function UsersPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+  const [userToToggle, setUserToToggle] = useState<UserProfile | null>(null);
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -49,8 +65,18 @@ export default function UsersPage() {
     }
   }, [userProfile, isAuthLoading, router]);
 
-  const handleStatusToggle = async (userToToggle: UserProfile) => {
-    if (!firestore) return;
+  const handleStatusToggle = async () => {
+    if (!firestore || !userToToggle) return;
+    if (userToToggle.uid === userProfile?.uid) {
+        toast({
+            variant: 'destructive',
+            title: 'Action Forbidden',
+            description: "You cannot change your own status.",
+        });
+        setUserToToggle(null);
+        return;
+    }
+
     const newStatus = userToToggle.status === 'active' ? 'disabled' : 'active';
     const userDocRef = doc(firestore, 'users', userToToggle.uid);
     try {
@@ -66,9 +92,76 @@ export default function UsersPage() {
         description: `Failed to update user status: ${error.message}`,
       });
     }
+    setUserToToggle(null);
+  };
+  
+  const handleBatchStatusUpdate = async (status: 'active' | 'disabled') => {
+      if (!firestore || !userProfile) return;
+      
+      const batch = writeBatch(firestore);
+      const usersToUpdate = selectedUserIds.filter(id => id !== userProfile.uid);
+      const selfUpdateAttempt = selectedUserIds.some(id => id === userProfile.uid);
+
+      if (selfUpdateAttempt && usersToUpdate.length < selectedUserIds.length) {
+          toast({
+              variant: 'destructive',
+              title: 'Action Partially Forbidden',
+              description: 'You cannot change your own status. Other selected users will be updated.',
+          });
+      }
+
+      if (usersToUpdate.length === 0) {
+        setSelectedUserIds([]);
+        if (!selfUpdateAttempt) {
+            toast({
+              variant: 'destructive',
+              title: 'No users to update',
+              description: 'No users were selected for the batch update.',
+            });
+        }
+        return;
+      }
+
+      usersToUpdate.forEach(userId => {
+          const userDocRef = doc(firestore, 'users', userId);
+          batch.update(userDocRef, { status: status });
+      });
+
+      try {
+          await batch.commit();
+          toast({
+              title: 'Batch Update Successful',
+              description: `${usersToUpdate.length} user(s) have been set to ${status}.`
+          });
+          setSelectedUserIds([]);
+      } catch (error: any) {
+          toast({
+              variant: 'destructive',
+              title: 'Batch Update Failed',
+              description: error.message,
+          });
+      }
+  }
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedUserIds(users?.map(u => u.uid) || []);
+    } else {
+      setSelectedUserIds([]);
+    }
   };
 
-  if (isLoading || userProfile?.role !== 'admin') {
+  const handleSelect = (userId: string, checked: boolean) => {
+    setSelectedUserIds(prev =>
+      checked ? [...prev, userId] : prev.filter(id => id !== userId)
+    );
+  };
+
+  const numSelected = selectedUserIds.length;
+  const allSelected = users && users.length > 0 && numSelected === users.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (users?.length || 0);
+
+  if (isLoading || (userProfile && userProfile.role !== 'admin')) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-48" />
@@ -94,6 +187,22 @@ export default function UsersPage() {
         <h1 className="text-3xl font-headline font-bold">User Management</h1>
       </div>
       
+      {numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} user{numSelected > 1 ? 's' : ''} selected</span>
+            <div className="space-x-2">
+                <Button variant="outline" size="sm" onClick={() => handleBatchStatusUpdate('active')}>
+                    <Check className="mr-2 h-4 w-4" />
+                    Enable Selected
+                </Button>
+                <Button variant="destructive" size="sm" onClick={() => handleBatchStatusUpdate('disabled')}>
+                    <X className="mr-2 h-4 w-4" />
+                    Disable Selected
+                </Button>
+            </div>
+        </div>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>All Users</CardTitle>
@@ -103,6 +212,13 @@ export default function UsersPage() {
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-[50px] px-4">
+                  <Checkbox
+                    checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                    onCheckedChange={handleSelectAll}
+                    aria-label="Select all users"
+                  />
+                </TableHead>
                 <TableHead>User</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
@@ -112,7 +228,14 @@ export default function UsersPage() {
             <TableBody>
               {users && users.length > 0 ? (
                 users.map(user => (
-                  <TableRow key={user.uid}>
+                  <TableRow key={user.uid} data-state={selectedUserIds.includes(user.uid) ? "selected" : ""}>
+                    <TableCell className="px-4">
+                      <Checkbox
+                        checked={selectedUserIds.includes(user.uid)}
+                        onCheckedChange={(checked) => handleSelect(user.uid, !!checked)}
+                        aria-label={`Select user ${user.displayName || user.email}`}
+                      />
+                    </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-3">
                         <Avatar>
@@ -129,8 +252,8 @@ export default function UsersPage() {
                     </TableCell>
                     <TableCell>
                       <div className="flex items-center gap-2 capitalize">
-                        {roleIcons[user.role]}
-                        {user.role}
+                        {roleIcons[user.role || 'unassigned']}
+                        {user.role || 'Unassigned'}
                       </div>
                     </TableCell>
                     <TableCell>
@@ -141,7 +264,7 @@ export default function UsersPage() {
                     <TableCell className="text-right">
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
+                          <Button variant="ghost" size="icon" disabled={numSelected > 0}>
                             <MoreHorizontal />
                           </Button>
                         </DropdownMenuTrigger>
@@ -152,8 +275,18 @@ export default function UsersPage() {
                               Edit User
                             </Link>
                           </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => handleStatusToggle(user)}>
-                            {user.status === 'active' ? 'Disable' : 'Enable'}
+                          <DropdownMenuItem onSelect={() => setUserToToggle(user)} className={user.status === 'active' ? 'text-destructive focus:text-destructive' : ''}>
+                             {user.status === 'active' ? (
+                                <>
+                                    <X className="mr-2 h-4 w-4" />
+                                    <span>Disable</span>
+                                </>
+                             ) : (
+                                 <>
+                                    <Check className="mr-2 h-4 w-4" />
+                                    <span>Enable</span>
+                                </>
+                             )}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>
@@ -162,7 +295,7 @@ export default function UsersPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center">
+                  <TableCell colSpan={5} className="text-center">
                     No users found.
                   </TableCell>
                 </TableRow>
@@ -171,6 +304,22 @@ export default function UsersPage() {
           </Table>
         </CardContent>
       </Card>
+      <AlertDialog open={!!userToToggle} onOpenChange={() => setUserToToggle(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will {userToToggle?.status === 'active' ? 'disable' : 'enable'} the user "{userToToggle?.displayName || userToToggle?.email}".
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleStatusToggle}>
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
