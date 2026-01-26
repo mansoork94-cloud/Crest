@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
@@ -17,7 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, PlusCircle } from 'lucide-react';
+import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, PlusCircle, Search } from 'lucide-react';
 import Link from 'next/link';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -33,6 +33,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Input } from '@/components/ui/input';
 
 
 const roleIcons = {
@@ -49,6 +50,7 @@ export default function UsersPage() {
   const router = useRouter();
   const { toast } = useToast();
 
+  const [searchTerm, setSearchTerm] = useState('');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [userToToggle, setUserToToggle] = useState<(UserProfile & { id: string }) | null>(null);
   const [userToDelete, setUserToDelete] = useState<(UserProfile & { id: string }) | null>(null);
@@ -59,6 +61,24 @@ export default function UsersPage() {
     return collection(firestore, 'users');
   }, [firestore]);
   const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const filteredUsers = useMemo(() => {
+    if (!users) return [];
+    if (!searchTerm) return users;
+    
+    const lowercasedFilter = searchTerm.toLowerCase();
+    
+    return users.filter(user => {
+      const name = user.displayName || '';
+      const email = user.email || '';
+      const phone = user.phoneNumber || '';
+      return (
+        name.toLowerCase().includes(lowercasedFilter) ||
+        email.toLowerCase().includes(lowercasedFilter) ||
+        phone.includes(lowercasedFilter)
+      );
+    });
+  }, [users, searchTerm]);
 
   const isLoading = isAuthLoading || isUsersLoading;
 
@@ -227,7 +247,7 @@ export default function UsersPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedUserIds(users?.map(u => u.id) || []);
+      setSelectedUserIds(filteredUsers?.map(u => u.id) || []);
     } else {
       setSelectedUserIds([]);
     }
@@ -240,8 +260,8 @@ export default function UsersPage() {
   };
 
   const numSelected = selectedUserIds.length;
-  const allSelected = users && users.length > 0 && numSelected === users.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (users?.length || 0);
+  const allSelected = filteredUsers && filteredUsers.length > 0 && numSelected === filteredUsers.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (filteredUsers?.length || 0);
 
   if (isLoading || (userProfile && userProfile.role !== 'admin')) {
     return (
@@ -301,6 +321,17 @@ export default function UsersPage() {
           <CardDescription>View and manage all users in the system.</CardDescription>
         </CardHeader>
         <CardContent>
+            <div className="flex items-center py-4">
+                <div className="relative w-full max-w-sm">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="Search by name, email, or phone..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="pl-8"
+                    />
+                </div>
+            </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -319,8 +350,8 @@ export default function UsersPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users && users.length > 0 ? (
-                users.map(user => (
+              {filteredUsers && filteredUsers.length > 0 ? (
+                filteredUsers.map(user => (
                   <TableRow key={user.id} data-state={selectedUserIds.includes(user.id) ? "selected" : ""}>
                     <TableCell className="px-4">
                       <Checkbox
