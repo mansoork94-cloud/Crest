@@ -98,7 +98,6 @@ export default function ProjectsPage() {
                 <TableHeader>
                     <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Project Owner</TableHead>
                     <TableHead>Members</TableHead>
                     <TableHead>Category</TableHead>
                     <TableHead>Client</TableHead>
@@ -108,7 +107,6 @@ export default function ProjectsPage() {
                 </TableHeader>
                 <TableBody>
                     {projects.map(project => {
-                        const owner = project.members.find(m => m.role === 'owner');
                         return (
                             <TableRow key={project.id}>
                                 <TableCell className="font-medium">
@@ -116,7 +114,6 @@ export default function ProjectsPage() {
                                         {project.name}
                                     </Link>
                                 </TableCell>
-                                <TableCell>{owner?.displayName || 'N/A'}</TableCell>
                                 <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
                                     {(project.members || []).map(m => m.displayName).join(', ')}
                                 </TableCell>
