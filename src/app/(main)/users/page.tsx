@@ -50,8 +50,8 @@ export default function UsersPage() {
   const { toast } = useToast();
 
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [userToToggle, setUserToToggle] = useState<UserProfile | null>(null);
-  const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
+  const [userToToggle, setUserToToggle] = useState<(UserProfile & { id: string }) | null>(null);
+  const [userToDelete, setUserToDelete] = useState<(UserProfile & { id: string }) | null>(null);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
   const usersCollection = useMemoFirebase(() => {
@@ -70,7 +70,7 @@ export default function UsersPage() {
 
   const handleStatusToggle = async () => {
     if (!firestore || !userToToggle) return;
-    if (userToToggle.uid === userProfile?.uid) {
+    if (userToToggle.id === userProfile?.uid) {
         toast({
             variant: 'destructive',
             title: 'Action Forbidden',
@@ -81,7 +81,7 @@ export default function UsersPage() {
     }
 
     const newStatus = userToToggle.status === 'active' ? 'disabled' : 'active';
-    const userDocRef = doc(firestore, 'users', userToToggle.uid);
+    const userDocRef = doc(firestore, 'users', userToToggle.id);
     try {
       await updateDoc(userDocRef, { status: newStatus });
       toast({
@@ -100,7 +100,7 @@ export default function UsersPage() {
   
   const handleDeleteUser = async () => {
     if (!firestore || !userToDelete) return;
-    if (userToDelete.uid === userProfile?.uid) {
+    if (userToDelete.id === userProfile?.uid) {
         toast({
             variant: 'destructive',
             title: 'Action Forbidden',
@@ -110,7 +110,7 @@ export default function UsersPage() {
         return;
     }
 
-    const userDocRef = doc(firestore, 'users', userToDelete.uid);
+    const userDocRef = doc(firestore, 'users', userToDelete.id);
     try {
         await deleteDoc(userDocRef);
         toast({
@@ -227,7 +227,7 @@ export default function UsersPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedUserIds(users?.map(u => u.uid) || []);
+      setSelectedUserIds(users?.map(u => u.id) || []);
     } else {
       setSelectedUserIds([]);
     }
@@ -314,11 +314,11 @@ export default function UsersPage() {
             <TableBody>
               {users && users.length > 0 ? (
                 users.map(user => (
-                  <TableRow key={user.uid} data-state={selectedUserIds.includes(user.uid) ? "selected" : ""}>
+                  <TableRow key={user.id} data-state={selectedUserIds.includes(user.id) ? "selected" : ""}>
                     <TableCell className="px-4">
                       <Checkbox
-                        checked={selectedUserIds.includes(user.uid)}
-                        onCheckedChange={(checked) => handleSelect(user.uid, !!checked)}
+                        checked={selectedUserIds.includes(user.id)}
+                        onCheckedChange={(checked) => handleSelect(user.id, !!checked)}
                         aria-label={`Select user ${user.displayName || user.email}`}
                       />
                     </TableCell>
@@ -356,7 +356,7 @@ export default function UsersPage() {
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem asChild>
-                            <Link href={`/users/${user.uid}/edit`}>
+                            <Link href={`/users/${user.id}/edit`}>
                               <Edit className="mr-2 h-4 w-4" />
                               Edit User
                             </Link>
