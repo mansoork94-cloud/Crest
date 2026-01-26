@@ -107,6 +107,7 @@ export default function ProjectsPage() {
                 </TableHeader>
                 <TableBody>
                     {projects.map(project => {
+                        const otherMembers = (project.members || []).filter(m => m.role !== 'owner');
                         return (
                             <TableRow key={project.id}>
                                 <TableCell className="font-medium">
@@ -115,7 +116,7 @@ export default function ProjectsPage() {
                                     </Link>
                                 </TableCell>
                                 <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                                    {(project.members || []).map(m => m.displayName).join(', ')}
+                                    {otherMembers.length > 0 ? otherMembers.map(m => m.displayName).join(', ') : 'No other members'}
                                 </TableCell>
                                 <TableCell>{project.category}</TableCell>
                                 <TableCell>{project.clientName || 'N/A'}</TableCell>
