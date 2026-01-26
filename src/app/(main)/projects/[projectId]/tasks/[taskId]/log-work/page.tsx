@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
-import type { Task, WorkLog, Project, WorkScope } from '@/lib/types';
+import type { Task, WorkLog, Project, WorkScope, UserProfile } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,8 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 export default function LogWorkPage() {
   const router = useRouter();
@@ -23,15 +25,22 @@ export default function LogWorkPage() {
   const logId = searchParams.get('edit');
   const isEditMode = !!logId;
 
-  const { projects, isLoading, updateProject } = useProjects();
+  const { projects, isLoading: isProjectsLoading, updateProject } = useProjects();
   const { user, profile } = useAuth();
   const { toast } = useToast();
+  const firestore = useFirestore();
 
   const [project, setProject] = useState<Project | null>(null);
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
   const [task, setTask] = useState<Task | null>(null);
   const [logToEdit, setLogToEdit] = useState<WorkLog | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string>('');
+
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const [workLogData, setWorkLogData] = useState({
     date: new Date().toISOString().split('T')[0],
@@ -195,7 +204,7 @@ export default function LogWorkPage() {
       return;
     }
 
-    const selectedUser = project.members.find(m => m.uid === selectedUserId);
+    const selectedUser = allUsers?.find(m => m.uid === selectedUserId);
     if (!selectedUser) {
         toast({ variant: 'destructive', title: 'User not selected', description: 'Please select a user for the work log.' });
         return;
@@ -235,6 +244,8 @@ export default function LogWorkPage() {
         handleLogWork(task, newLog);
     }
   };
+
+  const isLoading = isProjectsLoading || isUsersLoading;
 
   if (isLoading) {
     return <Skeleton className="h-full w-full" />
@@ -290,7 +301,7 @@ export default function LogWorkPage() {
                   <SelectValue placeholder="Select a user" />
                 </SelectTrigger>
                 <SelectContent>
-                  {(Array.isArray(project?.members) ? project.members : []).map(member => (
+                  {(allUsers || []).filter(u => u.role === 'staff').map(member => (
                     <SelectItem key={member.uid} value={member.uid}>
                       {member.displayName || member.email}
                     </SelectItem>
