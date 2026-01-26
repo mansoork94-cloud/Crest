@@ -26,7 +26,7 @@ export default function ReportsPage() {
 
     const dailyWorkLogs = useMemo(() => {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
-        const logs: (WorkLog & { taskName: string; projectName: string; projectId: string; workScopeId: string, taskId: string })[] = [];
+        const logs: (WorkLog & { taskName: string; projectName: string; projectId: string; workScopeId: string, taskId: string, workScopeName: string })[] = [];
 
         projects.forEach(project => {
             (project.workScopes || []).forEach(ws => {
@@ -39,6 +39,7 @@ export default function ReportsPage() {
                                 projectName: project.name,
                                 projectId: project.id,
                                 workScopeId: ws.id,
+                                workScopeName: ws.name,
                                 taskId: task.id
                             });
                         }
@@ -184,6 +185,7 @@ export default function ReportsPage() {
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>Project</TableHead>
+                                    <TableHead>Scope</TableHead>
                                     <TableHead>Task</TableHead>
                                     <TableHead>Time</TableHead>
                                     <TableHead className="text-right">Hours</TableHead>
@@ -195,6 +197,11 @@ export default function ReportsPage() {
                                     <TableRow key={log.id}>
                                         <TableCell className="font-medium">
                                             <Link href={`/projects/${log.projectId}`} className="hover:underline">{log.projectName}</Link>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Link href={`/projects/${log.projectId}/work-scopes/${log.workScopeId}`} className="hover:underline">
+                                                {log.workScopeName}
+                                            </Link>
                                         </TableCell>
                                         <TableCell>
                                              <Link href={`/projects/${log.projectId}/work-scopes/${log.workScopeId}/tasks/${log.taskId}`} className="hover:underline">
