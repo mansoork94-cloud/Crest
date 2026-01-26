@@ -55,6 +55,10 @@ export default function SignupPage() {
       // Sign the user out immediately after creation
       await signOut(auth);
 
+      toast({
+        title: "Account Created",
+        description: "Your account is pending approval by an administrator.",
+      });
       setIsSuccess(true);
       setIsLoading(false);
 
