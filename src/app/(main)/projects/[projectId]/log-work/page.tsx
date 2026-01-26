@@ -352,7 +352,7 @@ export default function LogWorkPage() {
                             )}
                         </div>
 
-                        {activeTask && (
+                        {activeTask && (workLogData.quantityDone || activeTask.quantity == null) && (
                             <div className="grid gap-2">
                                 <Label htmlFor="log-description">Description (Optional)</Label>
                                 <Textarea
