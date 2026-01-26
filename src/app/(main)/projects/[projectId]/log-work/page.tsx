@@ -25,12 +25,10 @@ import Link from 'next/link';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Textarea } from '@/components/ui/textarea';
 
 type LogEntry = {
     taskScopeId: string;
     quantityDone: string;
-    description: string;
 };
 
 export default function LogWorkPage() {
@@ -49,7 +47,7 @@ export default function LogWorkPage() {
   const [timeIn, setTimeIn] = useState('');
   const [timeOut, setTimeOut] = useState('');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [logEntries, setLogEntries] = useState<LogEntry[]>([{ taskScopeId: '', quantityDone: '', description: '' }]);
+  const [logEntries, setLogEntries] = useState<LogEntry[]>([{ taskScopeId: '', quantityDone: '' }]);
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -71,7 +69,7 @@ export default function LogWorkPage() {
   };
 
   const handleAddEntry = () => {
-    setLogEntries(prev => [...prev, { taskScopeId: '', quantityDone: '', description: '' }]);
+    setLogEntries(prev => [...prev, { taskScopeId: '', quantityDone: '' }]);
   };
 
   const handleRemoveEntry = (index: number) => {
@@ -164,7 +162,7 @@ export default function LogWorkPage() {
         const quantityDone = entry.quantityDone ? parseInt(entry.quantityDone, 10) : null;
         const newLog: WorkLog = {
             id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-            date: logDate, timeIn, timeOut, hours, quantityDone, description: entry.description, users: workLogUsers,
+            date: logDate, timeIn, timeOut, hours, quantityDone, users: workLogUsers,
         };
 
         const currentTotalQuantityDone = taskToUpdate.quantityDone ?? 0;
@@ -268,10 +266,6 @@ export default function LogWorkPage() {
                                                 <Input id={`quantity-done-${index}`} type="number" placeholder="e.g., 5" value={entry.quantityDone} onChange={e => handleEntryChange(index, 'quantityDone', e.target.value)} />
                                             </div>
                                         )}
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor={`description-${index}`}>Description (Optional)</Label>
-                                        <Textarea id={`description-${index}`} placeholder="Describe the work done..." value={entry.description} onChange={e => handleEntryChange(index, 'description', e.target.value)} />
                                     </div>
                                 </div>
                             );
