@@ -15,7 +15,7 @@ export type WorkLog = {
   timeIn: string;
   timeOut: string;
   hours: number;
-  quantityDone?: number;
+  quantityDone?: number | null;
   users: WorkLogUser[];
 };
 
@@ -25,12 +25,12 @@ export type Task = {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
-  startDate?: string;
+  startDate?: string | null;
   loggedHours: number;
   hoursPerQty: number;
-  quantity?: number;
-  quantityDone?: number;
-  notes?: string;
+  quantity?: number | null;
+  quantityDone?: number | null;
+  notes?: string | null;
   updatedAt?: string;
   workLogs?: WorkLog[];
 };
@@ -67,7 +67,7 @@ export type Client = {
   name: string;
   email: string;
   companyName: string;
-  mobileNumber: string;
+  mobileNumber?: string | null;
 };
 
 export type UserProfile = {
@@ -75,7 +75,7 @@ export type UserProfile = {
     email: string;
     displayName: string | null;
     photoURL: string | null;
-    phoneNumber?: string;
+    phoneNumber?: string | null;
     role: UserRole;
     status: UserStatus;
 };

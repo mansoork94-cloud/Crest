@@ -92,7 +92,7 @@ export default function LogWorkPage() {
     const workProgressChanged = originalTask && (updatedTask.loggedHours !== originalTask.loggedHours || updatedTask.quantityDone !== originalTask.quantityDone);
     if (updatedTask.workLogs && updatedTask.workLogs.length === 0) {
         taskWithStatusCheck.status = 'To-do';
-        taskWithStatusCheck.startDate = undefined;
+        taskWithStatusCheck.startDate = null;
     } else if (workProgressChanged) {
         if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
             taskWithStatusCheck.status = 'Done';
@@ -145,7 +145,7 @@ export default function LogWorkPage() {
         loggedHours: totalLoggedHours,
         quantityDone: totalQuantityDone,
         updatedAt: new Date().toISOString(),
-        startDate: taskToUpdate.startDate || (earliestNewLog ? earliestNewLog.date : undefined),
+        startDate: taskToUpdate.startDate || (earliestNewLog ? earliestNewLog.date : null),
     };
 
     handleTaskPropertyUpdate(updatedTask);
@@ -185,7 +185,7 @@ export default function LogWorkPage() {
         loggedHours: totalLoggedHours,
         quantityDone: totalQuantityDone,
         updatedAt: new Date().toISOString(),
-        startDate: earliestLog ? earliestLog.date : undefined,
+        startDate: earliestLog ? earliestLog.date : null,
     };
     
     handleTaskPropertyUpdate(updatedTask);
@@ -218,7 +218,7 @@ export default function LogWorkPage() {
     }
 
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
-    const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
+    const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : null;
     const workLogUsers = [{ uid: selectedUser.uid, displayName: selectedUser.displayName || selectedUser.email }];
 
     if (isEditMode && logToEdit) {

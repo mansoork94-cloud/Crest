@@ -74,7 +74,7 @@ export default function TaskPage() {
     
     if (updatedTask.workLogs && updatedTask.workLogs.length === 0) {
         taskWithStatusCheck.status = 'To-do';
-        taskWithStatusCheck.startDate = undefined;
+        taskWithStatusCheck.startDate = null;
     }
     else if (workProgressChanged) {
         if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
@@ -103,7 +103,7 @@ export default function TaskPage() {
 
   const handleSaveChanges = () => {
     if (editedTask) {
-      handleTaskPropertyUpdate({ ...editedTask, updatedAt: new Date().toISOString() });
+      handleTaskPropertyUpdate({ ...editedTask, notes: editedTask.notes || null, updatedAt: new Date().toISOString() });
       toast({
         title: "Task Updated",
         description: "The task has been saved."
@@ -131,7 +131,7 @@ export default function TaskPage() {
         loggedHours: totalLoggedHours,
         quantityDone: totalQuantityDone,
         updatedAt: new Date().toISOString(),
-        startDate: earliestLog ? earliestLog.date : undefined,
+        startDate: earliestLog ? earliestLog.date : null,
     };
 
     handleTaskPropertyUpdate(updatedTask);
@@ -213,7 +213,7 @@ export default function TaskPage() {
                             value={editedTask.quantity || ''} 
                             onChange={e => {
                                 const qty = parseInt(e.target.value);
-                                setEditedTask({...editedTask, quantity: isNaN(qty) ? undefined : qty});
+                                setEditedTask({...editedTask, quantity: isNaN(qty) ? null : qty});
                             }}
                             placeholder="e.g. 1"
                         />

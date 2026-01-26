@@ -60,8 +60,8 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
         priority,
         dueDate,
         hoursPerQty: parseFloat(hoursPerQty) || 0,
-        quantity: isNaN(qty) ? undefined : qty,
-        notes,
+        quantity: isNaN(qty) ? null : qty,
+        notes: notes || null,
       });
       setOpen(false);
     }
