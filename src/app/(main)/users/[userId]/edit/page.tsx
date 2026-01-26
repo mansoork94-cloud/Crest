@@ -130,72 +130,74 @@ export default function EditUserPage() {
                     Update details for {userToEdit.email}.
                 </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6 pt-6">
-                 <div className="grid gap-2">
-                    <Label htmlFor="displayName">Display Name</Label>
-                    <Input 
-                        id="displayName" 
-                        value={displayName} 
-                        onChange={(e) => setDisplayName(e.target.value)}
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="phoneNumber">Phone Number</Label>
-                    <Input 
-                        id="phoneNumber" 
-                        type="tel"
-                        value={phoneNumber} 
-                        onChange={(e) => setPhoneNumber(e.target.value)}
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="staffId">Staff ID</Label>
-                    <Input 
-                        id="staffId" 
-                        value={staffId} 
-                        onChange={(e) => setStaffId(e.target.value)}
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="emiratesId">Emirates ID</Label>
-                    <Input 
-                        id="emiratesId" 
-                        value={emiratesId} 
-                        onChange={(e) => setEmiratesId(e.target.value)}
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="jobTitle">Job Title</Label>
-                    <Input 
-                        id="jobTitle" 
-                        value={jobTitle} 
-                        onChange={(e) => setJobTitle(e.target.value)}
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="role">Role</Label>
-                    <Select value={role} onValueChange={(value: UserRole) => setRole(value)}>
-                        <SelectTrigger id="role">
-                            <SelectValue placeholder="Select a role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {roles.map(r => (
-                                <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2">
-                    <Label>Status</Label>
-                     <div className="flex items-center space-x-2">
-                        <Switch
-                            id="status-switch"
-                            checked={status === 'active'}
-                            onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')}
+            <CardContent className="pt-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid gap-2">
+                        <Label htmlFor="displayName">Display Name</Label>
+                        <Input 
+                            id="displayName" 
+                            value={displayName} 
+                            onChange={(e) => setDisplayName(e.target.value)}
                         />
-                        <Label htmlFor="status-switch" className="capitalize">
-                            {status}
-                        </Label>
+                    </div>
+                     <div className="grid gap-2">
+                        <Label htmlFor="jobTitle">Job Title</Label>
+                        <Input 
+                            id="jobTitle" 
+                            value={jobTitle} 
+                            onChange={(e) => setJobTitle(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="phoneNumber">Phone Number</Label>
+                        <Input 
+                            id="phoneNumber" 
+                            type="tel"
+                            value={phoneNumber} 
+                            onChange={(e) => setPhoneNumber(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="staffId">Staff ID</Label>
+                        <Input 
+                            id="staffId" 
+                            value={staffId} 
+                            onChange={(e) => setStaffId(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="emiratesId">Emirates ID</Label>
+                        <Input 
+                            id="emiratesId" 
+                            value={emiratesId} 
+                            onChange={(e) => setEmiratesId(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="role">Role</Label>
+                        <Select value={role} onValueChange={(value: UserRole) => setRole(value)}>
+                            <SelectTrigger id="role">
+                                <SelectValue placeholder="Select a role" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {roles.map(r => (
+                                    <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2 md:col-span-2">
+                        <Label>Status</Label>
+                        <div className="flex items-center space-x-2">
+                            <Switch
+                                id="status-switch"
+                                checked={status === 'active'}
+                                onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')}
+                            />
+                            <Label htmlFor="status-switch" className="capitalize">
+                                {status}
+                            </Label>
+                        </div>
                     </div>
                 </div>
             </CardContent>
