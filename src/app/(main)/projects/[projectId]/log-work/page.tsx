@@ -247,30 +247,39 @@ export default function LogWorkPage() {
                         </div>
                     </div>
                     <Separator />
-                    <div className="space-y-4">
-                        {logEntries.map((entry, index) => {
-                            const { task: activeTask } = getTaskFromEntry(project, entry);
-                            return (
-                                <div key={index} className="p-4 border rounded-lg space-y-4 relative">
-                                    {logEntries.length > 1 && <Button variant="ghost" size="icon" className="absolute top-1 right-1 h-7 w-7 text-destructive" onClick={() => handleRemoveEntry(index)}><Trash2 className="h-4 w-4" /></Button>}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                        <div className="grid gap-2"><Label htmlFor={`task-select-${index}`}>Task</Label>
-                                            <Select value={entry.taskScopeId} onValueChange={(value) => handleEntryChange(index, 'taskScopeId', value)}>
-                                                <SelectTrigger id={`task-select-${index}`}><SelectValue placeholder="Select a scope / task" /></SelectTrigger>
-                                                <SelectContent>{(project.workScopes || []).map(scope => (<SelectGroup key={scope.id}><SelectLabel>{scope.name}</SelectLabel>{(scope.tasks || []).map(t => (<SelectItem key={t.id} value={`${scope.id}|${t.id}`}>{t.name}</SelectItem>))}</SelectGroup>))}</SelectContent>
-                                            </Select>
-                                        </div>
-                                        {activeTask && activeTask.quantity != null && (
+                    <div className="p-4 border rounded-lg">
+                        <div className="space-y-4">
+                            {logEntries.map((entry, index) => {
+                                const { task: activeTask } = getTaskFromEntry(project, entry);
+                                return (
+                                    <div key={index} className="flex gap-4 items-center">
+                                        <div className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-4">
                                             <div className="grid gap-2">
-                                                <Label htmlFor={`quantity-done-${index}`}>Quantity Done</Label>
-                                                <Input id={`quantity-done-${index}`} type="number" placeholder="e.g., 5" value={entry.quantityDone} onChange={e => handleEntryChange(index, 'quantityDone', e.target.value)} />
+                                                <Label htmlFor={`task-select-${index}`}>Task</Label>
+                                                <Select value={entry.taskScopeId} onValueChange={(value) => handleEntryChange(index, 'taskScopeId', value)}>
+                                                    <SelectTrigger id={`task-select-${index}`}><SelectValue placeholder="Select a scope / task" /></SelectTrigger>
+                                                    <SelectContent>{(project.workScopes || []).map(scope => (<SelectGroup key={scope.id}><SelectLabel>{scope.name}</SelectLabel>{(scope.tasks || []).map(t => (<SelectItem key={t.id} value={`${scope.id}|${t.id}`}>{t.name}</SelectItem>))}</SelectGroup>))}</SelectContent>
+                                                </Select>
                                             </div>
+                                            {activeTask && activeTask.quantity != null && (
+                                                <div className="grid gap-2">
+                                                    <Label htmlFor={`quantity-done-${index}`}>Quantity Done</Label>
+                                                    <Input id={`quantity-done-${index}`} type="number" placeholder="e.g., 5" value={entry.quantityDone} onChange={e => handleEntryChange(index, 'quantityDone', e.target.value)} />
+                                                </div>
+                                            )}
+                                        </div>
+                                        {logEntries.length > 1 && (
+                                            <Button variant="ghost" size="icon" className="text-destructive" onClick={() => handleRemoveEntry(index)}>
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
                                         )}
                                     </div>
-                                </div>
-                            );
-                        })}
-                        <Button variant="outline" onClick={handleAddEntry}><Plus className="mr-2 h-4 w-4" /> Add Task</Button>
+                                );
+                            })}
+                        </div>
+                        <div className="mt-4">
+                            <Button variant="outline" onClick={handleAddEntry}><Plus className="mr-2 h-4 w-4" /> Add Task</Button>
+                        </div>
                     </div>
                 </div>
                 <div className="flex justify-end pt-6">
