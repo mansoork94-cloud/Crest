@@ -81,8 +81,6 @@ export default function LogWorkPage() {
                     setSelectedUserIds(currentLog.users.map(u => u.uid));
                 }
               }
-            } else if (user) {
-                setSelectedUserIds([user.uid]);
             }
           }
         }
