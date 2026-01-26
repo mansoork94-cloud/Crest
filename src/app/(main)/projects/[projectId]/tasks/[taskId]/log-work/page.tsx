@@ -87,7 +87,7 @@ export default function LogWorkPage() {
         }
       }
     }
-  }, [projects, projectId, taskId, isEditMode, logId, user]);
+  }, [projects, projectId, taskId, isEditMode, logId]);
 
   const handleTaskPropertyUpdate = (updatedTask: Task) => {
     if (!project || !workScope) return;
@@ -285,7 +285,7 @@ export default function LogWorkPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-6 py-6">
+          <div className="grid gap-4">
             <div className="grid gap-2">
               <Label htmlFor="log-date">Date</Label>
               <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({ ...workLogData, date: e.target.value })} />
@@ -338,7 +338,7 @@ export default function LogWorkPage() {
               </DropdownMenu>
             </div>
           </div>
-          <div className="flex justify-end gap-2">
+          <div className="flex justify-end gap-2 pt-6">
             <Button variant="outline" onClick={() => router.back()}>Cancel</Button>
             <Button onClick={handleSubmit}>{isEditMode ? 'Update Log' : 'Log Work'}</Button>
           </div>
