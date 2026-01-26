@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useProjects } from '@/context/projects-context';
 import type { Task, WorkLog, Project, WorkScope, UserProfile } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -55,6 +55,18 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
     quantityDone: '',
     description: '',
   });
+
+  const activeTask = useMemo(() => {
+    if (isContextual && task) {
+        return task;
+    }
+    if (selectedTaskAndScope) {
+        const [scopeId, taskId] = selectedTaskAndScope.split('|');
+        const owningWorkScope = project.workScopes.find(ws => ws.id === scopeId);
+        return owningWorkScope?.tasks.find(t => t.id === taskId);
+    }
+    return null;
+  }, [isContextual, task, selectedTaskAndScope, project.workScopes]);
 
   useEffect(() => {
     if (open) {
@@ -370,7 +382,7 @@ export default function LogWorkDialog({ open, onOpenChange, project, workScope, 
               </div>
             </div>
             
-            {task?.quantity != null && (
+            {activeTask?.quantity != null && (
               <div className="grid gap-2">
                 <Label htmlFor="quantity-done">Quantity Done</Label>
                 <Input id="quantity-done" type="number" placeholder="e.g., 5" value={workLogData.quantityDone} onChange={e => setWorkLogData({ ...workLogData, quantityDone: e.target.value })} />
