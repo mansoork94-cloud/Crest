@@ -21,9 +21,11 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import type { Project } from '@/lib/types';
+import { useAuth } from '@/firebase';
 
 export default function ManageProjectsPage() {
   const { projects, isLoading, deleteProject } = useProjects();
+  const { profile } = useAuth();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
 
@@ -75,15 +77,20 @@ export default function ManageProjectsPage() {
       </div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Projects</h1>
-        <Button onClick={() => setShowAddProjectDialog(true)}>
-          <PlusCircle />
-          Create Project
-        </Button>
+        {profile?.role === 'admin' && (
+          <Button onClick={() => setShowAddProjectDialog(true)}>
+            <PlusCircle />
+            Create Project
+          </Button>
+        )}
+      </div>
+
+      {profile?.role === 'admin' && (
         <AddProjectDialog
           open={showAddProjectDialog}
           onOpenChange={setShowAddProjectDialog}
         />
-      </div>
+      )}
 
       <Card>
         <CardHeader>

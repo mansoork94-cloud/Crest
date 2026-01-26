@@ -13,7 +13,7 @@
         "role": {
           "type": "string",
           "description": "The user's role in the application.",
-          "enum": ["manager", "staff", "user"]
+          "enum": ["admin", "manager", "staff", "user"]
         },
         "status": {
           "type": "string",
