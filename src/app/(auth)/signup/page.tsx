@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { getAuth, createUserWithEmailAndPassword, updateProfile, signOut } from 'firebase/auth';
 import { doc, setDoc } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
@@ -18,6 +18,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [isSuccess, setIsSuccess] = useState(false);
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -47,11 +48,15 @@ export default function SignupPage() {
         displayName,
         photoURL: user.photoURL,
         role: 'user', // Default role
-        status: 'active',
+        status: 'disabled', // Account is disabled until approved by admin
       };
       await setDoc(doc(firestore, 'users', user.uid), userProfile);
       
-      router.push('/dashboard');
+      // Sign the user out immediately after creation
+      await signOut(auth);
+
+      setIsSuccess(true);
+      setIsLoading(false);
 
     } catch (error: any) {
       toast({
@@ -62,6 +67,27 @@ export default function SignupPage() {
       setIsLoading(false);
     }
   };
+
+  if (isSuccess) {
+    return (
+      <Card>
+        <CardHeader className="space-y-1 text-center">
+          <CardTitle className="text-2xl font-headline">Account Created</CardTitle>
+          <CardDescription>Your account is pending approval by an administrator.</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <p className="text-sm text-muted-foreground text-center">
+                You will be able to log in once your account has been approved.
+            </p>
+        </CardContent>
+        <CardFooter>
+            <Button className="w-full" asChild>
+                <Link href="/login">Back to Login</Link>
+            </Button>
+        </CardFooter>
+      </Card>
+    )
+  }
 
   return (
     <Card>

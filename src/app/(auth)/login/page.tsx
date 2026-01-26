@@ -2,28 +2,72 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
+import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
+import type { UserProfile } from '@/lib/types';
 
 export default function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
+  const firestore = useFirestore();
   const { toast } = useToast();
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsLoading(true);
     const auth = getAuth();
+    
+    if (!firestore) {
+        toast({
+            variant: 'destructive',
+            title: 'Login Failed',
+            description: 'Could not connect to the database.',
+        });
+        setIsLoading(false);
+        return;
+    }
+
     try {
-      await signInWithEmailAndPassword(auth, email, password);
-      router.push('/dashboard');
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Check user profile status in Firestore
+      const userDocRef = doc(firestore, 'users', user.uid);
+      const userDocSnap = await getDoc(userDocRef);
+
+      if (userDocSnap.exists()) {
+        const userProfile = userDocSnap.data() as UserProfile;
+        if (userProfile.status === 'active') {
+          router.push('/dashboard');
+        } else {
+          await signOut(auth);
+          toast({
+            variant: 'destructive',
+            title: 'Login Denied',
+            description: 'Your account is pending approval or has been disabled.',
+            duration: 5000,
+          });
+          setIsLoading(false);
+        }
+      } else {
+        // This case should ideally not happen if signup is robust
+        await signOut(auth);
+        toast({
+          variant: 'destructive',
+          title: 'Login Failed',
+          description: 'Your user profile could not be found. Please contact an admin.',
+        });
+        setIsLoading(false);
+      }
     } catch (error: any) {
       toast({
         variant: 'destructive',
