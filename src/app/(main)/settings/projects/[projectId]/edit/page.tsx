@@ -5,13 +5,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { Project, UserProfile, ProjectRole, Client } from '@/lib/types';
+import type { Project, Client } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useUser, useDoc } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { Checkbox } from '@/components/ui/checkbox';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PlusCircle, ArrowLeft } from 'lucide-react';
@@ -21,16 +18,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 
-function getInitials(firstName?: string, lastName?: string) {
-    const first = firstName?.[0] || '';
-    const last = lastName?.[0] || '';
-    return `${first}${last}`.toUpperCase();
-}
-
-
 export default function EditProjectPage() {
   const { updateProject } = useProjects();
-  const { user } = useUser();
   const firestore = useFirestore();
   const { toast } = useToast();
   const router = useRouter();
@@ -40,7 +29,6 @@ export default function EditProjectPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
-  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const [selectedClientId, setSelectedClientId] = useState('');
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   
@@ -49,85 +37,34 @@ export default function EditProjectPage() {
       return doc(firestore, 'projects', projectId);
   }, [firestore, projectId]);
   const { data: project, isLoading: isProjectLoading } = useDoc<Project>(projectRef);
-
-  const userProfileRef = useMemoFirebase(() => {
-    if (!firestore || !user) return null;
-    return doc(firestore, 'users', user.uid);
-  }, [firestore, user]);
-  const { data: userProfile, isLoading: isUserLoading } = useDoc<UserProfile>(userProfileRef);
-  const isAdmin = userProfile?.role === 'admin';
   
-  const usersCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'users');
-  }, [firestore]);
-  const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
   const clientsCollection = useMemoFirebase(() => {
-    if (!firestore || !isAdmin) return null;
+    if (!firestore) return null;
     return collection(firestore, 'clients');
-  }, [firestore, isAdmin]);
+  }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isProjectLoading || isUserLoading || isUsersLoading || isClientsLoading;
+  const isLoading = isProjectLoading || isClientsLoading;
 
   useEffect(() => {
     if (project) {
       setName(project.name);
       setDescription(project.description);
       setCategory(project.category);
-      setSelectedMemberIds(Object.keys(project.members));
       setSelectedClientId(project.clientId);
     }
   }, [project]);
-  
-  const handleMemberSelect = (userId: string, isSelected: boolean) => {
-    setSelectedMemberIds(prev => 
-      isSelected ? [...prev, userId] : prev.filter(id => id !== userId)
-    );
-  };
-
-  const handleSelectAll = (isSelected: boolean) => {
-    if (isSelected) {
-        const allUserIds = users?.map(u => u.id) || [];
-        setSelectedMemberIds(allUserIds);
-    } else {
-        setSelectedMemberIds([]);
-    }
-  };
 
   const handleSaveChanges = () => {
     if (name && selectedClientId && category && project) {
-      const newMembers: Record<string, ProjectRole> = {};
-      
-      selectedMemberIds.forEach(id => {
-        newMembers[id] = project.members[id] || 'viewer';
-      });
-
-      const owners = Object.values(newMembers).filter(role => role === 'owner').length;
-      if (owners === 0) {
-        toast({
-          variant: 'destructive',
-          title: 'Cannot Remove Owner',
-          description: 'A project must have at least one owner.',
-        });
-        if (user && project.members[user.uid] === 'owner' && !newMembers[user.uid]) {
-            newMembers[user.uid] = 'owner';
-            setSelectedMemberIds(prev => [...prev, user.uid]);
-        }
-        return;
-      }
-      
       const selectedClient = clients?.find(c => c.id === selectedClientId);
       if (!selectedClient) return;
-
 
       updateProject({ 
         ...project, 
         name, 
         description, 
         category,
-        members: newMembers,
         clientId: selectedClient.id,
         clientName: selectedClient.name,
       });
@@ -140,9 +77,6 @@ export default function EditProjectPage() {
     }
   };
   
-  const allSelected = users ? selectedMemberIds.length === users.length && users.length > 0 : false;
-  const isIndeterminate = users ? selectedMemberIds.length > 0 && selectedMemberIds.length < users.length : false;
-
   if (isLoading) {
       return <Skeleton className="h-full w-full" />
   }
@@ -180,7 +114,6 @@ export default function EditProjectPage() {
               <Label htmlFor="project-description-edit">Description</Label>
               <Textarea id="project-description-edit" placeholder="Describe your project..." value={description} onChange={e => setDescription(e.target.value)} />
             </div>
-            {isAdmin && (
               <div className="grid gap-2">
                 <Label htmlFor="client-select-edit">Assign Client</Label>
                 <div className="flex items-center gap-2">
@@ -208,53 +141,16 @@ export default function EditProjectPage() {
                   </Button>
                 </div>
               </div>
-            )}
-            <div className="grid gap-2">
-              <Label>Assign Members</Label>
-                <div className="flex items-center gap-3 rounded-md p-2 border-b">
-                    <Checkbox
-                        id="edit-select-all-members"
-                        checked={allSelected || isIndeterminate ? isIndeterminate ? 'indeterminate' : true : false}
-                        onCheckedChange={(checked) => handleSelectAll(!!checked)}
-                    />
-                    <Label htmlFor="edit-select-all-members" className="font-semibold cursor-pointer">Select All</Label>
-                </div>
-              <ScrollArea className="h-48 rounded-md border p-2">
-                {isUsersLoading && <p>Loading users...</p>}
-                <div className="space-y-2">
-                  {users?.map(u => (
-                    <div key={u.id} className="flex items-center gap-3 rounded-md p-2 hover:bg-muted/50">
-                      <Checkbox
-                        id={`edit-user-${u.id}`}
-                        checked={selectedMemberIds.includes(u.id)}
-                        onCheckedChange={(checked) => handleMemberSelect(u.id, !!checked)}
-                      />
-                      <Avatar className="h-8 w-8">
-                        <AvatarFallback>{getInitials(u.firstName, u.lastName)}</AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1">
-                        <Label htmlFor={`edit-user-${u.id}`} className="font-normal cursor-pointer">
-                          <p className="font-semibold text-sm">{u.firstName} {u.lastName}</p>
-                          <p className="text-xs text-muted-foreground">{u.email}</p>
-                        </Label>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </ScrollArea>
-            </div>
           </div>
           <div className="flex justify-end pt-4">
             <Button onClick={handleSaveChanges} disabled={!name || !selectedClientId || !category}>Save Changes</Button>
           </div>
         </CardContent>
       </Card>
-      {isAdmin && (
         <AddClientDialog 
           open={showAddClientDialog} 
           onOpenChange={setShowAddClientDialog}
         />
-      )}
     </>
   );
 }

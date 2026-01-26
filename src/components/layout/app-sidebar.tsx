@@ -11,17 +11,11 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import type { UserProfile } from '@/lib/types';
 
-interface AppSidebarProps {
-    userProfile: UserProfile;
-}
-
-export default function AppSidebar({ userProfile }: AppSidebarProps) {
+export default function AppSidebar() {
   const pathname = usePathname();
-  const isAdmin = userProfile.role === 'admin';
   
   return (
     <Sidebar>
@@ -75,20 +69,6 @@ export default function AppSidebar({ userProfile }: AppSidebarProps) {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                 {isAdmin && (
-                  <SidebarMenuItem>
-                      <SidebarMenuButton
-                          asChild
-                          isActive={pathname.startsWith('/users')}
-                          tooltip="Users"
-                      >
-                          <Link href="/users">
-                              <Users />
-                              <span>Users</span>
-                          </Link>
-                      </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         asChild

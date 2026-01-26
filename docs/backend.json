@@ -26,14 +26,6 @@
         "category": { "type": "string", "description": "Category the project belongs to." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
-        "members": {
-          "type": "object",
-          "description": "A map of user IDs to their role in the project.",
-          "additionalProperties": {
-            "type": "string",
-            "enum": ["owner", "editor", "viewer"]
-          }
-        },
         "workScopes": {
           "type": "array",
           "description": "List of work scopes within the project.",
@@ -45,7 +37,7 @@
           "description": "Timestamp of the last project update."
         }
       },
-      "required": ["id", "name", "description", "category", "workScopes", "clientId", "clientName", "members"]
+      "required": ["id", "name", "description", "category", "workScopes", "clientId", "clientName"]
     },
     "WorkScope": {
       "$schema": "http://json-schema.org/draft-07/schema#",
@@ -100,49 +92,10 @@
         "timeIn": { "type": "string", "format": "time" },
         "timeOut": { "type": "string", "format": "time" },
         "hours": { "type": "number" },
-        "quantityDone": { "type": "number" },
-        "users": {
-          "type": "array",
-          "description": "The users who logged the work.",
-          "items": { 
-            "type": "object",
-            "properties": {
-              "id": { "type": "string" },
-              "name": { "type": "string" }
-            },
-            "required": ["id", "name"]
-          }
-        }
+        "quantityDone": { "type": "number" }
       },
-      "required": ["id", "date", "timeIn", "timeOut", "hours", "users"]
-    },
-    "User": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "User",
-      "type": "object",
-      "description": "Represents a user with system access.",
-      "properties": {
-        "id": { "type": "string", "description": "Unique identifier for the user." },
-        "firstName": { "type": "string", "description": "First name of the user." },
-        "lastName": { "type": "string", "description": "Last name of the user." },
-        "email": { "type": "string", "format": "email", "description": "Email address of the user." },
-        "photoUrl": { "type": "string", "description": "URL of the user's profile photo." },
-        "role": {
-          "type": "string",
-          "enum": ["admin", "manager", "staff", "user"],
-          "description": "The system-wide role of the user."
-        },
-        "status": {
-            "type": "string",
-            "enum": ["active", "disabled"],
-            "description": "The status of the user account."
-        }
-      },
-      "required": ["id", "email", "status"]
+      "required": ["id", "date", "timeIn", "timeOut", "hours"]
     }
-  },
-  "auth": {
-    "providers": ["password", "anonymous"]
   },
   "firestore": {
     "/clients/{clientId}": {
@@ -152,10 +105,6 @@
     "/projects/{projectId}": {
       "schema": { "$ref": "#/backend/entities/Project" },
       "description": "Collection of projects. Each document contains all data for a project, including tasks."
-    },
-    "/users/{userId}": {
-      "schema": { "$ref": "#/backend/entities/User" },
-      "description": "Collection of user profiles with system access."
     }
   }
 }

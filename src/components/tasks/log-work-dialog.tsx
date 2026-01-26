@@ -13,18 +13,8 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { Task, WorkLog, UserProfile, WorkLogUser } from '@/lib/types';
+import type { Task, WorkLog } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../ui/dropdown-menu';
-import { ChevronDown } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 interface LogWorkDialogProps {
@@ -42,7 +32,6 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
   const isSingleTaskMode = !!taskProp && !isEditMode;
   
   const { toast } = useToast();
-  const firestore = useFirestore();
 
   const [selectedTaskId, setSelectedTaskId] = useState<string | undefined>(undefined);
   const [workLogData, setWorkLogData] = useState({
@@ -51,15 +40,8 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
     timeOut: '',
     quantityDone: '',
   });
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   const activeTask = isEditMode || isSingleTaskMode ? taskProp : tasks.find(t => t.id === selectedTaskId);
-
-  const usersCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'users');
-  }, [firestore]);
-  const { data: users, isLoading: isLoadingUsers } = useCollection<UserProfile>(usersCollection);
 
   const resetForm = () => {
     setWorkLogData({
@@ -68,7 +50,6 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
       timeOut: '',
       quantityDone: '',
     });
-    setSelectedUserIds([]);
     setSelectedTaskId(undefined);
   };
 
@@ -82,7 +63,6 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
           timeOut: logToEdit.timeOut,
           quantityDone: logToEdit.quantityDone?.toString() || '',
         });
-        setSelectedUserIds(logToEdit.users?.map(e => e.id) || []);
       } else if (isSingleTaskMode) {
         setSelectedTaskId(taskProp?.id);
         setWorkLogData({
@@ -91,7 +71,6 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
           timeOut: '',
           quantityDone: '',
         });
-        setSelectedUserIds([]);
       } else {
         resetForm();
       }
@@ -108,11 +87,11 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
       return;
     }
 
-    if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut || selectedUserIds.length === 0) {
+    if (!workLogData.date || !workLogData.timeIn || !workLogData.timeOut) {
       toast({
         variant: 'destructive',
         title: 'Missing Fields',
-        description: 'Please fill out all fields, including selecting at least one user.',
+        description: 'Please fill out all fields.',
       });
       return;
     }
@@ -132,16 +111,6 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
     const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     const quantityDone = workLogData.quantityDone ? parseInt(workLogData.quantityDone, 10) : undefined;
     
-    const selectedUsers = users?.filter(u => selectedUserIds.includes(u.id)) || [];
-    if (selectedUsers.length === 0) {
-        toast({ variant: 'destructive', title: 'No users selected' });
-        return;
-    }
-    const userLogData: WorkLogUser[] = selectedUsers.map(u => ({
-        id: u.id,
-        name: `${u.firstName} ${u.lastName}`,
-    }));
-
     if (isEditMode && onUpdateLog && logToEdit) {
       onUpdateLog(activeTask, {
         id: logToEdit.id,
@@ -150,7 +119,6 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
         timeOut: workLogData.timeOut,
         hours,
         quantityDone,
-        users: userLogData,
       });
     } else {
         const newLog: Omit<WorkLog, 'id'> = {
@@ -159,20 +127,12 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
             timeOut: workLogData.timeOut,
             hours,
             quantityDone,
-            users: userLogData,
         };
         onLogWork(activeTask, newLog);
     }
     
     onOpenChange(false);
   };
-
-  const selectedUsersText =
-    selectedUserIds.length === 0
-        ? 'Select users'
-        : selectedUserIds.length === 1
-        ? users?.find(u => u.id === selectedUserIds[0])?.email ?? '1 user selected'
-        : `${selectedUserIds.length} users selected`;
 
   const isFormDisabled = !activeTask && !isEditMode && !isSingleTaskMode;
 
@@ -200,38 +160,6 @@ export default function LogWorkDialog({ task: taskProp, tasks = [], open, onOpen
             </div>
           )}
           <fieldset disabled={isFormDisabled} className="grid gap-6 disabled:opacity-50">
-            <div className="grid gap-2">
-                <Label htmlFor="user">User(s)</Label>
-                <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline" className="w-full justify-between">
-                            <span>{selectedUsersText}</span>
-                            <ChevronDown className="h-4 w-4 opacity-50" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="w-[--radix-dropdown-menu-trigger-width]">
-                        {isLoadingUsers ? (
-                            <DropdownMenuItem disabled>Loading...</DropdownMenuItem>
-                        ) : (
-                            users?.map(user => (
-                                <DropdownMenuCheckboxItem
-                                    key={user.id}
-                                    checked={selectedUserIds.includes(user.id)}
-                                    onCheckedChange={(checked) => {
-                                        setSelectedUserIds(currentIds => 
-                                            checked 
-                                            ? [...currentIds, user.id]
-                                            : currentIds.filter(id => id !== user.id)
-                                        )
-                                    }}
-                                >
-                                    {user.firstName} {user.lastName} ({user.email})
-                                </DropdownMenuCheckboxItem>
-                            ))
-                        )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-            </div>
             <div className="grid gap-2">
                 <Label htmlFor="log-date">Date</Label>
                 <Input id="log-date" type="date" value={workLogData.date} onChange={e => setWorkLogData({...workLogData, date: e.target.value})} />

@@ -1,11 +1,6 @@
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 
-export type WorkLogUser = {
-  id: string;
-  name: string;
-};
-
 export type WorkLog = {
   id: string;
   date: string;
@@ -13,7 +8,6 @@ export type WorkLog = {
   timeOut: string;
   hours: number;
   quantityDone?: number;
-  users: WorkLogUser[];
 };
 
 export type Task = {
@@ -39,30 +33,15 @@ export type WorkScope = {
   tasks: Task[];
 };
 
-export type ProjectRole = 'owner' | 'editor' | 'viewer';
-
 export type Project = {
   id: string;
   name:string;
   description: string;
   category: string;
-  members: Record<string, ProjectRole>;
   workScopes: WorkScope[];
   clientId: string;
   clientName: string;
   updatedAt?: string;
-};
-
-export type UserSystemRole = 'admin' | 'manager' | 'staff' | 'user';
-
-export type UserProfile = {
-  id: string;
-  firstName?: string;
-  lastName?: string;
-  email: string;
-  photoUrl?: string;
-  role?: UserSystemRole;
-  status: 'active' | 'disabled';
 };
 
 export type Client = {
