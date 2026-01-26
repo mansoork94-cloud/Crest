@@ -8,47 +8,20 @@ import AppSidebar from '@/components/layout/app-sidebar';
 import { ProjectsProvider } from '@/context/projects-context';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import AppHeader from '@/components/layout/app-header';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
-import { useFirestore } from '@/firebase';
-import type { UserProfile } from '@/lib/types';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
-  const { user, isLoading, profile, setProfile } = useAuth();
+  const { user, isLoading } = useAuth();
   const router = useRouter();
-  const firestore = useFirestore();
 
   useEffect(() => {
+    // If loading is finished and there's no user, redirect to login
     if (!isLoading && !user) {
       router.push('/login');
     }
   }, [user, isLoading, router]);
-  
-  useEffect(() => {
-    if (user && !profile && firestore) {
-      const profileRef = doc(firestore, 'users', user.uid);
-      getDoc(profileRef).then(docSnap => {
-        if (!docSnap.exists()) {
-          // Create a new profile if it doesn't exist
-          const newProfile: UserProfile = {
-            uid: user.uid,
-            email: user.email!,
-            displayName: user.displayName,
-            photoURL: user.photoURL,
-            role: user.email === 'admin@daylight.app' ? 'admin' : 'user', // Default role
-            status: 'active',
-          };
-          setDoc(profileRef, newProfile).then(() => {
-              setProfile(newProfile);
-          });
-        } else {
-            setProfile(docSnap.data() as UserProfile)
-        }
-      });
-    }
-  }, [user, profile, firestore, setProfile]);
-  
 
-  if (isLoading || !profile) {
+  // This single `isLoading` check now covers auth state and profile fetching.
+  if (isLoading) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <div className="flex flex-col items-center gap-4">
@@ -62,17 +35,28 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     );
   }
 
-  return (
-    <ProjectsProvider>
-      <SidebarProvider>
-        <AppSidebar />
-        <div className="flex flex-1 flex-col">
+  // If we are done loading and have a user, we can render the app.
+  // The `useAuth` hook ensures profile is loaded if user exists.
+  if (user) {
+    return (
+      <ProjectsProvider>
+        <SidebarProvider>
+          <AppSidebar />
+          <div className="flex flex-1 flex-col">
             <AppHeader />
             <main className="flex-1 overflow-y-auto p-4 sm:p-6">
-                {children}
+              {children}
             </main>
-        </div>
-      </SidebarProvider>
-    </ProjectsProvider>
+          </div>
+        </SidebarProvider>
+      </ProjectsProvider>
+    );
+  }
+
+  // If not loading and no user, we are about to redirect. Show a simple loader.
+  return (
+    <div className="flex h-screen w-screen items-center justify-center">
+      <p>Loading...</p>
+    </div>
   );
 }
