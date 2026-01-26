@@ -3,17 +3,19 @@
 import { useProjects } from '@/context/projects-context';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import Link from 'next/link';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle } from 'lucide-react';
 import type { Task, WorkLog } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 export default function ReportsPage() {
     const { projects, isLoading } = useProjects();
+    const [selectedProjectId, setSelectedProjectId] = useState<string>('all');
 
     const allTasks = useMemo(() => {
         return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
@@ -28,7 +30,11 @@ export default function ReportsPage() {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
         const logs: (WorkLog & { taskName: string; projectName: string; projectId: string; workScopeId: string, taskId: string, workScopeName: string, qtyRemain: number | null })[] = [];
 
-        projects.forEach(project => {
+        const projectsToScan = selectedProjectId === 'all' 
+            ? projects 
+            : projects.filter(p => p.id === selectedProjectId);
+
+        projectsToScan.forEach(project => {
             (project.workScopes || []).forEach(ws => {
                 (ws.tasks || []).forEach(task => {
                     (task.workLogs || []).forEach(log => {
@@ -50,7 +56,7 @@ export default function ReportsPage() {
             });
         });
         return logs;
-    }, [projects]);
+    }, [projects, selectedProjectId]);
 
     const projectSummaryData = useMemo(() => {
       return projects.map(project => {
@@ -178,15 +184,34 @@ export default function ReportsPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Daily Work Log ({format(new Date(), 'MMM dd, yyyy')})</CardTitle>
-                    <CardDescription>A summary of all work logged today across all projects.</CardDescription>
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <CardTitle>Daily Work Log ({format(new Date(), 'MMM dd, yyyy')})</CardTitle>
+                            <CardDescription>A summary of all work logged today.</CardDescription>
+                        </div>
+                        <div className="w-64">
+                            <Select value={selectedProjectId} onValueChange={setSelectedProjectId}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Filter by project..." />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Projects</SelectItem>
+                                    {projects.map(project => (
+                                        <SelectItem key={project.id} value={project.id}>
+                                            {project.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     {dailyWorkLogs.length > 0 ? (
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Project</TableHead>
+                                    {selectedProjectId === 'all' && <TableHead>Project</TableHead>}
                                     <TableHead>Scope</TableHead>
                                     <TableHead>Task</TableHead>
                                     <TableHead>Users</TableHead>
@@ -199,9 +224,11 @@ export default function ReportsPage() {
                             <TableBody>
                                 {dailyWorkLogs.map((log) => (
                                     <TableRow key={log.id}>
-                                        <TableCell className="font-medium">
-                                            <Link href={`/projects/${log.projectId}`} className="hover:underline">{log.projectName}</Link>
-                                        </TableCell>
+                                        {selectedProjectId === 'all' && (
+                                            <TableCell className="font-medium">
+                                                <Link href={`/projects/${log.projectId}`} className="hover:underline">{log.projectName}</Link>
+                                            </TableCell>
+                                        )}
                                         <TableCell>
                                             <Link href={`/projects/${log.projectId}/work-scopes/${log.workScopeId}`} className="hover:underline">
                                                 {log.workScopeName}
@@ -222,7 +249,11 @@ export default function ReportsPage() {
                             </TableBody>
                         </Table>
                     ) : (
-                        <p className="text-muted-foreground text-center py-4">No work has been logged today.</p>
+                         <p className="text-muted-foreground text-center py-4">
+                            {selectedProjectId === 'all'
+                                ? 'No work has been logged today.'
+                                : 'No work has been logged for this project today.'}
+                        </p>
                     )}
                 </CardContent>
             </Card>
