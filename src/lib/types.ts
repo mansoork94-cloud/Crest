@@ -52,6 +52,22 @@ export type ProjectMember = {
   role: ProjectRole;
 };
 
+export type LoggedTask = {
+  taskId: string;
+  workScopeId: string;
+  quantityDone: number | null;
+};
+
+export type GroupWorkLog = {
+  id: string;
+  date: string;
+  timeIn: string;
+  timeOut: string;
+  hours: number;
+  users: WorkLogUser[];
+  loggedTasks: LoggedTask[];
+};
+
 export type Project = {
   id: string;
   name:string;
@@ -63,6 +79,7 @@ export type Project = {
   members: ProjectMember[];
   memberUids: string[];
   updatedAt?: string;
+  groupWorkLogs?: GroupWorkLog[];
 };
 
 export type Client = {

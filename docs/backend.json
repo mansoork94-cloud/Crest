@@ -83,6 +83,11 @@
           "type": "string",
           "format": "date-time",
           "description": "Timestamp of the last project update."
+        },
+        "groupWorkLogs": {
+          "type": "array",
+          "description": "List of group work logs for the project.",
+          "items": { "$ref": "#/backend/entities/GroupWorkLog" }
         }
       },
       "required": ["id", "name", "description", "category", "workScopes", "clientId", "clientName", "members", "memberUids"]
@@ -168,6 +173,46 @@
         }
       },
       "required": ["id", "date", "timeIn", "timeOut", "hours", "users"]
+    },
+    "GroupWorkLog": {
+      "title": "Group Work Log",
+      "description": "Represents a log of work for a group of tasks.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "timeIn": { "type": "string", "format": "time" },
+        "timeOut": { "type": "string", "format": "time" },
+        "hours": { "type": "number" },
+        "users": {
+          "type": "array",
+          "description": "Users who performed this work log.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "displayName": { "type": "string" }
+            },
+            "required": ["uid", "displayName"]
+          }
+        },
+        "loggedTasks": {
+          "type": "array",
+          "items": { "$ref": "#/backend/entities/LoggedTask" }
+        }
+      },
+      "required": ["id", "date", "timeIn", "timeOut", "hours", "users", "loggedTasks"]
+    },
+    "LoggedTask": {
+      "title": "Logged Task",
+      "description": "Represents a task logged within a group session.",
+      "type": "object",
+      "properties": {
+        "taskId": { "type": "string" },
+        "workScopeId": { "type": "string" },
+        "quantityDone": { "type": "number" }
+      },
+      "required": ["taskId", "workScopeId"]
     }
   },
   "auth": {

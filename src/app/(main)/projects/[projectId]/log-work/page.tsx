@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
 import { useProjects } from '@/context/projects-context';
-import type { Task, WorkLog, Project, WorkScope, UserProfile } from '@/lib/types';
+import type { Task, Project, GroupWorkLog, LoggedTask, UserProfile } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useToast } from '@/hooks/use-toast';
 import { Button } from '@/components/ui/button';
@@ -77,40 +77,11 @@ export default function LogWorkPage() {
   };
   
   const getTaskFromEntry = (project: Project, entry: LogEntry) => {
-    if (!entry.taskScopeId) return { task: null, workScope: null };
+    if (!entry.taskScopeId) return null;
     const [scopeId, taskId] = entry.taskScopeId.split('|');
     const workScope = project.workScopes.find(ws => ws.id === scopeId);
-    const task = workScope?.tasks.find(t => t.id === taskId);
-    return { task, workScope };
+    return workScope?.tasks.find(t => t.id === taskId);
   }
-
-  const handleTaskPropertyUpdate = (updatedTask: Task, owningWorkScope: WorkScope, currentProjectState: Project): Project => {
-    const taskWithStatusCheck = { ...updatedTask };
-    const originalTask = owningWorkScope.tasks.find(t => t.id === updatedTask.id);
-    const workProgressChanged = originalTask && (updatedTask.loggedHours !== originalTask.loggedHours || updatedTask.quantityDone !== originalTask.quantityDone);
-    
-    if (updatedTask.workLogs && updatedTask.workLogs.length === 0) {
-        taskWithStatusCheck.status = 'To-do';
-        taskWithStatusCheck.startDate = null;
-    } else if (workProgressChanged) {
-        if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
-            taskWithStatusCheck.status = 'Done';
-        } else {
-            taskWithStatusCheck.status = 'In Progress';
-        }
-    } else {
-        if (taskWithStatusCheck.workLogs && taskWithStatusCheck.workLogs.length > 0 && taskWithStatusCheck.status === 'To-do') {
-            taskWithStatusCheck.status = 'In Progress';
-        } else if (taskWithStatusCheck.quantity != null && (taskWithStatusCheck.quantityDone ?? 0) >= taskWithStatusCheck.quantity) {
-            taskWithStatusCheck.status = 'Done';
-        }
-    }
-
-    const newTasks = owningWorkScope.tasks.map(t => t.id === taskWithStatusCheck.id ? taskWithStatusCheck : t);
-    const newWorkScope = { ...owningWorkScope, tasks: newTasks };
-    const newWorkScopes = currentProjectState.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
-    return { ...currentProjectState, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
-  };
   
   const handleSubmit = async () => {
     if (!user) {
@@ -139,15 +110,6 @@ export default function LogWorkPage() {
       toast({ variant: 'destructive', title: 'Invalid Time', description: 'Time out must be after time in.' });
       return;
     }
-    const workLogUsers = (allUsers || []).filter(u => selectedUserIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email || '' }));
-    if (workLogUsers.length !== selectedUserIds.length) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Some selected users could not be found.' });
-        return;
-    }
-
-    let tempProjectState = { ...project };
-    let successCount = 0;
-    const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
     
     const validEntries = logEntries.filter(entry => entry.taskScopeId);
     if(validEntries.length === 0) {
@@ -155,41 +117,80 @@ export default function LogWorkPage() {
         return;
     }
 
+    let tempProjectState = { ...project };
+    let tasksToUpdate: { task: Task, workScope: any, newQuantity: number }[] = [];
+
+    // First pass: validate quantities and collect updates
     for (const entry of validEntries) {
-        const { task: taskToUpdate, workScope: owningWorkScope } = getTaskFromEntry(tempProjectState, entry);
+        const [scopeId, taskId] = entry.taskScopeId.split('|');
+        const owningWorkScope = tempProjectState.workScopes.find(ws => ws.id === scopeId);
+        const taskToUpdate = owningWorkScope?.tasks.find(t => t.id === taskId);
         if (!owningWorkScope || !taskToUpdate) continue;
         
-        const quantityDone = entry.quantityDone ? parseInt(entry.quantityDone, 10) : null;
-        const newLog: WorkLog = {
-            id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-            date: logDate, timeIn, timeOut, hours, quantityDone, users: workLogUsers,
-        };
+        const quantityDone = entry.quantityDone ? parseInt(entry.quantityDone, 10) : 0;
+        if (quantityDone <= 0) continue;
 
         const currentTotalQuantityDone = taskToUpdate.quantityDone ?? 0;
-        if (taskToUpdate.quantity != null && (quantityDone ?? 0) > 0 && (currentTotalQuantityDone + (quantityDone ?? 0) > taskToUpdate.quantity)) {
+        if (taskToUpdate.quantity != null && (currentTotalQuantityDone + quantityDone > taskToUpdate.quantity)) {
             toast({ variant: 'destructive', title: 'Quantity Exceeded', description: `Log for "${taskToUpdate.name}" exceeds total quantity.` });
-            continue;
+            return; // Stop entire submission
         }
+        tasksToUpdate.push({ task: taskToUpdate, workScope: owningWorkScope, newQuantity: quantityDone });
+    }
 
-        const allLogs = [...(taskToUpdate.workLogs || []), newLog];
-        const totalLoggedHours = allLogs.reduce((acc, l) => acc + l.hours, 0);
-        const totalQuantityDone = allLogs.reduce((acc, l) => acc + (l.quantityDone ?? 0), 0);
-        const earliestNewLog = allLogs.slice().sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())[0];
+    // Second pass: apply updates to a temporary project state
+    for (const { task, workScope, newQuantity } of tasksToUpdate) {
         const updatedTask: Task = {
-            ...taskToUpdate,
-            workLogs: allLogs, loggedHours: totalLoggedHours, quantityDone: totalQuantityDone, updatedAt: new Date().toISOString(),
-            startDate: taskToUpdate.startDate || (earliestNewLog ? earliestNewLog.date : null),
+            ...task,
+            quantityDone: (task.quantityDone ?? 0) + newQuantity,
+            updatedAt: new Date().toISOString(),
         };
 
-        tempProjectState = handleTaskPropertyUpdate(updatedTask, owningWorkScope, tempProjectState);
-        successCount++;
+        if (updatedTask.quantity != null && (updatedTask.quantityDone ?? 0) >= updatedTask.quantity) {
+            updatedTask.status = 'Done';
+        } else if (updatedTask.status === 'To-do') {
+            updatedTask.status = 'In Progress';
+            if (!updatedTask.startDate) {
+                updatedTask.startDate = logDate;
+            }
+        }
+        
+        const newTasks = workScope.tasks.map(t => t.id === updatedTask.id ? updatedTask : t);
+        const newWorkScope = { ...workScope, tasks: newTasks };
+        tempProjectState = {
+            ...tempProjectState,
+            workScopes: tempProjectState.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws)
+        };
     }
 
-    if (successCount > 0) {
-        updateProject(tempProjectState);
-        toast({ title: 'Work Logged', description: `Work has been successfully logged for ${successCount} task(s).` });
-        router.push(`/projects/${project.id}`);
-    }
+    const workLogUsers = (allUsers || []).filter(u => selectedUserIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email || '' }));
+    const hours = (timeOutDate.getTime() - timeInDate.getTime()) / 1000 / 60 / 60;
+    
+    const loggedTasks: LoggedTask[] = validEntries.map(entry => ({
+        taskId: entry.taskScopeId.split('|')[1],
+        workScopeId: entry.taskScopeId.split('|')[0],
+        quantityDone: entry.quantityDone ? parseInt(entry.quantityDone, 10) : null,
+    }));
+
+    const newGroupLog: GroupWorkLog = {
+        id: `grouplog-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        date: logDate,
+        timeIn,
+        timeOut,
+        hours,
+        users: workLogUsers,
+        loggedTasks,
+    };
+
+    const finalProjectState = {
+        ...tempProjectState,
+        groupWorkLogs: [...(tempProjectState.groupWorkLogs || []), newGroupLog],
+        updatedAt: new Date().toISOString()
+    };
+    
+    updateProject(finalProjectState);
+    toast({ title: 'Group Task Logged', description: `Work has been successfully logged.` });
+    router.push(`/projects/${project.id}`);
   };
   
   if (isProjectsLoading || !project) {
@@ -250,7 +251,7 @@ export default function LogWorkPage() {
                     <div className="p-4 border rounded-lg">
                         <div className="space-y-4">
                             {logEntries.map((entry, index) => {
-                                const { task: activeTask } = getTaskFromEntry(project, entry);
+                                const activeTask = getTaskFromEntry(project, entry);
                                 return (
                                     <div key={index} className="flex gap-4 items-center">
                                         <div className="flex-grow grid grid-cols-1 md:grid-cols-2 gap-4">

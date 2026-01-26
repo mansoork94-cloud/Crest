@@ -4,6 +4,7 @@ import type { Project, WorkScope } from '@/lib/types';
 import { useState } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { FolderKanban, Timer } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
@@ -12,6 +13,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import ProjectMembers from './project-members';
 import Link from 'next/link';
+import GroupTaskHistory from './group-task-history';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -86,6 +88,18 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               onDeleteWorkScopes={handleDeleteWorkScopes}
             />
           </div>
+          
+           <div className="mb-6">
+             <Card>
+                <CardHeader>
+                  <CardTitle>Group Task History</CardTitle>
+                  <CardDescription>A log of all group work sessions for this project.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <GroupTaskHistory project={project} />
+                </CardContent>
+             </Card>
+           </div>
 
           <div className="mb-6">
             <ProjectMembers project={project} />
