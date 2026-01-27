@@ -69,8 +69,8 @@ export default function AmcPage() {
                       <TableCell className="font-medium">{amc.clientName}</TableCell>
                       <TableCell>{amc.amcType}</TableCell>
                       <TableCell>{amc.mccId || 'N/A'}</TableCell>
-                      <TableCell>{format(new Date(amc.startDate), 'MMM dd, yyyy')}</TableCell>
-                      <TableCell>{format(new Date(amc.endDate), 'MMM dd, yyyy')}</TableCell>
+                      <TableCell>{amc.startDate ? format(new Date(amc.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                      <TableCell>{amc.endDate ? format(new Date(amc.endDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                       <TableCell>{amc.contractValue.toLocaleString()}</TableCell>
                       <TableCell>
                         <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
