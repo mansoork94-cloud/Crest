@@ -8,9 +8,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { format } from 'date-fns';
 import Link from 'next/link';
 import { Progress } from '@/components/ui/progress';
-import { AlertTriangle } from 'lucide-react';
-import type { Task, WorkLog } from '@/lib/types';
+import { AlertTriangle, Users } from 'lucide-react';
+import type { Task, WorkLog, WorkLogUser } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Badge } from '@/components/ui/badge';
 
 
 export default function ReportsPage() {
@@ -28,13 +29,32 @@ export default function ReportsPage() {
 
     const dailyWorkLogs = useMemo(() => {
         const todayStr = format(new Date(), 'yyyy-MM-dd');
-        const logs: (WorkLog & { taskName: string; projectName: string; projectId: string; workScopeId: string, taskId: string, workScopeName: string, qtyRemain: number | null })[] = [];
+        type DailyLog = {
+            id: string,
+            isGroupLog: boolean,
+            groupLogId?: string,
+            date: string,
+            timeIn: string,
+            timeOut: string,
+            hours: number,
+            users: WorkLogUser[],
+            taskName: string,
+            projectName: string,
+            projectId: string,
+            workScopeId: string,
+            workScopeName: string,
+            taskId: string,
+            quantityDone: number | null,
+            qtyRemain: number | null,
+        }
+        const logs: DailyLog[] = [];
 
         const projectsToScan = selectedProjectId === 'all' 
             ? projects 
             : projects.filter(p => p.id === selectedProjectId);
 
         projectsToScan.forEach(project => {
+            // Individual work logs
             (project.workScopes || []).forEach(ws => {
                 (ws.tasks || []).forEach(task => {
                     (task.workLogs || []).forEach(log => {
@@ -42,6 +62,7 @@ export default function ReportsPage() {
                             const qtyRemain = task.quantity != null ? task.quantity - (task.quantityDone || 0) : null;
                             logs.push({
                                 ...log,
+                                isGroupLog: false,
                                 taskName: task.name,
                                 projectName: project.name,
                                 projectId: project.id,
@@ -54,7 +75,43 @@ export default function ReportsPage() {
                     });
                 });
             });
+
+            // Group work logs
+            (project.groupWorkLogs || []).forEach(groupLog => {
+                if (groupLog.date === todayStr) {
+                    groupLog.loggedTasks.forEach(loggedTask => {
+                        const workScope = project.workScopes.find(ws => ws.id === loggedTask.workScopeId);
+                        const task = workScope?.tasks.find(t => t.id === loggedTask.taskId);
+
+                        if (task && workScope) {
+                             const qtyRemain = task.quantity != null ? task.quantity - (task.quantityDone || 0) : null;
+                             logs.push({
+                                id: `${groupLog.id}-${task.id}`,
+                                isGroupLog: true,
+                                groupLogId: groupLog.id,
+                                date: groupLog.date,
+                                timeIn: groupLog.timeIn,
+                                timeOut: groupLog.timeOut,
+                                hours: groupLog.hours,
+                                users: groupLog.users,
+                                taskName: task.name,
+                                projectName: project.name,
+                                projectId: project.id,
+                                workScopeId: workScope.id,
+                                workScopeName: workScope.name,
+                                taskId: task.id,
+                                quantityDone: loggedTask.quantityDone,
+                                qtyRemain
+                             });
+                        }
+                    });
+                }
+            });
         });
+
+        // Sort logs by timeIn
+        logs.sort((a, b) => a.timeIn.localeCompare(b.timeIn));
+
         return logs;
     }, [projects, selectedProjectId]);
 
@@ -64,7 +121,11 @@ export default function ReportsPage() {
           const totalTasks = tasks.length;
           const completedTasks = tasks.filter(t => t.status === 'Done').length;
           const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-          const totalLoggedHours = tasks.reduce((acc, t) => acc + t.loggedHours, 0);
+          
+          const individualLoggedHours = tasks.reduce((acc, t) => acc + t.loggedHours, 0);
+          const groupLoggedHours = (project.groupWorkLogs || []).reduce((acc, g) => acc + g.hours, 0);
+          const totalLoggedHours = individualLoggedHours + groupLoggedHours;
+
           const overdueCount = tasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length;
 
           return {
@@ -81,7 +142,10 @@ export default function ReportsPage() {
     
     const totalTasks = allTasks.length;
     const totalCompletedTasks = allTasks.filter(t => t.status === 'Done').length;
-    const totalLoggedHours = allTasks.reduce((acc, t) => acc + t.loggedHours, 0);
+    const totalIndividualLoggedHours = allTasks.reduce((acc, t) => acc + t.loggedHours, 0);
+    const totalGroupLoggedHours = projects.reduce((acc, p) => acc + (p.groupWorkLogs || []).reduce((gAcc, g) => gAcc + g.hours, 0), 0);
+    const totalLoggedHours = totalIndividualLoggedHours + totalGroupLoggedHours;
+
 
     if (isLoading) {
         return (
@@ -235,8 +299,9 @@ export default function ReportsPage() {
                                             </Link>
                                         </TableCell>
                                         <TableCell>
-                                             <Link href={`/projects/${log.projectId}/work-scopes/${log.workScopeId}/tasks/${log.taskId}`} className="hover:underline">
+                                             <Link href={`/projects/${log.projectId}/work-scopes/${log.workScopeId}/tasks/${log.taskId}`} className="hover:underline flex items-center gap-2">
                                                 {log.taskName}
+                                                {log.isGroupLog && <Badge variant="secondary" className="gap-1"><Users className="h-3 w-3"/> Group</Badge>}
                                             </Link>
                                         </TableCell>
                                         <TableCell>{(log.users || []).map(u => u.displayName).join(', ')}</TableCell>
