@@ -56,6 +56,7 @@ export default function EditAmcPage() {
   const amcId = params.amcId;
   const { toast } = useToast();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
+  const [amcType, setAmcType] = useState<AMCType | undefined>();
 
   const amcRef = useMemoFirebase(() => {
     if (!firestore || !amcId) return null;
@@ -94,10 +95,9 @@ export default function EditAmcPage() {
         details: amc.details || '',
         status: amc.status,
       });
+      setAmcType(amc.amcType);
     }
   }, [amc, form]);
-
-  const amcType = form.watch('amcType');
 
   function onSubmit(values: z.infer<typeof amcSchema>) {
     if (!firestore || !amc) return;
@@ -212,7 +212,13 @@ export default function EditAmcPage() {
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>AMC Type</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
+                                    <Select 
+                                        onValueChange={(value: AMCType) => {
+                                            field.onChange(value);
+                                            setAmcType(value);
+                                        }}
+                                        value={field.value}
+                                    >
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select an AMC type" />
