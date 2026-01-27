@@ -4,21 +4,13 @@ import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, updateDoc, writeBatch, deleteDoc } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
-import { MoreHorizontal, Edit, UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search } from 'lucide-react';
-import Link from 'next/link';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -52,8 +44,6 @@ export default function UsersPage() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
-  const [userToToggle, setUserToToggle] = useState<(UserProfile & { id: string }) | null>(null);
-  const [userToDelete, setUserToDelete] = useState<(UserProfile & { id: string }) | null>(null);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
   const usersCollection = useMemoFirebase(() => {
@@ -87,65 +77,6 @@ export default function UsersPage() {
       router.push('/dashboard');
     }
   }, [userProfile, isAuthLoading, router]);
-
-  const handleStatusToggle = async () => {
-    if (!firestore || !userToToggle) return;
-    if (userToToggle.id === userProfile?.uid) {
-        toast({
-            variant: 'destructive',
-            title: 'Action Forbidden',
-            description: "You cannot change your own status.",
-        });
-        setUserToToggle(null);
-        return;
-    }
-
-    const newStatus = userToToggle.status === 'active' ? 'disabled' : 'active';
-    const userDocRef = doc(firestore, 'users', userToToggle.id);
-    try {
-      await updateDoc(userDocRef, { status: newStatus });
-      toast({
-        title: 'User Updated',
-        description: `${userToToggle.displayName || userToToggle.email} has been ${newStatus}.`,
-      });
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Error',
-        description: `Failed to update user status: ${error.message}`,
-      });
-    }
-    setUserToToggle(null);
-  };
-  
-  const handleDeleteUser = async () => {
-    if (!firestore || !userToDelete) return;
-    if (userToDelete.id === userProfile?.uid) {
-        toast({
-            variant: 'destructive',
-            title: 'Action Forbidden',
-            description: "You cannot delete your own account.",
-        });
-        setUserToDelete(null);
-        return;
-    }
-
-    const userDocRef = doc(firestore, 'users', userToDelete.id);
-    try {
-        await deleteDoc(userDocRef);
-        toast({
-            title: 'User Profile Deleted',
-            description: `The user profile for ${userToDelete.displayName || userToDelete.email} has been deleted.`,
-        });
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'Delete Failed',
-            description: error.message,
-        });
-    }
-    setUserToDelete(null);
-  };
 
   const handleBatchStatusUpdate = async (status: 'active' | 'disabled') => {
       if (!firestore || !userProfile) return;
@@ -340,7 +271,6 @@ export default function UsersPage() {
                 <TableHead>Phone Number</TableHead>
                 <TableHead>Role</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -380,46 +310,11 @@ export default function UsersPage() {
                         {user.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" disabled={numSelected > 0}>
-                            <MoreHorizontal />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem asChild>
-                            <Link href={`/users/${user.id}/edit`}>
-                              <Edit className="mr-2 h-4 w-4" />
-                              Edit User
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => setUserToToggle(user)} className={user.status === 'active' ? 'text-destructive focus:text-destructive' : ''}>
-                             {user.status === 'active' ? (
-                                <>
-                                    <X className="mr-2 h-4 w-4" />
-                                    <span>Disable</span>
-                                </>
-                             ) : (
-                                 <>
-                                    <Check className="mr-2 h-4 w-4" />
-                                    <span>Enable</span>
-                                </>
-                             )}
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onSelect={() => setUserToDelete(user)} className="text-destructive focus:text-destructive">
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
                   </TableRow>
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={6} className="text-center">
+                  <TableCell colSpan={5} className="text-center">
                     No users found.
                   </TableCell>
                 </TableRow>
@@ -428,40 +323,6 @@ export default function UsersPage() {
           </Table>
         </CardContent>
       </Card>
-      
-      <AlertDialog open={!!userToToggle} onOpenChange={() => setUserToToggle(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will {userToToggle?.status === 'active' ? 'disable' : 'enable'} the user "{userToToggle?.displayName || userToToggle?.email}".
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleStatusToggle}>
-              Confirm
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={!!userToDelete} onOpenChange={() => setUserToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the user profile for "{userToDelete?.displayName || userToDelete?.email}". This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteUser} className={buttonVariants({ variant: "destructive" })}>
-              Delete Profile
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
         <AlertDialogContent>
