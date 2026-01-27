@@ -3,13 +3,16 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { Client } from '@/lib/types';
-import { Card, CardContent } from '@/components/ui/card';
+import type { Client, AMC } from '@/lib/types';
+import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar } from 'lucide-react';
 import Link from 'next/link';
-import { useState, useEffect } from 'react';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
+import { useState, useEffect, useMemo } from 'react';
+import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
+import { format } from 'date-fns';
+import { Button } from '@/components/ui/button';
+
 
 export default function DashboardPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -27,18 +30,35 @@ export default function DashboardPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isProjectsLoading || isClientsLoading;
+  const amcsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'amcs');
+  }, [firestore]);
+  const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
   const completedTasks = allTasks.filter(t => t.status === 'Done').length;
   const overdueTasks = allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length;
 
+  const upcomingVisits = useMemo(() => {
+    if (!amcs) return [];
+    const today = new Date();
+    const allVisits = amcs.flatMap(amc =>
+      (amc.ppmVisits || []).map(visit => ({ ...visit, clientName: amc.clientName, amcId: amc.id }))
+    );
+    return allVisits
+      .filter(visit => visit.status === 'Scheduled' && new Date(visit.scheduledDate) >= today)
+      .sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+  }, [amcs]);
+
   if (isLoading) {
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
-            <div className="grid gap-6">
+            <div className="grid gap-8">
                 <section>
                     <h2 className="text-xl font-headline font-semibold mb-4">
                         <Skeleton className="h-7 w-32" />
@@ -53,6 +73,17 @@ export default function DashboardPage() {
                 <section>
                     <h2 className="text-xl font-headline font-semibold mb-4">
                         <Skeleton className="h-7 w-32" />
+                    </h2>
+                    <Card>
+                        <div className="p-6 space-y-4">
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                        </div>
+                    </Card>
+                </section>
+                 <section>
+                    <h2 className="text-xl font-headline font-semibold mb-4">
+                        <Skeleton className="h-7 w-48" />
                     </h2>
                     <Card>
                         <div className="p-6 space-y-4">
@@ -123,6 +154,46 @@ export default function DashboardPage() {
                       </TableBody>
                     </Table>
                   </CardContent>
+                </Card>
+            </section>
+            <section>
+                <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> Upcoming PPM Visits</h2>
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Client</TableHead>
+                          <TableHead>Date</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {upcomingVisits.length > 0 ? (
+                          upcomingVisits.slice(0, 5).map(visit => (
+                            <TableRow key={visit.id}>
+                              <TableCell className="font-medium">{visit.clientName}</TableCell>
+                              <TableCell>{format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}</TableCell>
+                              <TableCell className="text-right">
+                                <Link href={`/amc/${visit.amcId}`} className="text-sm text-primary hover:underline flex items-center justify-end gap-2">View AMC <ArrowRight/></Link>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                              No upcoming PPM visits scheduled.
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                   <CardFooter className="p-2 border-t">
+                      <Button variant="ghost" size="sm" asChild className="w-full">
+                          <Link href="/schedule">View Full Schedule</Link>
+                      </Button>
+                  </CardFooter>
                 </Card>
             </section>
         </div>
