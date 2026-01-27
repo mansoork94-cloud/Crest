@@ -24,6 +24,8 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 export default function AppointmentPage() {
   const firestore = useFirestore();
@@ -134,6 +136,7 @@ export default function AppointmentPage() {
                   <TableHead>Client</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Time</TableHead>
+                  <TableHead>Assigned To</TableHead>
                   <TableHead>Notes</TableHead>
                 </TableRow>
               </TableHeader>
@@ -143,6 +146,7 @@ export default function AppointmentPage() {
                     <TableRow 
                       key={appointment.id} 
                       data-state={selectedAppointmentIds.includes(appointment.id) ? "selected" : ""}
+                      onClick={() => router.push(`/appointment/${appointment.id}/edit`)}
                       className="cursor-pointer"
                     >
                       <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -156,12 +160,48 @@ export default function AppointmentPage() {
                       <TableCell>{appointment.clientName}</TableCell>
                       <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                       <TableCell>{appointment.time || 'N/A'}</TableCell>
+                      <TableCell>
+                          {appointment.assignedUsers && appointment.assignedUsers.length > 0 ? (
+                              <div className="flex items-center -space-x-2">
+                                  <TooltipProvider>
+                                      {appointment.assignedUsers.slice(0, 3).map(user => (
+                                          <Tooltip key={user.uid}>
+                                              <TooltipTrigger>
+                                                  <Avatar className="h-8 w-8 border-2 border-background">
+                                                      <AvatarFallback>
+                                                          {user.displayName?.charAt(0) || '?'}
+                                                      </AvatarFallback>
+                                                  </Avatar>
+                                              </TooltipTrigger>
+                                              <TooltipContent>
+                                                  <p>{user.displayName}</p>
+                                              </TooltipContent>
+                                          </Tooltip>
+                                      ))}
+                                      {appointment.assignedUsers.length > 3 && (
+                                          <Tooltip>
+                                              <TooltipTrigger>
+                                                  <Avatar className="h-8 w-8 border-2 border-background">
+                                                      <AvatarFallback>+{appointment.assignedUsers.length - 3}</AvatarFallback>
+                                                  </Avatar>
+                                              </TooltipTrigger>
+                                              <TooltipContent>
+                                                  <p>{appointment.assignedUsers.slice(3).map(m => m.displayName).join(', ')}</p>
+                                              </TooltipContent>
+                                          </Tooltip>
+                                      )}
+                                  </TooltipProvider>
+                              </div>
+                          ) : (
+                              'N/A'
+                          )}
+                      </TableCell>
                       <TableCell>{appointment.notes || 'N/A'}</TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center">
+                    <TableCell colSpan={7} className="text-center">
                       No appointments found.
                     </TableCell>
                   </TableRow>

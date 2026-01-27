@@ -145,6 +145,11 @@ export type AMC = {
   ppmVisits?: PPMVisit[];
 };
 
+export type AssignedUser = {
+  uid: string;
+  displayName: string | null;
+}
+
 export type Appointment = {
   id: string;
   title: string;
@@ -154,4 +159,5 @@ export type Appointment = {
   time: string;
   notes?: string;
   createdAt: string;
+  assignedUsers?: AssignedUser[];
 };

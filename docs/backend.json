@@ -284,9 +284,21 @@
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
         "notes": { "type": "string", "description": "Notes for the appointment." },
-        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the appointment was created."}
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the appointment was created."},
+        "assignedUsers": {
+          "type": "array",
+          "description": "Users assigned to this appointment.",
+          "items": {
+              "type": "object",
+              "properties": {
+                  "uid": { "type": "string" },
+                  "displayName": { "type": "string" }
+              },
+              "required": ["uid", "displayName"]
+          }
+        }
       },
-      "required": ["title", "date", "time", "clientId", "clientName", "createdAt"]
+      "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "assignedUsers"]
     }
   },
   "auth": {
