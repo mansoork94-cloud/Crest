@@ -21,7 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useProjects } from '@/context/projects-context';
 import { format } from 'date-fns';
 import { useAuth } from '@/firebase';
@@ -35,6 +35,11 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   const { updateProject } = useProjects();
   const { profile } = useAuth();
   const [logToDelete, setLogToDelete] = useState<GroupWorkLog | null>(null);
+
+  const allProjectTasks = useMemo(() => 
+    project.workScopes.flatMap(ws => 
+      ws.tasks.map(t => ({...t, workScopeId: ws.id}))
+    ), [project.workScopes]);
 
   const handleDeleteLog = () => {
     if (!logToDelete) return;
@@ -81,45 +86,57 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
               <TableRow>
                 <TableHead>Date</TableHead>
                 <TableHead>Time</TableHead>
-                <TableHead>Hours</TableHead>
+                <TableHead>Hours Logged</TableHead>
+                <TableHead>Total Hours Required</TableHead>
                 <TableHead>Users</TableHead>
                 <TableHead>Tasks Logged</TableHead>
                 {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {groupWorkLogs.map(log => (
-                <TableRow key={log.id}>
-                  <TableCell>{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
-                  <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
-                  <TableCell>{log.hours}</TableCell>
-                  <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
-                  <TableCell>{log.loggedTasks.length}</TableCell>
-                  {canManage && (
-                    <TableCell className="text-right">
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon">
-                            <MoreHorizontal />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem asChild>
-                            <Link href={`/projects/${project.id}/group-tasks/${log.id}/edit`}>
-                                <Edit className="mr-2 h-4 w-4" />
-                                Edit
-                            </Link>
-                          </DropdownMenuItem>
-                          <DropdownMenuItem onSelect={() => setLogToDelete(log)} className="text-destructive focus:text-destructive">
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
+              {groupWorkLogs.map(log => {
+                const totalHoursRequired = log.loggedTasks.reduce((acc, loggedTask) => {
+                    const task = allProjectTasks.find(t => t.id === loggedTask.taskId);
+                    if (task && task.hoursPerQty) {
+                        return acc + (loggedTask.quantityDone * task.hoursPerQty);
+                    }
+                    return acc;
+                }, 0);
+
+                return (
+                    <TableRow key={log.id}>
+                        <TableCell>{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
+                        <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
+                        <TableCell>{log.hours.toFixed(2)}</TableCell>
+                        <TableCell>{totalHoursRequired.toFixed(2)}</TableCell>
+                        <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
+                        <TableCell>{log.loggedTasks.length}</TableCell>
+                        {canManage && (
+                        <TableCell className="text-right">
+                            <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="ghost" size="icon">
+                                <MoreHorizontal />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuItem asChild>
+                                <Link href={`/projects/${project.id}/group-tasks/${log.id}/edit`}>
+                                    <Edit className="mr-2 h-4 w-4" />
+                                    Edit
+                                </Link>
+                                </DropdownMenuItem>
+                                <DropdownMenuItem onSelect={() => setLogToDelete(log)} className="text-destructive focus:text-destructive">
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete
+                                </DropdownMenuItem>
+                            </DropdownMenuContent>
+                            </DropdownMenu>
+                        </TableCell>
+                        )}
+                    </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
