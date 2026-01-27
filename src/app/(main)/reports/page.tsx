@@ -3,15 +3,28 @@
 import { useProjects } from '@/context/projects-context';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import Link from 'next/link';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle } from 'lucide-react';
+import { useAuth } from '@/firebase';
+import { useRouter } from 'next/navigation';
 
 export default function ReportsPage() {
-    const { projects, isLoading } = useProjects();
+    const { projects, isLoading: isProjectsLoading } = useProjects();
+    const { profile, isLoading: isAuthLoading } = useAuth();
+    const router = useRouter();
+
+    useEffect(() => {
+        if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+            router.push('/dashboard');
+        }
+    }, [profile, isAuthLoading, router]);
+
+    const isLoading = isProjectsLoading || isAuthLoading;
+    const isAllowed = profile?.role === 'admin' || profile?.role === 'manager';
     
     const allTasks = useMemo(() => {
         return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
@@ -48,7 +61,7 @@ export default function ReportsPage() {
     const totalHoursLogged = projects.reduce((acc, p) => acc + (p.groupWorkLogs || []).reduce((sum, log) => sum + log.hours, 0), 0);
 
 
-    if (isLoading) {
+    if (isLoading || !isAllowed) {
         return (
         <div>
             <h1 className="text-3xl font-headline font-bold mb-6">Reports</h1>

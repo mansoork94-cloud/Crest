@@ -52,7 +52,7 @@ export default function NewSiteVisitPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   
   useEffect(() => {
-    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff') {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -144,7 +144,7 @@ export default function NewSiteVisitPage() {
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff')) {
     return (
       <div>
         <Button variant="ghost" asChild className="mb-6">

@@ -48,6 +48,11 @@ export default function SiteVisitPage() {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
+
+  const canCreate = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'staff';
+  }, [profile]);
   
   const visibleSiteVisits = useMemo(() => {
     if (!allSiteVisits || !profile) return [];
@@ -124,7 +129,7 @@ export default function SiteVisitPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Site Visits</h1>
-        {canManageGlobal && (
+        {canCreate && (
           <Button asChild>
             <Link href="/site-visit/new">
               <PlusCircle />

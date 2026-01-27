@@ -109,18 +109,20 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/reports')}
-                        tooltip="Reports"
-                    >
-                        <Link href="/reports">
-                            <FileText />
-                            <span>Reports</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
+                {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/reports')}
+                            tooltip="Reports"
+                        >
+                            <Link href="/reports">
+                                <FileText />
+                                <span>Reports</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
                 {profile?.role === 'admin' && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -135,18 +137,20 @@ export default function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/settings')}
-                        tooltip="Settings"
-                    >
-                        <Link href="/settings">
-                            <Settings />
-                            <span>Settings</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
+                {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/settings')}
+                            tooltip="Settings"
+                        >
+                            <Link href="/settings">
+                                <Settings />
+                                <span>Settings</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
             </SidebarMenu>
         </SidebarGroup>
       </SidebarContent>

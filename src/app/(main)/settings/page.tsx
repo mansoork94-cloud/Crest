@@ -4,8 +4,33 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ChevronRight } from 'lucide-react';
+import { useAuth } from '@/firebase';
+import { useRouter } from 'next/navigation';
+import { useEffect } from 'react';
+import { Skeleton } from '@/components/ui/skeleton';
 
 export default function SettingsPage() {
+  const { profile, isLoading: isAuthLoading } = useAuth();
+  const router = useRouter();
+
+  useEffect(() => {
+    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+      router.push('/dashboard');
+    }
+  }, [profile, isAuthLoading, router]);
+
+  const isAllowed = profile?.role === 'admin' || profile?.role === 'manager';
+
+  if (isAuthLoading || !isAllowed) {
+      return (
+          <div>
+              <h1 className="text-3xl font-headline font-bold mb-6">Settings</h1>
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  <Skeleton className="h-64 w-full" />
+              </div>
+          </div>
+      )
+  }
 
   return (
     <div>
