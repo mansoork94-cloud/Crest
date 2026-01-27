@@ -110,3 +110,19 @@ export type UserProfile = {
     role: UserRole;
     status: UserStatus;
 };
+
+export type AMCStatus = 'active' | 'expired' | 'cancelled';
+
+export type AMC = {
+  id: string;
+  clientId: string;
+  clientName: string;
+  projectId: string;
+  projectName: string;
+  startDate: string;
+  endDate: string;
+  contractValue: number;
+  details?: string;
+  status: AMCStatus;
+  createdAt: string;
+};

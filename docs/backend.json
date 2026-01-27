@@ -215,6 +215,28 @@
         "quantityDone": { "type": "number" }
       },
       "required": ["taskId", "workScopeId"]
+    },
+    "AMC": {
+      "title": "AMC",
+      "type": "object",
+      "description": "Represents an Annual Maintenance Contract.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the AMC." },
+        "clientId": { "type": "string", "description": "The ID of the associated client." },
+        "clientName": { "type": "string", "description": "The name of the associated client." },
+        "projectId": { "type": "string", "description": "The ID of the associated project." },
+        "projectName": { "type": "string", "description": "The name of the associated project." },
+        "startDate": { "type": "string", "format": "date", "description": "Start date of the contract." },
+        "endDate": { "type": "string", "format": "date", "description": "End date of the contract." },
+        "contractValue": { "type": "number", "description": "The value of the contract." },
+        "details": { "type": "string", "description": "Details about the AMC." },
+        "status": {
+          "type": "string",
+          "enum": ["active", "expired", "cancelled"],
+          "description": "The status of the AMC."
+        }
+      },
+      "required": ["id", "clientId", "clientName", "projectId", "projectName", "startDate", "endDate", "contractValue", "status"]
     }
   },
   "auth": {
@@ -232,6 +254,10 @@
     "/users/{userId}": {
         "schema": { "$ref": "#/backend/entities/UserProfile" },
         "description": "Collection of user profiles."
+    },
+    "/amcs/{amcId}": {
+      "schema": { "$ref": "#/backend/entities/AMC" },
+      "description": "Collection of Annual Maintenance Contracts."
     }
   }
 }

@@ -3,28 +3,88 @@
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlusCircle } from "lucide-react";
+import Link from 'next/link';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { AMC } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format } from 'date-fns';
+import { Badge } from "@/components/ui/badge";
 
 export default function AmcPage() {
+  const firestore = useFirestore();
+
+  const amcCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'amcs');
+  }, [firestore]);
+
+  const { data: amcs, isLoading } = useCollection<AMC>(amcCollection);
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">AMC</h1>
-        <Button>
+        <Button asChild>
+          <Link href="/amc/new">
             <PlusCircle />
             Create AMC
+          </Link>
         </Button>
       </div>
       <Card>
         <CardHeader>
           <CardTitle>AMC Management</CardTitle>
           <CardDescription>
-            This section is for managing Annual Maintenance Contracts.
+            Manage all Annual Maintenance Contracts.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">
-            Future AMC management features will be available here.
-          </p>
+          {isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Project</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Start Date</TableHead>
+                  <TableHead>End Date</TableHead>
+                  <TableHead>Contract Value</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {amcs && amcs.length > 0 ? (
+                  amcs.map(amc => (
+                    <TableRow key={amc.id}>
+                      <TableCell className="font-medium">{amc.projectName}</TableCell>
+                      <TableCell>{amc.clientName}</TableCell>
+                      <TableCell>{format(new Date(amc.startDate), 'MMM dd, yyyy')}</TableCell>
+                      <TableCell>{format(new Date(amc.endDate), 'MMM dd, yyyy')}</TableCell>
+                      <TableCell>{amc.contractValue.toLocaleString()}</TableCell>
+                      <TableCell>
+                        <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                          {amc.status}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center">
+                      No AMCs found.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
     </div>
