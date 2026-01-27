@@ -99,6 +99,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   const groupWorkLogs = project.groupWorkLogs || [];
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManage = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  const canDelete = currentUserProjectRole === 'owner';
   
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -130,7 +131,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           <CardDescription>Review and manage past daily work sessions.</CardDescription>
         </CardHeader>
         <CardContent>
-          {canManage && numSelected > 0 && (
+          {canDelete && numSelected > 0 && (
             <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
               <span className="text-sm font-medium pl-2">{numSelected} log{numSelected > 1 ? 's' : ''} selected</span>
               <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -142,7 +143,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           <Table>
             <TableHeader>
               <TableRow>
-                 {canManage && (
+                 {canDelete && (
                   <TableHead className="w-[50px] px-4">
                     <Checkbox
                       checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
@@ -172,7 +173,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
 
                 return (
                     <TableRow key={log.id} data-state={selectedLogIds.includes(log.id) ? "selected" : ""}>
-                        {canManage && (
+                        {canDelete && (
                           <TableCell className="px-4">
                             <Checkbox
                               checked={selectedLogIds.includes(log.id)}
@@ -202,10 +203,12 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                                     Edit
                                 </Link>
                                 </DropdownMenuItem>
-                                <DropdownMenuItem onSelect={() => setLogToDelete(log)} className="text-destructive focus:text-destructive">
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete
-                                </DropdownMenuItem>
+                                {canDelete && (
+                                  <DropdownMenuItem onSelect={() => setLogToDelete(log)} className="text-destructive focus:text-destructive">
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete
+                                  </DropdownMenuItem>
+                                )}
                             </DropdownMenuContent>
                             </DropdownMenu>
                         </TableCell>
