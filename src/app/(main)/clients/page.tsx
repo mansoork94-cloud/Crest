@@ -2,20 +2,14 @@
 
 import { useState } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { useFirestore, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { Client } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, MoreHorizontal, Edit, Trash2 } from 'lucide-react';
+import { PlusCircle, Trash2 } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/components/ui/dropdown-menu';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,12 +24,13 @@ import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
+import { useRouter } from 'next/navigation';
 
 export default function ClientsPage() {
   const firestore = useFirestore();
+  const router = useRouter();
   const { toast } = useToast();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
-  const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -47,13 +42,6 @@ export default function ClientsPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const isLoading = isClientsLoading || isProjectsLoading;
-
-  const handleDeleteClient = () => {
-    if (!firestore || !clientToDelete) return;
-    const clientDocRef = doc(firestore, 'clients', clientToDelete.id);
-    deleteDocumentNonBlocking(clientDocRef);
-    setClientToDelete(null);
-  };
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedClientIds.length === 0) return;
@@ -146,7 +134,6 @@ export default function ClientsPage() {
                   <TableHead>Company</TableHead>
                   <TableHead>Mobile Number</TableHead>
                   <TableHead>Represented Projects</TableHead>
-                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -154,8 +141,13 @@ export default function ClientsPage() {
                   clients.map(client => {
                     const clientProjects = projects.filter(p => p.clientId === client.id);
                     return (
-                      <TableRow key={client.id} data-state={selectedClientIds.includes(client.id) ? "selected" : ""}>
-                        <TableCell className="px-4">
+                      <TableRow 
+                        key={client.id} 
+                        data-state={selectedClientIds.includes(client.id) ? "selected" : ""}
+                        onClick={() => router.push(`/clients/${client.id}/edit`)}
+                        className="cursor-pointer"
+                      >
+                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             checked={selectedClientIds.includes(client.id)}
                             onCheckedChange={(checked) => handleSelect(client.id, !!checked)}
@@ -166,7 +158,7 @@ export default function ClientsPage() {
                         <TableCell>{client.email}</TableCell>
                         <TableCell>{client.companyName}</TableCell>
                         <TableCell>{client.mobileNumber}</TableCell>
-                        <TableCell>
+                        <TableCell onClick={(e) => e.stopPropagation()}>
                           {clientProjects.length > 0 ? (
                             clientProjects.map((p, index) => (
                               <span key={p.id}>
@@ -180,33 +172,12 @@ export default function ClientsPage() {
                             'No projects'
                           )}
                         </TableCell>
-                        <TableCell className="text-right">
-                          <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon" disabled={numSelected > 0}>
-                                <MoreHorizontal />
-                              </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                              <DropdownMenuItem asChild>
-                                <Link href={`/clients/${client.id}/edit`}>
-                                  <Edit className="mr-2 h-4 w-4" />
-                                  Edit
-                                </Link>
-                              </DropdownMenuItem>
-                              <DropdownMenuItem onSelect={() => setClientToDelete(client)} className="text-destructive focus:text-destructive">
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete
-                              </DropdownMenuItem>
-                            </DropdownMenuContent>
-                          </DropdownMenu>
-                        </TableCell>
                       </TableRow>
                     );
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center">
+                    <TableCell colSpan={6} className="text-center">
                       No clients found.
                     </TableCell>
                   </TableRow>
@@ -221,23 +192,6 @@ export default function ClientsPage() {
           open={showAddClientDialog} 
           onOpenChange={setShowAddClientDialog}
       />
-
-      <AlertDialog open={!!clientToDelete} onOpenChange={() => setClientToDelete(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete the client "{clientToDelete?.name}". This action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteClient}>
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
         <AlertDialogContent>
