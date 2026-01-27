@@ -29,10 +29,10 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
     }
   }, [open]);
 
-  const ongoingProjects = useMemo(() => {
+  const selectableProjects = useMemo(() => {
     return projects.filter(project =>
         project.workScopes.some(ws =>
-            ws.tasks.some(t => t.status === 'In Progress')
+            ws.tasks.some(t => t.status !== 'Done')
         )
     );
   }, [projects]);
@@ -64,22 +64,22 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
           </div>
           <div className="grid gap-2">
             <Label htmlFor="project">Project</Label>
-            <Select onValueChange={setSelectedProjectId} value={selectedProjectId} disabled={isLoading || ongoingProjects.length === 0}>
+            <Select onValueChange={setSelectedProjectId} value={selectedProjectId} disabled={isLoading || selectableProjects.length === 0}>
                 <SelectTrigger id="project">
-                    <SelectValue placeholder="Select an ongoing project..." />
+                    <SelectValue placeholder="Select a project..." />
                 </SelectTrigger>
                 <SelectContent>
                     {isLoading ? (
                         <div className="p-2 text-sm text-center text-muted-foreground">Loading projects...</div>
-                    ) : ongoingProjects.length > 0 ? (
-                        ongoingProjects.map(project => (
+                    ) : selectableProjects.length > 0 ? (
+                        selectableProjects.map(project => (
                             <SelectItem key={project.id} value={project.id}>
                                 {project.name}
                             </SelectItem>
                         ))
                     ) : (
                         <div className="p-2 text-sm text-center text-muted-foreground">
-                            No ongoing projects found.
+                            No projects with remaining work found.
                         </div>
                     )}
                 </SelectContent>
