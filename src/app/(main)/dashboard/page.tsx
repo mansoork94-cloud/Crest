@@ -392,43 +392,6 @@ export default function DashboardPage() {
         
         <div className="grid gap-8">
             <section>
-                <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
-                      <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{projects?.length || 0}</div>
-                      <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View all your projects</Link>
-                    </CardContent>
-                  </Card>
-                   <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
-                      <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
-                      <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
-                      <Progress value={completionPercentage} className="mt-2 h-2" />
-                    </CardContent>
-                  </Card>
-                  <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
-                      <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{overdueTasks}</div>
-                      <p className="text-xs text-muted-foreground">tasks are past their due date</p>
-                    </CardContent>
-                  </Card>
-                </div>
-            </section>
-            
-            <section>
               <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
               <Card>
                 <CardContent className="p-0">
@@ -477,6 +440,43 @@ export default function DashboardPage() {
                   </Table>
                 </CardContent>
               </Card>
+            </section>
+
+            <section>
+                <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
+                      <FolderKanban className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                      <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View all your projects</Link>
+                    </CardContent>
+                  </Card>
+                   <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
+                      <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
+                      <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
+                      <Progress value={completionPercentage} className="mt-2 h-2" />
+                    </CardContent>
+                  </Card>
+                  <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                      <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
+                      <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                      <div className="text-2xl font-bold">{overdueTasks}</div>
+                      <p className="text-xs text-muted-foreground">tasks are past their due date</p>
+                    </CardContent>
+                  </Card>
+                </div>
             </section>
         </div>
     </div>
