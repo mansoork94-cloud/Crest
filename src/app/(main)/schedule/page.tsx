@@ -1,15 +1,18 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import type { Task, ProjectMember } from '@/lib/types';
+import type { Task, ProjectMember, Project } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';
+import { UserPlus } from 'lucide-react';
+import AssignProjectMembersDialog from '@/components/schedule/assign-project-members-dialog';
 
 
 type UpcomingTask = Task & {
@@ -22,6 +25,7 @@ type UpcomingTask = Task & {
 
 export default function SchedulePage() {
     const { projects, isLoading } = useProjects();
+    const [editingProject, setEditingProject] = useState<Project | null>(null);
 
     const upcomingWork = useMemo(() => {
         if (isLoading || !projects) return [];
@@ -85,65 +89,74 @@ export default function SchedulePage() {
                                 <TableHead>Work Scope</TableHead>
                                 <TableHead>Project</TableHead>
                                 <TableHead>Project Members</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {upcomingWork.length > 0 ? (
-                                upcomingWork.map(task => (
-                                    <TableRow key={task.id}>
-                                        <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                                        <TableCell>
-                                            <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="text-primary hover:underline">
-                                                {task.name}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}`} className="text-primary hover:underline">
-                                                {task.workScopeName}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Link href={`/projects/${task.projectId}`} className="text-primary hover:underline">
-                                                {task.projectName}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center -space-x-2">
-                                                <TooltipProvider>
-                                                    {(task.projectMembers || []).slice(0, 3).map(member => (
-                                                        <Tooltip key={member.uid}>
-                                                            <TooltipTrigger>
-                                                                <Avatar className="h-8 w-8 border-2 border-background">
-                                                                    <AvatarFallback>
-                                                                        {member.displayName?.charAt(0) || member.email.charAt(0)}
-                                                                    </AvatarFallback>
-                                                                </Avatar>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
-                                                                <p>{member.displayName || member.email}</p>
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    ))}
-                                                    {task.projectMembers.length > 3 && (
-                                                        <Tooltip>
-                                                            <TooltipTrigger>
-                                                                <Avatar className="h-8 w-8 border-2 border-background">
-                                                                    <AvatarFallback>+{task.projectMembers.length - 3}</AvatarFallback>
-                                                                </Avatar>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
-                                                                <p>{task.projectMembers.slice(3).map(m => m.displayName || m.email).join(', ')}</p>
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    )}
-                                                </TooltipProvider>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                ))
+                                upcomingWork.map(task => {
+                                    const project = projects.find(p => p.id === task.projectId);
+                                    return (
+                                        <TableRow key={task.id}>
+                                            <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                                            <TableCell>
+                                                <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="text-primary hover:underline">
+                                                    {task.name}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}`} className="text-primary hover:underline">
+                                                    {task.workScopeName}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Link href={`/projects/${task.projectId}`} className="text-primary hover:underline">
+                                                    {task.projectName}
+                                                </Link>
+                                            </TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center -space-x-2">
+                                                    <TooltipProvider>
+                                                        {(task.projectMembers || []).slice(0, 3).map(member => (
+                                                            <Tooltip key={member.uid}>
+                                                                <TooltipTrigger>
+                                                                    <Avatar className="h-8 w-8 border-2 border-background">
+                                                                        <AvatarFallback>
+                                                                            {member.displayName?.charAt(0) || member.email.charAt(0)}
+                                                                        </AvatarFallback>
+                                                                    </Avatar>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    <p>{member.displayName || member.email}</p>
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        ))}
+                                                        {task.projectMembers.length > 3 && (
+                                                            <Tooltip>
+                                                                <TooltipTrigger>
+                                                                    <Avatar className="h-8 w-8 border-2 border-background">
+                                                                        <AvatarFallback>+{task.projectMembers.length - 3}</AvatarFallback>
+                                                                    </Avatar>
+                                                                </TooltipTrigger>
+                                                                <TooltipContent>
+                                                                    <p>{task.projectMembers.slice(3).map(m => m.displayName || m.email).join(', ')}</p>
+                                                                </TooltipContent>
+                                                            </Tooltip>
+                                                        )}
+                                                    </TooltipProvider>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="ghost" size="icon" onClick={() => setEditingProject(project || null)}>
+                                                    <UserPlus />
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    );
+                                })
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
+                                    <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
                                         No tasks are currently in progress.
                                     </TableCell>
                                 </TableRow>
@@ -152,6 +165,12 @@ export default function SchedulePage() {
                     </Table>
                 </CardContent>
             </Card>
+
+            <AssignProjectMembersDialog
+                project={editingProject}
+                open={!!editingProject}
+                onOpenChange={(isOpen) => { if (!isOpen) setEditingProject(null); }}
+            />
         </div>
     );
 }
