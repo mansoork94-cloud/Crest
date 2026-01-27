@@ -29,6 +29,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { generatePpmSchedules } from '@/lib/amc-utils';
 
 
 const amcSchema = z.object({
@@ -100,12 +101,17 @@ export default function NewAmcPage() {
 
     const amcCollectionRef = collection(firestore, 'amcs');
     
+    const ppmVisits = generatePpmSchedules(values.startDate, values.endDate, values.ppmFrequency).map(visit => ({
+        ...visit,
+        id: `ppm-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+    }));
+
     const newAmcData = {
       ...values,
       clientName: selectedClient.name,
       status: 'active',
       createdAt: new Date().toISOString(),
-      ppmVisits: [],
+      ppmVisits: ppmVisits,
     };
     
     addDocumentNonBlocking(amcCollectionRef, newAmcData);

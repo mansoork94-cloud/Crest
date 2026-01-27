@@ -30,6 +30,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { generatePpmSchedules } from '@/lib/amc-utils';
 
 const amcSchema = z.object({
   clientId: z.string().min(1, { message: 'Please select a client.' }),
@@ -129,9 +130,25 @@ export default function EditAmcPage() {
 
     const amcDocRef = doc(firestore, 'amcs', amc.id);
     
+    const hasScheduleChanged = amc.startDate !== values.startDate ||
+                                amc.endDate !== values.endDate ||
+                                amc.ppmFrequency !== values.ppmFrequency;
+
+    let ppmVisits = amc.ppmVisits || [];
+
+    if (hasScheduleChanged) {
+        const existingCompletedVisits = (amc.ppmVisits || []).filter(v => v.status !== 'Scheduled');
+        const newScheduledVisits = generatePpmSchedules(values.startDate, values.endDate, values.ppmFrequency).map(visit => ({
+            ...visit,
+            id: `ppm-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`
+        }));
+        ppmVisits = [...existingCompletedVisits, ...newScheduledVisits];
+    }
+    
     const updatedAmcData = {
       ...values,
       clientName: selectedClient.name,
+      ppmVisits,
     };
     
     updateDocumentNonBlocking(amcDocRef, updatedAmcData);
@@ -140,7 +157,7 @@ export default function EditAmcPage() {
       title: 'AMC Updated',
       description: `The AMC for ${selectedClient.name} has been updated.`,
     });
-    router.push('/amc');
+    router.push(`/amc/${amcId}`);
   }
 
   const isLoading = isClientsLoading || isAmcLoading;
@@ -181,9 +198,9 @@ export default function EditAmcPage() {
   return (
     <>
         <Button variant="ghost" asChild className="mb-6">
-            <Link href="/amc">
+            <Link href={`/amc/${amcId}`}>
                 <ArrowLeft />
-                Back to AMC List
+                Back to AMC Details
             </Link>
         </Button>
         <Card>

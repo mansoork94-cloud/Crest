@@ -148,7 +148,7 @@ export default function AmcPage() {
                     <TableRow 
                       key={amc.id} 
                       data-state={selectedAmcIds.includes(amc.id) ? "selected" : ""}
-                      onClick={() => router.push(`/amc/${amc.id}/edit`)} 
+                      onClick={() => router.push(`/amc/${amc.id}`)} 
                       className="cursor-pointer"
                     >
                       <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
