@@ -3,10 +3,10 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { Client, AMC, Appointment } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -14,6 +14,7 @@ import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
 
 
 export default function DashboardPage() {
@@ -45,7 +46,13 @@ export default function DashboardPage() {
   }, [firestore]);
   const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading;
+  const siteVisitsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'site-visits');
+  }, [firestore]);
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading;
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -84,6 +91,78 @@ export default function DashboardPage() {
       })
       .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
   }, [appointments, profile, isManagerOrAdmin]);
+
+  const scheduleItems = useMemo(() => {
+    if (!profile || isLoading) return [];
+
+    const items: any[] = [];
+    const today = new Date();
+    today.setHours(0,0,0,0);
+
+    // Upcoming tasks from projects
+    projects.forEach(project => {
+        project.workScopes?.forEach(ws => {
+            (ws.tasks || []).forEach(task => {
+                const dueDate = new Date(task.dueDate);
+                if (dueDate >= today && task.status !== 'Done') {
+                    items.push({
+                        key: `task-${task.id}`,
+                        date: dueDate,
+                        type: 'Task',
+                        title: task.name,
+                        context: project.name,
+                        link: `/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`,
+                        sortDate: dueDate,
+                    });
+                }
+            });
+        });
+    });
+
+    // Upcoming appointments
+    const userAppointments = isManagerOrAdmin
+        ? appointments
+        : appointments?.filter(appt => appt.memberUids?.includes(profile.uid));
+    
+    (userAppointments || []).forEach(appt => {
+        const apptDateTime = new Date(`${appt.date}T${appt.time}`);
+        if (apptDateTime >= today && appt.status === 'unattended') {
+            items.push({
+                key: `appt-${appt.id}`,
+                date: apptDateTime,
+                type: 'Appointment',
+                title: appt.title,
+                context: appt.clientName,
+                link: `/appointment/${appt.id}/edit`,
+                sortDate: apptDateTime,
+            });
+        }
+    });
+
+    // Upcoming site visits
+    const userSiteVisits = isManagerOrAdmin
+        ? allSiteVisits
+        : allSiteVisits?.filter(visit => visit.memberUids?.includes(profile.uid));
+    
+    (userSiteVisits || []).forEach(visit => {
+        const visitDateTime = new Date(`${visit.date}T${visit.time}`);
+        if (visitDateTime >= today && visit.status === 'planned') {
+            items.push({
+                key: `visit-${visit.id}`,
+                date: visitDateTime,
+                type: 'Site Visit',
+                title: visit.title,
+                context: visit.clientName,
+                link: `/site-visit/${visit.id}/edit`,
+                sortDate: visitDateTime,
+            });
+        }
+    });
+    
+    return items.sort((a, b) => a.sortDate.getTime() - b.sortDate.getTime());
+
+  }, [profile, projects, appointments, allSiteVisits, isLoading, isManagerOrAdmin]);
+
 
   if (isLoading) {
     return (
@@ -349,53 +428,56 @@ export default function DashboardPage() {
                 </div>
             </section>
             
-            {upcomingAppointments.length > 0 && (
-              <section>
-                  <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><CalendarPlus /> 
-                    Your Upcoming Appointments
-                  </h2>
-                  <Card>
-                    <CardContent className="p-0">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Title</TableHead>
-                            <TableHead>Client</TableHead>
-                            <TableHead>Date & Time</TableHead>
-                            <TableHead className="text-right">Action</TableHead>
+            <section>
+              <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
+              <Card>
+                <CardContent className="p-0">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>Date</TableHead>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Title</TableHead>
+                        <TableHead>Context</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {scheduleItems.length > 0 ? (
+                        scheduleItems.slice(0, 10).map(item => (
+                          <TableRow key={item.key}>
+                            <TableCell>{format(item.date, 'MMM dd, yyyy')}</TableCell>
+                            <TableCell>
+                              <Badge variant="outline" className="flex items-center gap-1.5">
+                                {item.type === 'Task' && <ClipboardList className="h-3 w-3" />}
+                                {item.type === 'Appointment' && <CalendarPlus className="h-3 w-3" />}
+                                {item.type === 'Site Visit' && <MapPin className="h-3 w-3" />}
+                                <span>{item.type}</span>
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="font-medium">{item.title}</TableCell>
+                            <TableCell>{item.context}</TableCell>
+                            <TableCell className="text-right">
+                              <Button variant="ghost" size="sm" asChild>
+                                <Link href={item.link}>
+                                  View Details
+                                </Link>
+                              </Button>
+                            </TableCell>
                           </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {upcomingAppointments.slice(0, 5).map(appt => {
-                            const currentUserApptRole = appt.members.find(m => m.uid === profile?.uid)?.role;
-                            const canEditAppointment = currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
-                            return (
-                              <TableRow key={appt.id}>
-                                <TableCell className="font-medium">{appt.title}</TableCell>
-                                <TableCell>{appt.clientName}</TableCell>
-                                <TableCell>{format(new Date(`${appt.date}T${appt.time}`), 'MMM dd, yyyy, p')}</TableCell>
-                                <TableCell className="text-right">
-                                  {canEditAppointment ? (
-                                    <Link href={`/appointment/${appt.id}/edit`} className="text-sm text-primary hover:underline flex items-center justify-end gap-2">
-                                      View Details <ArrowRight/>
-                                    </Link>
-                                  ) : (
-                                    <span className="text-sm text-muted-foreground">View-only</span>
-                                  )}
-                                </TableCell>
-                              </TableRow>
-                            )})}
-                        </TableBody>
-                      </Table>
-                    </CardContent>
-                     <CardFooter className="p-2 border-t">
-                        <Button variant="ghost" size="sm" asChild className="w-full">
-                            <Link href="/appointment">View All Your Appointments</Link>
-                        </Button>
-                    </CardFooter>
-                  </Card>
-              </section>
-            )}
+                        ))
+                      ) : (
+                        <TableRow>
+                          <TableCell colSpan={5} className="text-center h-24">
+                            You have no upcoming items on your schedule.
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </CardContent>
+              </Card>
+            </section>
         </div>
     </div>
   );
