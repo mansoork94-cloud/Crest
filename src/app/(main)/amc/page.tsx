@@ -51,8 +51,8 @@ export default function AmcPage() {
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Project</TableHead>
                   <TableHead>Client</TableHead>
+                  <TableHead>AMC Type</TableHead>
                   <TableHead>Start Date</TableHead>
                   <TableHead>End Date</TableHead>
                   <TableHead>Contract Value</TableHead>
@@ -63,8 +63,8 @@ export default function AmcPage() {
                 {amcs && amcs.length > 0 ? (
                   amcs.map(amc => (
                     <TableRow key={amc.id}>
-                      <TableCell className="font-medium">{amc.projectName}</TableCell>
-                      <TableCell>{amc.clientName}</TableCell>
+                      <TableCell className="font-medium">{amc.clientName}</TableCell>
+                      <TableCell>{amc.amcType}</TableCell>
                       <TableCell>{format(new Date(amc.startDate), 'MMM dd, yyyy')}</TableCell>
                       <TableCell>{format(new Date(amc.endDate), 'MMM dd, yyyy')}</TableCell>
                       <TableCell>{amc.contractValue.toLocaleString()}</TableCell>

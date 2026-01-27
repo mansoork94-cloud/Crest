@@ -112,13 +112,13 @@ export type UserProfile = {
 };
 
 export type AMCStatus = 'active' | 'expired' | 'cancelled';
+export type AMCType = 'ADMCC' | 'non ADMCC';
 
 export type AMC = {
   id: string;
   clientId: string;
   clientName: string;
-  projectId: string;
-  projectName: string;
+  amcType: AMCType;
   startDate: string;
   endDate: string;
   contractValue: number;

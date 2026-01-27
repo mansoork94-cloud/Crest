@@ -224,8 +224,11 @@
         "id": { "type": "string", "description": "Unique identifier for the AMC." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
-        "projectId": { "type": "string", "description": "The ID of the associated project." },
-        "projectName": { "type": "string", "description": "The name of the associated project." },
+        "amcType": {
+          "type": "string",
+          "enum": ["ADMCC", "non ADMCC"],
+          "description": "The type of the AMC."
+        },
         "startDate": { "type": "string", "format": "date", "description": "Start date of the contract." },
         "endDate": { "type": "string", "format": "date", "description": "End date of the contract." },
         "contractValue": { "type": "number", "description": "The value of the contract." },
@@ -236,7 +239,7 @@
           "description": "The status of the AMC."
         }
       },
-      "required": ["id", "clientId", "clientName", "projectId", "projectName", "startDate", "endDate", "contractValue", "status"]
+      "required": ["id", "clientId", "clientName", "amcType", "startDate", "endDate", "contractValue", "status"]
     }
   },
   "auth": {

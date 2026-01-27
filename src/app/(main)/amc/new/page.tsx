@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -23,24 +23,24 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import { useProjects } from '@/context/projects-context';
-import type { Client, Project } from '@/lib/types';
+import type { Client, AMCType } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const amcSchema = z.object({
   clientId: z.string().min(1, { message: 'Please select a client.' }),
-  projectId: z.string().min(1, { message: 'Please select a project.' }),
+  amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
   startDate: z.string().min(1, { message: 'Please select a start date.' }),
   endDate: z.string().min(1, { message: 'Please select an end date.' }),
   contractValue: z.coerce.number().min(0, { message: 'Contract value must be a positive number.' }),
   details: z.string().optional(),
 });
 
+const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
+
 export default function NewAmcPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
-  const { projects, isLoading: isProjectsLoading } = useProjects();
   
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -52,7 +52,6 @@ export default function NewAmcPage() {
     resolver: zodResolver(amcSchema),
     defaultValues: {
       clientId: '',
-      projectId: '',
       startDate: '',
       endDate: '',
       contractValue: 0,
@@ -60,27 +59,16 @@ export default function NewAmcPage() {
     },
   });
 
-  const selectedClientId = form.watch('clientId');
-
-  const filteredProjects = useMemo(() => {
-    return projects.filter(p => p.clientId === selectedClientId);
-  }, [projects, selectedClientId]);
-  
-  useEffect(() => {
-      form.setValue('projectId', '');
-  }, [selectedClientId, form]);
-
   function onSubmit(values: z.infer<typeof amcSchema>) {
     if (!firestore) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
-    const selectedProject = projects.find(p => p.id === values.projectId);
 
-    if (!selectedClient || !selectedProject) {
+    if (!selectedClient) {
         toast({
             variant: 'destructive',
             title: 'Error',
-            description: 'Invalid client or project selected.',
+            description: 'Invalid client selected.',
         });
         return;
     }
@@ -90,7 +78,6 @@ export default function NewAmcPage() {
     const newAmcData = {
       ...values,
       clientName: selectedClient.name,
-      projectName: selectedProject.name,
       status: 'active',
       createdAt: new Date().toISOString(),
     };
@@ -99,12 +86,12 @@ export default function NewAmcPage() {
     
     toast({
       title: 'AMC Created',
-      description: `A new AMC for ${selectedProject.name} has been created.`,
+      description: `A new AMC for ${selectedClient.name} has been created.`,
     });
     router.push('/amc');
   }
 
-  const isLoading = isClientsLoading || isProjectsLoading;
+  const isLoading = isClientsLoading;
 
   if (isLoading) {
     return (
@@ -168,19 +155,19 @@ export default function NewAmcPage() {
                             />
                             <FormField
                                 control={form.control}
-                                name="projectId"
+                                name="amcType"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Project</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value} disabled={!selectedClientId}>
+                                    <FormLabel>AMC Type</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
                                         <FormControl>
                                             <SelectTrigger>
-                                                <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select a project"} />
+                                                <SelectValue placeholder="Select an AMC type" />
                                             </SelectTrigger>
                                         </FormControl>
                                         <SelectContent>
-                                            {filteredProjects.map(project => (
-                                                <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
+                                            {amcTypes.map(type => (
+                                                <SelectItem key={type} value={type}>{type}</SelectItem>
                                             ))}
                                         </SelectContent>
                                     </Select>
