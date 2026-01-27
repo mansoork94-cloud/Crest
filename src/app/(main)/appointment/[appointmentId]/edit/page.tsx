@@ -15,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking, useAuth } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -49,6 +49,7 @@ export default function EditAppointmentPage() {
   const params = useParams<{ appointmentId: string }>();
   const appointmentId = params.appointmentId;
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
 
@@ -76,6 +77,29 @@ export default function EditAppointmentPage() {
         label: user.displayName || user.email,
     }));
   }, [users]);
+
+  const canManage = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
+  const isAssigned = useMemo(() => {
+    if (!profile || !appointment) return false;
+    return appointment.assignedUsers?.some(u => u.uid === profile.uid);
+  }, [profile, appointment]);
+
+  useEffect(() => {
+    if (!isAppointmentLoading && !isAuthLoading && appointment) {
+        if (!canManage && !isAssigned) {
+            toast({
+                variant: 'destructive',
+                title: 'Permission Denied',
+                description: 'You do not have permission to view this appointment.',
+            });
+            router.push('/appointment');
+        }
+    }
+  }, [isAppointmentLoading, isAuthLoading, appointment, canManage, isAssigned, router, toast]);
 
   const form = useForm<z.infer<typeof appointmentSchema>>({
     resolver: zodResolver(appointmentSchema),
@@ -105,7 +129,7 @@ export default function EditAppointmentPage() {
   }, [appointment, form]);
 
   function onSubmit(values: z.infer<typeof appointmentSchema>) {
-    if (!firestore || !appointment) return;
+    if (!firestore || !appointment || !canManage) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
 
@@ -148,9 +172,9 @@ export default function EditAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isAppointmentLoading || isUsersLoading;
+  const isLoading = isClientsLoading || isAppointmentLoading || isUsersLoading || isAuthLoading;
 
-  if (isLoading) {
+  if (isLoading || (!isAppointmentLoading && appointment && !canManage && !isAssigned)) {
     return (
       <div>
         <Button variant="ghost" asChild className="mb-6">
@@ -188,9 +212,9 @@ export default function EditAppointmentPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit Appointment</CardTitle>
+                <CardTitle className="font-headline text-2xl">{canManage ? 'Edit' : 'View'} Appointment</CardTitle>
                 <CardDescription>
-                    Update details for the appointment with {appointment.clientName}.
+                    {canManage ? 'Update' : 'View'} details for the appointment with {appointment.clientName}.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -203,7 +227,7 @@ export default function EditAppointmentPage() {
                             <FormItem>
                                 <FormLabel>Title</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
+                                    <Input placeholder="e.g. Project Kick-off Meeting" {...field} disabled={!canManage} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -216,13 +240,14 @@ export default function EditAppointmentPage() {
                             <FormItem className="flex flex-col">
                                 <FormLabel>Client</FormLabel>
                                 <div className="flex items-center gap-2">
-                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                    <Popover open={!canManage ? false : openClientPopover} onOpenChange={setOpenClientPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    disabled={!canManage}
                                                 >
                                                     {field.value
                                                         ? clients?.find(client => client.id === field.value)?.name
@@ -262,7 +287,7 @@ export default function EditAppointmentPage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)} disabled={!canManage}>
                                         <PlusCircle className="h-4 w-4" />
                                         <span className="sr-only">Add new client</span>
                                     </Button>
@@ -279,7 +304,7 @@ export default function EditAppointmentPage() {
                                 <FormItem>
                                     <FormLabel>Date</FormLabel>
                                     <FormControl>
-                                        <Input type="date" {...field} />
+                                        <Input type="date" {...field} disabled={!canManage} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -292,7 +317,7 @@ export default function EditAppointmentPage() {
                                 <FormItem>
                                     <FormLabel>Time</FormLabel>
                                     <FormControl>
-                                        <Input type="time" {...field} />
+                                        <Input type="time" {...field} disabled={!canManage} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -304,7 +329,7 @@ export default function EditAppointmentPage() {
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Status</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={!canManage}>
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select a status" />
@@ -334,6 +359,7 @@ export default function EditAppointmentPage() {
                                         onChange={field.onChange}
                                         placeholder="Select users..."
                                         className="w-full"
+                                        disabled={!canManage}
                                     />
                                 </FormControl>
                                 <FormMessage />
@@ -347,17 +373,19 @@ export default function EditAppointmentPage() {
                             <FormItem>
                                 <FormLabel>Notes (Optional)</FormLabel>
                                 <FormControl>
-                                    <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
+                                    <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} disabled={!canManage} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}
                         />
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                            </Button>
-                        </div>
+                        {canManage && (
+                          <div className="flex justify-end pt-4">
+                              <Button type="submit" disabled={form.formState.isSubmitting}>
+                                  {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                              </Button>
+                          </div>
+                        )}
                     </form>
                 </Form>
             </CardContent>

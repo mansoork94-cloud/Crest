@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -15,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -47,9 +47,21 @@ export default function NewAppointmentPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   
+  useEffect(() => {
+    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+      toast({
+        variant: 'destructive',
+        title: 'Permission Denied',
+        description: 'You do not have permission to create appointments.',
+      });
+      router.push('/appointment');
+    }
+  }, [profile, isAuthLoading, router, toast]);
+
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'clients');
@@ -128,9 +140,9 @@ export default function NewAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isUsersLoading;
+  const isLoading = isClientsLoading || isUsersLoading || isAuthLoading;
 
-  if (isLoading) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
     return (
       <div>
         <Button variant="ghost" asChild className="mb-6">

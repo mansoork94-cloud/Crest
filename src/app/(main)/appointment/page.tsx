@@ -5,7 +5,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlusCircle, Trash2, Search } from "lucide-react";
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { Appointment } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -33,6 +33,7 @@ export default function AppointmentPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [selectedAppointmentIds, setSelectedAppointmentIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -42,15 +43,28 @@ export default function AppointmentPage() {
     return collection(firestore, 'appointments');
   }, [firestore]);
 
-  const { data: appointments, isLoading } = useCollection<Appointment>(appointmentsCollection);
+  const { data: allAppointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
+
+  const canManage = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
   
+  const visibleAppointments = useMemo(() => {
+    if (!allAppointments || !profile) return [];
+    if (canManage) {
+      return allAppointments;
+    }
+    return allAppointments.filter(appt => appt.assignedUsers?.some(user => user.uid === profile.uid));
+  }, [allAppointments, profile, canManage]);
+
   const filteredAppointments = useMemo(() => {
-    if (!appointments) return [];
-    if (!searchTerm) return appointments;
+    if (!visibleAppointments) return [];
+    if (!searchTerm) return visibleAppointments;
 
     const lowercasedFilter = searchTerm.toLowerCase();
 
-    return appointments.filter(appointment => {
+    return visibleAppointments.filter(appointment => {
       const title = appointment.title?.toLowerCase() || '';
       const clientName = appointment.clientName?.toLowerCase() || '';
       const assignedUsers = (appointment.assignedUsers || []).map(u => u.displayName?.toLowerCase() || '').join(' ');
@@ -59,10 +73,12 @@ export default function AppointmentPage() {
              clientName.includes(lowercasedFilter) ||
              assignedUsers.includes(lowercasedFilter);
     });
-  }, [appointments, searchTerm]);
+  }, [visibleAppointments, searchTerm]);
+
+  const isLoading = isAppointmentsLoading || isAuthLoading;
 
   const handleBatchDelete = async () => {
-    if (!firestore || selectedAppointmentIds.length === 0) return;
+    if (!firestore || selectedAppointmentIds.length === 0 || !canManage) return;
 
     const batch = writeBatch(firestore);
     selectedAppointmentIds.forEach(appointmentId => {
@@ -109,15 +125,17 @@ export default function AppointmentPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Appointments</h1>
-        <Button asChild>
-          <Link href="/appointment/new">
-            <PlusCircle />
-            Create Appointment
-          </Link>
-        </Button>
+        {canManage && (
+          <Button asChild>
+            <Link href="/appointment/new">
+              <PlusCircle />
+              Create Appointment
+            </Link>
+          </Button>
+        )}
       </div>
 
-      {numSelected > 0 && (
+      {canManage && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} Appointment{numSelected > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -131,7 +149,7 @@ export default function AppointmentPage() {
         <CardHeader>
           <CardTitle>Appointment Management</CardTitle>
           <CardDescription>
-            Manage all appointments.
+            {canManage ? 'Manage all appointments.' : 'Your assigned appointments.'}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -157,13 +175,15 @@ export default function AppointmentPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[50px] px-4">
-                      <Checkbox
-                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                        onCheckedChange={handleSelectAll}
-                        aria-label="Select all appointments"
-                      />
-                    </TableHead>
+                    {canManage && (
+                      <TableHead className="w-[50px] px-4">
+                        <Checkbox
+                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                          onCheckedChange={handleSelectAll}
+                          aria-label="Select all appointments"
+                        />
+                      </TableHead>
+                    )}
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Date</TableHead>
@@ -182,13 +202,15 @@ export default function AppointmentPage() {
                         onClick={() => router.push(`/appointment/${appointment.id}/edit`)}
                         className="cursor-pointer"
                       >
-                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                          <Checkbox
-                            checked={selectedAppointmentIds.includes(appointment.id)}
-                            onCheckedChange={(checked) => handleSelect(appointment.id, !!checked)}
-                            aria-label={`Select appointment for ${appointment.title}`}
-                          />
-                        </TableCell>
+                        {canManage && (
+                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedAppointmentIds.includes(appointment.id)}
+                              onCheckedChange={(checked) => handleSelect(appointment.id, !!checked)}
+                              aria-label={`Select appointment for ${appointment.title}`}
+                            />
+                          </TableCell>
+                        )}
                         <TableCell className="font-medium">{appointment.title}</TableCell>
                         <TableCell>{appointment.clientName}</TableCell>
                         <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
@@ -239,7 +261,7 @@ export default function AppointmentPage() {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={8} className="text-center h-24">
+                      <TableCell colSpan={canManage ? 8 : 7} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>

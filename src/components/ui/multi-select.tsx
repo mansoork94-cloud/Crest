@@ -30,6 +30,7 @@ interface MultiSelectProps {
   onChange: (value: string[]) => void;
   className?: string;
   placeholder?: string;
+  disabled?: boolean;
 }
 
 function MultiSelect({
@@ -38,15 +39,17 @@ function MultiSelect({
   onChange,
   className,
   placeholder,
+  disabled = false,
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false);
 
   const handleUnselect = (item: string) => {
+    if (disabled) return;
     onChange(selected.filter((i) => i !== item));
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover open={open && !disabled} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -54,6 +57,7 @@ function MultiSelect({
           aria-expanded={open}
           className={cn('w-full justify-between', selected.length > 0 ? 'h-full' : 'h-10', className)}
           onClick={() => setOpen(!open)}
+          disabled={disabled}
         >
           <div className="flex gap-1 flex-wrap">
             {selected.length > 0 ? (
