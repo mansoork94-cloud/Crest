@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { UserPlus, PlusCircle } from 'lucide-react';
 import AssignProjectMembersDialog from '@/components/schedule/assign-project-members-dialog';
 import CreateScheduleDialog from '@/components/schedule/create-schedule-dialog';
+import { useAuth } from '@/firebase';
 
 
 type UpcomingTask = Task & {
@@ -26,8 +27,14 @@ type UpcomingTask = Task & {
 
 export default function SchedulePage() {
     const { projects, isLoading } = useProjects();
+    const { profile } = useAuth();
     const [editingProject, setEditingProject] = useState<Project | null>(null);
     const [showCreateScheduleDialog, setShowCreateScheduleDialog] = useState(false);
+
+    const isManagerOrAdmin = useMemo(() => {
+        if (!profile) return false;
+        return profile.role === 'admin' || profile.role === 'manager';
+    }, [profile]);
 
     const upcomingWork = useMemo(() => {
         if (isLoading || !projects) return [];
@@ -158,9 +165,11 @@ export default function SchedulePage() {
                                                 </div>
                                             </TableCell>
                                             <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" onClick={() => setEditingProject(project || null)}>
-                                                    <UserPlus />
-                                                </Button>
+                                                {isManagerOrAdmin && (
+                                                    <Button variant="ghost" size="icon" onClick={() => setEditingProject(project || null)}>
+                                                        <UserPlus />
+                                                    </Button>
+                                                )}
                                             </TableCell>
                                         </TableRow>
                                     );

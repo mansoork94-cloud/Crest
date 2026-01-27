@@ -51,6 +51,11 @@ export default function NewSiteVisitPage() {
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+  
   useEffect(() => {
     if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff') {
       toast({
@@ -261,26 +266,28 @@ export default function NewSiteVisitPage() {
                             </FormItem>
                             )}
                         />
-                        <FormField
-                            control={form.control}
-                            name="memberUids"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assign Members</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder="Select users..."
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                        {isManagerOrAdmin && (
+                            <FormField
+                                control={form.control}
+                                name="memberUids"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Assign Members</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={userOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder="Select users..."
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                            <FormField
                                 control={form.control}
