@@ -60,6 +60,7 @@ export default function AmcPage() {
                   <TableHead>End Date</TableHead>
                   <TableHead>Contract Value</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>Entity Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -77,11 +78,12 @@ export default function AmcPage() {
                           {amc.status}
                         </Badge>
                       </TableCell>
+                      <TableCell>{amc.entityStatus || 'N/A'}</TableCell>
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center">
+                    <TableCell colSpan={8} className="text-center">
                       No AMCs found.
                     </TableCell>
                   </TableRow>

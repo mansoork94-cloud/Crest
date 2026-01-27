@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, AMCType, AMCStatus, AMC } from '@/lib/types';
+import type { Client, AMCType, AMCStatus, AMC, AMCEntityStatus } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -40,6 +40,7 @@ const amcSchema = z.object({
   contractValue: z.coerce.number().min(0, { message: 'Contract value must be a positive number.' }),
   details: z.string().optional(),
   status: z.enum(['active', 'expired', 'cancelled']),
+  entityStatus: z.enum(['comply', 'non comply']).optional(),
 }).refine(data => {
     if (data.amcType === 'ADMCC') {
         return !!data.mccId && data.mccId.length > 0;
@@ -52,6 +53,7 @@ const amcSchema = z.object({
 
 const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 const amcStatuses: AMCStatus[] = ['active', 'expired', 'cancelled'];
+const entityStatuses: AMCEntityStatus[] = ['comply', 'non comply'];
 
 export default function EditAmcPage() {
   const firestore = useFirestore();
@@ -85,6 +87,7 @@ export default function EditAmcPage() {
       details: '',
       mccId: '',
       status: 'active',
+      entityStatus: undefined,
     },
   });
   
@@ -101,6 +104,7 @@ export default function EditAmcPage() {
         contractValue: amc.contractValue,
         details: amc.details || '',
         status: amc.status,
+        entityStatus: amc.entityStatus || undefined,
       });
     }
   }, [amc, form]);
@@ -329,6 +333,28 @@ export default function EditAmcPage() {
                                 <FormControl>
                                     <Input type="number" placeholder="0.00" {...field} />
                                 </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="entityStatus"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Entity Status</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select entity status" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {entityStatuses.map(status => (
+                                            <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                                 <FormMessage />
                             </FormItem>
                             )}

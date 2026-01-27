@@ -242,6 +242,11 @@
           "type": "string",
           "enum": ["active", "expired", "cancelled"],
           "description": "The status of the AMC."
+        },
+        "entityStatus": {
+          "type": "string",
+          "enum": ["comply", "non comply"],
+          "description": "The entity status of the AMC."
         }
       },
       "required": ["id", "clientId", "clientName", "amcType", "startDate", "endDate", "contractValue", "status"]

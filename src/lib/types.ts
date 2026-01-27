@@ -114,6 +114,7 @@ export type UserProfile = {
 
 export type AMCStatus = 'active' | 'expired' | 'cancelled';
 export type AMCType = 'ADMCC' | 'non ADMCC';
+export type AMCEntityStatus = 'comply' | 'non comply';
 
 export type AMC = {
   id: string;
@@ -126,5 +127,6 @@ export type AMC = {
   contractValue: number;
   details?: string;
   status: AMCStatus;
+  entityStatus?: AMCEntityStatus;
   createdAt: string;
 };
