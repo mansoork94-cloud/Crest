@@ -40,6 +40,7 @@ const amcSchema = z.object({
   contractValue: z.coerce.number().min(0, { message: 'Contract value must be a positive number.' }),
   details: z.string().optional(),
   entityStatus: z.enum(['comply', 'non comply']).optional(),
+  ppmFrequency: z.coerce.number().int().min(0, { message: 'PPM Frequency must be a positive number.' }),
 }).refine(data => {
     if (data.amcType === 'ADMCC') {
         return !!data.mccId && data.mccId.length > 0;
@@ -77,6 +78,7 @@ export default function NewAmcPage() {
       contractValue: 0,
       details: '',
       mccId: '',
+      ppmFrequency: 0,
     },
   });
 
@@ -103,6 +105,7 @@ export default function NewAmcPage() {
       clientName: selectedClient.name,
       status: 'active',
       createdAt: new Date().toISOString(),
+      ppmVisits: [],
     };
     
     addDocumentNonBlocking(amcCollectionRef, newAmcData);
@@ -308,6 +311,19 @@ export default function NewAmcPage() {
                                 <FormLabel>Contract Value</FormLabel>
                                 <FormControl>
                                     <Input type="number" placeholder="0.00" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="ppmFrequency"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>PPM Frequency (per year)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="e.g. 4" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>

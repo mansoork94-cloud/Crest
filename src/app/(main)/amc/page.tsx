@@ -137,6 +137,7 @@ export default function AmcPage() {
                   <TableHead>Start Date</TableHead>
                   <TableHead>End Date</TableHead>
                   <TableHead>Contract Value</TableHead>
+                  <TableHead>PPM Frequency</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Entity Status</TableHead>
                 </TableRow>
@@ -163,6 +164,7 @@ export default function AmcPage() {
                       <TableCell>{amc.startDate ? format(new Date(amc.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                       <TableCell>{amc.endDate ? format(new Date(amc.endDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                       <TableCell>{(amc.contractValue || 0).toLocaleString()}</TableCell>
+                      <TableCell>{amc.ppmFrequency}</TableCell>
                       <TableCell>
                         <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
                           {amc.status}
@@ -173,7 +175,7 @@ export default function AmcPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={9} className="text-center">
+                    <TableCell colSpan={10} className="text-center">
                       No AMCs found.
                     </TableCell>
                   </TableRow>

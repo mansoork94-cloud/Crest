@@ -116,6 +116,18 @@ export type AMCStatus = 'active' | 'expired' | 'cancelled';
 export type AMCType = 'ADMCC' | 'non ADMCC';
 export type AMCEntityStatus = 'comply' | 'non comply';
 
+export type PPMVisitStatus = 'Scheduled' | 'Completed' | 'Missed';
+
+export type PPMVisit = {
+  id: string;
+  scheduledDate: string;
+  completionDate?: string;
+  status: PPMVisitStatus;
+  technicianName?: string;
+  reportUrl?: string;
+  notes?: string;
+};
+
 export type AMC = {
   id: string;
   clientId: string;
@@ -129,4 +141,6 @@ export type AMC = {
   status: AMCStatus;
   entityStatus?: AMCEntityStatus;
   createdAt: string;
+  ppmFrequency: number;
+  ppmVisits?: PPMVisit[];
 };

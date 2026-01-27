@@ -41,6 +41,7 @@ const amcSchema = z.object({
   details: z.string().optional(),
   status: z.enum(['active', 'expired', 'cancelled']),
   entityStatus: z.enum(['comply', 'non comply']).optional(),
+  ppmFrequency: z.coerce.number().int().min(0, { message: 'PPM Frequency must be a positive number.' }),
 }).refine(data => {
     if (data.amcType === 'ADMCC') {
         return !!data.mccId && data.mccId.length > 0;
@@ -89,6 +90,7 @@ export default function EditAmcPage() {
       mccId: '',
       status: 'active',
       entityStatus: undefined,
+      ppmFrequency: 0,
     },
   });
   
@@ -106,6 +108,7 @@ export default function EditAmcPage() {
         details: amc.details || '',
         status: amc.status,
         entityStatus: amc.entityStatus || undefined,
+        ppmFrequency: amc.ppmFrequency || 0,
       });
     }
   }, [amc, form]);
@@ -338,6 +341,19 @@ export default function EditAmcPage() {
                                 <FormLabel>Contract Value</FormLabel>
                                 <FormControl>
                                     <Input type="number" placeholder="0.00" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="ppmFrequency"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>PPM Frequency (per year)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="e.g. 4" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>

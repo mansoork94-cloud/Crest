@@ -247,9 +247,30 @@
           "type": "string",
           "enum": ["comply", "non comply"],
           "description": "The entity status of the AMC."
+        },
+        "ppmFrequency": { "type": "number", "description": "Number of Planned Preventive Maintenance visits per year." },
+        "ppmVisits": {
+            "type": "array",
+            "description": "List of PPM visits for this AMC.",
+            "items": { "$ref": "#/backend/entities/PPMVisit" }
         }
       },
-      "required": ["id", "clientId", "clientName", "amcType", "startDate", "endDate", "contractValue", "status"]
+      "required": ["id", "clientId", "clientName", "amcType", "startDate", "endDate", "contractValue", "status", "ppmFrequency"]
+    },
+    "PPMVisit": {
+        "title": "PPM Visit",
+        "description": "Represents a single Planned Preventive Maintenance visit for an AMC.",
+        "type": "object",
+        "properties": {
+            "id": { "type": "string", "description": "Unique identifier for the PPM visit." },
+            "scheduledDate": { "type": "string", "format": "date", "description": "The date the visit is scheduled for." },
+            "completionDate": { "type": "string", "format": "date", "description": "The date the visit was completed." },
+            "status": { "type": "string", "enum": ["Scheduled", "Completed", "Missed"], "description": "The status of the visit." },
+            "technicianName": { "type": "string", "description": "Name of the technician who performed the visit." },
+            "reportUrl": { "type": "string", "format": "uri", "description": "URL to the visit report." },
+            "notes": { "type": "string", "description": "Notes from the visit." }
+        },
+        "required": ["id", "scheduledDate", "status"]
     }
   },
   "auth": {
