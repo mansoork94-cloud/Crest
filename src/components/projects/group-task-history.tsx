@@ -3,7 +3,7 @@
 import type { Project, GroupWorkLog } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -26,6 +26,7 @@ import { useProjects } from '@/context/projects-context';
 import { format } from 'date-fns';
 import { useAuth } from '@/firebase';
 import Link from 'next/link';
+import { Checkbox } from '@/components/ui/checkbox';
 
 interface GroupTaskHistoryProps {
   project: Project;
@@ -35,6 +36,8 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   const { updateProject } = useProjects();
   const { profile } = useAuth();
   const [logToDelete, setLogToDelete] = useState<GroupWorkLog | null>(null);
+  const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
   const allProjectTasks = useMemo(() => 
     project.workScopes.flatMap(ws => 
@@ -65,10 +68,56 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
     setLogToDelete(null);
   };
 
+  const handleBatchDelete = () => {
+    if (selectedLogIds.length === 0) return;
+
+    const updatedProject = { ...project };
+    const logsToDelete = (updatedProject.groupWorkLogs || []).filter(log => selectedLogIds.includes(log.id));
+
+    // Reverse quantities for all deleted logs
+    logsToDelete.forEach(log => {
+        log.loggedTasks.forEach(loggedTask => {
+            const workScope = updatedProject.workScopes.find(ws => ws.id === loggedTask.workScopeId);
+            if (workScope) {
+                const task = workScope.tasks.find(t => t.id === loggedTask.taskId);
+                if (task) {
+                    task.quantityDone = (task.quantityDone || 0) - loggedTask.quantityDone;
+                    if (task.quantityDone < 0) task.quantityDone = 0;
+                }
+            }
+        });
+    });
+
+    // Remove the selected logs
+    updatedProject.groupWorkLogs = (updatedProject.groupWorkLogs || []).filter(log => !selectedLogIds.includes(log.id));
+
+    updateProject(updatedProject);
+    setSelectedLogIds([]);
+    setShowBatchDeleteConfirm(false);
+  };
+
   const groupWorkLogs = project.groupWorkLogs || [];
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManage = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
   
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedLogIds(groupWorkLogs.map(l => l.id));
+    } else {
+      setSelectedLogIds([]);
+    }
+  };
+
+  const handleSelect = (logId: string, checked: boolean) => {
+    setSelectedLogIds(prev =>
+      checked ? [...prev, logId] : prev.filter(id => id !== logId)
+    );
+  };
+
+  const numSelected = selectedLogIds.length;
+  const allSelected = groupWorkLogs.length > 0 && numSelected === groupWorkLogs.length;
+  const isIndeterminate = numSelected > 0 && numSelected < groupWorkLogs.length;
+
   if (groupWorkLogs.length === 0) {
     return null; // Don't render anything if there's no history
   }
@@ -81,9 +130,27 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           <CardDescription>Review and manage past group work sessions.</CardDescription>
         </CardHeader>
         <CardContent>
+          {canManage && numSelected > 0 && (
+            <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+              <span className="text-sm font-medium pl-2">{numSelected} log{numSelected > 1 ? 's' : ''} selected</span>
+              <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+              </Button>
+            </div>
+          )}
           <Table>
             <TableHeader>
               <TableRow>
+                 {canManage && (
+                  <TableHead className="w-[50px] px-4">
+                    <Checkbox
+                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                      onCheckedChange={handleSelectAll}
+                      aria-label="Select all logs"
+                    />
+                  </TableHead>
+                )}
                 <TableHead>Date</TableHead>
                 <TableHead>Time</TableHead>
                 <TableHead>Hours Logged</TableHead>
@@ -104,7 +171,16 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 }, 0);
 
                 return (
-                    <TableRow key={log.id}>
+                    <TableRow key={log.id} data-state={selectedLogIds.includes(log.id) ? "selected" : ""}>
+                        {canManage && (
+                          <TableCell className="px-4">
+                            <Checkbox
+                              checked={selectedLogIds.includes(log.id)}
+                              onCheckedChange={(checked) => handleSelect(log.id, !!checked)}
+                              aria-label={`Select log from ${format(new Date(log.date), 'MMM dd, yyyy')}`}
+                            />
+                          </TableCell>
+                        )}
                         <TableCell>{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
                         <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
                         <TableCell>{log.hours.toFixed(2)}</TableCell>
@@ -115,7 +191,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                         <TableCell className="text-right">
                             <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon">
+                                <Button variant="ghost" size="icon" disabled={numSelected > 0}>
                                 <MoreHorizontal />
                                 </Button>
                             </DropdownMenuTrigger>
@@ -154,6 +230,23 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleDeleteLog}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected logs and reverse their quantity updates. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
