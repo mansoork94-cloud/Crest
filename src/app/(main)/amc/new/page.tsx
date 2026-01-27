@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { Client, AMCType } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AddClientDialog from '@/components/clients/add-client-dialog';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const amcSchema = z.object({
   clientId: z.string().min(1, { message: 'Please select a client.' }),
@@ -183,20 +184,26 @@ export default function NewAmcPage() {
                                 control={form.control}
                                 name="amcType"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="space-y-3">
                                     <FormLabel>AMC Type</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value || ''}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select an AMC type" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex items-center space-x-4 pt-2"
+                                        >
                                             {amcTypes.map(type => (
-                                                <SelectItem key={type} value={type}>{type}</SelectItem>
+                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                    <FormControl>
+                                                        <RadioGroupItem value={type} />
+                                                    </FormControl>
+                                                    <FormLabel className="font-normal">
+                                                        {type}
+                                                    </FormLabel>
+                                                </FormItem>
                                             ))}
-                                        </SelectContent>
-                                    </Select>
+                                        </RadioGroup>
+                                    </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
