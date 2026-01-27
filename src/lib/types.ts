@@ -167,3 +167,26 @@ export type Appointment = {
   members: AppointmentMember[];
   memberUids: string[];
 };
+
+export type SiteVisitStatus = 'planned' | 'completed' | 'cancelled';
+export type SiteVisitRole = 'owner' | 'editor' | 'viewer';
+
+export type SiteVisitMember = {
+  uid: string;
+  displayName: string;
+  role: SiteVisitRole;
+};
+
+export type SiteVisit = {
+  id: string;
+  title: string;
+  clientId: string;
+  clientName: string;
+  date: string;
+  time: string;
+  notes?: string;
+  createdAt: string;
+  status: SiteVisitStatus;
+  members: SiteVisitMember[];
+  memberUids: string[];
+};

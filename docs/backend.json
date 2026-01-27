@@ -318,6 +318,53 @@
         }
       },
       "required": ["uid", "displayName", "role"]
+    },
+    "SiteVisit": {
+      "title": "Site Visit",
+      "type": "object",
+      "description": "Represents a site visit in the application.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the site visit." },
+        "title": { "type": "string", "description": "Title of the site visit." },
+        "date": { "type": "string", "format": "date", "description": "Date of the site visit." },
+        "time": { "type": "string", "format": "time", "description": "Time of the site visit." },
+        "clientId": { "type": "string", "description": "The ID of the associated client." },
+        "clientName": { "type": "string", "description": "The name of the associated client." },
+        "notes": { "type": "string", "description": "Notes for the site visit." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the site visit was created."},
+        "status": {
+          "type": "string",
+          "enum": ["planned", "completed", "cancelled"],
+          "description": "The status of the site visit."
+        },
+        "members": {
+          "type": "array",
+          "description": "Users who are members of this site visit.",
+          "items": {
+            "$ref": "#/backend/entities/SiteVisitMember"
+          }
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "A flat list of UIDs of site visit members, for querying.",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "status", "members", "memberUids"]
+    },
+    "SiteVisitMember": {
+      "title": "Site Visit Member",
+      "description": "Represents a user's membership in a site visit.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "displayName": { "type": "string", "description": "The user's full name." },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "editor", "viewer"]
+        }
+      },
+      "required": ["uid", "displayName", "role"]
     }
   },
   "auth": {
@@ -343,6 +390,10 @@
     "/appointments/{appointmentId}": {
       "schema": { "$ref": "#/backend/entities/Appointment" },
       "description": "Collection of appointments."
+    },
+    "/site-visits/{siteVisitId}": {
+      "schema": { "$ref": "#/backend/entities/SiteVisit" },
+      "description": "Collection of site visits."
     }
   }
 }

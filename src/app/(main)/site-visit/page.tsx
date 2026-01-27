@@ -1,35 +1,274 @@
 'use client';
 
-import { Button } from "@/components/ui/button";
+import { useState, useMemo } from 'react';
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle } from "lucide-react";
-import Link from "next/link";
+import { PlusCircle, Trash2, Search } from "lucide-react";
+import Link from 'next/link';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
+import type { SiteVisit } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format } from 'date-fns';
+import { useRouter } from "next/navigation";
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 export default function SiteVisitPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+  const [selectedSiteVisitIds, setSelectedSiteVisitIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const siteVisitsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'site-visits');
+  }, [firestore]);
+
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+
+  const canManageGlobal = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+  
+  const visibleSiteVisits = useMemo(() => {
+    if (!allSiteVisits || !profile) return [];
+    if (canManageGlobal) {
+        return allSiteVisits;
+    }
+    return allSiteVisits.filter(visit => visit.memberUids?.includes(profile.uid));
+  }, [allSiteVisits, canManageGlobal, profile]);
+
+  const filteredSiteVisits = useMemo(() => {
+    if (!visibleSiteVisits) return [];
+    if (!searchTerm) return visibleSiteVisits;
+
+    const lowercasedFilter = searchTerm.toLowerCase();
+
+    return visibleSiteVisits.filter(visit => {
+      const title = visit.title?.toLowerCase() || '';
+      const clientName = visit.clientName?.toLowerCase() || '';
+      const members = visit.members?.map(m => m.displayName?.toLowerCase() || '').join(' ') || '';
+      
+      return title.includes(lowercasedFilter) ||
+             clientName.includes(lowercasedFilter) ||
+             members.includes(lowercasedFilter);
+    });
+  }, [visibleSiteVisits, searchTerm]);
+
+  const isLoading = isSiteVisitsLoading || isAuthLoading;
+
+  const handleBatchDelete = async () => {
+    if (!firestore || selectedSiteVisitIds.length === 0 || !canManageGlobal) return;
+
+    const batch = writeBatch(firestore);
+    selectedSiteVisitIds.forEach(visitId => {
+        const visitDocRef = doc(firestore, 'site-visits', visitId);
+        batch.delete(visitDocRef);
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Delete Successful',
+            description: `${selectedSiteVisitIds.length} site visit(s) have been deleted.`
+        });
+        setSelectedSiteVisitIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Batch Delete Failed',
+            description: error.message,
+        });
+    }
+    setShowBatchDeleteConfirm(false);
+  };
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedSiteVisitIds(filteredSiteVisits?.map(c => c.id) || []);
+    } else {
+      setSelectedSiteVisitIds([]);
+    }
+  };
+
+  const handleSelect = (visitId: string, checked: boolean) => {
+    setSelectedSiteVisitIds(prev =>
+      checked ? [...prev, visitId] : prev.filter(id => id !== visitId)
+    );
+  };
+
+  const numSelected = selectedSiteVisitIds.length;
+  const allSelected = filteredSiteVisits && filteredSiteVisits.length > 0 && numSelected === filteredSiteVisits.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (filteredSiteVisits?.length || 0);
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Site Visits</h1>
-        <Button asChild>
-          <Link href="/site-visit/new">
-            <PlusCircle />
-            Create Site Visit
-          </Link>
-        </Button>
+        {canManageGlobal && (
+          <Button asChild>
+            <Link href="/site-visit/new">
+              <PlusCircle />
+              Create Site Visit
+            </Link>
+          </Button>
+        )}
       </div>
+
+      {canManageGlobal && numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} Site Visit{numSelected > 1 ? 's' : ''} selected</span>
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+            </Button>
+        </div>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Site Visit Management</CardTitle>
           <CardDescription>
-            This section is for managing site visits.
+            Manage all site visits.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">
-            Future site visit management features will be available here.
-          </p>
+          {isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center py-4">
+                  <div className="relative w-full max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                          placeholder="Search by title, client, or member..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-8"
+                      />
+                  </div>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {canManageGlobal && (
+                      <TableHead className="w-[50px] px-4">
+                        <Checkbox
+                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                          onCheckedChange={handleSelectAll}
+                          aria-label="Select all site visits"
+                        />
+                      </TableHead>
+                    )}
+                    <TableHead>Title</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Members</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Notes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredSiteVisits && filteredSiteVisits.length > 0 ? (
+                    filteredSiteVisits.map(visit => {
+                      const currentUserRole = visit.members.find(m => m.uid === profile?.uid)?.role;
+                      const canEdit = currentUserRole === 'owner' || currentUserRole === 'editor';
+                      return (
+                      <TableRow 
+                        key={visit.id} 
+                        data-state={selectedSiteVisitIds.includes(visit.id) ? "selected" : ""}
+                        onClick={() => canEdit && router.push(`/site-visit/${visit.id}/edit`)}
+                        className={canEdit ? 'cursor-pointer' : ''}
+                      >
+                        {canManageGlobal && (
+                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedSiteVisitIds.includes(visit.id)}
+                              onCheckedChange={(checked) => handleSelect(visit.id, !!checked)}
+                              aria-label={`Select site visit for ${visit.title}`}
+                            />
+                          </TableCell>
+                        )}
+                        <TableCell className="font-medium">{visit.title}</TableCell>
+                        <TableCell>{visit.clientName}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center -space-x-2">
+                            {(visit.members || []).slice(0, 3).map(member => (
+                              <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
+                                <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
+                              </Avatar>
+                            ))}
+                            {visit.members && visit.members.length > 3 && (
+                               <Avatar className="h-8 w-8 border-2 border-background">
+                                <AvatarFallback>+{visit.members.length - 3}</AvatarFallback>
+                              </Avatar>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell>{visit.date ? format(new Date(visit.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                        <TableCell>{visit.time || 'N/A'}</TableCell>
+                         <TableCell>
+                          <Badge variant={visit.status === 'completed' ? 'default' : 'secondary'} className="capitalize">
+                            {visit.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{visit.notes || 'N/A'}</TableCell>
+                      </TableRow>
+                    )})
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={canManageGlobal ? 8 : 7} className="text-center h-24">
+                        {searchTerm ? 'No results found.' : 'No site visits have been created yet.'}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </>
+          )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected site visits. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
