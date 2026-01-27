@@ -215,7 +215,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
                                     type="number"
                                     placeholder="0"
                                     value={loggedTask.quantityDone ?? ''}
-                                    onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value)}
+                                    onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value === '' ? 0 : Number(e.target.value))}
                                     className="w-24"
                                 />
                             </div>
