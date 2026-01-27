@@ -3,10 +3,10 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { Client, AMC } from '@/lib/types';
+import type { Client, AMC, Appointment } from '@/lib/types';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -36,7 +36,13 @@ export default function DashboardPage() {
   }, [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading;
+  const appointmentsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'appointments');
+  }, [firestore]);
+  const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
+
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -53,6 +59,18 @@ export default function DashboardPage() {
       .filter(visit => visit.status === 'Scheduled' && new Date(visit.scheduledDate) >= today)
       .sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
   }, [amcs]);
+  
+  const upcomingAppointments = useMemo(() => {
+    if (!appointments) return [];
+    const today = new Date();
+    // Filter for appointments that are today or in the future and are 'unattended'
+    return appointments
+      .filter(appt => {
+          const apptDate = new Date(`${appt.date}T${appt.time}`);
+          return apptDate >= today && appt.status === 'unattended';
+      })
+      .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
+  }, [appointments]);
 
   if (isLoading) {
     return (
@@ -73,6 +91,17 @@ export default function DashboardPage() {
                 <section>
                     <h2 className="text-xl font-headline font-semibold mb-4">
                         <Skeleton className="h-7 w-32" />
+                    </h2>
+                    <Card>
+                        <div className="p-6 space-y-4">
+                            <Skeleton className="h-8 w-full" />
+                            <Skeleton className="h-8 w-full" />
+                        </div>
+                    </Card>
+                </section>
+                 <section>
+                    <h2 className="text-xl font-headline font-semibold mb-4">
+                        <Skeleton className="h-7 w-48" />
                     </h2>
                     <Card>
                         <div className="p-6 space-y-4">
@@ -192,6 +221,48 @@ export default function DashboardPage() {
                    <CardFooter className="p-2 border-t">
                       <Button variant="ghost" size="sm" asChild className="w-full">
                           <Link href="/schedule">View Full Schedule</Link>
+                      </Button>
+                  </CardFooter>
+                </Card>
+            </section>
+            <section>
+                <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><CalendarPlus /> Upcoming Appointments</h2>
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Title</TableHead>
+                          <TableHead>Client</TableHead>
+                          <TableHead>Date & Time</TableHead>
+                          <TableHead className="text-right">Action</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {upcomingAppointments.length > 0 ? (
+                          upcomingAppointments.slice(0, 5).map(appt => (
+                            <TableRow key={appt.id}>
+                              <TableCell className="font-medium">{appt.title}</TableCell>
+                              <TableCell>{appt.clientName}</TableCell>
+                              <TableCell>{format(new Date(`${appt.date}T${appt.time}`), 'MMM dd, yyyy, p')}</TableCell>
+                              <TableCell className="text-right">
+                                <Link href={`/appointment/${appt.id}/edit`} className="text-sm text-primary hover:underline flex items-center justify-end gap-2">View Appointment <ArrowRight/></Link>
+                              </TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
+                              No upcoming appointments scheduled.
+                            </TableCell>
+                          </TableRow>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                   <CardFooter className="p-2 border-t">
+                      <Button variant="ghost" size="sm" asChild className="w-full">
+                          <Link href="/appointment">View All Appointments</Link>
                       </Button>
                   </CardFooter>
                 </Card>
