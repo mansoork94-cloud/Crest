@@ -143,50 +143,52 @@ export default function NewAmcPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                        <FormField
-                            control={form.control}
-                            name="clientId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Client</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select a client" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {clients?.map(client => (
-                                            <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="projectId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Project</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value} disabled={!selectedClientId}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select a project"} />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {filteredProjects.map(project => (
-                                            <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="clientId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Client</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select a client" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {clients?.map(client => (
+                                                <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="projectId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Project</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value} disabled={!selectedClientId}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select a project"} />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {filteredProjects.map(project => (
+                                                <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                            <FormField
                                 control={form.control}
