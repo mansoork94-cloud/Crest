@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, PlusCircle, Trash2, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
@@ -237,12 +237,12 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
                                 </SelectTrigger>
                                 <SelectContent>
                                     {project.workScopes.map(ws => (
-                                    <div key={ws.id}>
-                                        <p className="px-2 py-1.5 text-sm font-semibold">{ws.name}</p>
+                                      <SelectGroup key={ws.id}>
+                                        <SelectLabel>{ws.name}</SelectLabel>
                                         {ws.tasks.map(task => (
-                                        <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>
+                                          <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>
                                         ))}
-                                    </div>
+                                      </SelectGroup>
                                     ))}
                                 </SelectContent>
                                 </Select>
