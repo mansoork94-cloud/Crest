@@ -11,7 +11,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users, Wrench, Calendar } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users, Wrench, Calendar, MapPin } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -92,6 +92,18 @@ export default function AppSidebar() {
                         <Link href="/schedule">
                             <Calendar />
                             <span>Schedule</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/site-visit')}
+                        tooltip="Site Visit"
+                    >
+                        <Link href="/site-visit">
+                            <MapPin />
+                            <span>Site Visit</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
