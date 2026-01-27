@@ -276,8 +276,13 @@ export default function UsersPage() {
             <TableBody>
               {filteredUsers && filteredUsers.length > 0 ? (
                 filteredUsers.map(user => (
-                  <TableRow key={user.id} data-state={selectedUserIds.includes(user.id) ? "selected" : ""}>
-                    <TableCell className="px-4">
+                  <TableRow 
+                    key={user.id} 
+                    data-state={selectedUserIds.includes(user.id) ? "selected" : ""}
+                    onClick={() => router.push(`/users/${user.id}/edit`)}
+                    className="cursor-pointer"
+                  >
+                    <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                       <Checkbox
                         checked={selectedUserIds.includes(user.id)}
                         onCheckedChange={(checked) => handleSelect(user.id, !!checked)}
