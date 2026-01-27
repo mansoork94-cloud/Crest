@@ -226,16 +226,8 @@
       "description": "Represents an Annual Maintenance Contract.",
       "properties": {
         "id": { "type": "string", "description": "Unique identifier for the AMC." },
-        "clientIds": {
-          "type": "array",
-          "description": "The IDs of the associated clients.",
-          "items": { "type": "string" }
-        },
-        "clientNames": {
-            "type": "array",
-            "description": "The names of the associated clients.",
-            "items": { "type": "string" }
-        },
+        "clientId": { "type": "string", "description": "The ID of the associated client." },
+        "clientName": { "type": "string", "description": "The name of the associated client." },
         "amcType": {
           "type": "string",
           "enum": ["ADMCC", "non ADMCC"],
@@ -252,7 +244,7 @@
           "description": "The status of the AMC."
         }
       },
-      "required": ["id", "clientIds", "clientNames", "amcType", "startDate", "endDate", "contractValue", "status"]
+      "required": ["id", "clientId", "clientName", "amcType", "startDate", "endDate", "contractValue", "status"]
     }
   },
   "auth": {
