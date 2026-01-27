@@ -1,0 +1,335 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
+import { useParams, useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft, PlusCircle } from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import type { Client, AMCType, AMCStatus, AMC } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import AddClientDialog from '@/components/clients/add-client-dialog';
+
+const amcSchema = z.object({
+  clientId: z.string().min(1, { message: 'Please select a client.' }),
+  amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
+  mccId: z.string().optional(),
+  startDate: z.string().min(1, { message: 'Please select a start date.' }),
+  endDate: z.string().min(1, { message: 'Please select an end date.' }),
+  contractValue: z.coerce.number().min(0, { message: 'Contract value must be a positive number.' }),
+  details: z.string().optional(),
+  status: z.enum(['active', 'expired', 'cancelled']),
+}).refine(data => {
+    if (data.amcType === 'ADMCC') {
+        return !!data.mccId && data.mccId.length > 0;
+    }
+    return true;
+}, {
+    message: 'MCC ID is required for ADMCC type.',
+    path: ['mccId'],
+});
+
+const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
+const amcStatuses: AMCStatus[] = ['active', 'expired', 'cancelled'];
+
+export default function EditAmcPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const params = useParams<{ amcId: string }>();
+  const amcId = params.amcId;
+  const { toast } = useToast();
+  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
+
+  const amcRef = useMemoFirebase(() => {
+    if (!firestore || !amcId) return null;
+    return doc(firestore, 'amcs', amcId);
+  }, [firestore, amcId]);
+  const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
+  
+  const clientsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'clients');
+  }, [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+  const form = useForm<z.infer<typeof amcSchema>>({
+    resolver: zodResolver(amcSchema),
+    defaultValues: {
+      clientId: '',
+      startDate: '',
+      endDate: '',
+      contractValue: 0,
+      details: '',
+      mccId: '',
+      status: 'active',
+    },
+  });
+
+  useEffect(() => {
+    if (amc) {
+      form.reset({
+        clientId: amc.clientId,
+        amcType: amc.amcType,
+        mccId: amc.mccId || '',
+        startDate: amc.startDate,
+        endDate: amc.endDate,
+        contractValue: amc.contractValue,
+        details: amc.details || '',
+        status: amc.status,
+      });
+    }
+  }, [amc, form]);
+
+  const amcType = form.watch('amcType');
+
+  function onSubmit(values: z.infer<typeof amcSchema>) {
+    if (!firestore || !amc) return;
+
+    const selectedClient = clients?.find(c => c.id === values.clientId);
+
+    if (!selectedClient) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Invalid client selected.',
+        });
+        return;
+    }
+
+    const amcDocRef = doc(firestore, 'amcs', amc.id);
+    
+    const updatedAmcData = {
+      ...values,
+      clientName: selectedClient.name,
+    };
+    
+    updateDocumentNonBlocking(amcDocRef, updatedAmcData);
+    
+    toast({
+      title: 'AMC Updated',
+      description: `The AMC for ${selectedClient.name} has been updated.`,
+    });
+    router.push('/amc');
+  }
+
+  const isLoading = isClientsLoading || isAmcLoading;
+
+  if (isLoading) {
+    return (
+      <div>
+        <Skeleton className="h-8 w-36 mb-6" />
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-6 pt-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (!amc) {
+    return <div>AMC not found.</div>;
+  }
+
+  return (
+    <>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/amc">
+                <ArrowLeft />
+                Back to AMC List
+            </Link>
+        </Button>
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline text-2xl">Edit AMC</CardTitle>
+                <CardDescription>
+                    Update details for the contract with {amc.clientName}.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="clientId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Client</FormLabel>
+                                     <div className="flex items-center gap-2">
+                                        <Select onValueChange={field.onChange} value={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger className="flex-1">
+                                                    <SelectValue placeholder="Select a client" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {clients?.map(client => (
+                                                    <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                         <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
+                                            <PlusCircle className="h-4 w-4" />
+                                            <span className="sr-only">Add new client</span>
+                                        </Button>
+                                    </div>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="amcType"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>AMC Type</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select an AMC type" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {amcTypes.map(type => (
+                                                <SelectItem key={type} value={type}>{type}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        {amcType === 'ADMCC' && (
+                            <FormField
+                                control={form.control}
+                                name="mccId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>MCC ID</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Enter MCC ID" {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                           <FormField
+                                control={form.control}
+                                name="startDate"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Start Date</FormLabel>
+                                    <FormControl>
+                                        <Input type="date" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="endDate"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>End Date</FormLabel>
+                                    <FormControl>
+                                        <Input type="date" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                        <FormField
+                            control={form.control}
+                            name="contractValue"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Contract Value</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="0.00" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="details"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Details (Optional)</FormLabel>
+                                <FormControl>
+                                    <Textarea placeholder="Enter any additional details about the contract..." {...field} value={field.value ?? ''} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="status"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Status</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select contract status" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {amcStatuses.map(status => (
+                                            <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
+        <AddClientDialog 
+          open={showAddClientDialog} 
+          onOpenChange={setShowAddClientDialog}
+        />
+    </>
+  );
+}

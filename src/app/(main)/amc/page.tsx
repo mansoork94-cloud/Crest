@@ -11,9 +11,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
+import { useRouter } from "next/navigation";
 
 export default function AmcPage() {
   const firestore = useFirestore();
+  const router = useRouter();
 
   const amcCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -63,7 +65,7 @@ export default function AmcPage() {
               <TableBody>
                 {amcs && amcs.length > 0 ? (
                   amcs.map(amc => (
-                    <TableRow key={amc.id}>
+                    <TableRow key={amc.id} onClick={() => router.push(`/amc/${amc.id}/edit`)} className="cursor-pointer">
                       <TableCell className="font-medium">{amc.clientName}</TableCell>
                       <TableCell>{amc.amcType}</TableCell>
                       <TableCell>{amc.mccId || 'N/A'}</TableCell>
