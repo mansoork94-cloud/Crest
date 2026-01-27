@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Project, LoggedTask, UserProfile, GroupWorkLog } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
@@ -24,6 +24,8 @@ interface GroupTaskFormProps {
   groupWorkLog?: GroupWorkLog; // For editing
 }
 
+type LoggedTaskEntry = Partial<LoggedTask> & { localId: string };
+
 export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormProps) {
   const { updateProject } = useProjects();
   const firestore = useFirestore();
@@ -35,7 +37,12 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
   const [timeIn, setTimeIn] = useState(groupWorkLog?.timeIn || '09:00');
   const [timeOut, setTimeOut] = useState(groupWorkLog?.timeOut || '17:00');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(groupWorkLog?.users.map(u => u.uid) || (profile ? [profile.uid] : []));
-  const [loggedTasks, setLoggedTasks] = useState<Partial<LoggedTask>[]>(groupWorkLog?.loggedTasks || [{ taskId: '', workScopeId: '', quantityDone: 0 }]);
+  
+  const [loggedTasks, setLoggedTasks] = useState<LoggedTaskEntry[]>(
+    groupWorkLog?.loggedTasks.map(t => ({ ...t, localId: `lt-${Math.random()}` })) || 
+    [{ taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Math.random()}` }]
+  );
+  
   const [userSearch, setUserSearch] = useState('');
 
   const usersQuery = useMemoFirebase(() => {
@@ -44,9 +51,9 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
   }, [firestore]);
   const { data: allUsers } = useCollection<UserProfile>(usersQuery);
 
-  const filteredUsers = (allUsers || []).filter(user =>
+  const filteredUsers = useMemo(() => (allUsers || []).filter(user =>
     (user.displayName || user.email).toLowerCase().includes(userSearch.toLowerCase())
-  );
+  ), [allUsers, userSearch]);
 
   const calculateHours = (start: string, end: string) => {
     if (!start || !end) return 0;
@@ -58,30 +65,39 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
   };
   const hours = calculateHours(timeIn, timeOut);
 
-  const handleLoggedTaskChange = (index: number, field: keyof LoggedTask, value: any) => {
-    const newLoggedTasks = [...loggedTasks];
-    const task = newLoggedTasks[index];
-    if (task) {
-      newLoggedTasks[index] = { ...task, [field]: value };
-      setLoggedTasks(newLoggedTasks);
-    }
+  const handleLoggedTaskChange = (localId: string, field: keyof LoggedTask, value: any) => {
+    setLoggedTasks(currentTasks => {
+      const newTasks = [...currentTasks];
+      const taskIndex = newTasks.findIndex(t => t.localId === localId);
+      if (taskIndex > -1) {
+          const updatedTask = { ...newTasks[taskIndex], [field]: value };
+          newTasks[taskIndex] = updatedTask;
+      }
+      return newTasks;
+    });
   };
 
-  const handleAddLoggedTask = () => setLoggedTasks([...loggedTasks, { taskId: '', workScopeId: '', quantityDone: 0 }]);
-  const handleRemoveLoggedTask = (index: number) => {
+  const handleAddLoggedTask = () => {
+    setLoggedTasks(currentTasks => [
+      ...currentTasks, 
+      { taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Date.now()}-${Math.random()}` }
+    ]);
+  };
+  
+  const handleRemoveLoggedTask = (localId: string) => {
     if (loggedTasks.length > 1) {
-      setLoggedTasks(loggedTasks.filter((_, i) => i !== index));
+      setLoggedTasks(currentTasks => currentTasks.filter(t => t.localId !== localId));
     }
   };
 
   const handleSubmit = () => {
-    if (selectedUserIds.length === 0 || loggedTasks.some(lt => !lt.taskId || !lt.workScopeId || lt.quantityDone == null)) {
+    if (loggedTasks.some(lt => !lt.taskId || !lt.workScopeId || lt.quantityDone == null)) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please fill all fields for each task.' });
       return;
     }
 
     const users = (allUsers || []).filter(u => selectedUserIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
-    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ ...lt, quantityDone: Number(lt.quantityDone) || 0 }) as LoggedTask);
+    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ taskId: lt.taskId!, workScopeId: lt.workScopeId!, quantityDone: Number(lt.quantityDone) || 0 }) as LoggedTask);
 
     const updatedProject = { ...project };
 
@@ -219,20 +235,20 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
 
             <div className="space-y-4">
                 <Label>Tasks</Label>
-                {loggedTasks.map((loggedTask, index) => {
+                {loggedTasks.map((loggedTask) => {
                     return (
-                        <div key={index} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
+                        <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
                             <div className="grid gap-2 flex-1">
-                                <Label htmlFor={`task-select-${index}`}>Task</Label>
+                                <Label htmlFor={`task-select-${loggedTask.localId}`}>Task</Label>
                                 <Select
                                 value={loggedTask.taskId}
                                 onValueChange={value => {
                                     const task = allProjectTasks.find(t => t.id === value);
-                                    handleLoggedTaskChange(index, 'taskId', value);
-                                    if(task) handleLoggedTaskChange(index, 'workScopeId', task.workScopeId);
+                                    handleLoggedTaskChange(loggedTask.localId, 'taskId', value);
+                                    if(task) handleLoggedTaskChange(loggedTask.localId, 'workScopeId', task.workScopeId);
                                 }}
                                 >
-                                <SelectTrigger id={`task-select-${index}`}>
+                                <SelectTrigger id={`task-select-${loggedTask.localId}`}>
                                     <SelectValue placeholder="Select a task" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -249,18 +265,18 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
                             </div>
 
                             <div className="grid gap-2">
-                                <Label htmlFor={`quantity-${index}`}>Qty Done</Label>
+                                <Label htmlFor={`quantity-${loggedTask.localId}`}>Qty Done</Label>
                                 <Input
-                                    id={`quantity-${index}`}
+                                    id={`quantity-${loggedTask.localId}`}
                                     type="number"
                                     placeholder="0"
                                     value={loggedTask.quantityDone ?? 0}
-                                    onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value === '' ? 0 : Number(e.target.value))}
+                                    onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value === '' ? 0 : Number(e.target.value))}
                                     className="w-24"
                                 />
                             </div>
 
-                            <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(index)} disabled={loggedTasks.length <= 1}>
+                            <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1}>
                                 <Trash2 className="text-destructive" />
                             </Button>
                         </div>
