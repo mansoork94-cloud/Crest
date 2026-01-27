@@ -7,38 +7,68 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import type { GroupWorkLog } from '@/lib/types';
+import type { Task, ProjectMember, UserProfile } from '@/lib/types';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
-type ScheduledWork = GroupWorkLog & {
+
+type UpcomingTask = Task & {
     projectName: string;
     projectId: string;
+    workScopeId: string;
+    assignedDesigners: ProjectMember[];
 };
 
 export default function SchedulePage() {
-    const { projects, isLoading } = useProjects();
+    const { projects, isLoading: isProjectsLoading } = useProjects();
+    const firestore = useFirestore();
 
-    const allWorkLogs = useMemo(() => {
-        if (!projects) return [];
-        const logs: ScheduledWork[] = [];
+    const usersCollection = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'users');
+    }, [firestore]);
+    const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+    const isLoading = isProjectsLoading || isUsersLoading;
+
+    const designerSchedule = useMemo(() => {
+        if (isLoading || !projects || !allUsers) return [];
+
+        const designers = allUsers.filter(u => u.jobTitle === 'Designer');
+        const designerIds = new Set(designers.map(d => d.uid));
+
+        const upcomingTasks: UpcomingTask[] = [];
+
         projects.forEach(project => {
-            if (project.groupWorkLogs) {
-                project.groupWorkLogs.forEach(log => {
-                    logs.push({
-                        ...log,
-                        projectName: project.name,
-                        projectId: project.id,
+            const projectDesigners = project.members.filter(m => designerIds.has(m.uid));
+
+            if (projectDesigners.length > 0) {
+                project.workScopes?.forEach(ws => {
+                    ws.tasks?.forEach(task => {
+                        if (task.status !== 'Done') {
+                            upcomingTasks.push({
+                                ...task,
+                                projectName: project.name,
+                                projectId: project.id,
+                                workScopeId: ws.id,
+                                assignedDesigners: projectDesigners,
+                            });
+                        }
                     });
                 });
             }
         });
-        // Sort by date, most recent first
-        return logs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [projects]);
+
+        // Sort by due date, soonest first
+        return upcomingTasks.sort((a, b) => new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime());
+    }, [projects, allUsers, isLoading]);
 
     if (isLoading) {
         return (
             <div>
-                <h1 className="text-3xl font-headline font-bold mb-6">Work Schedule</h1>
+                <h1 className="text-3xl font-headline font-bold mb-6">Design Work Schedule</h1>
                 <Card>
                     <CardHeader>
                         <Skeleton className="h-7 w-48" />
@@ -56,42 +86,63 @@ export default function SchedulePage() {
 
     return (
         <div>
-            <h1 className="text-3xl font-headline font-bold mb-6">Work Schedule</h1>
+            <h1 className="text-3xl font-headline font-bold mb-6">Design Work Schedule</h1>
             <Card>
                 <CardHeader>
-                    <CardTitle>Daily Work Logs</CardTitle>
-                    <CardDescription>A list of all daily work logged across all projects.</CardDescription>
+                    <CardTitle>Upcoming Tasks for Designers</CardTitle>
+                    <CardDescription>A schedule of upcoming tasks for designing staff based on project due dates.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Date</TableHead>
+                                <TableHead>Due Date</TableHead>
+                                <TableHead>Task</TableHead>
                                 <TableHead>Project</TableHead>
-                                <TableHead>Users</TableHead>
-                                <TableHead>Hours</TableHead>
-                                <TableHead>Tasks</TableHead>
+                                <TableHead>Assigned Designers</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {allWorkLogs.length > 0 ? (
-                                allWorkLogs.map(log => (
-                                    <TableRow key={log.id}>
-                                        <TableCell>{log.date ? format(new Date(log.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                            {designerSchedule.length > 0 ? (
+                                designerSchedule.map(task => (
+                                    <TableRow key={task.id}>
+                                        <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                                         <TableCell>
-                                            <Link href={`/projects/${log.projectId}`} className="text-primary hover:underline">
-                                                {log.projectName}
+                                            <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="text-primary hover:underline">
+                                                {task.name}
                                             </Link>
                                         </TableCell>
-                                        <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
-                                        <TableCell>{log.hours.toFixed(2)}</TableCell>
-                                        <TableCell>{log.loggedTasks.length}</TableCell>
+                                        <TableCell>
+                                            <Link href={`/projects/${task.projectId}`} className="text-primary hover:underline">
+                                                {task.projectName}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex items-center space-x-2">
+                                                <TooltipProvider>
+                                                    {task.assignedDesigners.map(designer => (
+                                                        <Tooltip key={designer.uid}>
+                                                            <TooltipTrigger>
+                                                                <Avatar className="h-8 w-8">
+                                                                    <AvatarFallback>
+                                                                        {designer.displayName?.charAt(0) || designer.email.charAt(0)}
+                                                                    </AvatarFallback>
+                                                                </Avatar>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                <p>{designer.displayName || designer.email}</p>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    ))}
+                                                </TooltipProvider>
+                                            </div>
+                                        </TableCell>
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center text-muted-foreground">
-                                        No work has been logged yet.
+                                    <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
+                                        No upcoming tasks for designers.
                                     </TableCell>
                                 </TableRow>
                             )}
