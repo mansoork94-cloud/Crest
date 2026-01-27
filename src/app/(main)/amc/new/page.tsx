@@ -20,11 +20,12 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, AMCType } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import AddClientDialog from '@/components/clients/add-client-dialog';
 
 const amcSchema = z.object({
   clientId: z.string().min(1, { message: 'Please select a client.' }),
@@ -51,6 +52,7 @@ export default function NewAmcPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -126,7 +128,7 @@ export default function NewAmcPage() {
   }
 
   return (
-    <div>
+    <>
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/amc">
                 <ArrowLeft />
@@ -150,18 +152,24 @@ export default function NewAmcPage() {
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Client</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select a client" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {clients?.map(client => (
-                                                <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                     <div className="flex items-center gap-2">
+                                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger className="flex-1">
+                                                    <SelectValue placeholder="Select a client" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {clients?.map(client => (
+                                                    <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                         <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
+                                            <PlusCircle className="h-4 w-4" />
+                                            <span className="sr-only">Add new client</span>
+                                        </Button>
+                                    </div>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -269,6 +277,10 @@ export default function NewAmcPage() {
                 </Form>
             </CardContent>
         </Card>
-    </div>
+        <AddClientDialog 
+          open={showAddClientDialog} 
+          onOpenChange={setShowAddClientDialog}
+        />
+    </>
   );
 }
