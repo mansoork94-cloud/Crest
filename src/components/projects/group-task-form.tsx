@@ -22,18 +22,19 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 interface GroupTaskFormProps {
   project: Project;
   groupWorkLog?: GroupWorkLog; // For editing
+  initialDate?: string;
 }
 
 type LoggedTaskEntry = Partial<LoggedTask> & { localId: string };
 
-export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormProps) {
+export default function GroupTaskForm({ project, groupWorkLog, initialDate }: GroupTaskFormProps) {
   const { updateProject } = useProjects();
   const firestore = useFirestore();
   const { profile } = useAuth();
   const router = useRouter();
   const { toast } = useToast();
 
-  const [date, setDate] = useState(groupWorkLog?.date || new Date().toISOString().split('T')[0]);
+  const [date, setDate] = useState(initialDate || groupWorkLog?.date || new Date().toISOString().split('T')[0]);
   const [timeIn, setTimeIn] = useState(groupWorkLog?.timeIn || '09:00');
   const [timeOut, setTimeOut] = useState(groupWorkLog?.timeOut || '17:00');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(groupWorkLog?.users.map(u => u.uid) || (profile ? [profile.uid] : []));

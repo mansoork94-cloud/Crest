@@ -13,6 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Button } from '@/components/ui/button';
 import { UserPlus, PlusCircle } from 'lucide-react';
 import AssignProjectMembersDialog from '@/components/schedule/assign-project-members-dialog';
+import CreateScheduleDialog from '@/components/schedule/create-schedule-dialog';
 
 
 type UpcomingTask = Task & {
@@ -26,6 +27,7 @@ type UpcomingTask = Task & {
 export default function SchedulePage() {
     const { projects, isLoading } = useProjects();
     const [editingProject, setEditingProject] = useState<Project | null>(null);
+    const [showCreateScheduleDialog, setShowCreateScheduleDialog] = useState(false);
 
     const upcomingWork = useMemo(() => {
         if (isLoading || !projects) return [];
@@ -79,11 +81,9 @@ export default function SchedulePage() {
         <div>
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-headline font-bold">Design Work Schedule</h1>
-                <Button asChild>
-                    <Link href="/schedule/new">
-                        <PlusCircle />
-                        Create Schedule
-                    </Link>
+                <Button onClick={() => setShowCreateScheduleDialog(true)}>
+                    <PlusCircle />
+                    Create Schedule
                 </Button>
             </div>
             <Card>
@@ -181,6 +181,10 @@ export default function SchedulePage() {
                 project={editingProject}
                 open={!!editingProject}
                 onOpenChange={(isOpen) => { if (!isOpen) setEditingProject(null); }}
+            />
+            <CreateScheduleDialog
+                open={showCreateScheduleDialog}
+                onOpenChange={setShowCreateScheduleDialog}
             />
         </div>
     );
