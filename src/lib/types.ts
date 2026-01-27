@@ -6,6 +6,38 @@ export type ProjectRole = 'owner' | 'editor' | 'viewer';
 export type UserGender = 'Male' | 'Female' | 'Other' | 'Prefer not to say';
 export type UserJobType = 'Full-time' | 'Part-time' | 'Contract';
 
+export type WorkLogUser = {
+    uid: string;
+    displayName: string;
+};
+
+export type WorkLog = {
+    id: string;
+    date: string;
+    timeIn: string;
+    timeOut: string;
+    hours: number;
+    quantityDone?: number | null;
+    description?: string | null;
+    users: WorkLogUser[];
+};
+
+export type LoggedTask = {
+    taskId: string;
+    workScopeId: string;
+    quantityDone: number;
+};
+
+export type GroupWorkLog = {
+    id: string;
+    date: string;
+    timeIn: string;
+    timeOut: string;
+    hours: number;
+    users: WorkLogUser[];
+    loggedTasks: LoggedTask[];
+};
+
 export type Task = {
   id: string;
   name: string;
@@ -13,11 +45,13 @@ export type Task = {
   priority: TaskPriority;
   dueDate: string;
   startDate?: string | null;
+  loggedHours?: number;
   hoursPerQty: number;
   quantity?: number | null;
   quantityDone?: number | null;
   notes?: string | null;
   updatedAt?: string;
+  workLogs?: WorkLog[];
 };
 
 export type WorkScope = {
@@ -45,6 +79,7 @@ export type Project = {
   members: ProjectMember[];
   memberUids: string[];
   updatedAt?: string;
+  groupWorkLogs?: GroupWorkLog[];
 };
 
 export type Client = {

@@ -1,0 +1,247 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import type { Project, LoggedTask, UserProfile, GroupWorkLog } from '@/lib/types';
+import { useProjects } from '@/context/projects-context';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useAuth } from '@/firebase/auth/auth-provider';
+import { collection, query, where } from 'firebase/firestore';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { format } from 'date-fns';
+import { useToast } from '@/hooks/use-toast';
+import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+
+interface GroupTaskFormProps {
+  project: Project;
+  groupWorkLog?: GroupWorkLog; // For editing
+}
+
+export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormProps) {
+  const { updateProject } = useProjects();
+  const firestore = useFirestore();
+  const { profile } = useAuth();
+  const router = useRouter();
+  const { toast } = useToast();
+
+  const [date, setDate] = useState(groupWorkLog?.date || format(new Date(), 'yyyy-MM-dd'));
+  const [timeIn, setTimeIn] = useState(groupWorkLog?.timeIn || '09:00');
+  const [timeOut, setTimeOut] = useState(groupWorkLog?.timeOut || '17:00');
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>(groupWorkLog?.users.map(u => u.uid) || (profile ? [profile.uid] : []));
+  const [loggedTasks, setLoggedTasks] = useState<Partial<LoggedTask>[]>(groupWorkLog?.loggedTasks || [{}]);
+
+  const projectMemberUids = project.members.map(m => m.uid);
+  const usersQuery = useMemoFirebase(() => {
+    if (!firestore || projectMemberUids.length === 0) return null;
+    return query(collection(firestore, 'users'), where('uid', 'in', projectMemberUids));
+  }, [firestore, projectMemberUids]);
+  const { data: projectUsers } = useCollection<UserProfile>(usersQuery);
+
+  const calculateHours = (start: string, end: string) => {
+    if (!start || !end) return 0;
+    const startTime = new Date(`1970-01-01T${start}:00`);
+    const endTime = new Date(`1970-01-01T${end}:00`);
+    if (endTime <= startTime) return 0;
+    const diff = (endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60);
+    return parseFloat(diff.toFixed(2));
+  };
+  const hours = calculateHours(timeIn, timeOut);
+
+  const handleLoggedTaskChange = (index: number, field: keyof LoggedTask, value: any) => {
+    const newLoggedTasks = [...loggedTasks];
+    newLoggedTasks[index] = { ...newLoggedTasks[index], [field]: value };
+    setLoggedTasks(newLoggedTasks);
+  };
+
+  const handleAddLoggedTask = () => setLoggedTasks([...loggedTasks, {}]);
+  const handleRemoveLoggedTask = (index: number) => {
+    if (loggedTasks.length > 1) {
+      setLoggedTasks(loggedTasks.filter((_, i) => i !== index));
+    }
+  };
+
+  const handleSubmit = () => {
+    if (selectedUserIds.length === 0 || loggedTasks.some(lt => !lt.taskId || !lt.workScopeId || lt.quantityDone == null)) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Please fill all fields for each task.' });
+      return;
+    }
+
+    const users = (projectUsers || []).filter(u => selectedUserIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
+    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => lt as LoggedTask);
+
+    const updatedProject = { ...project };
+
+    // --- Revert old quantities if editing ---
+    if (groupWorkLog) {
+      groupWorkLog.loggedTasks.forEach(oldLoggedTask => {
+        const workScope = updatedProject.workScopes.find(ws => ws.id === oldLoggedTask.workScopeId);
+        if (workScope) {
+            const task = workScope.tasks.find(t => t.id === oldLoggedTask.taskId);
+            if (task) {
+                task.quantityDone = (task.quantityDone || 0) - oldLoggedTask.quantityDone;
+            }
+        }
+      });
+    }
+
+    // --- Apply new quantities ---
+    finalLoggedTasks.forEach(loggedTask => {
+        const workScope = updatedProject.workScopes.find(ws => ws.id === loggedTask.workScopeId);
+        if (workScope) {
+            const task = workScope.tasks.find(t => t.id === loggedTask.taskId);
+            if (task) {
+                task.quantityDone = (task.quantityDone || 0) + Number(loggedTask.quantityDone);
+
+                if (!task.startDate) {
+                    task.startDate = date;
+                }
+                if (task.quantity != null && task.quantityDone >= task.quantity) {
+                    task.status = 'Done';
+                } else if (task.quantityDone > 0) {
+                    task.status = 'In Progress';
+                }
+            }
+        }
+    });
+
+    if (groupWorkLog) { // --- Update existing log ---
+      const updatedLog: GroupWorkLog = { ...groupWorkLog, date, timeIn, timeOut, hours, users, loggedTasks: finalLoggedTasks };
+      updatedProject.groupWorkLogs = (updatedProject.groupWorkLogs || []).map(log => log.id === updatedLog.id ? updatedLog : log);
+    } else { // --- Add new log ---
+      const newGroupLog: GroupWorkLog = {
+        id: `gwl-${Date.now()}`, date, timeIn, timeOut, hours, users, loggedTasks: finalLoggedTasks,
+      };
+      updatedProject.groupWorkLogs = [...(updatedProject.groupWorkLogs || []), newGroupLog];
+    }
+    
+    updateProject(updatedProject);
+    toast({ title: groupWorkLog ? 'Group Log Updated' : 'Group Log Created' });
+    router.push(`/projects/${project.id}`);
+  };
+
+  const allProjectTasks = project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))) || [];
+
+  return (
+    <div>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href={`/projects/${project.id}`}>
+                <ArrowLeft />
+                Back to {project.name}
+            </Link>
+        </Button>
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Edit Group Task' : 'Log Group Task'}</CardTitle>
+          <CardDescription>Log work for multiple tasks and users in a single session.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="grid gap-2">
+                <Label htmlFor="date">Date</Label>
+                <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="timeIn">Time In</Label>
+                <Input id="timeIn" type="time" value={timeIn} onChange={e => setTimeIn(e.target.value)} />
+              </div>
+              <div className="grid gap-2">
+                <Label htmlFor="timeOut">Time Out</Label>
+                <Input id="timeOut" type="time" value={timeOut} onChange={e => setTimeOut(e.target.value)} />
+              </div>
+              <div className="grid gap-2">
+                <Label>Total Hours</Label>
+                <Input value={hours} disabled className="font-bold" />
+              </div>
+            </div>
+
+            <div className="grid gap-2">
+                <Label>Users</Label>
+                <div className="flex flex-wrap gap-2">
+                    {(projectUsers || []).map(user => (
+                        <Button
+                            key={user.uid}
+                            variant={selectedUserIds.includes(user.uid) ? 'default' : 'outline'}
+                            onClick={() => setSelectedUserIds(
+                                selectedUserIds.includes(user.uid)
+                                ? selectedUserIds.filter(id => id !== user.uid)
+                                : [...selectedUserIds, user.uid]
+                            )}
+                        >
+                            {user.displayName || user.email}
+                        </Button>
+                    ))}
+                </div>
+            </div>
+
+            <div className="space-y-4">
+                <Label>Tasks</Label>
+                {loggedTasks.map((loggedTask, index) => {
+                    const selectedTask = allProjectTasks.find(t => t.id === loggedTask.taskId);
+                    return (
+                        <div key={index} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
+                            <div className="grid gap-2 flex-1">
+                                <Label htmlFor={`task-select-${index}`}>Task</Label>
+                                <Select
+                                value={loggedTask.taskId}
+                                onValueChange={value => {
+                                    const task = allProjectTasks.find(t => t.id === value);
+                                    handleLoggedTaskChange(index, 'taskId', value);
+                                    if(task) handleLoggedTaskChange(index, 'workScopeId', task.workScopeId);
+                                }}
+                                >
+                                <SelectTrigger id={`task-select-${index}`}>
+                                    <SelectValue placeholder="Select a task" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {project.workScopes.map(ws => (
+                                    <div key={ws.id}>
+                                        <p className="px-2 py-1.5 text-sm font-semibold">{ws.name}</p>
+                                        {ws.tasks.map(task => (
+                                        <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>
+                                        ))}
+                                    </div>
+                                    ))}
+                                </SelectContent>
+                                </Select>
+                            </div>
+
+                            {selectedTask?.quantity != null && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor={`quantity-${index}`}>Qty Done</Label>
+                                    <Input
+                                        id={`quantity-${index}`}
+                                        type="number"
+                                        placeholder="0"
+                                        value={loggedTask.quantityDone || ''}
+                                        onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value)}
+                                        className="w-24"
+                                    />
+                                </div>
+                            )}
+
+                            <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(index)} disabled={loggedTasks.length <= 1}>
+                                <Trash2 className="text-destructive" />
+                            </Button>
+                        </div>
+                    );
+                })}
+                 <Button variant="outline" onClick={handleAddLoggedTask} className="w-full">
+                    <PlusCircle />
+                    Add Another Task
+                </Button>
+            </div>
+          </div>
+          <div className="flex justify-end pt-8">
+            <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Group Work'}</Button>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

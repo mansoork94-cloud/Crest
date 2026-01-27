@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
-import type { Task, Project, WorkScope } from '@/lib/types';
+import type { Task, Project, WorkScope, WorkLog } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -17,6 +17,46 @@ import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
 import EditTaskDialog from '@/components/tasks/edit-task-dialog';
 import { useAuth } from '@/firebase';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+function WorkHistory({ workLogs }: { workLogs?: WorkLog[] }) {
+  if (!workLogs || workLogs.length === 0) {
+    return (
+      <div className="text-center text-sm text-muted-foreground py-4">
+        No work has been logged for this task yet.
+      </div>
+    );
+  }
+
+  // Sort logs by date, most recent first
+  const sortedLogs = [...workLogs].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Date</TableHead>
+          <TableHead>Hours</TableHead>
+          <TableHead>Users</TableHead>
+          <TableHead>Qty Done</TableHead>
+          <TableHead>Description</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {sortedLogs.map(log => (
+          <TableRow key={log.id}>
+            <TableCell>{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
+            <TableCell>{log.hours.toFixed(2)}</TableCell>
+            <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
+            <TableCell>{log.quantityDone}</TableCell>
+            <TableCell>{log.description}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  );
+}
+
 
 export default function TaskPage() {
   const params = useParams<{ projectId: string; taskId: string }>();
@@ -168,10 +208,21 @@ export default function TaskPage() {
                                 <Progress value={task.quantity > 0 ? ((task.quantityDone || 0) / task.quantity) * 100 : 0} className="h-2" />
                             </div>
                         )}
+                         <div className="space-y-1">
+                            <div className="flex items-center justify-between">
+                                <p className="text-sm text-muted-foreground">Hours Logged:</p>
+                                <p className="font-bold text-sm text-foreground">{task.loggedHours?.toFixed(2) || '0.00'} hrs</p>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                {/* Work History Removed */}
+                <Separator />
+
+                <div>
+                    <h3 className="text-lg font-medium mb-4">Work History</h3>
+                    <WorkHistory workLogs={task.workLogs} />
+                </div>
               </div>
           </CardContent>
       </Card>

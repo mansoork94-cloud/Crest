@@ -12,6 +12,8 @@ import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import ProjectMembers from './project-members';
+import Link from 'next/link';
+import GroupTaskHistory from './group-task-history';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -59,7 +61,13 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               )}
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
-               {/* Removed Group Task button */}
+               {canManageContent && (
+                  <Button asChild>
+                      <Link href={`/projects/${project.id}/group-tasks`}>
+                          Group Task
+                      </Link>
+                  </Button>
+               )}
             </div>
           </div>
         </div>
@@ -80,7 +88,9 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             />
           </div>
           
-           {/* Removed Group Task History */}
+           <div className="mb-6">
+                <GroupTaskHistory project={project} />
+           </div>
 
           <div className="mb-6">
             <ProjectMembers project={project} />

@@ -29,6 +29,7 @@ export default function ReportsPage() {
           const completedTasks = tasks.filter(t => t.status === 'Done').length;
           const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
           const overdueCount = tasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length;
+          const totalHours = (project.groupWorkLogs || []).reduce((acc, log) => acc + log.hours, 0);
 
           return {
               id: project.id,
@@ -37,12 +38,14 @@ export default function ReportsPage() {
               totalTasks,
               completionPercentage,
               overdueCount,
+              totalHours,
           };
       });
   }, [projects]);
     
     const totalTasks = allTasks.length;
     const totalCompletedTasks = allTasks.filter(t => t.status === 'Done').length;
+    const totalHoursLogged = projects.reduce((acc, p) => acc + (p.groupWorkLogs || []).reduce((sum, log) => sum + log.hours, 0), 0);
 
 
     if (isLoading) {
@@ -89,7 +92,7 @@ export default function ReportsPage() {
                     <CardDescription>A high-level overview of all your projects.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-center">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
                         <div>
                             <p className="text-4xl font-bold">{totalTasks}</p>
                             <p className="text-muted-foreground">Total Tasks</p>
@@ -97,6 +100,10 @@ export default function ReportsPage() {
                         <div>
                             <p className="text-4xl font-bold">{totalCompletedTasks}</p>
                             <p className="text-muted-foreground">Completed Tasks</p>
+                        </div>
+                        <div>
+                            <p className="text-4xl font-bold">{totalHoursLogged.toFixed(2)}</p>
+                            <p className="text-muted-foreground">Total Hours Logged</p>
                         </div>
                     </div>
                 </CardContent>
@@ -114,6 +121,7 @@ export default function ReportsPage() {
                                 <TableHead>Project</TableHead>
                                 <TableHead>Client</TableHead>
                                 <TableHead>Progress</TableHead>
+                                <TableHead>Total Hours</TableHead>
                                 <TableHead className="text-right">Overdue</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -130,6 +138,7 @@ export default function ReportsPage() {
                                             <span>{project.completionPercentage.toFixed(0)}%</span>
                                         </div>
                                     </TableCell>
+                                    <TableCell>{project.totalHours.toFixed(2)}</TableCell>
                                     <TableCell className="text-right">{project.overdueCount}</TableCell>
                                 </TableRow>
                             ))}

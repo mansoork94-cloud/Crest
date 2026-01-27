@@ -11,16 +11,35 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
+const WorkLogUserSchema = z.object({
+  uid: z.string(),
+  displayName: z.string(),
+});
+
+const WorkLogSchema = z.object({
+  id: z.string(),
+  date: z.string(),
+  timeIn: z.string(),
+  timeOut: z.string(),
+  hours: z.number(),
+  quantityDone: z.number().optional().nullable(),
+  description: z.string().optional().nullable(),
+  users: z.array(WorkLogUserSchema),
+});
+
+
 const TaskSchema = z.object({
   id: z.string(),
   name: z.string(),
   status: z.enum(['To-do', 'In Progress', 'Done']),
   priority: z.enum(['Low', 'Medium', 'High']),
   dueDate: z.string(),
+  loggedHours: z.number().optional(),
   hoursPerQty: z.number(),
   quantity: z.number().optional(),
   notes: z.string().optional(),
   updatedAt: z.string().optional(),
+  workLogs: z.array(WorkLogSchema).optional(),
 });
 
 const GenerateDailySummaryInputSchema = z.object({
