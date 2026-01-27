@@ -119,6 +119,7 @@ export type AMC = {
   clientId: string;
   clientName: string;
   amcType: AMCType;
+  mccId?: string | null;
   startDate: string;
   endDate: string;
   contractValue: number;

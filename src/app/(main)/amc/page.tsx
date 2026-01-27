@@ -53,6 +53,7 @@ export default function AmcPage() {
                 <TableRow>
                   <TableHead>Client</TableHead>
                   <TableHead>AMC Type</TableHead>
+                  <TableHead>MCC ID</TableHead>
                   <TableHead>Start Date</TableHead>
                   <TableHead>End Date</TableHead>
                   <TableHead>Contract Value</TableHead>
@@ -65,6 +66,7 @@ export default function AmcPage() {
                     <TableRow key={amc.id}>
                       <TableCell className="font-medium">{amc.clientName}</TableCell>
                       <TableCell>{amc.amcType}</TableCell>
+                      <TableCell>{amc.mccId || 'N/A'}</TableCell>
                       <TableCell>{format(new Date(amc.startDate), 'MMM dd, yyyy')}</TableCell>
                       <TableCell>{format(new Date(amc.endDate), 'MMM dd, yyyy')}</TableCell>
                       <TableCell>{amc.contractValue.toLocaleString()}</TableCell>
@@ -77,7 +79,7 @@ export default function AmcPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center">
+                    <TableCell colSpan={7} className="text-center">
                       No AMCs found.
                     </TableCell>
                   </TableRow>

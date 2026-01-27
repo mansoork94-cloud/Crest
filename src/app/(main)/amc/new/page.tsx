@@ -29,11 +29,21 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 const amcSchema = z.object({
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
+  mccId: z.string().optional(),
   startDate: z.string().min(1, { message: 'Please select a start date.' }),
   endDate: z.string().min(1, { message: 'Please select an end date.' }),
   contractValue: z.coerce.number().min(0, { message: 'Contract value must be a positive number.' }),
   details: z.string().optional(),
+}).refine(data => {
+    if (data.amcType === 'ADMCC') {
+        return !!data.mccId && data.mccId.length > 0;
+    }
+    return true;
+}, {
+    message: 'MCC ID is required for ADMCC type.',
+    path: ['mccId'],
 });
+
 
 const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 
@@ -56,8 +66,11 @@ export default function NewAmcPage() {
       endDate: '',
       contractValue: 0,
       details: '',
+      mccId: '',
     },
   });
+
+  const amcType = form.watch('amcType');
 
   function onSubmit(values: z.infer<typeof amcSchema>) {
     if (!firestore) return;
@@ -176,6 +189,23 @@ export default function NewAmcPage() {
                                 )}
                             />
                         </div>
+
+                        {amcType === 'ADMCC' && (
+                            <FormField
+                                control={form.control}
+                                name="mccId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>MCC ID</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Enter MCC ID" {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
+
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                            <FormField
                                 control={form.control}

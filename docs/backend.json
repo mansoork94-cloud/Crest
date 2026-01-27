@@ -229,6 +229,7 @@
           "enum": ["ADMCC", "non ADMCC"],
           "description": "The type of the AMC."
         },
+        "mccId": { "type": "string", "description": "The MCC ID, only applicable for ADMCC type." },
         "startDate": { "type": "string", "format": "date", "description": "Start date of the contract." },
         "endDate": { "type": "string", "format": "date", "description": "End date of the contract." },
         "contractValue": { "type": "number", "description": "The value of the contract." },
