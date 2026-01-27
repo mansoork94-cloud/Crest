@@ -70,7 +70,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
     }
 
     const users = (allUsers || []).filter(u => selectedUserIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
-    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => lt as LoggedTask);
+    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ ...lt, quantityDone: Number(lt.quantityDone) || 0 }) as LoggedTask);
 
     const updatedProject = { ...project };
 
@@ -214,7 +214,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
                                     id={`quantity-${index}`}
                                     type="number"
                                     placeholder="0"
-                                    value={loggedTask.quantityDone || '0'}
+                                    value={loggedTask.quantityDone ?? '0'}
                                     onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value)}
                                     className="w-24"
                                 />
