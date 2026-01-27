@@ -4,7 +4,7 @@ import type { Project, WorkScope } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Trash2 } from 'lucide-react';
+import { MoreHorizontal, Edit, Trash2 } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -20,6 +20,12 @@ import {
 import { useState } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Checkbox } from '../ui/checkbox';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 interface WorkScopeListProps {
   project: Project;
@@ -29,6 +35,7 @@ interface WorkScopeListProps {
 
 export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }: WorkScopeListProps) {
   const [selectedWorkScopeIds, setSelectedWorkScopeIds] = useState<string[]>([]);
+  const [scopeToDelete, setScopeToDelete] = useState<WorkScope | null>(null);
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -47,6 +54,13 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
   const numSelected = selectedWorkScopeIds.length;
   const allSelected = project.workScopes && project.workScopes.length > 0 && numSelected === project.workScopes.length;
   const isIndeterminate = numSelected > 0 && numSelected < (project.workScopes?.length || 0);
+
+  const handleDelete = () => {
+    if (scopeToDelete) {
+        onDeleteWorkScopes([scopeToDelete.id]);
+        setScopeToDelete(null);
+    }
+  };
 
 
   if (!project.workScopes || project.workScopes.length === 0) {
@@ -107,6 +121,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                 <TableHead>Description</TableHead>
                 <TableHead>Tasks</TableHead>
                 <TableHead className="w-[200px]">Progress</TableHead>
+                {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -144,6 +159,29 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                         <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
                       </div>
                     </TableCell>
+                    {canManage && (
+                        <TableCell className="text-right">
+                             <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="ghost" size="icon" disabled={numSelected > 0}>
+                                        <MoreHorizontal />
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                    <DropdownMenuItem asChild>
+                                        <Link href={`/projects/${project.id}/work-scopes/${ws.id}/edit`}>
+                                            <Edit className="mr-2 h-4 w-4" />
+                                            Edit
+                                        </Link>
+                                    </DropdownMenuItem>
+                                    <DropdownMenuItem onSelect={() => setScopeToDelete(ws)} className="text-destructive focus:text-destructive">
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        Delete
+                                    </DropdownMenuItem>
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </TableCell>
+                    )}
                   </TableRow>
                 )
               })}
@@ -151,6 +189,22 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
           </Table>
         </CardContent>
       </Card>
+      <AlertDialog open={!!scopeToDelete} onOpenChange={() => setScopeToDelete(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                <AlertDialogDescription>
+                    This will permanently delete the work scope "{scopeToDelete?.name}" and all of its tasks. This action cannot be undone.
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete}>
+                    Delete
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }
