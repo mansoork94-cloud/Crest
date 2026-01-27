@@ -26,6 +26,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Badge } from '@/components/ui/badge';
 
 export default function AppointmentPage() {
   const firestore = useFirestore();
@@ -136,6 +137,7 @@ export default function AppointmentPage() {
                   <TableHead>Client</TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Time</TableHead>
+                  <TableHead>Status</TableHead>
                   <TableHead>Assigned To</TableHead>
                   <TableHead>Notes</TableHead>
                 </TableRow>
@@ -160,6 +162,11 @@ export default function AppointmentPage() {
                       <TableCell>{appointment.clientName}</TableCell>
                       <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                       <TableCell>{appointment.time || 'N/A'}</TableCell>
+                       <TableCell>
+                        <Badge variant={appointment.status === 'attended' ? 'default' : 'secondary'} className="capitalize">
+                          {appointment.status}
+                        </Badge>
+                      </TableCell>
                       <TableCell>
                           {appointment.assignedUsers && appointment.assignedUsers.length > 0 ? (
                               <div className="flex items-center -space-x-2">
@@ -201,7 +208,7 @@ export default function AppointmentPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center">
+                    <TableCell colSpan={8} className="text-center">
                       No appointments found.
                     </TableCell>
                   </TableRow>

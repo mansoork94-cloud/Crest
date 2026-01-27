@@ -150,6 +150,8 @@ export type AssignedUser = {
   displayName: string | null;
 }
 
+export type AppointmentStatus = 'attended' | 'unattended';
+
 export type Appointment = {
   id: string;
   title: string;
@@ -160,4 +162,5 @@ export type Appointment = {
   notes?: string;
   createdAt: string;
   assignedUsers?: AssignedUser[];
+  status: AppointmentStatus;
 };

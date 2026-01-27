@@ -296,9 +296,14 @@
               },
               "required": ["uid", "displayName"]
           }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["attended", "unattended"],
+          "description": "The status of the appointment."
         }
       },
-      "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "assignedUsers"]
+      "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "assignedUsers", "status"]
     }
   },
   "auth": {

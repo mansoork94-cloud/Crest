@@ -23,12 +23,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, UserProfile, AssignedUser } from '@/lib/types';
+import type { Client, UserProfile, AssignedUser, AppointmentStatus } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect } from '@/components/ui/multi-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -37,7 +38,10 @@ const appointmentSchema = z.object({
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
   assignedUserIds: z.array(z.string()).min(1, { message: 'Please assign at least one user.' }),
+  status: z.enum(['attended', 'unattended']),
 });
+
+const appointmentStatuses: AppointmentStatus[] = ['attended', 'unattended'];
 
 export default function NewAppointmentPage() {
   const firestore = useFirestore();
@@ -75,6 +79,7 @@ export default function NewAppointmentPage() {
       time: '',
       notes: '',
       assignedUserIds: [],
+      status: 'unattended',
     },
   });
 
@@ -111,6 +116,7 @@ export default function NewAppointmentPage() {
       clientName: selectedClient.name,
       createdAt: new Date().toISOString(),
       assignedUsers: assignedUsers,
+      status: values.status,
     };
     
     addDocumentNonBlocking(appointmentsCollectionRef, newAppointmentData);
@@ -241,7 +247,7 @@ export default function NewAppointmentPage() {
                             </FormItem>
                             )}
                         />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                            <FormField
                                 control={form.control}
                                 name="date"
@@ -264,6 +270,28 @@ export default function NewAppointmentPage() {
                                     <FormControl>
                                         <Input type="time" {...field} />
                                     </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="status"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Status</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select a status" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {appointmentStatuses.map(status => (
+                                                <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                     <FormMessage />
                                 </FormItem>
                                 )}
