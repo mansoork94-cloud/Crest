@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, AppointmentStatus, UserProfile, WorkLogUser } from '@/lib/types';
+import type { Client, AppointmentStatus, UserProfile, AppointmentMember } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -83,7 +83,7 @@ export default function NewAppointmentPage() {
       time: '',
       notes: '',
       status: 'unattended',
-      memberUids: [],
+      memberUids: profile ? [profile.uid] : [],
     },
   });
 
@@ -97,7 +97,7 @@ export default function NewAppointmentPage() {
   }, [allUsers]);
 
   function onSubmit(values: z.infer<typeof appointmentSchema>) {
-    if (!firestore || !allUsers) return;
+    if (!firestore || !allUsers || !profile) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
 
@@ -112,12 +112,22 @@ export default function NewAppointmentPage() {
     
     const appointmentsCollectionRef = collection(firestore, 'appointments');
 
-    const members: WorkLogUser[] = allUsers
+    const members: AppointmentMember[] = allUsers
         .filter(user => values.memberUids.includes(user.uid))
         .map(user => ({
             uid: user.uid,
             displayName: user.displayName || user.email,
+            role: user.uid === profile.uid ? 'owner' : 'viewer',
         }));
+    
+    if (!values.memberUids.includes(profile.uid)) {
+        members.push({
+            uid: profile.uid,
+            displayName: profile.displayName || profile.email,
+            role: 'owner',
+        });
+        values.memberUids.push(profile.uid);
+    }
     
     const newAppointmentData = {
       title: values.title,

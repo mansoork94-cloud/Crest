@@ -44,18 +44,18 @@ export default function AppointmentPage() {
 
   const { data: allAppointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
 
-  const canManage = useMemo(() => {
+  const canManageGlobal = useMemo(() => {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
   const visibleAppointments = useMemo(() => {
     if (!allAppointments || !profile) return [];
-    if (canManage) {
+    if (canManageGlobal) {
         return allAppointments;
     }
     return allAppointments.filter(appointment => appointment.memberUids?.includes(profile.uid));
-  }, [allAppointments, canManage, profile]);
+  }, [allAppointments, canManageGlobal, profile]);
 
   const filteredAppointments = useMemo(() => {
     if (!visibleAppointments) return [];
@@ -77,7 +77,7 @@ export default function AppointmentPage() {
   const isLoading = isAppointmentsLoading || isAuthLoading;
 
   const handleBatchDelete = async () => {
-    if (!firestore || selectedAppointmentIds.length === 0 || !canManage) return;
+    if (!firestore || selectedAppointmentIds.length === 0 || !canManageGlobal) return;
 
     const batch = writeBatch(firestore);
     selectedAppointmentIds.forEach(appointmentId => {
@@ -124,7 +124,7 @@ export default function AppointmentPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Appointments</h1>
-        {canManage && (
+        {canManageGlobal && (
           <Button asChild>
             <Link href="/appointment/new">
               <PlusCircle />
@@ -134,7 +134,7 @@ export default function AppointmentPage() {
         )}
       </div>
 
-      {canManage && numSelected > 0 && (
+      {canManageGlobal && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} Appointment{numSelected > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -174,7 +174,7 @@ export default function AppointmentPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {canManage && (
+                    {canManageGlobal && (
                       <TableHead className="w-[50px] px-4">
                         <Checkbox
                           checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
@@ -194,14 +194,17 @@ export default function AppointmentPage() {
                 </TableHeader>
                 <TableBody>
                   {filteredAppointments && filteredAppointments.length > 0 ? (
-                    filteredAppointments.map(appointment => (
+                    filteredAppointments.map(appointment => {
+                      const currentUserApptRole = appointment.members.find(m => m.uid === profile?.uid)?.role;
+                      const canEditAppointment = currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
+                      return (
                       <TableRow 
                         key={appointment.id} 
                         data-state={selectedAppointmentIds.includes(appointment.id) ? "selected" : ""}
-                        onClick={() => canManage && router.push(`/appointment/${appointment.id}/edit`)}
-                        className={canManage ? 'cursor-pointer' : ''}
+                        onClick={() => canEditAppointment && router.push(`/appointment/${appointment.id}/edit`)}
+                        className={canEditAppointment ? 'cursor-pointer' : ''}
                       >
-                        {canManage && (
+                        {canManageGlobal && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selectedAppointmentIds.includes(appointment.id)}
@@ -235,10 +238,10 @@ export default function AppointmentPage() {
                         </TableCell>
                         <TableCell>{appointment.notes || 'N/A'}</TableCell>
                       </TableRow>
-                    ))
+                    )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManage ? 8 : 7} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 8 : 7} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>

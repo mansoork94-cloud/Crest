@@ -294,12 +294,7 @@
           "type": "array",
           "description": "Users who are members of this appointment.",
           "items": {
-            "type": "object",
-            "properties": {
-              "uid": { "type": "string" },
-              "displayName": { "type": "string" }
-            },
-            "required": ["uid", "displayName"]
+            "$ref": "#/backend/entities/AppointmentMember"
           }
         },
         "memberUids": {
@@ -309,6 +304,20 @@
         }
       },
       "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "status", "members", "memberUids"]
+    },
+    "AppointmentMember": {
+      "title": "Appointment Member",
+      "description": "Represents a user's membership in an appointment.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "displayName": { "type": "string", "description": "The user's full name." },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "editor", "viewer"]
+        }
+      },
+      "required": ["uid", "displayName", "role"]
     }
   },
   "auth": {

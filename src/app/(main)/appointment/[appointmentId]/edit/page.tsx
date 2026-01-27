@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, UserProfile, Appointment, AppointmentStatus, WorkLogUser } from '@/lib/types';
+import type { Client, UserProfile, Appointment, AppointmentStatus, AppointmentMember, AppointmentRole } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -71,21 +71,31 @@ export default function EditAppointmentPage() {
   }, [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const canManage = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
+  const currentUserApptRole = useMemo(() => {
+    if (!appointment || !profile) return null;
+    return appointment.members.find(m => m.uid === profile.uid)?.role;
+  }, [appointment, profile]);
+
+  const canEditDetails = useMemo(() => {
+    if (!currentUserApptRole) return false;
+    return currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
+  }, [currentUserApptRole]);
+
+  const canManageMembers = useMemo(() => {
+    if (!currentUserApptRole) return false;
+    return currentUserApptRole === 'owner';
+  }, [currentUserApptRole]);
 
   useEffect(() => {
-    if (!isAppointmentLoading && !isAuthLoading && !canManage) {
+    if (!isAppointmentLoading && !isAuthLoading && appointment && !canEditDetails) {
         toast({
             variant: 'destructive',
             title: 'Permission Denied',
-            description: 'You do not have permission to view this appointment.',
+            description: 'You do not have permission to edit this appointment.',
         });
         router.push('/appointment');
     }
-  }, [isAppointmentLoading, isAuthLoading, canManage, router, toast]);
+  }, [isAppointmentLoading, isAuthLoading, canEditDetails, router, toast, appointment]);
 
   const form = useForm<z.infer<typeof appointmentSchema>>({
     resolver: zodResolver(appointmentSchema),
@@ -124,7 +134,7 @@ export default function EditAppointmentPage() {
   }, [allUsers]);
 
   function onSubmit(values: z.infer<typeof appointmentSchema>) {
-    if (!firestore || !appointment || !canManage || !allUsers) return;
+    if (!firestore || !appointment || !canEditDetails || !allUsers) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
 
@@ -139,12 +149,27 @@ export default function EditAppointmentPage() {
 
     const appointmentDocRef = doc(firestore, 'appointments', appointment.id);
 
-    const members: WorkLogUser[] = allUsers
-        .filter(user => values.memberUids.includes(user.uid))
-        .map(user => ({
-            uid: user.uid,
-            displayName: user.displayName || user.email,
-        }));
+    const members: AppointmentMember[] = allUsers
+      .filter(user => values.memberUids.includes(user.uid))
+      .map(user => {
+          const existingMember = appointment.members.find(m => m.uid === user.uid);
+          return {
+              uid: user.uid,
+              displayName: user.displayName || user.email,
+              role: existingMember ? existingMember.role : 'viewer',
+          };
+      });
+    
+    if (!canManageMembers) {
+      const owners = appointment.members.filter(m => m.role === 'owner');
+      owners.forEach(owner => {
+        if (!members.some(m => m.uid === owner.uid)) {
+          members.push(owner);
+        }
+      });
+    }
+
+    const finalMemberUids = [...new Set(members.map(m => m.uid))];
     
     const updatedAppointmentData = {
         title: values.title,
@@ -155,7 +180,7 @@ export default function EditAppointmentPage() {
         clientName: selectedClient.name,
         status: values.status,
         members,
-        memberUids: values.memberUids,
+        memberUids: finalMemberUids,
     };
     
     updateDocumentNonBlocking(appointmentDocRef, updatedAppointmentData);
@@ -169,7 +194,7 @@ export default function EditAppointmentPage() {
 
   const isLoading = isClientsLoading || isAppointmentLoading || isAuthLoading || isUsersLoading;
 
-  if (isLoading || !canManage) {
+  if (isLoading || !canEditDetails) {
     return (
       <div>
         <Button variant="ghost" asChild className="mb-6">
@@ -303,7 +328,7 @@ export default function EditAppointmentPage() {
                                         onChange={field.onChange}
                                         placeholder="Select users..."
                                         className="w-full"
-                                        disabled={isUsersLoading}
+                                        disabled={isUsersLoading || !canManageMembers}
                                     />
                                 </FormControl>
                                 <FormMessage />

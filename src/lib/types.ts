@@ -146,6 +146,13 @@ export type AMC = {
 };
 
 export type AppointmentStatus = 'attended' | 'unattended';
+export type AppointmentRole = 'owner' | 'editor' | 'viewer';
+
+export type AppointmentMember = {
+  uid: string;
+  displayName: string;
+  role: AppointmentRole;
+};
 
 export type Appointment = {
   id: string;
@@ -157,6 +164,6 @@ export type Appointment = {
   notes?: string;
   createdAt: string;
   status: AppointmentStatus;
-  members: WorkLogUser[];
+  members: AppointmentMember[];
   memberUids: string[];
 };

@@ -62,7 +62,7 @@ export default function DashboardPage() {
       .sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
   }, [amcs]);
   
-  const canManageAppointments = useMemo(() => {
+  const canManageGlobalAppointments = useMemo(() => {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
@@ -71,7 +71,7 @@ export default function DashboardPage() {
     if (!appointments || !profile) return [];
     const today = new Date();
 
-    const userAppointments = canManageAppointments
+    const userAppointments = canManageGlobalAppointments
         ? appointments
         : appointments.filter(appt => appt.memberUids?.includes(profile.uid));
 
@@ -81,7 +81,7 @@ export default function DashboardPage() {
           return apptDate >= today && appt.status === 'unattended';
       })
       .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
-  }, [appointments, profile, canManageAppointments]);
+  }, [appointments, profile, canManageGlobalAppointments]);
 
   if (isLoading) {
     return (
@@ -254,7 +254,10 @@ export default function DashboardPage() {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {upcomingAppointments.slice(0, 5).map(appt => (
+                          {upcomingAppointments.slice(0, 5).map(appt => {
+                            const currentUserApptRole = appt.members.find(m => m.uid === profile?.uid)?.role;
+                            const canEditAppointment = currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
+                            return (
                               <TableRow key={appt.id}>
                                 <TableCell className="font-medium">{appt.title}</TableCell>
                                 <TableCell>{appt.clientName}</TableCell>
@@ -274,14 +277,14 @@ export default function DashboardPage() {
                                 </TableCell>
                                 <TableCell>{format(new Date(`${appt.date}T${appt.time}`), 'MMM dd, yyyy, p')}</TableCell>
                                 <TableCell className="text-right">
-                                  {canManageAppointments && (
+                                  {canEditAppointment && (
                                     <Link href={`/appointment/${appt.id}/edit`} className="text-sm text-primary hover:underline flex items-center justify-end gap-2">
                                       View Appointment <ArrowRight/>
                                     </Link>
                                   )}
                                 </TableCell>
                               </TableRow>
-                            ))}
+                            )})}
                         </TableBody>
                       </Table>
                     </CardContent>
