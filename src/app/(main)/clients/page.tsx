@@ -133,6 +133,8 @@ export default function ClientsPage() {
                   <TableHead>Email</TableHead>
                   <TableHead>Company</TableHead>
                   <TableHead>Mobile Number</TableHead>
+                  <TableHead>Place</TableHead>
+                  <TableHead>Map Location</TableHead>
                   <TableHead>Represented Projects</TableHead>
                 </TableRow>
               </TableHeader>
@@ -155,9 +157,17 @@ export default function ClientsPage() {
                           />
                         </TableCell>
                         <TableCell className="font-medium">{client.name}</TableCell>
-                        <TableCell>{client.email}</TableCell>
+                        <TableCell>{client.email || 'N/A'}</TableCell>
                         <TableCell>{client.companyName}</TableCell>
-                        <TableCell>{client.mobileNumber}</TableCell>
+                        <TableCell>{client.mobileNumber || 'N/A'}</TableCell>
+                        <TableCell>{client.place || 'N/A'}</TableCell>
+                        <TableCell onClick={(e) => e.stopPropagation()}>
+                            {client.mapLocation ? (
+                                <a href={client.mapLocation} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                    View Map
+                                </a>
+                            ) : 'N/A'}
+                        </TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           {clientProjects.length > 0 ? (
                             clientProjects.map((p, index) => (
@@ -177,7 +187,7 @@ export default function ClientsPage() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center">
+                    <TableCell colSpan={8} className="text-center">
                       No clients found.
                     </TableCell>
                   </TableRow>

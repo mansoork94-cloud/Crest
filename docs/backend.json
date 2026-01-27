@@ -49,9 +49,11 @@
         "name": { "type": "string", "description": "Full name of the client." },
         "email": { "type": "string", "format": "email", "description": "Email address of the client." },
         "companyName": { "type": "string", "description": "The client's company name." },
-        "mobileNumber": { "type": "string", "description": "The client's mobile phone number." }
+        "mobileNumber": { "type": "string", "description": "The client's mobile phone number." },
+        "place": { "type": "string", "description": "The location/place of the client." },
+        "mapLocation": { "type": "string", "format": "uri", "description": "A URL to the client's location on a map." }
       },
-      "required": ["id", "name", "email", "companyName"]
+      "required": ["id", "name", "companyName"]
     },
     "Project": {
       "title": "Project",

@@ -85,9 +85,11 @@ export type Project = {
 export type Client = {
   id: string;
   name: string;
-  email: string;
+  email?: string | null;
   companyName: string;
   mobileNumber?: string | null;
+  place?: string | null;
+  mapLocation?: string | null;
 };
 
 export type UserProfile = {

@@ -26,9 +26,11 @@ import { useToast } from '@/hooks/use-toast';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
-  email: z.string().email({ message: 'Please enter a valid email address.' }),
+  email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
   companyName: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
   mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }).optional().or(z.literal('')),
+  place: z.string().optional().or(z.literal('')),
+  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
 });
 
 export default function EditClientPage() {
@@ -51,6 +53,8 @@ export default function EditClientPage() {
       email: '',
       companyName: '',
       mobileNumber: '',
+      place: '',
+      mapLocation: '',
     },
   });
   
@@ -58,9 +62,11 @@ export default function EditClientPage() {
     if (client) {
       form.reset({
         name: client.name,
-        email: client.email,
+        email: client.email || '',
         companyName: client.companyName,
         mobileNumber: client.mobileNumber || '',
+        place: client.place || '',
+        mapLocation: client.mapLocation || '',
       });
     }
   }, [client, form]);
@@ -138,7 +144,7 @@ export default function EditClientPage() {
                                 name="email"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Email</FormLabel>
+                                    <FormLabel>Email (Optional)</FormLabel>
                                     <FormControl>
                                     <Input placeholder="jane.smith@example.com" {...field} />
                                     </FormControl>
@@ -167,6 +173,32 @@ export default function EditClientPage() {
                                     <FormLabel>Mobile Number (Optional)</FormLabel>
                                     <FormControl>
                                     <Input placeholder="123-456-7890" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="place"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Place (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="e.g. Dubai" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="mapLocation"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Map Location URL (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="https://maps.google.com/..." {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
