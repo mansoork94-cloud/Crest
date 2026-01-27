@@ -10,6 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -20,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteVisitStatus, UserProfile, SiteVisitMember } from '@/lib/types';
@@ -39,6 +40,9 @@ const siteVisitSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['planned', 'completed', 'cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  location: z.string().optional(),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
@@ -50,6 +54,7 @@ export default function NewSiteVisitPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
+  const [isGettingLocation, setIsGettingLocation] = useState(false);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -89,6 +94,9 @@ export default function NewSiteVisitPage() {
       notes: '',
       status: 'planned',
       memberUids: profile ? [profile.uid] : [],
+      latitude: undefined,
+      longitude: undefined,
+      location: '',
     },
   });
 
@@ -100,6 +108,38 @@ export default function NewSiteVisitPage() {
             label: user.displayName || user.email,
         }));
   }, [allUsers]);
+
+  function handleGetLocation() {
+    if (!navigator.geolocation) {
+        toast({
+            variant: 'destructive',
+            title: 'Geolocation not supported',
+            description: 'Your browser does not support geolocation.',
+        });
+        return;
+    }
+    setIsGettingLocation(true);
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const { latitude, longitude } = position.coords;
+            form.setValue('latitude', latitude);
+            form.setValue('longitude', longitude);
+            toast({
+                title: 'Location Acquired',
+                description: `Set to current location.`,
+            });
+            setIsGettingLocation(false);
+        },
+        (error) => {
+            toast({
+                variant: 'destructive',
+                title: 'Location Error',
+                description: error.message,
+            });
+            setIsGettingLocation(false);
+        }
+    );
+  }
 
   function onSubmit(values: z.infer<typeof siteVisitSchema>) {
     if (!firestore || !allUsers || !profile) return;
@@ -136,6 +176,9 @@ export default function NewSiteVisitPage() {
       status: values.status,
       members: members,
       memberUids: values.memberUids,
+      latitude: values.latitude,
+      longitude: values.longitude,
+      location: values.location,
     };
     
     addDocumentNonBlocking(siteVisitsCollectionRef, newSiteVisitData);
@@ -262,6 +305,30 @@ export default function NewSiteVisitPage() {
                                         <span className="sr-only">Add new client</span>
                                     </Button>
                                 </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="location"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Location</FormLabel>
+                                <div className="flex items-center gap-2">
+                                    <FormControl>
+                                        <Input placeholder="e.g. Building A, Site 123" {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <Button type="button" variant="outline" size="icon" onClick={handleGetLocation} disabled={isGettingLocation}>
+                                        {isGettingLocation ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div> : <MapPin className="h-4 w-4" />}
+                                        <span className="sr-only">Get Current Location</span>
+                                    </Button>
+                                </div>
+                                {form.watch('latitude') && form.watch('longitude') && (
+                                    <FormDescription>
+                                        Lat: {form.watch('latitude')?.toFixed(4)}, Lng: {form.watch('longitude')?.toFixed(4)}
+                                    </FormDescription>
+                                )}
                                 <FormMessage />
                             </FormItem>
                             )}

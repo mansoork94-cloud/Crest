@@ -189,4 +189,7 @@ export type SiteVisit = {
   status: SiteVisitStatus;
   members: SiteVisitMember[];
   memberUids: string[];
+  latitude?: number;
+  longitude?: number;
+  location?: string;
 };

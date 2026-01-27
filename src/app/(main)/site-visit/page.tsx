@@ -190,6 +190,7 @@ export default function SiteVisitPage() {
                     )}
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
+                    <TableHead>Location</TableHead>
                     <TableHead>Members</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
@@ -220,6 +221,7 @@ export default function SiteVisitPage() {
                         )}
                         <TableCell className="font-medium">{visit.title}</TableCell>
                         <TableCell>{visit.clientName || 'N/A'}</TableCell>
+                        <TableCell>{visit.location || (visit.latitude && visit.longitude ? `Lat: ${visit.latitude.toFixed(2)}, Lng: ${visit.longitude.toFixed(2)}` : 'N/A')}</TableCell>
                         <TableCell>
                           <div className="flex items-center -space-x-2">
                             {(visit.members || []).slice(0, 3).map(member => (
@@ -246,7 +248,7 @@ export default function SiteVisitPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 8 : 7} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site visits have been created yet.'}
                       </TableCell>
                     </TableRow>
