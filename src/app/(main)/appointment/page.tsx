@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, Search } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -27,6 +27,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
 
 export default function AppointmentPage() {
   const firestore = useFirestore();
@@ -34,6 +35,7 @@ export default function AppointmentPage() {
   const { toast } = useToast();
   const [selectedAppointmentIds, setSelectedAppointmentIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const appointmentsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -41,6 +43,23 @@ export default function AppointmentPage() {
   }, [firestore]);
 
   const { data: appointments, isLoading } = useCollection<Appointment>(appointmentsCollection);
+  
+  const filteredAppointments = useMemo(() => {
+    if (!appointments) return [];
+    if (!searchTerm) return appointments;
+
+    const lowercasedFilter = searchTerm.toLowerCase();
+
+    return appointments.filter(appointment => {
+      const title = appointment.title?.toLowerCase() || '';
+      const clientName = appointment.clientName?.toLowerCase() || '';
+      const assignedUsers = (appointment.assignedUsers || []).map(u => u.displayName?.toLowerCase() || '').join(' ');
+      
+      return title.includes(lowercasedFilter) ||
+             clientName.includes(lowercasedFilter) ||
+             assignedUsers.includes(lowercasedFilter);
+    });
+  }, [appointments, searchTerm]);
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedAppointmentIds.length === 0) return;
@@ -70,7 +89,7 @@ export default function AppointmentPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedAppointmentIds(appointments?.map(c => c.id) || []);
+      setSelectedAppointmentIds(filteredAppointments?.map(c => c.id) || []);
     } else {
       setSelectedAppointmentIds([]);
     }
@@ -83,8 +102,8 @@ export default function AppointmentPage() {
   };
 
   const numSelected = selectedAppointmentIds.length;
-  const allSelected = appointments && appointments.length > 0 && numSelected === appointments.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (appointments?.length || 0);
+  const allSelected = filteredAppointments && filteredAppointments.length > 0 && numSelected === filteredAppointments.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (filteredAppointments?.length || 0);
 
   return (
     <div>
@@ -123,98 +142,111 @@ export default function AppointmentPage() {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[50px] px-4">
-                    <Checkbox
-                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                      onCheckedChange={handleSelectAll}
-                      aria-label="Select all appointments"
-                    />
-                  </TableHead>
-                  <TableHead>Title</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Time</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Assigned To</TableHead>
-                  <TableHead>Notes</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {appointments && appointments.length > 0 ? (
-                  appointments.map(appointment => (
-                    <TableRow 
-                      key={appointment.id} 
-                      data-state={selectedAppointmentIds.includes(appointment.id) ? "selected" : ""}
-                      onClick={() => router.push(`/appointment/${appointment.id}/edit`)}
-                      className="cursor-pointer"
-                    >
-                      <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={selectedAppointmentIds.includes(appointment.id)}
-                          onCheckedChange={(checked) => handleSelect(appointment.id, !!checked)}
-                          aria-label={`Select appointment for ${appointment.title}`}
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium">{appointment.title}</TableCell>
-                      <TableCell>{appointment.clientName}</TableCell>
-                      <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                      <TableCell>{appointment.time || 'N/A'}</TableCell>
-                       <TableCell>
-                        <Badge variant={appointment.status === 'attended' ? 'default' : 'secondary'} className="capitalize">
-                          {appointment.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                          {appointment.assignedUsers && appointment.assignedUsers.length > 0 ? (
-                              <div className="flex items-center -space-x-2">
-                                  <TooltipProvider>
-                                      {appointment.assignedUsers.slice(0, 3).map(user => (
-                                          <Tooltip key={user.uid}>
-                                              <TooltipTrigger>
-                                                  <Avatar className="h-8 w-8 border-2 border-background">
-                                                      <AvatarFallback>
-                                                          {user.displayName?.charAt(0) || '?'}
-                                                      </AvatarFallback>
-                                                  </Avatar>
-                                              </TooltipTrigger>
-                                              <TooltipContent>
-                                                  <p>{user.displayName}</p>
-                                              </TooltipContent>
-                                          </Tooltip>
-                                      ))}
-                                      {appointment.assignedUsers.length > 3 && (
-                                          <Tooltip>
-                                              <TooltipTrigger>
-                                                  <Avatar className="h-8 w-8 border-2 border-background">
-                                                      <AvatarFallback>+{appointment.assignedUsers.length - 3}</AvatarFallback>
-                                                  </Avatar>
-                                              </TooltipTrigger>
-                                              <TooltipContent>
-                                                  <p>{appointment.assignedUsers.slice(3).map(m => m.displayName).join(', ')}</p>
-                                              </TooltipContent>
-                                          </Tooltip>
-                                      )}
-                                  </TooltipProvider>
-                              </div>
-                          ) : (
-                              'N/A'
-                          )}
-                      </TableCell>
-                      <TableCell>{appointment.notes || 'N/A'}</TableCell>
-                    </TableRow>
-                  ))
-                ) : (
+            <>
+              <div className="flex items-center py-4">
+                  <div className="relative w-full max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                          placeholder="Search by title, client, or user..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-8"
+                      />
+                  </div>
+              </div>
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center">
-                      No appointments found.
-                    </TableCell>
+                    <TableHead className="w-[50px] px-4">
+                      <Checkbox
+                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                        onCheckedChange={handleSelectAll}
+                        aria-label="Select all appointments"
+                      />
+                    </TableHead>
+                    <TableHead>Title</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Time</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Assigned To</TableHead>
+                    <TableHead>Notes</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredAppointments && filteredAppointments.length > 0 ? (
+                    filteredAppointments.map(appointment => (
+                      <TableRow 
+                        key={appointment.id} 
+                        data-state={selectedAppointmentIds.includes(appointment.id) ? "selected" : ""}
+                        onClick={() => router.push(`/appointment/${appointment.id}/edit`)}
+                        className="cursor-pointer"
+                      >
+                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={selectedAppointmentIds.includes(appointment.id)}
+                            onCheckedChange={(checked) => handleSelect(appointment.id, !!checked)}
+                            aria-label={`Select appointment for ${appointment.title}`}
+                          />
+                        </TableCell>
+                        <TableCell className="font-medium">{appointment.title}</TableCell>
+                        <TableCell>{appointment.clientName}</TableCell>
+                        <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                        <TableCell>{appointment.time || 'N/A'}</TableCell>
+                         <TableCell>
+                          <Badge variant={appointment.status === 'attended' ? 'default' : 'secondary'} className="capitalize">
+                            {appointment.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                            {appointment.assignedUsers && appointment.assignedUsers.length > 0 ? (
+                                <div className="flex items-center -space-x-2">
+                                    <TooltipProvider>
+                                        {appointment.assignedUsers.slice(0, 3).map(user => (
+                                            <Tooltip key={user.uid}>
+                                                <TooltipTrigger>
+                                                    <Avatar className="h-8 w-8 border-2 border-background">
+                                                        <AvatarFallback>
+                                                            {user.displayName?.charAt(0) || '?'}
+                                                        </AvatarFallback>
+                                                    </Avatar>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>{user.displayName}</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        ))}
+                                        {appointment.assignedUsers.length > 3 && (
+                                            <Tooltip>
+                                                <TooltipTrigger>
+                                                    <Avatar className="h-8 w-8 border-2 border-background">
+                                                        <AvatarFallback>+{appointment.assignedUsers.length - 3}</AvatarFallback>
+                                                    </Avatar>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>{appointment.assignedUsers.slice(3).map(m => m.displayName).join(', ')}</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        )}
+                                    </TooltipProvider>
+                                </div>
+                            ) : (
+                                'N/A'
+                            )}
+                        </TableCell>
+                        <TableCell>{appointment.notes || 'N/A'}</TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={8} className="text-center h-24">
+                        {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </>
           )}
         </CardContent>
       </Card>
