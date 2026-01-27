@@ -1,7 +1,7 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Client, AMC, Appointment } from '@/lib/types';
 import { Card, CardContent, CardFooter } from '@/components/ui/card';
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 
 
 export default function DashboardPage() {
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
   const [now, setNow] = useState(new Date());
@@ -42,7 +43,7 @@ export default function DashboardPage() {
   }, [firestore]);
   const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -61,16 +62,20 @@ export default function DashboardPage() {
   }, [amcs]);
   
   const upcomingAppointments = useMemo(() => {
-    if (!appointments) return [];
+    if (!appointments || !profile) return [];
     const today = new Date();
     // Filter for appointments that are today or in the future and are 'unattended'
     return appointments
       .filter(appt => {
           const apptDate = new Date(`${appt.date}T${appt.time}`);
-          return apptDate >= today && appt.status === 'unattended';
+          let isAssigned = true;
+          if (profile.role !== 'admin') {
+              isAssigned = appt.assignedUsers?.some(user => user.uid === profile.uid) ?? false;
+          }
+          return isAssigned && apptDate >= today && appt.status === 'unattended';
       })
       .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
-  }, [appointments]);
+  }, [appointments, profile]);
 
   if (isLoading) {
     return (
@@ -226,7 +231,9 @@ export default function DashboardPage() {
                 </Card>
             </section>
             <section>
-                <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><CalendarPlus /> Upcoming Appointments</h2>
+                <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><CalendarPlus /> 
+                  {profile?.role === 'admin' ? 'All Upcoming Appointments' : 'Your Upcoming Appointments'}
+                </h2>
                 <Card>
                   <CardContent className="p-0">
                     <Table>
@@ -253,7 +260,7 @@ export default function DashboardPage() {
                         ) : (
                           <TableRow>
                             <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
-                              No upcoming appointments scheduled.
+                              {profile?.role === 'admin' ? 'No upcoming appointments scheduled.' : 'You have no upcoming appointments.'}
                             </TableCell>
                           </TableRow>
                         )}
