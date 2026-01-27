@@ -13,8 +13,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, ChevronDown } from 'lucide-react';
 import Link from 'next/link';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Checkbox } from '@/components/ui/checkbox';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 interface GroupTaskFormProps {
   project: Project;
@@ -32,13 +35,18 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
   const [timeIn, setTimeIn] = useState(groupWorkLog?.timeIn || '09:00');
   const [timeOut, setTimeOut] = useState(groupWorkLog?.timeOut || '17:00');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(groupWorkLog?.users.map(u => u.uid) || (profile ? [profile.uid] : []));
-  const [loggedTasks, setLoggedTasks] = useState<Partial<LoggedTask>[]>(groupWorkLog?.loggedTasks || [{ quantityDone: 0 }]);
+  const [loggedTasks, setLoggedTasks] = useState<Partial<LoggedTask>[]>(groupWorkLog?.loggedTasks || [{ taskId: '', workScopeId: '', quantityDone: 0 }]);
+  const [userSearch, setUserSearch] = useState('');
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'users');
   }, [firestore]);
   const { data: allUsers } = useCollection<UserProfile>(usersQuery);
+
+  const filteredUsers = (allUsers || []).filter(user =>
+    (user.displayName || user.email).toLowerCase().includes(userSearch.toLowerCase())
+  );
 
   const calculateHours = (start: string, end: string) => {
     if (!start || !end) return 0;
@@ -52,11 +60,14 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
 
   const handleLoggedTaskChange = (index: number, field: keyof LoggedTask, value: any) => {
     const newLoggedTasks = [...loggedTasks];
-    newLoggedTasks[index] = { ...newLoggedTasks[index], [field]: value };
-    setLoggedTasks(newLoggedTasks);
+    const task = newLoggedTasks[index];
+    if (task) {
+      newLoggedTasks[index] = { ...task, [field]: value };
+      setLoggedTasks(newLoggedTasks);
+    }
   };
 
-  const handleAddLoggedTask = () => setLoggedTasks([...loggedTasks, { quantityDone: 0 }]);
+  const handleAddLoggedTask = () => setLoggedTasks([...loggedTasks, { taskId: '', workScopeId: '', quantityDone: 0 }]);
   const handleRemoveLoggedTask = (index: number) => {
     if (loggedTasks.length > 1) {
       setLoggedTasks(loggedTasks.filter((_, i) => i !== index));
@@ -160,21 +171,50 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
 
             <div className="grid gap-2">
                 <Label>Users</Label>
-                <div className="flex flex-wrap gap-2">
-                    {(allUsers || []).map(user => (
-                        <Button
-                            key={user.uid}
-                            variant={selectedUserIds.includes(user.uid) ? 'default' : 'outline'}
-                            onClick={() => setSelectedUserIds(
-                                selectedUserIds.includes(user.uid)
-                                ? selectedUserIds.filter(id => id !== user.uid)
-                                : [...selectedUserIds, user.uid]
-                            )}
-                        >
-                            {user.displayName || user.email}
+                <Popover>
+                    <PopoverTrigger asChild>
+                        <Button variant="outline" className="w-full justify-between">
+                            <span>
+                                {selectedUserIds.length > 0
+                                    ? `${selectedUserIds.length} user(s) selected`
+                                    : 'Select users'}
+                            </span>
+                            <ChevronDown className="h-4 w-4 opacity-50" />
                         </Button>
-                    ))}
-                </div>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                        <div className="p-2">
+                            <Input
+                                placeholder="Search users..."
+                                value={userSearch}
+                                onChange={(e) => setUserSearch(e.target.value)}
+                            />
+                        </div>
+                        <ScrollArea className="h-48">
+                            <div className="p-2 space-y-2">
+                                {filteredUsers.map(user => (
+                                    <div key={user.uid} className="flex items-center space-x-2">
+                                        <Checkbox
+                                            id={`user-${user.uid}`}
+                                            checked={selectedUserIds.includes(user.uid)}
+                                            onCheckedChange={(checked) => {
+                                                return checked
+                                                    ? setSelectedUserIds([...selectedUserIds, user.uid])
+                                                    : setSelectedUserIds(selectedUserIds.filter(id => id !== user.uid));
+                                            }}
+                                        />
+                                        <Label
+                                            htmlFor={`user-${user.uid}`}
+                                            className="font-normal cursor-pointer"
+                                        >
+                                            {user.displayName || user.email}
+                                        </Label>
+                                    </div>
+                                ))}
+                            </div>
+                        </ScrollArea>
+                    </PopoverContent>
+                </Popover>
             </div>
 
             <div className="space-y-4">
@@ -214,7 +254,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
                                     id={`quantity-${index}`}
                                     type="number"
                                     placeholder="0"
-                                    value={loggedTask.quantityDone ?? ''}
+                                    value={loggedTask.quantityDone ?? 0}
                                     onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value === '' ? 0 : Number(e.target.value))}
                                     className="w-24"
                                 />
