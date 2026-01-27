@@ -214,7 +214,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
                                     id={`quantity-${index}`}
                                     type="number"
                                     placeholder="0"
-                                    value={loggedTask.quantityDone ?? '0'}
+                                    value={loggedTask.quantityDone ?? ''}
                                     onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value)}
                                     className="w-24"
                                 />
@@ -233,7 +233,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
             </div>
           </div>
         </CardContent>
-        <CardFooter className="justify-end">
+        <CardFooter className="justify-end pt-6">
             <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Group Work'}</Button>
         </CardFooter>
       </Card>
