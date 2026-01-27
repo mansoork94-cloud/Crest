@@ -27,9 +27,10 @@ import type { Client, AMCType, AMCStatus, AMC } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 const amcSchema = z.object({
-  clientId: z.string().min(1, { message: 'Please select a client.' }),
+  clientIds: z.array(z.string()).min(1, { message: 'Please select at least one client.' }),
   amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
   mccId: z.string().optional(),
   startDate: z.string().min(1, { message: 'Please select a start date.' }),
@@ -73,7 +74,7 @@ export default function EditAmcPage() {
   const form = useForm<z.infer<typeof amcSchema>>({
     resolver: zodResolver(amcSchema),
     defaultValues: {
-      clientId: '',
+      clientIds: [],
       amcType: undefined,
       startDate: '',
       endDate: '',
@@ -89,7 +90,7 @@ export default function EditAmcPage() {
   useEffect(() => {
     if (amc) {
       form.reset({
-        clientId: amc.clientId,
+        clientIds: amc.clientIds || [],
         amcType: amc.amcType,
         mccId: amc.mccId || '',
         startDate: amc.startDate,
@@ -104,13 +105,13 @@ export default function EditAmcPage() {
   function onSubmit(values: z.infer<typeof amcSchema>) {
     if (!firestore || !amc) return;
 
-    const selectedClient = clients?.find(c => c.id === values.clientId);
+    const selectedClients = clients?.filter(c => values.clientIds.includes(c.id));
 
-    if (!selectedClient) {
+    if (!selectedClients || selectedClients.length === 0) {
         toast({
             variant: 'destructive',
             title: 'Error',
-            description: 'Invalid client selected.',
+            description: 'Invalid client(s) selected.',
         });
         return;
     }
@@ -119,19 +120,21 @@ export default function EditAmcPage() {
     
     const updatedAmcData = {
       ...values,
-      clientName: selectedClient.name,
+      clientNames: selectedClients.map(c => c.name),
     };
     
     updateDocumentNonBlocking(amcDocRef, updatedAmcData);
     
     toast({
       title: 'AMC Updated',
-      description: `The AMC for ${selectedClient.name} has been updated.`,
+      description: `The AMC for ${selectedClients.map(c => c.name).join(', ')} has been updated.`,
     });
     router.push('/amc');
   }
 
   const isLoading = isClientsLoading || isAmcLoading;
+  
+  const clientOptions: OptionType[] = clients ? clients.map(client => ({ value: client.id, label: client.name })) : [];
 
   if (isLoading) {
     return (
@@ -173,7 +176,7 @@ export default function EditAmcPage() {
             <CardHeader>
                 <CardTitle className="font-headline text-2xl">Edit AMC</CardTitle>
                 <CardDescription>
-                    Update details for the contract with {amc.clientName}.
+                    Update details for the contract with {(amc.clientNames || []).join(', ')}.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -182,23 +185,18 @@ export default function EditAmcPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
-                                name="clientId"
+                                name="clientIds"
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Client</FormLabel>
                                      <div className="flex items-center gap-2">
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger className="flex-1">
-                                                    <SelectValue placeholder="Select a client" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {clients?.map(client => (
-                                                    <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        <MultiSelect
+                                            options={clientOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder="Select clients..."
+                                            className="flex-1"
+                                        />
                                          <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
                                             <PlusCircle className="h-4 w-4" />
                                             <span className="sr-only">Add new client</span>

@@ -117,8 +117,8 @@ export type AMCType = 'ADMCC' | 'non ADMCC';
 
 export type AMC = {
   id: string;
-  clientId: string;
-  clientName: string;
+  clientIds: string[];
+  clientNames: string[];
   amcType: AMCType;
   mccId?: string | null;
   startDate: string;

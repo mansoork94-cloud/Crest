@@ -66,7 +66,7 @@ export default function AmcPage() {
                 {amcs && amcs.length > 0 ? (
                   amcs.map(amc => (
                     <TableRow key={amc.id} onClick={() => router.push(`/amc/${amc.id}/edit`)} className="cursor-pointer">
-                      <TableCell className="font-medium">{amc.clientName}</TableCell>
+                      <TableCell className="font-medium">{(amc.clientNames || []).join(', ')}</TableCell>
                       <TableCell>{amc.amcType}</TableCell>
                       <TableCell>{amc.mccId || 'N/A'}</TableCell>
                       <TableCell>{amc.startDate ? format(new Date(amc.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
