@@ -31,7 +31,7 @@ export default function SchedulePage() {
         projects.forEach(project => {
             (project.workScopes || []).forEach(ws => {
                 (ws.tasks || []).forEach(task => {
-                    if (task.status !== 'Done') {
+                    if (task.status === 'In Progress') {
                         allUpcomingTasks.push({
                             ...task,
                             projectName: project.name,
@@ -73,8 +73,8 @@ export default function SchedulePage() {
             <h1 className="text-3xl font-headline font-bold mb-6">Design Work Schedule</h1>
             <Card>
                 <CardHeader>
-                    <CardTitle>Upcoming Tasks</CardTitle>
-                    <CardDescription>A schedule of all upcoming tasks across all projects and work scopes.</CardDescription>
+                    <CardTitle>Ongoing Tasks</CardTitle>
+                    <CardDescription>A schedule of all tasks currently in progress across all projects.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -144,7 +144,7 @@ export default function SchedulePage() {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
-                                        No upcoming tasks found.
+                                        No tasks are currently in progress.
                                     </TableCell>
                                 </TableRow>
                             )}
