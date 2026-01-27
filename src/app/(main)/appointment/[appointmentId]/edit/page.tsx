@@ -23,13 +23,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, UserProfile, Appointment, AppointmentStatus, AppointmentMember, AppointmentRole } from '@/lib/types';
+import type { Client, Appointment, AppointmentStatus } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import AppointmentMembers from '@/components/appointments/appointment-members';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -38,7 +38,6 @@ const appointmentSchema = z.object({
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended']),
-  memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
 });
 
 const appointmentStatuses: AppointmentStatus[] = ['attended', 'unattended'];
@@ -65,12 +64,6 @@ export default function EditAppointmentPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const usersCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'users');
-  }, [firestore]);
-  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
   const currentUserApptRole = useMemo(() => {
     if (!appointment || !profile) return null;
     return appointment.members.find(m => m.uid === profile.uid)?.role;
@@ -81,10 +74,7 @@ export default function EditAppointmentPage() {
     return currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
   }, [currentUserApptRole]);
 
-  const canManageMembers = useMemo(() => {
-    if (!currentUserApptRole) return false;
-    return currentUserApptRole === 'owner';
-  }, [currentUserApptRole]);
+  const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager';
 
   useEffect(() => {
     if (!isAppointmentLoading && !isAuthLoading && appointment && !canEditDetails) {
@@ -106,7 +96,6 @@ export default function EditAppointmentPage() {
       time: '',
       notes: '',
       status: 'unattended',
-      memberUids: [],
     },
   });
 
@@ -119,22 +108,12 @@ export default function EditAppointmentPage() {
         time: appointment.time,
         notes: appointment.notes || '',
         status: appointment.status || 'unattended',
-        memberUids: appointment.memberUids || [],
       });
     }
   }, [appointment, form]);
 
-  const userOptions: OptionType[] = useMemo(() => {
-    return (allUsers || [])
-        .filter(user => user.status === 'active')
-        .map(user => ({
-            value: user.uid,
-            label: user.displayName || user.email,
-        }));
-  }, [allUsers]);
-
   function onSubmit(values: z.infer<typeof appointmentSchema>) {
-    if (!firestore || !appointment || !canEditDetails || !allUsers) return;
+    if (!firestore || !appointment || !canEditDetails) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
 
@@ -148,28 +127,6 @@ export default function EditAppointmentPage() {
     }
 
     const appointmentDocRef = doc(firestore, 'appointments', appointment.id);
-
-    const members: AppointmentMember[] = allUsers
-      .filter(user => values.memberUids.includes(user.uid))
-      .map(user => {
-          const existingMember = appointment.members.find(m => m.uid === user.uid);
-          return {
-              uid: user.uid,
-              displayName: user.displayName || user.email,
-              role: existingMember ? existingMember.role : 'viewer',
-          };
-      });
-    
-    if (!canManageMembers) {
-      const owners = appointment.members.filter(m => m.role === 'owner');
-      owners.forEach(owner => {
-        if (!members.some(m => m.uid === owner.uid)) {
-          members.push(owner);
-        }
-      });
-    }
-
-    const finalMemberUids = [...new Set(members.map(m => m.uid))];
     
     const updatedAppointmentData = {
         title: values.title,
@@ -179,8 +136,6 @@ export default function EditAppointmentPage() {
         notes: values.notes,
         clientName: selectedClient.name,
         status: values.status,
-        members,
-        memberUids: finalMemberUids,
     };
     
     updateDocumentNonBlocking(appointmentDocRef, updatedAppointmentData);
@@ -192,7 +147,7 @@ export default function EditAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isAppointmentLoading || isAuthLoading || isUsersLoading;
+  const isLoading = isClientsLoading || isAppointmentLoading || isAuthLoading;
 
   if (isLoading || !canEditDetails) {
     return (
@@ -230,133 +185,25 @@ export default function EditAppointmentPage() {
                 Back to Appointments
             </Link>
         </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit Appointment</CardTitle>
-                <CardDescription>
-                    Update details for the appointment with {appointment.clientName}.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                        <FormField
-                            control={form.control}
-                            name="title"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Title</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="clientId"
-                            render={({ field }) => (
-                            <FormItem className="flex flex-col">
-                                <FormLabel>Client</FormLabel>
-                                <div className="flex items-center gap-2">
-                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? clients?.find(client => client.id === field.value)?.name
-                                                        : "Select a client"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search clients..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No client found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {clients?.map(client => (
-                                                            <CommandItem
-                                                                value={client.id}
-                                                                key={client.id}
-                                                                onSelect={(currentValue) => {
-                                                                    form.setValue("clientId", currentValue === field.value ? "" : currentValue)
-                                                                    setOpenClientPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        client.id === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {client.name}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
-                                        <PlusCircle className="h-4 w-4" />
-                                        <span className="sr-only">Add new client</span>
-                                    </Button>
-                                </div>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="memberUids"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assign Members</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder="Select users..."
-                                        className="w-full"
-                                        disabled={isUsersLoading || !canManageMembers}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                           <FormField
+        <div className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="font-headline text-2xl">Edit Appointment Details</CardTitle>
+                    <CardDescription>
+                        Update details for the appointment with {appointment.clientName}.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Form {...form}>
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                            <FormField
                                 control={form.control}
-                                name="date"
+                                name="title"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Date</FormLabel>
+                                    <FormLabel>Title</FormLabel>
                                     <FormControl>
-                                        <Input type="date" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="time"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Time</FormLabel>
-                                    <FormControl>
-                                        <Input type="time" {...field} />
+                                        <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -364,49 +211,142 @@ export default function EditAppointmentPage() {
                             />
                             <FormField
                                 control={form.control}
-                                name="status"
+                                name="clientId"
                                 render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Status</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select a status" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {appointmentStatuses.map(status => (
-                                                <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Client</FormLabel>
+                                    <div className="flex items-center gap-2">
+                                        <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value
+                                                            ? clients?.find(client => client.id === field.value)?.name
+                                                            : "Select a client"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search clients..." />
+                                                    <CommandList>
+                                                        <CommandEmpty>No client found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {clients?.map(client => (
+                                                                <CommandItem
+                                                                    value={client.id}
+                                                                    key={client.id}
+                                                                    onSelect={(currentValue) => {
+                                                                        form.setValue("clientId", currentValue === field.value ? "" : currentValue)
+                                                                        setOpenClientPopover(false)
+                                                                    }}
+                                                                >
+                                                                    <Check
+                                                                        className={cn(
+                                                                            "mr-2 h-4 w-4",
+                                                                            client.id === field.value
+                                                                                ? "opacity-100"
+                                                                                : "opacity-0"
+                                                                        )}
+                                                                    />
+                                                                    {client.name}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
+                                            <PlusCircle className="h-4 w-4" />
+                                            <span className="sr-only">Add new client</span>
+                                        </Button>
+                                    </div>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                        </div>
-                        <FormField
-                            control={form.control}
-                            name="notes"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Notes (Optional)</FormLabel>
-                                <FormControl>
-                                    <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                            </Button>
-                        </div>
-                    </form>
-                </Form>
-            </CardContent>
-        </Card>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                               <FormField
+                                    control={form.control}
+                                    name="date"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Date</FormLabel>
+                                        <FormControl>
+                                            <Input type="date" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                 <FormField
+                                    control={form.control}
+                                    name="time"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time</FormLabel>
+                                        <FormControl>
+                                            <Input type="time" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="status"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Status</FormLabel>
+                                        <Select onValueChange={field.onChange} value={field.value}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select a status" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {appointmentStatuses.map(status => (
+                                                    <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <FormField
+                                control={form.control}
+                                name="notes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Notes (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <div className="flex justify-end pt-4">
+                                <Button type="submit" disabled={form.formState.isSubmitting}>
+                                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                                </Button>
+                            </div>
+                        </form>
+                    </Form>
+                </CardContent>
+            </Card>
+
+            {canSeeMembers && <AppointmentMembers appointment={appointment} />}
+        </div>
         <AddClientDialog 
           open={showAddClientDialog} 
           onOpenChange={setShowAddClientDialog}
