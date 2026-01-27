@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useProjects } from '@/context/projects-context';
 import type { Project } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -14,6 +14,14 @@ import { ArrowLeft } from 'lucide-react';
 export default function CreateSchedulePage() {
     const { projects, isLoading } = useProjects();
     const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
+
+    const ongoingProjects = useMemo(() => {
+        return projects.filter(project =>
+            project.workScopes.some(ws =>
+                ws.tasks.some(t => t.status === 'In Progress')
+            )
+        );
+    }, [projects]);
 
     const selectedProject = projects.find(p => p.id === selectedProjectId);
 
@@ -49,20 +57,26 @@ export default function CreateSchedulePage() {
             <Card className="max-w-2xl mx-auto">
                 <CardHeader>
                     <CardTitle>Create Schedule</CardTitle>
-                    <CardDescription>Select a project to log daily work for.</CardDescription>
+                    <CardDescription>Select an ongoing project to log daily work for.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <div className="space-y-4">
-                         <Select onValueChange={setSelectedProjectId}>
+                         <Select onValueChange={setSelectedProjectId} disabled={ongoingProjects.length === 0}>
                             <SelectTrigger>
-                                <SelectValue placeholder="Select a project..." />
+                                <SelectValue placeholder="Select an ongoing project..." />
                             </SelectTrigger>
                             <SelectContent>
-                                {projects.map(project => (
-                                    <SelectItem key={project.id} value={project.id}>
-                                        {project.name}
-                                    </SelectItem>
-                                ))}
+                                {ongoingProjects.length > 0 ? (
+                                    ongoingProjects.map(project => (
+                                        <SelectItem key={project.id} value={project.id}>
+                                            {project.name}
+                                        </SelectItem>
+                                    ))
+                                ) : (
+                                    <div className="p-2 text-sm text-center text-muted-foreground">
+                                        No ongoing projects found.
+                                    </div>
+                                )}
                             </SelectContent>
                         </Select>
                         <p className="text-sm text-muted-foreground">
