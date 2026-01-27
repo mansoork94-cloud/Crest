@@ -75,6 +75,8 @@ export default function EditSiteVisitPage() {
     return currentUserRole === 'owner' || currentUserRole === 'editor';
   }, [currentUserRole]);
 
+  const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager';
+
   useEffect(() => {
     if (!isSiteVisitLoading && !isAuthLoading && siteVisit && !canEditDetails) {
         toast({
@@ -344,7 +346,7 @@ export default function EditSiteVisitPage() {
                 </CardContent>
             </Card>
             
-            <SiteVisitMembers siteVisit={siteVisit} />
+            {canSeeMembers && <SiteVisitMembers siteVisit={siteVisit} />}
         </div>
         <AddClientDialog 
           open={showAddClientDialog} 

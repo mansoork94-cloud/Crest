@@ -27,6 +27,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManageWorkScopes = currentUserProjectRole === 'owner';
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager';
 
   const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {
     const newWorkScope: WorkScope = {
@@ -94,9 +95,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                 <GroupTaskHistory project={project} />
            </div>
 
-          <div className="mb-6">
-            <ProjectMembers project={project} />
-          </div>
+          {canSeeMembers && (
+            <div className="mb-6">
+              <ProjectMembers project={project} />
+            </div>
+          )}
           
           <ProjectStats project={project} />
         </div>
