@@ -1,11 +1,19 @@
 'use client';
 
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PlusCircle } from "lucide-react";
 
 export default function AppointmentPage() {
   return (
     <div>
-      <h1 className="text-3xl font-headline font-bold mb-6">Appointments</h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-headline font-bold">Appointments</h1>
+        <Button>
+          <PlusCircle />
+          Create Appointment
+        </Button>
+      </div>
       <Card>
         <CardHeader>
           <CardTitle>Appointment Management</CardTitle>
