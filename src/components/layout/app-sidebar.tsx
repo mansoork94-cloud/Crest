@@ -83,18 +83,20 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/appointment')}
-                        tooltip="Appointment"
-                    >
-                        <Link href="/appointment">
-                            <CalendarPlus />
-                            <span>Appointment</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
+                {(profile?.role === 'admin' || profile?.role === 'manager') && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/appointment')}
+                            tooltip="Appointment"
+                        >
+                            <Link href="/appointment">
+                                <CalendarPlus />
+                                <span>Appointment</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
                 <SidebarMenuItem>
                     <SidebarMenuButton
                         asChild

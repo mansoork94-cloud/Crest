@@ -145,11 +145,6 @@ export type AMC = {
   ppmVisits?: PPMVisit[];
 };
 
-export type AssignedUser = {
-  uid: string;
-  displayName: string | null;
-}
-
 export type AppointmentStatus = 'attended' | 'unattended';
 
 export type Appointment = {
@@ -161,6 +156,5 @@ export type Appointment = {
   time: string;
   notes?: string;
   createdAt: string;
-  assignedUsers?: AssignedUser[];
   status: AppointmentStatus;
 };

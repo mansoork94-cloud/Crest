@@ -24,8 +24,6 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 
@@ -51,12 +49,9 @@ export default function AppointmentPage() {
   }, [profile]);
   
   const visibleAppointments = useMemo(() => {
-    if (!allAppointments || !profile) return [];
-    if (canManage) {
-      return allAppointments;
-    }
-    return allAppointments.filter(appt => appt.assignedUsers?.some(user => user.uid === profile.uid));
-  }, [allAppointments, profile, canManage]);
+    if (!allAppointments || !canManage) return [];
+    return allAppointments;
+  }, [allAppointments, canManage]);
 
   const filteredAppointments = useMemo(() => {
     if (!visibleAppointments) return [];
@@ -67,11 +62,9 @@ export default function AppointmentPage() {
     return visibleAppointments.filter(appointment => {
       const title = appointment.title?.toLowerCase() || '';
       const clientName = appointment.clientName?.toLowerCase() || '';
-      const assignedUsers = (appointment.assignedUsers || []).map(u => u.displayName?.toLowerCase() || '').join(' ');
       
       return title.includes(lowercasedFilter) ||
-             clientName.includes(lowercasedFilter) ||
-             assignedUsers.includes(lowercasedFilter);
+             clientName.includes(lowercasedFilter);
     });
   }, [visibleAppointments, searchTerm]);
 
@@ -149,7 +142,7 @@ export default function AppointmentPage() {
         <CardHeader>
           <CardTitle>Appointment Management</CardTitle>
           <CardDescription>
-            {canManage ? 'Manage all appointments.' : 'Your assigned appointments.'}
+            Manage all appointments.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -165,7 +158,7 @@ export default function AppointmentPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by title, client, or user..."
+                          placeholder="Search by title or client..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -189,7 +182,6 @@ export default function AppointmentPage() {
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Assigned To</TableHead>
                     <TableHead>Notes</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -220,48 +212,12 @@ export default function AppointmentPage() {
                             {appointment.status}
                           </Badge>
                         </TableCell>
-                        <TableCell>
-                            {appointment.assignedUsers && appointment.assignedUsers.length > 0 ? (
-                                <div className="flex items-center -space-x-2">
-                                    <TooltipProvider>
-                                        {appointment.assignedUsers.slice(0, 3).map(user => (
-                                            <Tooltip key={user.uid}>
-                                                <TooltipTrigger>
-                                                    <Avatar className="h-8 w-8 border-2 border-background">
-                                                        <AvatarFallback>
-                                                            {user.displayName?.charAt(0) || '?'}
-                                                        </AvatarFallback>
-                                                    </Avatar>
-                                                </TooltipTrigger>
-                                                <TooltipContent>
-                                                    <p>{user.displayName}</p>
-                                                </TooltipContent>
-                                            </Tooltip>
-                                        ))}
-                                        {appointment.assignedUsers.length > 3 && (
-                                            <Tooltip>
-                                                <TooltipTrigger>
-                                                    <Avatar className="h-8 w-8 border-2 border-background">
-                                                        <AvatarFallback>+{appointment.assignedUsers.length - 3}</AvatarFallback>
-                                                    </Avatar>
-                                                </TooltipTrigger>
-                                                <TooltipContent>
-                                                    <p>{appointment.assignedUsers.slice(3).map(m => m.displayName).join(', ')}</p>
-                                                </TooltipContent>
-                                            </Tooltip>
-                                        )}
-                                    </TooltipProvider>
-                                </div>
-                            ) : (
-                                'N/A'
-                            )}
-                        </TableCell>
                         <TableCell>{appointment.notes || 'N/A'}</TableCell>
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManage ? 8 : 7} className="text-center h-24">
+                      <TableCell colSpan={canManage ? 7 : 6} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>

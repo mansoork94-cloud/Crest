@@ -23,12 +23,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, UserProfile, AssignedUser, AppointmentStatus } from '@/lib/types';
+import type { Client, AppointmentStatus } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { MultiSelect } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const appointmentSchema = z.object({
@@ -37,7 +36,6 @@ const appointmentSchema = z.object({
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
-  assignedUserIds: z.array(z.string()).min(1, { message: 'Please assign at least one user.' }),
   status: z.enum(['attended', 'unattended']),
 });
 
@@ -68,20 +66,6 @@ export default function NewAppointmentPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const usersCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'users');
-  }, [firestore]);
-  const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
-  const userOptions = useMemo(() => {
-    return (users || []).map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-    }));
-  }, [users]);
-
-
   const form = useForm<z.infer<typeof appointmentSchema>>({
     resolver: zodResolver(appointmentSchema),
     defaultValues: {
@@ -90,7 +74,6 @@ export default function NewAppointmentPage() {
       date: '',
       time: '',
       notes: '',
-      assignedUserIds: [],
       status: 'unattended',
     },
   });
@@ -109,14 +92,6 @@ export default function NewAppointmentPage() {
         return;
     }
     
-    const assignedUsers: AssignedUser[] = values.assignedUserIds.map(userId => {
-        const user = users?.find(u => u.uid === userId);
-        return {
-            uid: userId,
-            displayName: user?.displayName || user?.email || 'Unknown User'
-        };
-    });
-
     const appointmentsCollectionRef = collection(firestore, 'appointments');
     
     const newAppointmentData = {
@@ -127,7 +102,6 @@ export default function NewAppointmentPage() {
       notes: values.notes,
       clientName: selectedClient.name,
       createdAt: new Date().toISOString(),
-      assignedUsers: assignedUsers,
       status: values.status,
     };
     
@@ -140,7 +114,7 @@ export default function NewAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isUsersLoading || isAuthLoading;
+  const isLoading = isClientsLoading || isAuthLoading;
 
   if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
     return (
@@ -309,25 +283,6 @@ export default function NewAppointmentPage() {
                                 )}
                             />
                         </div>
-                        <FormField
-                            control={form.control}
-                            name="assignedUserIds"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assign to Users</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder="Select users..."
-                                        className="w-full"
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
                         <FormField
                             control={form.control}
                             name="notes"

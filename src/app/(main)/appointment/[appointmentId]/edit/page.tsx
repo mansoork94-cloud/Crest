@@ -23,12 +23,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, UserProfile, Appointment, AssignedUser, AppointmentStatus } from '@/lib/types';
+import type { Client, UserProfile, Appointment, AppointmentStatus } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { MultiSelect } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const appointmentSchema = z.object({
@@ -37,7 +36,6 @@ const appointmentSchema = z.object({
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
-  assignedUserIds: z.array(z.string()).min(1, "Please assign at least one user."),
   status: z.enum(['attended', 'unattended']),
 });
 
@@ -65,41 +63,21 @@ export default function EditAppointmentPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const usersCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'users');
-  }, [firestore]);
-  const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
-  const userOptions = useMemo(() => {
-    return (users || []).map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-    }));
-  }, [users]);
-
   const canManage = useMemo(() => {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
-  const isAssigned = useMemo(() => {
-    if (!profile || !appointment) return false;
-    return appointment.assignedUsers?.some(u => u.uid === profile.uid);
-  }, [profile, appointment]);
-
   useEffect(() => {
-    if (!isAppointmentLoading && !isAuthLoading && appointment) {
-        if (!canManage && !isAssigned) {
-            toast({
-                variant: 'destructive',
-                title: 'Permission Denied',
-                description: 'You do not have permission to view this appointment.',
-            });
-            router.push('/appointment');
-        }
+    if (!isAppointmentLoading && !isAuthLoading && !canManage) {
+        toast({
+            variant: 'destructive',
+            title: 'Permission Denied',
+            description: 'You do not have permission to view this appointment.',
+        });
+        router.push('/appointment');
     }
-  }, [isAppointmentLoading, isAuthLoading, appointment, canManage, isAssigned, router, toast]);
+  }, [isAppointmentLoading, isAuthLoading, canManage, router, toast]);
 
   const form = useForm<z.infer<typeof appointmentSchema>>({
     resolver: zodResolver(appointmentSchema),
@@ -109,7 +87,6 @@ export default function EditAppointmentPage() {
       date: '',
       time: '',
       notes: '',
-      assignedUserIds: [],
       status: 'unattended',
     },
   });
@@ -122,7 +99,6 @@ export default function EditAppointmentPage() {
         date: appointment.date,
         time: appointment.time,
         notes: appointment.notes || '',
-        assignedUserIds: appointment.assignedUsers?.map(u => u.uid) || [],
         status: appointment.status || 'unattended',
       });
     }
@@ -143,15 +119,7 @@ export default function EditAppointmentPage() {
     }
 
     const appointmentDocRef = doc(firestore, 'appointments', appointment.id);
-
-    const assignedUsers: AssignedUser[] = values.assignedUserIds.map(userId => {
-        const user = users?.find(u => u.uid === userId);
-        return {
-            uid: userId,
-            displayName: user?.displayName || user?.email || 'Unknown User'
-        };
-    });
-
+    
     const updatedAppointmentData = {
         title: values.title,
         clientId: values.clientId,
@@ -159,7 +127,6 @@ export default function EditAppointmentPage() {
         time: values.time,
         notes: values.notes,
         clientName: selectedClient.name,
-        assignedUsers: assignedUsers,
         status: values.status,
     };
     
@@ -172,9 +139,9 @@ export default function EditAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isAppointmentLoading || isUsersLoading || isAuthLoading;
+  const isLoading = isClientsLoading || isAppointmentLoading || isAuthLoading;
 
-  if (isLoading || (!isAppointmentLoading && appointment && !canManage && !isAssigned)) {
+  if (isLoading || !canManage) {
     return (
       <div>
         <Button variant="ghost" asChild className="mb-6">
@@ -212,9 +179,9 @@ export default function EditAppointmentPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">{canManage ? 'Edit' : 'View'} Appointment</CardTitle>
+                <CardTitle className="font-headline text-2xl">Edit Appointment</CardTitle>
                 <CardDescription>
-                    {canManage ? 'Update' : 'View'} details for the appointment with {appointment.clientName}.
+                    Update details for the appointment with {appointment.clientName}.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -227,7 +194,7 @@ export default function EditAppointmentPage() {
                             <FormItem>
                                 <FormLabel>Title</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="e.g. Project Kick-off Meeting" {...field} disabled={!canManage} />
+                                    <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -240,14 +207,13 @@ export default function EditAppointmentPage() {
                             <FormItem className="flex flex-col">
                                 <FormLabel>Client</FormLabel>
                                 <div className="flex items-center gap-2">
-                                    <Popover open={!canManage ? false : openClientPopover} onOpenChange={setOpenClientPopover}>
+                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={!canManage}
                                                 >
                                                     {field.value
                                                         ? clients?.find(client => client.id === field.value)?.name
@@ -287,7 +253,7 @@ export default function EditAppointmentPage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)} disabled={!canManage}>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
                                         <PlusCircle className="h-4 w-4" />
                                         <span className="sr-only">Add new client</span>
                                     </Button>
@@ -304,7 +270,7 @@ export default function EditAppointmentPage() {
                                 <FormItem>
                                     <FormLabel>Date</FormLabel>
                                     <FormControl>
-                                        <Input type="date" {...field} disabled={!canManage} />
+                                        <Input type="date" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -317,7 +283,7 @@ export default function EditAppointmentPage() {
                                 <FormItem>
                                     <FormLabel>Time</FormLabel>
                                     <FormControl>
-                                        <Input type="time" {...field} disabled={!canManage} />
+                                        <Input type="time" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -329,7 +295,7 @@ export default function EditAppointmentPage() {
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Status</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value} disabled={!canManage}>
+                                    <Select onValueChange={field.onChange} value={field.value}>
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select a status" />
@@ -348,44 +314,22 @@ export default function EditAppointmentPage() {
                         </div>
                         <FormField
                             control={form.control}
-                            name="assignedUserIds"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assign to Users</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder="Select users..."
-                                        className="w-full"
-                                        disabled={!canManage}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
                             name="notes"
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Notes (Optional)</FormLabel>
                                 <FormControl>
-                                    <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} disabled={!canManage} />
+                                    <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}
                         />
-                        {canManage && (
-                          <div className="flex justify-end pt-4">
-                              <Button type="submit" disabled={form.formState.isSubmitting}>
-                                  {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                              </Button>
-                          </div>
-                        )}
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
                     </form>
                 </Form>
             </CardContent>
