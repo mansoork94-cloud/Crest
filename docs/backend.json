@@ -14,7 +14,11 @@
         "phoneNumber": { "type": "string", "description": "The user's phone number." },
         "staffId": { "type": "string", "description": "The user's staff ID." },
         "emiratesId": { "type": "string", "description": "The user's Emirates ID." },
-        "jobTitle": { "type": "string", "description": "The user's job title." },
+        "jobTitle": {
+          "type": "string",
+          "description": "The user's job title.",
+          "enum": ["Project Manager", "Engineer", "Designer", "Technician", "Accountant", "Supervisor"]
+        },
         "dateOfBirth": { "type": "string", "format": "date", "description": "The user's date of birth." },
         "gender": {
           "type": "string",

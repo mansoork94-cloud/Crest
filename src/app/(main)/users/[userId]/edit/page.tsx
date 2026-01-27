@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
-import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType } from '@/lib/types';
+import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -22,6 +22,7 @@ const roles: UserRole[] = ['admin', 'manager', 'staff', 'user'];
 const statuses: UserStatus[] = ['active', 'disabled'];
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract'];
+const jobTitles: UserJobTitle[] = ['Project Manager', 'Engineer', 'Designer', 'Technician', 'Accountant', 'Supervisor'];
 
 export default function EditUserPage() {
   const { profile: currentUserProfile, isLoading: isAuthLoading } = useAuth();
@@ -43,7 +44,7 @@ export default function EditUserPage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [staffId, setStaffId] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
+  const [jobTitle, setJobTitle] = useState<UserJobTitle | ''>('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<UserGender | ''>('');
   const [jobType, setJobType] = useState<UserJobType | ''>('');
@@ -235,11 +236,16 @@ export default function EditUserPage() {
                     </div>
                      <div className="grid gap-2">
                         <Label htmlFor="jobTitle">Job Title</Label>
-                        <Input 
-                            id="jobTitle" 
-                            value={jobTitle} 
-                            onChange={(e) => setJobTitle(e.target.value)}
-                        />
+                        <Select value={jobTitle || ''} onValueChange={(value: UserJobTitle) => setJobTitle(value)}>
+                            <SelectTrigger id="jobTitle">
+                                <SelectValue placeholder="Select a job title" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {jobTitles.map(jt => (
+                                    <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="jobType">Job Type</Label>
