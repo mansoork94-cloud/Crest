@@ -11,7 +11,7 @@ import type { Task, ProjectMember, Project } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
-import { UserPlus } from 'lucide-react';
+import { UserPlus, PlusCircle } from 'lucide-react';
 import AssignProjectMembersDialog from '@/components/schedule/assign-project-members-dialog';
 
 
@@ -56,7 +56,10 @@ export default function SchedulePage() {
     if (isLoading) {
         return (
             <div>
-                <h1 className="text-3xl font-headline font-bold mb-6">Design Work Schedule</h1>
+                <div className="flex justify-between items-center mb-6">
+                    <h1 className="text-3xl font-headline font-bold">Design Work Schedule</h1>
+                    <Skeleton className="h-10 w-[180px]" />
+                </div>
                 <Card>
                     <CardHeader>
                         <Skeleton className="h-7 w-48" />
@@ -74,7 +77,15 @@ export default function SchedulePage() {
 
     return (
         <div>
-            <h1 className="text-3xl font-headline font-bold mb-6">Design Work Schedule</h1>
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-3xl font-headline font-bold">Design Work Schedule</h1>
+                <Button asChild>
+                    <Link href="/schedule/new">
+                        <PlusCircle />
+                        Create Schedule
+                    </Link>
+                </Button>
+            </div>
             <Card>
                 <CardHeader>
                     <CardTitle>Ongoing Tasks</CardTitle>
