@@ -221,7 +221,29 @@ export default function SiteVisitPage() {
                         )}
                         <TableCell className="font-medium">{visit.title}</TableCell>
                         <TableCell>{visit.clientName || 'N/A'}</TableCell>
-                        <TableCell>{visit.location || (visit.latitude && visit.longitude ? `Lat: ${visit.latitude.toFixed(2)}, Lng: ${visit.longitude.toFixed(2)}` : 'N/A')}</TableCell>
+                        <TableCell onClick={(e) => e.stopPropagation()}>
+                          {visit.latitude && visit.longitude ? (
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              {visit.location || `View on Map`}
+                            </a>
+                          ) : visit.location ? (
+                            <a
+                              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(visit.location)}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              {visit.location}
+                            </a>
+                          ) : (
+                            'N/A'
+                          )}
+                        </TableCell>
                         <TableCell>
                           <div className="flex items-center -space-x-2">
                             {(visit.members || []).slice(0, 3).map(member => (
