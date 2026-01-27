@@ -24,9 +24,10 @@ import { Checkbox } from '../ui/checkbox';
 interface WorkScopeListProps {
   project: Project;
   onDeleteWorkScopes: (workScopeIds: string[]) => void;
+  canManage: boolean;
 }
 
-export default function WorkScopeList({ project, onDeleteWorkScopes }: WorkScopeListProps) {
+export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }: WorkScopeListProps) {
   const [selectedWorkScopeIds, setSelectedWorkScopeIds] = useState<string[]>([]);
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
@@ -58,7 +59,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes }: WorkScope
 
   return (
     <>
-       {numSelected > 0 && (
+       {canManage && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} work scope{numSelected > 1 ? 's' : ''} selected</span>
             <AlertDialog>
@@ -93,13 +94,15 @@ export default function WorkScopeList({ project, onDeleteWorkScopes }: WorkScope
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-[50px] px-4">
-                  <Checkbox
-                    checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                    onCheckedChange={handleSelectAll}
-                    aria-label="Select all work scopes"
-                  />
-                </TableHead>
+                {canManage && (
+                  <TableHead className="w-[50px] px-4">
+                    <Checkbox
+                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                      onCheckedChange={handleSelectAll}
+                      aria-label="Select all work scopes"
+                    />
+                  </TableHead>
+                )}
                 <TableHead>Name</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead>Tasks</TableHead>
@@ -117,13 +120,15 @@ export default function WorkScopeList({ project, onDeleteWorkScopes }: WorkScope
                     key={ws.id}
                     data-state={selectedWorkScopeIds.includes(ws.id) ? "selected" : ""}
                   >
-                     <TableCell className="px-4">
-                      <Checkbox
-                        checked={selectedWorkScopeIds.includes(ws.id)}
-                        onCheckedChange={(checked) => handleSelect(ws.id, !!checked)}
-                        aria-label={`Select work scope "${ws.name}"`}
-                      />
-                    </TableCell>
+                     {canManage && (
+                      <TableCell className="px-4">
+                        <Checkbox
+                          checked={selectedWorkScopeIds.includes(ws.id)}
+                          onCheckedChange={(checked) => handleSelect(ws.id, !!checked)}
+                          aria-label={`Select work scope "${ws.name}"`}
+                        />
+                      </TableCell>
+                     )}
                     <TableCell className="font-medium">
                       <Link href={`/projects/${project.id}/work-scopes/${ws.id}`} className="hover:underline">
                         {ws.name}

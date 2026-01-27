@@ -14,6 +14,7 @@ import { ArrowLeft } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { useAuth } from '@/firebase';
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
@@ -25,6 +26,7 @@ export default function EditTaskPage() {
 
   const { projects, isLoading, updateProject } = useProjects();
   const { toast } = useToast();
+  const { profile } = useAuth();
 
   const [project, setProject] = useState<Project | null>(null);
   const [workScope, setWorkScope] = useState<WorkScope | null>(null);
@@ -49,6 +51,20 @@ export default function EditTaskPage() {
       }
     }
   }, [projects, projectId, workScopeId, taskId]);
+
+  useEffect(() => {
+    if (project && profile) {
+        const currentUserProjectRole = project.members.find(m => m.uid === profile.uid)?.role;
+        if (currentUserProjectRole && currentUserProjectRole !== 'owner') {
+            toast({
+                variant: 'destructive',
+                title: 'Permission Denied',
+                description: 'You do not have permission to edit this task.'
+            });
+            router.push(`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}`);
+        }
+    }
+  }, [project, profile, router, projectId, workScopeId, taskId, toast]);
 
   const handleTaskPropertyUpdate = () => {
     if (!project || !workScope || !task) return;

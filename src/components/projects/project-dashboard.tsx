@@ -25,7 +25,8 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canManageContent = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  const canManageWorkScopes = currentUserProjectRole === 'owner';
+  const canLogGroupTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
 
   const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {
     const newWorkScope: WorkScope = {
@@ -61,7 +62,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               )}
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
-               {canManageContent && (
+               {canLogGroupTasks && (
                   <Button asChild>
                       <Link href={`/projects/${project.id}/group-tasks`}>
                           Group Task
@@ -80,11 +81,12 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
                 <FolderKanban /> Work Scopes
               </h2>
-              {canManageContent && <Button onClick={() => setShowAddWorkScopeDialog(true)}>Add Work Scope</Button>}
+              {canManageWorkScopes && <Button onClick={() => setShowAddWorkScopeDialog(true)}>Add Work Scope</Button>}
             </div>
             <WorkScopeList 
               project={project}
               onDeleteWorkScopes={handleDeleteWorkScopes}
+              canManage={canManageWorkScopes}
             />
           </div>
           

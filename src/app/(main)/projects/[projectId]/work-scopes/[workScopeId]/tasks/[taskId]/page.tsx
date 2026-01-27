@@ -68,7 +68,7 @@ export default function TaskPage() {
   };
 
   const currentUserProjectRole = (Array.isArray(project?.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canEdit = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  const canEdit = currentUserProjectRole === 'owner';
 
   if (isLoading) {
     return <Skeleton className="h-full w-full" />

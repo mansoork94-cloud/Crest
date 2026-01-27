@@ -47,7 +47,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   const completionPercentage = workScope.tasks.length > 0 ? (workScope.tasks.filter(t=>t.status === 'Done').length / workScope.tasks.length) * 100 : 0;
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canManageContent = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
+  const canManageTasks = currentUserProjectRole === 'owner';
 
   return (
     <div className="flex flex-col h-full">
@@ -83,7 +83,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                 <div className="flex justify-between items-center mb-4">
                     <h2 className="text-2xl font-headline font-bold">Tasks</h2>
                     <div className="flex items-center gap-2">
-                        {canManageContent && <AddTaskDialog onAddTask={handleAddTask} />}
+                        {canManageTasks && <AddTaskDialog onAddTask={handleAddTask} />}
                     </div>
                 </div>
                 <TaskList
@@ -91,6 +91,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                   projectId={project.id}
                   workScopeId={workScope.id}
                   onDeleteTasks={handleDeleteMultipleTasks}
+                  canManage={canManageTasks}
                 />
             </div>
         </div>

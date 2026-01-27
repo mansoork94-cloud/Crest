@@ -40,9 +40,10 @@ interface TaskListProps {
   projectId: string;
   workScopeId: string;
   onDeleteTasks: (taskIds: string[]) => void;
+  canManage: boolean;
 }
 
-export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks }: TaskListProps) {
+export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks, canManage }: TaskListProps) {
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
@@ -65,7 +66,7 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks 
 
   return (
     <>
-      {numSelected > 0 && (
+      {canManage && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} task{numSelected > 1 ? 's' : ''} selected</span>
             <AlertDialog>
@@ -99,13 +100,15 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks 
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[50px] px-4">
-                 <Checkbox
-                    checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                    onCheckedChange={handleSelectAll}
-                    aria-label="Select all"
-                  />
-              </TableHead>
+              {canManage && (
+                <TableHead className="w-[50px] px-4">
+                  <Checkbox
+                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                      onCheckedChange={handleSelectAll}
+                      aria-label="Select all"
+                    />
+                </TableHead>
+              )}
               <TableHead className="w-[35%]">Task</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Priority</TableHead>
@@ -120,13 +123,15 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks 
                 key={task.id}
                 data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
               >
-                 <TableCell className="px-4">
-                  <Checkbox
-                    checked={selectedTaskIds.includes(task.id)}
-                    onCheckedChange={(checked) => handleSelect(task.id, !!checked)}
-                    aria-label={`Select task "${task.name}"`}
-                  />
-                </TableCell>
+                 {canManage && (
+                    <TableCell className="px-4">
+                    <Checkbox
+                      checked={selectedTaskIds.includes(task.id)}
+                      onCheckedChange={(checked) => handleSelect(task.id, !!checked)}
+                      aria-label={`Select task "${task.name}"`}
+                    />
+                  </TableCell>
+                 )}
                 <TableCell className="font-medium">
                     <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${task.id}`} className="hover:underline">
                       {task.name}
