@@ -6,7 +6,7 @@ import type { Project, LoggedTask, UserProfile, GroupWorkLog } from '@/lib/types
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { collection, query, where } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -35,12 +35,11 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(groupWorkLog?.users.map(u => u.uid) || (profile ? [profile.uid] : []));
   const [loggedTasks, setLoggedTasks] = useState<Partial<LoggedTask>[]>(groupWorkLog?.loggedTasks || [{}]);
 
-  const projectMemberUids = project.members.map(m => m.uid);
   const usersQuery = useMemoFirebase(() => {
-    if (!firestore || projectMemberUids.length === 0) return null;
-    return query(collection(firestore, 'users'), where('uid', 'in', projectMemberUids));
-  }, [firestore, projectMemberUids]);
-  const { data: projectUsers } = useCollection<UserProfile>(usersQuery);
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: allUsers } = useCollection<UserProfile>(usersQuery);
 
   const calculateHours = (start: string, end: string) => {
     if (!start || !end) return 0;
@@ -71,7 +70,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
       return;
     }
 
-    const users = (projectUsers || []).filter(u => selectedUserIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
+    const users = (allUsers || []).filter(u => selectedUserIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
     const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => lt as LoggedTask);
 
     const updatedProject = { ...project };
@@ -163,7 +162,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
             <div className="grid gap-2">
                 <Label>Users</Label>
                 <div className="flex flex-wrap gap-2">
-                    {(projectUsers || []).map(user => (
+                    {(allUsers || []).map(user => (
                         <Button
                             key={user.uid}
                             variant={selectedUserIds.includes(user.uid) ? 'default' : 'outline'}
