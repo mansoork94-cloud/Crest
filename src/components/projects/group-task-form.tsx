@@ -8,11 +8,10 @@ import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { collection } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { format } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
@@ -29,11 +28,11 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
   const router = useRouter();
   const { toast } = useToast();
 
-  const [date, setDate] = useState(groupWorkLog?.date || format(new Date(), 'yyyy-MM-dd'));
+  const [date, setDate] = useState(groupWorkLog?.date || new Date().toISOString().split('T')[0]);
   const [timeIn, setTimeIn] = useState(groupWorkLog?.timeIn || '09:00');
   const [timeOut, setTimeOut] = useState(groupWorkLog?.timeOut || '17:00');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(groupWorkLog?.users.map(u => u.uid) || (profile ? [profile.uid] : []));
-  const [loggedTasks, setLoggedTasks] = useState<Partial<LoggedTask>[]>(groupWorkLog?.loggedTasks || [{}]);
+  const [loggedTasks, setLoggedTasks] = useState<Partial<LoggedTask>[]>(groupWorkLog?.loggedTasks || [{ quantityDone: 0 }]);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -57,7 +56,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
     setLoggedTasks(newLoggedTasks);
   };
 
-  const handleAddLoggedTask = () => setLoggedTasks([...loggedTasks, {}]);
+  const handleAddLoggedTask = () => setLoggedTasks([...loggedTasks, { quantityDone: 0 }]);
   const handleRemoveLoggedTask = (index: number) => {
     if (loggedTasks.length > 1) {
       setLoggedTasks(loggedTasks.filter((_, i) => i !== index));
@@ -181,7 +180,6 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
             <div className="space-y-4">
                 <Label>Tasks</Label>
                 {loggedTasks.map((loggedTask, index) => {
-                    const selectedTask = allProjectTasks.find(t => t.id === loggedTask.taskId);
                     return (
                         <div key={index} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
                             <div className="grid gap-2 flex-1">
@@ -210,19 +208,17 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
                                 </Select>
                             </div>
 
-                            {selectedTask?.quantity != null && (
-                                <div className="grid gap-2">
-                                    <Label htmlFor={`quantity-${index}`}>Qty Done</Label>
-                                    <Input
-                                        id={`quantity-${index}`}
-                                        type="number"
-                                        placeholder="0"
-                                        value={loggedTask.quantityDone || ''}
-                                        onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value)}
-                                        className="w-24"
-                                    />
-                                </div>
-                            )}
+                            <div className="grid gap-2">
+                                <Label htmlFor={`quantity-${index}`}>Qty Done</Label>
+                                <Input
+                                    id={`quantity-${index}`}
+                                    type="number"
+                                    placeholder="0"
+                                    value={loggedTask.quantityDone || '0'}
+                                    onChange={e => handleLoggedTaskChange(index, 'quantityDone', e.target.value)}
+                                    className="w-24"
+                                />
+                            </div>
 
                             <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(index)} disabled={loggedTasks.length <= 1}>
                                 <Trash2 className="text-destructive" />
@@ -236,10 +232,10 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
                 </Button>
             </div>
           </div>
-          <div className="flex justify-end pt-8">
-            <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Group Work'}</Button>
-          </div>
         </CardContent>
+        <CardFooter className="justify-end">
+            <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Group Work'}</Button>
+        </CardFooter>
       </Card>
     </div>
   );
