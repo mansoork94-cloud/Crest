@@ -126,8 +126,8 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Group Task History</CardTitle>
-          <CardDescription>Review and manage past group work sessions.</CardDescription>
+          <CardTitle>Daily Task History</CardTitle>
+          <CardDescription>Review and manage past daily work sessions.</CardDescription>
         </CardHeader>
         <CardContent>
           {canManage && numSelected > 0 && (
@@ -223,7 +223,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the group work log from {format(new Date(logToDelete?.date || Date.now()), 'MMM dd, yyyy')}.
+              This will permanently delete the daily work log from {format(new Date(logToDelete?.date || Date.now()), 'MMM dd, yyyy')}.
               This will also reverse the quantity updates made to the tasks. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>

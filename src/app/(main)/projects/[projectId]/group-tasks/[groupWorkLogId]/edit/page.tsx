@@ -5,7 +5,7 @@ import { notFound, useParams } from 'next/navigation';
 import GroupTaskForm from '@/components/projects/group-task-form';
 import { Skeleton } from '@/components/ui/skeleton';
 
-export default function EditGroupTaskPage() {
+export default function EditDailyTaskLogPage() {
   const params = useParams<{ projectId: string; groupWorkLogId: string }>();
   const { projects, isLoading } = useProjects();
   

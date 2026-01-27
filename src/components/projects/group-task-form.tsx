@@ -145,7 +145,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
     }
     
     updateProject(updatedProject);
-    toast({ title: groupWorkLog ? 'Group Log Updated' : 'Group Log Created' });
+    toast({ title: groupWorkLog ? 'Daily Log Updated' : 'Daily Log Created' });
     router.push(`/projects/${project.id}`);
   };
 
@@ -161,8 +161,8 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
         </Button>
       <Card>
         <CardHeader>
-          <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Edit Group Task' : 'Log Group Task'}</CardTitle>
-          <CardDescription>Log work for multiple tasks and users in a single session.</CardDescription>
+          <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Edit Daily Task Log' : 'Log Daily Task'}</CardTitle>
+          <CardDescription>Log daily work for multiple tasks and users.</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="space-y-6">
@@ -290,7 +290,7 @@ export default function GroupTaskForm({ project, groupWorkLog }: GroupTaskFormPr
           </div>
         </CardContent>
         <CardFooter className="justify-end pt-6">
-            <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Group Work'}</Button>
+            <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Daily Work'}</Button>
         </CardFooter>
       </Card>
     </div>
