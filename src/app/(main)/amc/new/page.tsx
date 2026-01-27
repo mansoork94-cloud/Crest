@@ -158,7 +158,7 @@ export default function NewAmcPage() {
                                 <FormItem>
                                     <FormLabel>Client</FormLabel>
                                      <div className="flex items-center gap-2">
-                                        <Select onValueChange={field.onChange} value={field.value}>
+                                        <Select onValueChange={field.onChange} value={field.value || ''}>
                                             <FormControl>
                                                 <SelectTrigger className="flex-1">
                                                     <SelectValue placeholder="Select a client" />
@@ -185,7 +185,7 @@ export default function NewAmcPage() {
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>AMC Type</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
+                                    <Select onValueChange={field.onChange} value={field.value || ''}>
                                         <FormControl>
                                             <SelectTrigger>
                                                 <SelectValue placeholder="Select an AMC type" />
