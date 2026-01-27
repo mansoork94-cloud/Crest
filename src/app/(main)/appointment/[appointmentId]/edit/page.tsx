@@ -23,12 +23,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, UserProfile, Appointment, AppointmentStatus } from '@/lib/types';
+import type { Client, UserProfile, Appointment, AppointmentStatus, WorkLogUser } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -37,6 +38,7 @@ const appointmentSchema = z.object({
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended']),
+  memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
 });
 
 const appointmentStatuses: AppointmentStatus[] = ['attended', 'unattended'];
@@ -63,6 +65,12 @@ export default function EditAppointmentPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
   const canManage = useMemo(() => {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
@@ -88,6 +96,7 @@ export default function EditAppointmentPage() {
       time: '',
       notes: '',
       status: 'unattended',
+      memberUids: [],
     },
   });
 
@@ -100,12 +109,22 @@ export default function EditAppointmentPage() {
         time: appointment.time,
         notes: appointment.notes || '',
         status: appointment.status || 'unattended',
+        memberUids: appointment.memberUids || [],
       });
     }
   }, [appointment, form]);
 
+  const userOptions: OptionType[] = useMemo(() => {
+    return (allUsers || [])
+        .filter(user => user.status === 'active')
+        .map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email,
+        }));
+  }, [allUsers]);
+
   function onSubmit(values: z.infer<typeof appointmentSchema>) {
-    if (!firestore || !appointment || !canManage) return;
+    if (!firestore || !appointment || !canManage || !allUsers) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
 
@@ -119,6 +138,13 @@ export default function EditAppointmentPage() {
     }
 
     const appointmentDocRef = doc(firestore, 'appointments', appointment.id);
+
+    const members: WorkLogUser[] = allUsers
+        .filter(user => values.memberUids.includes(user.uid))
+        .map(user => ({
+            uid: user.uid,
+            displayName: user.displayName || user.email,
+        }));
     
     const updatedAppointmentData = {
         title: values.title,
@@ -128,6 +154,8 @@ export default function EditAppointmentPage() {
         notes: values.notes,
         clientName: selectedClient.name,
         status: values.status,
+        members,
+        memberUids: values.memberUids,
     };
     
     updateDocumentNonBlocking(appointmentDocRef, updatedAppointmentData);
@@ -139,7 +167,7 @@ export default function EditAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isAppointmentLoading || isAuthLoading;
+  const isLoading = isClientsLoading || isAppointmentLoading || isAuthLoading || isUsersLoading;
 
   if (isLoading || !canManage) {
     return (
@@ -258,6 +286,26 @@ export default function EditAppointmentPage() {
                                         <span className="sr-only">Add new client</span>
                                     </Button>
                                 </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="memberUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Assign Members</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={userOptions}
+                                        selected={field.value}
+                                        onChange={field.onChange}
+                                        placeholder="Select users..."
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}

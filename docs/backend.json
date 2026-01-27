@@ -172,180 +172,6 @@
                 "type": "object",
                 "properties": {
                     "uid": { "type": "string" },
-                    "displayName": { "type": "string" }![CDATA[{
-  "entities": {
-    "UserProfile": {
-      "title": "User Profile",
-      "description": "Represents a user's profile information.",
-      "type": "object",
-      "properties": {
-        "uid": { "type": "string", "description": "The user's unique ID from Firebase Auth." },
-        "email": { "type": "string", "format": "email", "description": "The user's email address." },
-        "firstName": { "type": "string", "description": "The user's first name." },
-        "lastName": { "type": "string", "description": "The user's last name." },
-        "displayName": { "type": "string", "description": "The user's full name." },
-        "photoURL": { "type": "string", "format": "uri", "description": "URL of the user's profile picture." },
-        "phoneNumber": { "type": "string", "description": "The user's phone number." },
-        "staffId": { "type": "string", "description": "The user's staff ID." },
-        "emiratesId": { "type": "string", "description": "The user's Emirates ID." },
-        "jobTitle": {
-          "type": "string",
-          "description": "The user's job title.",
-          "enum": ["Project Manager", "Engineer", "Designer", "Technician", "Accountant", "Supervisor"]
-        },
-        "dateOfBirth": { "type": "string", "format": "date", "description": "The user's date of birth." },
-        "gender": {
-          "type": "string",
-          "description": "The user's gender.",
-          "enum": ["Male", "Female", "Other", "Prefer not to say"]
-        },
-        "jobType": {
-            "type": "string",
-            "description": "The user's job type.",
-            "enum": ["Full-time", "Part-time", "Contract"]
-        },
-        "joinDate": { "type": "string", "format": "date", "description": "The date the user joined." },
-        "role": {
-          "type": "string",
-          "description": "The user's role in the application.",
-          "enum": ["admin", "manager", "staff", "user"]
-        },
-        "status": {
-          "type": "string",
-          "description": "The user's account status.",
-          "enum": ["active", "disabled"]
-        }
-      },
-      "required": ["uid", "email", "role", "status"]
-    },
-    "Client": {
-      "title": "Client",
-      "type": "object",
-      "description": "Represents a client in the application.",
-      "properties": {
-        "id": { "type": "string", "description": "Unique identifier for the client." },
-        "name": { "type": "string", "description": "Full name of the client." },
-        "email": { "type": "string", "format": "email", "description": "Email address of the client." },
-        "companyName": { "type": "string", "description": "The client's company name." },
-        "mobileNumber": { "type": "string", "description": "The client's mobile phone number." },
-        "place": { "type": "string", "description": "The location/place of the client." },
-        "mapLocation": { "type": "string", "format": "uri", "description": "A URL to the client's location on a map." }
-      },
-      "required": ["id", "name", "companyName"]
-    },
-    "Project": {
-      "title": "Project",
-      "type": "object",
-      "description": "Represents a project within the Daylight application.",
-      "properties": {
-        "id": { "type": "string", "description": "Unique identifier for the project." },
-        "name": { "type": "string", "description": "Name of the project." },
-        "description": { "type": "string", "description": "Detailed description of the project." },
-        "category": { "type": "string", "description": "Category the project belongs to." },
-        "clientId": { "type": "string", "description": "The ID of the associated client." },
-        "clientName": { "type": "string", "description": "The name of the associated client." },
-        "workScopes": {
-          "type": "array",
-          "description": "List of work scopes within the project.",
-          "items": { "$ref": "#/backend/entities/WorkScope" }
-        },
-        "members": {
-          "type": "array",
-          "description": "Users who are members of this project.",
-          "items": { "$ref": "#/backend/entities/ProjectMember" }
-        },
-        "memberUids": {
-          "type": "array",
-          "description": "A flat list of UIDs of project members, for querying.",
-          "items": { "type": "string" }
-        },
-        "updatedAt": {
-          "type": "string",
-          "format": "date-time",
-          "description": "Timestamp of the last project update."
-        },
-        "groupWorkLogs": {
-          "type": "array",
-          "description": "List of group work logs for the project.",
-          "items": { "$ref": "#/backend/entities/GroupWorkLog" }
-        }
-      },
-      "required": ["id", "name", "description", "category", "workScopes", "clientId", "clientName", "members", "memberUids"]
-    },
-    "ProjectMember": {
-        "title": "Project Member",
-        "type": "object",
-        "description": "Represents a user's membership in a project.",
-        "properties": {
-            "uid": { "type": "string", "description": "The user's unique ID." },
-            "email": { "type": "string", "format": "email", "description": "The user's email." },
-            "displayName": { "type": "string", "description": "The user's full name." },
-            "role": {
-                "type": "string",
-                "enum": ["owner", "editor", "viewer"]
-            }
-        },
-        "required": ["uid", "email", "role"]
-    },
-    "WorkScope": {
-      "title": "WorkScope",
-      "type": "object",
-      "description": "Represents a scope of work within a project.",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "description": { "type": "string" },
-        "tasks": {
-          "type": "array",
-          "description": "List of tasks within the work scope.",
-          "items": { "$ref": "#/backend/entities/Task" }
-        }
-      },
-      "required": ["id", "name", "description", "tasks"]
-    },
-    "Task": {
-      "title": "Task",
-      "type": "object",
-      "description": "Represents a task within a project.",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "status": { "type": "string" },
-        "priority": { "type": "string" },
-        "dueDate": { "type": "string", "format": "date" },
-        "startDate": { "type": "string", "format": "date" },
-        "loggedHours": { "type": "number" },
-        "hoursPerQty": { "type": "number", "description": "Hours required per unit of quantity." },
-        "quantity": { "type": "number" },
-        "quantityDone": { "type": "number" },
-        "notes": { "type": "string" },
-        "updatedAt": { "type": "string", "format": "date-time" },
-        "workLogs": {
-          "type": "array",
-          "items": { "$ref": "#/backend/entities/WorkLog" }
-        }
-      },
-      "required": ["id", "name", "status", "priority", "dueDate", "loggedHours", "hoursPerQty"]
-    },
-    "WorkLog": {
-      "title": "WorkLog",
-      "type": "object",
-      "description": "Represents a log of work for a task.",
-      "properties": {
-        "id": { "type": "string" },
-        "date": { "type": "string", "format": "date" },
-        "timeIn": { "type": "string", "format": "time" },
-        "timeOut": { "type": "string", "format": "time" },
-        "hours": { "type": "number" },
-        "quantityDone": { "type": "number" },
-        "description": { "type": "string", "description": "A description of the work performed." },
-        "users": {
-            "type": "array",
-            "description": "Users who performed this work log.",
-            "items": {
-                "type": "object",
-                "properties": {
-                    "uid": { "type": "string" },
                     "displayName": { "type": "string" }
                 },
                 "required": ["uid", "displayName"]
@@ -463,9 +289,26 @@
           "type": "string",
           "enum": ["attended", "unattended"],
           "description": "The status of the appointment."
+        },
+        "members": {
+          "type": "array",
+          "description": "Users who are members of this appointment.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "displayName": { "type": "string" }
+            },
+            "required": ["uid", "displayName"]
+          }
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "A flat list of UIDs of appointment members, for querying.",
+          "items": { "type": "string" }
         }
       },
-      "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "status"]
+      "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "status", "members", "memberUids"]
     }
   },
   "auth": {

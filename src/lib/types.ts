@@ -157,4 +157,6 @@ export type Appointment = {
   notes?: string;
   createdAt: string;
   status: AppointmentStatus;
+  members: WorkLogUser[];
+  memberUids: string[];
 };

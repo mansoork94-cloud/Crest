@@ -26,6 +26,7 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 export default function AppointmentPage() {
   const firestore = useFirestore();
@@ -49,9 +50,12 @@ export default function AppointmentPage() {
   }, [profile]);
   
   const visibleAppointments = useMemo(() => {
-    if (!allAppointments || !canManage) return [];
-    return allAppointments;
-  }, [allAppointments, canManage]);
+    if (!allAppointments || !profile) return [];
+    if (canManage) {
+        return allAppointments;
+    }
+    return allAppointments.filter(appointment => appointment.memberUids?.includes(profile.uid));
+  }, [allAppointments, canManage, profile]);
 
   const filteredAppointments = useMemo(() => {
     if (!visibleAppointments) return [];
@@ -62,9 +66,11 @@ export default function AppointmentPage() {
     return visibleAppointments.filter(appointment => {
       const title = appointment.title?.toLowerCase() || '';
       const clientName = appointment.clientName?.toLowerCase() || '';
+      const members = appointment.members?.map(m => m.displayName?.toLowerCase() || '').join(' ') || '';
       
       return title.includes(lowercasedFilter) ||
-             clientName.includes(lowercasedFilter);
+             clientName.includes(lowercasedFilter) ||
+             members.includes(lowercasedFilter);
     });
   }, [visibleAppointments, searchTerm]);
 
@@ -158,7 +164,7 @@ export default function AppointmentPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by title or client..."
+                          placeholder="Search by title, client, or member..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -179,6 +185,7 @@ export default function AppointmentPage() {
                     )}
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
+                    <TableHead>Members</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
                     <TableHead>Status</TableHead>
@@ -191,8 +198,8 @@ export default function AppointmentPage() {
                       <TableRow 
                         key={appointment.id} 
                         data-state={selectedAppointmentIds.includes(appointment.id) ? "selected" : ""}
-                        onClick={() => router.push(`/appointment/${appointment.id}/edit`)}
-                        className="cursor-pointer"
+                        onClick={() => canManage && router.push(`/appointment/${appointment.id}/edit`)}
+                        className={canManage ? 'cursor-pointer' : ''}
                       >
                         {canManage && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -205,6 +212,20 @@ export default function AppointmentPage() {
                         )}
                         <TableCell className="font-medium">{appointment.title}</TableCell>
                         <TableCell>{appointment.clientName}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center -space-x-2">
+                            {(appointment.members || []).slice(0, 3).map(member => (
+                              <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
+                                <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
+                              </Avatar>
+                            ))}
+                            {appointment.members && appointment.members.length > 3 && (
+                               <Avatar className="h-8 w-8 border-2 border-background">
+                                <AvatarFallback>+{appointment.members.length - 3}</AvatarFallback>
+                              </Avatar>
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                         <TableCell>{appointment.time || 'N/A'}</TableCell>
                          <TableCell>
@@ -217,7 +238,7 @@ export default function AppointmentPage() {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManage ? 7 : 6} className="text-center h-24">
+                      <TableCell colSpan={canManage ? 8 : 7} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>

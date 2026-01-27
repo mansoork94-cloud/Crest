@@ -23,12 +23,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, AppointmentStatus } from '@/lib/types';
+import type { Client, AppointmentStatus, UserProfile, WorkLogUser } from '@/lib/types';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -37,6 +38,7 @@ const appointmentSchema = z.object({
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended']),
+  memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
 });
 
 const appointmentStatuses: AppointmentStatus[] = ['attended', 'unattended'];
@@ -66,6 +68,12 @@ export default function NewAppointmentPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
   const form = useForm<z.infer<typeof appointmentSchema>>({
     resolver: zodResolver(appointmentSchema),
     defaultValues: {
@@ -75,11 +83,21 @@ export default function NewAppointmentPage() {
       time: '',
       notes: '',
       status: 'unattended',
+      memberUids: [],
     },
   });
 
+  const userOptions: OptionType[] = useMemo(() => {
+    return (allUsers || [])
+        .filter(user => user.status === 'active')
+        .map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email,
+        }));
+  }, [allUsers]);
+
   function onSubmit(values: z.infer<typeof appointmentSchema>) {
-    if (!firestore) return;
+    if (!firestore || !allUsers) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
 
@@ -93,6 +111,13 @@ export default function NewAppointmentPage() {
     }
     
     const appointmentsCollectionRef = collection(firestore, 'appointments');
+
+    const members: WorkLogUser[] = allUsers
+        .filter(user => values.memberUids.includes(user.uid))
+        .map(user => ({
+            uid: user.uid,
+            displayName: user.displayName || user.email,
+        }));
     
     const newAppointmentData = {
       title: values.title,
@@ -103,6 +128,8 @@ export default function NewAppointmentPage() {
       clientName: selectedClient.name,
       createdAt: new Date().toISOString(),
       status: values.status,
+      members: members,
+      memberUids: values.memberUids,
     };
     
     addDocumentNonBlocking(appointmentsCollectionRef, newAppointmentData);
@@ -114,7 +141,7 @@ export default function NewAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isAuthLoading;
+  const isLoading = isClientsLoading || isAuthLoading || isUsersLoading;
 
   if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
     return (
@@ -229,6 +256,26 @@ export default function NewAppointmentPage() {
                                         <span className="sr-only">Add new client</span>
                                     </Button>
                                 </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="memberUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Assign Members</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={userOptions}
+                                        selected={field.value}
+                                        onChange={field.onChange}
+                                        placeholder="Select users..."
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}

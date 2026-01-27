@@ -12,6 +12,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 
 export default function DashboardPage() {
@@ -61,16 +62,26 @@ export default function DashboardPage() {
       .sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
   }, [amcs]);
   
+  const canManageAppointments = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   const upcomingAppointments = useMemo(() => {
-    if (!appointments) return [];
+    if (!appointments || !profile) return [];
     const today = new Date();
-    return appointments
+
+    const userAppointments = canManageAppointments
+        ? appointments
+        : appointments.filter(appt => appt.memberUids?.includes(profile.uid));
+
+    return userAppointments
       .filter(appt => {
           const apptDate = new Date(`${appt.date}T${appt.time}`);
           return apptDate >= today && appt.status === 'unattended';
       })
       .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
-  }, [appointments]);
+  }, [appointments, profile, canManageAppointments]);
 
   if (isLoading) {
     return (
@@ -225,7 +236,7 @@ export default function DashboardPage() {
                   </CardFooter>
                 </Card>
             </section>
-            {(profile?.role === 'admin' || profile?.role === 'manager') && (
+            {upcomingAppointments.length > 0 && (
               <section>
                   <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><CalendarPlus /> 
                     Upcoming Appointments
@@ -237,29 +248,40 @@ export default function DashboardPage() {
                           <TableRow>
                             <TableHead>Title</TableHead>
                             <TableHead>Client</TableHead>
+                            <TableHead>Members</TableHead>
                             <TableHead>Date & Time</TableHead>
                             <TableHead className="text-right">Action</TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {upcomingAppointments.length > 0 ? (
-                            upcomingAppointments.slice(0, 5).map(appt => (
+                          {upcomingAppointments.slice(0, 5).map(appt => (
                               <TableRow key={appt.id}>
                                 <TableCell className="font-medium">{appt.title}</TableCell>
                                 <TableCell>{appt.clientName}</TableCell>
+                                <TableCell>
+                                  <div className="flex items-center -space-x-2">
+                                    {(appt.members || []).slice(0, 3).map(member => (
+                                      <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
+                                          <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
+                                      </Avatar>
+                                    ))}
+                                    {appt.members && appt.members.length > 3 && (
+                                      <Avatar className="h-8 w-8 border-2 border-background">
+                                          <AvatarFallback>+{appt.members.length - 3}</AvatarFallback>
+                                      </Avatar>
+                                    )}
+                                  </div>
+                                </TableCell>
                                 <TableCell>{format(new Date(`${appt.date}T${appt.time}`), 'MMM dd, yyyy, p')}</TableCell>
                                 <TableCell className="text-right">
-                                  <Link href={`/appointment/${appt.id}/edit`} className="text-sm text-primary hover:underline flex items-center justify-end gap-2">View Appointment <ArrowRight/></Link>
+                                  {canManageAppointments && (
+                                    <Link href={`/appointment/${appt.id}/edit`} className="text-sm text-primary hover:underline flex items-center justify-end gap-2">
+                                      View Appointment <ArrowRight/>
+                                    </Link>
+                                  )}
                                 </TableCell>
                               </TableRow>
-                            ))
-                          ) : (
-                            <TableRow>
-                              <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
-                                No upcoming appointments scheduled.
-                              </TableCell>
-                            </TableRow>
-                          )}
+                            ))}
                         </TableBody>
                       </Table>
                     </CardContent>
