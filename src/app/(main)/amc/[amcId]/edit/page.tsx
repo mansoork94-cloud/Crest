@@ -63,6 +63,7 @@ export default function EditAmcPage() {
   const { toast } = useToast();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
+  const [openEntityStatusPopover, setOpenEntityStatusPopover] = useState(false);
 
   const amcRef = useMemoFirebase(() => {
     if (!firestore || !amcId) return null;
@@ -168,6 +169,11 @@ export default function EditAmcPage() {
   if (!amc) {
     return <div>AMC not found.</div>;
   }
+  
+  const entityStatusOptions = entityStatuses.map(status => ({
+    value: status,
+    label: status.charAt(0).toUpperCase() + status.slice(1)
+  }));
 
   return (
     <>
@@ -341,20 +347,53 @@ export default function EditAmcPage() {
                             control={form.control}
                             name="entityStatus"
                             render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="flex flex-col">
                                 <FormLabel>Entity Status</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select entity status" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {entityStatuses.map(status => (
-                                            <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <Popover open={openEntityStatusPopover} onOpenChange={setOpenEntityStatusPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value
+                                                    ? entityStatusOptions.find(option => option.value === field.value)?.label
+                                                    : "Select entity status"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandList>
+                                                <CommandEmpty>No status found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {entityStatusOptions.map(option => (
+                                                        <CommandItem
+                                                            value={option.label}
+                                                            key={option.value}
+                                                            onSelect={() => {
+                                                                form.setValue("entityStatus", option.value === field.value ? undefined : option.value)
+                                                                setOpenEntityStatusPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    option.value === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {option.label}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                                 <FormMessage />
                             </FormItem>
                             )}
