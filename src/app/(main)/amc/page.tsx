@@ -1,21 +1,37 @@
 'use client';
 
-import { Button } from "@/components/ui/button";
+import { useState } from 'react';
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Trash2 } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AmcPage() {
   const firestore = useFirestore();
   const router = useRouter();
+  const { toast } = useToast();
+  const [selectedAmcIds, setSelectedAmcIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
   const amcCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -23,6 +39,50 @@ export default function AmcPage() {
   }, [firestore]);
 
   const { data: amcs, isLoading } = useCollection<AMC>(amcCollection);
+
+  const handleBatchDelete = async () => {
+    if (!firestore || selectedAmcIds.length === 0) return;
+
+    const batch = writeBatch(firestore);
+    selectedAmcIds.forEach(amcId => {
+        const amcDocRef = doc(firestore, 'amcs', amcId);
+        batch.delete(amcDocRef);
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Delete Successful',
+            description: `${selectedAmcIds.length} AMC(s) have been deleted.`
+        });
+        setSelectedAmcIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Batch Delete Failed',
+            description: error.message,
+        });
+    }
+    setShowBatchDeleteConfirm(false);
+  };
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedAmcIds(amcs?.map(c => c.id) || []);
+    } else {
+      setSelectedAmcIds([]);
+    }
+  };
+
+  const handleSelect = (amcId: string, checked: boolean) => {
+    setSelectedAmcIds(prev =>
+      checked ? [...prev, amcId] : prev.filter(id => id !== amcId)
+    );
+  };
+
+  const numSelected = selectedAmcIds.length;
+  const allSelected = amcs && amcs.length > 0 && numSelected === amcs.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (amcs?.length || 0);
 
   return (
     <div>
@@ -35,6 +95,17 @@ export default function AmcPage() {
           </Link>
         </Button>
       </div>
+
+      {numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} AMC{numSelected > 1 ? 's' : ''} selected</span>
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+            </Button>
+        </div>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>AMC Management</CardTitle>
@@ -53,6 +124,13 @@ export default function AmcPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-[50px] px-4">
+                    <Checkbox
+                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                      onCheckedChange={handleSelectAll}
+                      aria-label="Select all AMCs"
+                    />
+                  </TableHead>
                   <TableHead>Client</TableHead>
                   <TableHead>AMC Type</TableHead>
                   <TableHead>MCC ID</TableHead>
@@ -66,7 +144,19 @@ export default function AmcPage() {
               <TableBody>
                 {amcs && amcs.length > 0 ? (
                   amcs.map(amc => (
-                    <TableRow key={amc.id} onClick={() => router.push(`/amc/${amc.id}/edit`)} className="cursor-pointer">
+                    <TableRow 
+                      key={amc.id} 
+                      data-state={selectedAmcIds.includes(amc.id) ? "selected" : ""}
+                      onClick={() => router.push(`/amc/${amc.id}/edit`)} 
+                      className="cursor-pointer"
+                    >
+                      <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedAmcIds.includes(amc.id)}
+                          onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
+                          aria-label={`Select AMC for ${amc.clientName}`}
+                        />
+                      </TableCell>
                       <TableCell className="font-medium">{amc.clientName}</TableCell>
                       <TableCell>{amc.amcType}</TableCell>
                       <TableCell>{amc.mccId || 'N/A'}</TableCell>
@@ -83,7 +173,7 @@ export default function AmcPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center">
+                    <TableCell colSpan={9} className="text-center">
                       No AMCs found.
                     </TableCell>
                   </TableRow>
@@ -93,6 +183,23 @@ export default function AmcPage() {
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected AMCs. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
