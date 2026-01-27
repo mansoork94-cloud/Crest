@@ -271,6 +271,22 @@
             "notes": { "type": "string", "description": "Notes from the visit." }
         },
         "required": ["id", "scheduledDate", "status"]
+    },
+    "Appointment": {
+      "title": "Appointment",
+      "type": "object",
+      "description": "Represents an appointment in the application.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the appointment." },
+        "title": { "type": "string", "description": "Title of the appointment." },
+        "date": { "type": "string", "format": "date", "description": "Date of the appointment." },
+        "time": { "type": "string", "format": "time", "description": "Time of the appointment." },
+        "clientId": { "type": "string", "description": "The ID of the associated client." },
+        "clientName": { "type": "string", "description": "The name of the associated client." },
+        "notes": { "type": "string", "description": "Notes for the appointment." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the appointment was created."}
+      },
+      "required": ["title", "date", "time", "clientId", "clientName", "createdAt"]
     }
   },
   "auth": {
@@ -292,6 +308,10 @@
     "/amcs/{amcId}": {
       "schema": { "$ref": "#/backend/entities/AMC" },
       "description": "Collection of Annual Maintenance Contracts."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/backend/entities/Appointment" },
+      "description": "Collection of appointments."
     }
   }
 }

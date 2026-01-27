@@ -144,3 +144,14 @@ export type AMC = {
   ppmFrequency: number;
   ppmVisits?: PPMVisit[];
 };
+
+export type Appointment = {
+  id: string;
+  title: string;
+  clientId: string;
+  clientName: string;
+  date: string;
+  time: string;
+  notes?: string;
+  createdAt: string;
+};

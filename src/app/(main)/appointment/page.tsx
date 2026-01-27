@@ -1,32 +1,193 @@
 'use client';
 
-import { Button } from "@/components/ui/button";
+import { useState } from 'react';
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Trash2 } from "lucide-react";
+import Link from 'next/link';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
+import type { Appointment } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format } from 'date-fns';
+import { useRouter } from "next/navigation";
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AppointmentPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [selectedAppointmentIds, setSelectedAppointmentIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+
+  const appointmentsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'appointments');
+  }, [firestore]);
+
+  const { data: appointments, isLoading } = useCollection<Appointment>(appointmentsCollection);
+
+  const handleBatchDelete = async () => {
+    if (!firestore || selectedAppointmentIds.length === 0) return;
+
+    const batch = writeBatch(firestore);
+    selectedAppointmentIds.forEach(appointmentId => {
+        const appointmentDocRef = doc(firestore, 'appointments', appointmentId);
+        batch.delete(appointmentDocRef);
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Delete Successful',
+            description: `${selectedAppointmentIds.length} appointment(s) have been deleted.`
+        });
+        setSelectedAppointmentIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Batch Delete Failed',
+            description: error.message,
+        });
+    }
+    setShowBatchDeleteConfirm(false);
+  };
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedAppointmentIds(appointments?.map(c => c.id) || []);
+    } else {
+      setSelectedAppointmentIds([]);
+    }
+  };
+
+  const handleSelect = (appointmentId: string, checked: boolean) => {
+    setSelectedAppointmentIds(prev =>
+      checked ? [...prev, appointmentId] : prev.filter(id => id !== appointmentId)
+    );
+  };
+
+  const numSelected = selectedAppointmentIds.length;
+  const allSelected = appointments && appointments.length > 0 && numSelected === appointments.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (appointments?.length || 0);
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Appointments</h1>
-        <Button>
-          <PlusCircle />
-          Create Appointment
+        <Button asChild>
+          <Link href="/appointment/new">
+            <PlusCircle />
+            Create Appointment
+          </Link>
         </Button>
       </div>
+
+      {numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} Appointment{numSelected > 1 ? 's' : ''} selected</span>
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+            </Button>
+        </div>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle>Appointment Management</CardTitle>
           <CardDescription>
-            This section is for managing appointments.
+            Manage all appointments.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">
-            Future appointment management features will be available here.
-          </p>
+          {isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-[50px] px-4">
+                    <Checkbox
+                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                      onCheckedChange={handleSelectAll}
+                      aria-label="Select all appointments"
+                    />
+                  </TableHead>
+                  <TableHead>Title</TableHead>
+                  <TableHead>Client</TableHead>
+                  <TableHead>Date</TableHead>
+                  <TableHead>Time</TableHead>
+                  <TableHead>Notes</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {appointments && appointments.length > 0 ? (
+                  appointments.map(appointment => (
+                    <TableRow 
+                      key={appointment.id} 
+                      data-state={selectedAppointmentIds.includes(appointment.id) ? "selected" : ""}
+                      className="cursor-pointer"
+                    >
+                      <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedAppointmentIds.includes(appointment.id)}
+                          onCheckedChange={(checked) => handleSelect(appointment.id, !!checked)}
+                          aria-label={`Select appointment for ${appointment.title}`}
+                        />
+                      </TableCell>
+                      <TableCell className="font-medium">{appointment.title}</TableCell>
+                      <TableCell>{appointment.clientName}</TableCell>
+                      <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                      <TableCell>{appointment.time || 'N/A'}</TableCell>
+                      <TableCell>{appointment.notes || 'N/A'}</TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow>
+                    <TableCell colSpan={6} className="text-center">
+                      No appointments found.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected appointments. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
