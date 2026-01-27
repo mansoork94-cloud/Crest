@@ -33,7 +33,7 @@ import AppointmentMembers from '@/components/appointments/appointment-members';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
-  clientId: z.string().min(1, { message: 'Please select a client.' }),
+  clientId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
@@ -115,26 +115,17 @@ export default function EditAppointmentPage() {
   function onSubmit(values: z.infer<typeof appointmentSchema>) {
     if (!firestore || !appointment || !canEditDetails) return;
 
-    const selectedClient = clients?.find(c => c.id === values.clientId);
-
-    if (!selectedClient) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Invalid client selected.',
-        });
-        return;
-    }
+    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
 
     const appointmentDocRef = doc(firestore, 'appointments', appointment.id);
     
     const updatedAppointmentData = {
         title: values.title,
-        clientId: values.clientId,
+        clientId: values.clientId || '',
         date: values.date,
         time: values.time,
         notes: values.notes,
-        clientName: selectedClient.name,
+        clientName: selectedClient?.name || '',
         status: values.status,
     };
     
@@ -142,7 +133,7 @@ export default function EditAppointmentPage() {
     
     toast({
       title: 'Appointment Updated',
-      description: `The appointment for ${selectedClient.name} has been updated.`,
+      description: `The appointment details have been updated.`,
     });
     router.push('/appointment');
   }
@@ -190,7 +181,7 @@ export default function EditAppointmentPage() {
                 <CardHeader>
                     <CardTitle className="font-headline text-2xl">Edit Appointment Details</CardTitle>
                     <CardDescription>
-                        Update details for the appointment with {appointment.clientName}.
+                        Update details for the appointment.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -214,7 +205,7 @@ export default function EditAppointmentPage() {
                                 name="clientId"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Client</FormLabel>
+                                    <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                             <PopoverTrigger asChild>

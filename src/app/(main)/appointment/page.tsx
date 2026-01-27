@@ -214,7 +214,7 @@ export default function AppointmentPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{appointment.title}</TableCell>
-                        <TableCell>{appointment.clientName}</TableCell>
+                        <TableCell>{appointment.clientName || 'N/A'}</TableCell>
                         <TableCell>
                           <div className="flex items-center -space-x-2">
                             {(appointment.members || []).slice(0, 3).map(member => (

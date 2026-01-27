@@ -89,7 +89,7 @@ export default function DashboardPage() {
           const apptDate = new Date(`${appt.date}T${appt.time}`);
           return apptDate >= today && appt.status === 'unattended';
       })
-      .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
+      .sort((a, b) => new Date(`${a.date}T${b.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
   }, [appointments, profile, isManagerOrAdmin]);
 
   const scheduleItems = useMemo(() => {
@@ -132,7 +132,7 @@ export default function DashboardPage() {
                 date: apptDateTime,
                 type: 'Appointment',
                 title: appt.title,
-                context: appt.clientName,
+                context: appt.clientName || 'N/A',
                 link: `/appointment/${appt.id}/edit`,
                 sortDate: apptDateTime,
             });
@@ -152,7 +152,7 @@ export default function DashboardPage() {
                 date: visitDateTime,
                 type: 'Site Visit',
                 title: visit.title,
-                context: visit.clientName,
+                context: visit.clientName || 'N/A',
                 link: `/site-visit/${visit.id}/edit`,
                 sortDate: visitDateTime,
             });
@@ -344,7 +344,7 @@ export default function DashboardPage() {
                               return (
                                 <TableRow key={appt.id}>
                                   <TableCell className="font-medium">{appt.title}</TableCell>
-                                  <TableCell>{appt.clientName}</TableCell>
+                                  <TableCell>{appt.clientName || 'N/A'}</TableCell>
                                   <TableCell>
                                     <div className="flex items-center -space-x-2">
                                       {(appt.members || []).slice(0, 3).map(member => (

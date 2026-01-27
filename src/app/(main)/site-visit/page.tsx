@@ -214,7 +214,7 @@ export default function SiteVisitPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{visit.title}</TableCell>
-                        <TableCell>{visit.clientName}</TableCell>
+                        <TableCell>{visit.clientName || 'N/A'}</TableCell>
                         <TableCell>
                           <div className="flex items-center -space-x-2">
                             {(visit.members || []).slice(0, 3).map(member => (

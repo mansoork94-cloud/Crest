@@ -34,7 +34,7 @@ import { Separator } from '@/components/ui/separator';
 
 const siteVisitSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
-  clientId: z.string().min(1, { message: 'Please select a client.' }),
+  clientId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
@@ -116,26 +116,17 @@ export default function EditSiteVisitPage() {
   function onSubmit(values: z.infer<typeof siteVisitSchema>) {
     if (!firestore || !siteVisit || !canEditDetails) return;
 
-    const selectedClient = clients?.find(c => c.id === values.clientId);
-
-    if (!selectedClient) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Invalid client selected.',
-        });
-        return;
-    }
-
+    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
+    
     const siteVisitDocRef = doc(firestore, 'site-visits', siteVisit.id);
     
     const updatedSiteVisitData = {
         title: values.title,
-        clientId: values.clientId,
+        clientId: values.clientId || '',
         date: values.date,
         time: values.time,
         notes: values.notes,
-        clientName: selectedClient.name,
+        clientName: selectedClient?.name || '',
         status: values.status,
     };
     
@@ -143,7 +134,7 @@ export default function EditSiteVisitPage() {
     
     toast({
       title: 'Site Visit Updated',
-      description: `The details for the site visit with ${selectedClient.name} have been updated.`,
+      description: `The details for the site visit have been updated.`,
     });
     router.push('/site-visit');
   }
@@ -191,7 +182,7 @@ export default function EditSiteVisitPage() {
                 <CardHeader>
                     <CardTitle className="font-headline text-2xl">Edit Site Visit Details</CardTitle>
                     <CardDescription>
-                        Update details for the site visit with {siteVisit.clientName}.
+                        Update details for the site visit.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -215,7 +206,7 @@ export default function EditSiteVisitPage() {
                                 name="clientId"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Client</FormLabel>
+                                    <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                             <PopoverTrigger asChild>

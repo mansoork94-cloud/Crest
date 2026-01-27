@@ -33,7 +33,7 @@ import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 const siteVisitSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
-  clientId: z.string().min(1, { message: 'Please select a client.' }),
+  clientId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
@@ -99,16 +99,7 @@ export default function NewSiteVisitPage() {
   function onSubmit(values: z.infer<typeof siteVisitSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
-    const selectedClient = clients?.find(c => c.id === values.clientId);
-
-    if (!selectedClient) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Invalid client selected.',
-        });
-        return;
-    }
+    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
     
     const siteVisitsCollectionRef = collection(firestore, 'site-visits');
 
@@ -131,11 +122,11 @@ export default function NewSiteVisitPage() {
     
     const newSiteVisitData = {
       title: values.title,
-      clientId: values.clientId,
+      clientId: values.clientId || '',
       date: values.date,
       time: values.time,
       notes: values.notes,
-      clientName: selectedClient.name,
+      clientName: selectedClient?.name || '',
       createdAt: new Date().toISOString(),
       status: values.status,
       members: members,
@@ -146,7 +137,7 @@ export default function NewSiteVisitPage() {
     
     toast({
       title: 'Site Visit Created',
-      description: `A new site visit for ${selectedClient.name} has been created.`,
+      description: `A new site visit has been created.`,
     });
     router.push('/site-visit');
   }
@@ -213,7 +204,7 @@ export default function NewSiteVisitPage() {
                             name="clientId"
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
-                                <FormLabel>Client</FormLabel>
+                                <FormLabel>Client (Optional)</FormLabel>
                                 <div className="flex items-center gap-2">
                                     <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                         <PopoverTrigger asChild>

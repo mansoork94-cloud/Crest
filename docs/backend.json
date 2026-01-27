@@ -303,7 +303,7 @@
           "items": { "type": "string" }
         }
       },
-      "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "status", "members", "memberUids"]
+      "required": ["title", "date", "time", "createdAt", "status", "members", "memberUids"]
     },
     "AppointmentMember": {
       "title": "Appointment Member",
@@ -350,7 +350,7 @@
           "items": { "type": "string" }
         }
       },
-      "required": ["title", "date", "time", "clientId", "clientName", "createdAt", "status", "members", "memberUids"]
+      "required": ["title", "date", "time", "createdAt", "status", "members", "memberUids"]
     },
     "SiteVisitMember": {
       "title": "Site Visit Member",

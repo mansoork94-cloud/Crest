@@ -157,8 +157,8 @@ export type AppointmentMember = {
 export type Appointment = {
   id: string;
   title: string;
-  clientId: string;
-  clientName: string;
+  clientId?: string;
+  clientName?: string;
   date: string;
   time: string;
   notes?: string;
@@ -180,8 +180,8 @@ export type SiteVisitMember = {
 export type SiteVisit = {
   id: string;
   title: string;
-  clientId: string;
-  clientName: string;
+  clientId?: string;
+  clientName?: string;
   date: string;
   time: string;
   notes?: string;

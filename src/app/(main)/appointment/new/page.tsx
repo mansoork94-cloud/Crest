@@ -33,7 +33,7 @@ import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
-  clientId: z.string().min(1, { message: 'Please select a client.' }),
+  clientId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
@@ -99,16 +99,7 @@ export default function NewAppointmentPage() {
   function onSubmit(values: z.infer<typeof appointmentSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
-    const selectedClient = clients?.find(c => c.id === values.clientId);
-
-    if (!selectedClient) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Invalid client selected.',
-        });
-        return;
-    }
+    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
     
     const appointmentsCollectionRef = collection(firestore, 'appointments');
 
@@ -131,11 +122,11 @@ export default function NewAppointmentPage() {
     
     const newAppointmentData = {
       title: values.title,
-      clientId: values.clientId,
+      clientId: values.clientId || '',
       date: values.date,
       time: values.time,
       notes: values.notes,
-      clientName: selectedClient.name,
+      clientName: selectedClient?.name || '',
       createdAt: new Date().toISOString(),
       status: values.status,
       members: members,
@@ -146,7 +137,7 @@ export default function NewAppointmentPage() {
     
     toast({
       title: 'Appointment Created',
-      description: `A new appointment for ${selectedClient.name} has been created.`,
+      description: `A new appointment has been created.`,
     });
     router.push('/appointment');
   }
@@ -213,7 +204,7 @@ export default function NewAppointmentPage() {
                             name="clientId"
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
-                                <FormLabel>Client</FormLabel>
+                                <FormLabel>Client (Optional)</FormLabel>
                                 <div className="flex items-center gap-2">
                                     <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                         <PopoverTrigger asChild>
