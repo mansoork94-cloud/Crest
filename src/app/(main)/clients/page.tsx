@@ -1,9 +1,9 @@
 'use client';
 
 import { useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { useFirestore, useCollection, useMemoFirebase, deleteDocumentNonBlocking } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { Client } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -28,11 +28,16 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
 
 export default function ClientsPage() {
   const firestore = useFirestore();
+  const { toast } = useToast();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [clientToDelete, setClientToDelete] = useState<Client | null>(null);
+  const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
   const clientsCollection = useMemoFirebase(() => {
@@ -48,8 +53,51 @@ export default function ClientsPage() {
     const clientDocRef = doc(firestore, 'clients', clientToDelete.id);
     deleteDocumentNonBlocking(clientDocRef);
     setClientToDelete(null);
-    window.location.reload();
   };
+
+  const handleBatchDelete = async () => {
+    if (!firestore || selectedClientIds.length === 0) return;
+
+    const batch = writeBatch(firestore);
+    selectedClientIds.forEach(clientId => {
+        const clientDocRef = doc(firestore, 'clients', clientId);
+        batch.delete(clientDocRef);
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Delete Successful',
+            description: `${selectedClientIds.length} client(s) have been deleted.`
+        });
+        setSelectedClientIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Batch Delete Failed',
+            description: error.message,
+        });
+    }
+    setShowBatchDeleteConfirm(false);
+  };
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedClientIds(clients?.map(c => c.id) || []);
+    } else {
+      setSelectedClientIds([]);
+    }
+  };
+
+  const handleSelect = (clientId: string, checked: boolean) => {
+    setSelectedClientIds(prev =>
+      checked ? [...prev, clientId] : prev.filter(id => id !== clientId)
+    );
+  };
+  
+  const numSelected = selectedClientIds.length;
+  const allSelected = clients && clients.length > 0 && numSelected === clients.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (clients?.length || 0);
 
   return (
     <div>
@@ -60,6 +108,16 @@ export default function ClientsPage() {
             Add New Client
         </Button>
       </div>
+
+      {numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} client{numSelected > 1 ? 's' : ''} selected</span>
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+            </Button>
+        </div>
+      )}
       
       <Card>
         <CardHeader>
@@ -76,6 +134,13 @@ export default function ClientsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                   <TableHead className="w-[50px] px-4">
+                    <Checkbox
+                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                      onCheckedChange={handleSelectAll}
+                      aria-label="Select all clients"
+                    />
+                  </TableHead>
                   <TableHead>Name</TableHead>
                   <TableHead>Email</TableHead>
                   <TableHead>Company</TableHead>
@@ -89,7 +154,14 @@ export default function ClientsPage() {
                   clients.map(client => {
                     const clientProjects = projects.filter(p => p.clientId === client.id);
                     return (
-                      <TableRow key={client.id}>
+                      <TableRow key={client.id} data-state={selectedClientIds.includes(client.id) ? "selected" : ""}>
+                        <TableCell className="px-4">
+                          <Checkbox
+                            checked={selectedClientIds.includes(client.id)}
+                            onCheckedChange={(checked) => handleSelect(client.id, !!checked)}
+                            aria-label={`Select client ${client.name}`}
+                          />
+                        </TableCell>
                         <TableCell className="font-medium">{client.name}</TableCell>
                         <TableCell>{client.email}</TableCell>
                         <TableCell>{client.companyName}</TableCell>
@@ -111,7 +183,7 @@ export default function ClientsPage() {
                         <TableCell className="text-right">
                           <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                              <Button variant="ghost" size="icon">
+                              <Button variant="ghost" size="icon" disabled={numSelected > 0}>
                                 <MoreHorizontal />
                               </Button>
                             </DropdownMenuTrigger>
@@ -134,7 +206,7 @@ export default function ClientsPage() {
                   })
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={6} className="text-center">
+                    <TableCell colSpan={7} className="text-center">
                       No clients found.
                     </TableCell>
                   </TableRow>
@@ -166,6 +238,24 @@ export default function ClientsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected clients. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete Clients
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
     </div>
   );
 }
