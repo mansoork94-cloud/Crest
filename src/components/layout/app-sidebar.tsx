@@ -11,7 +11,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users, Wrench } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -68,6 +68,18 @@ export default function AppSidebar() {
                         <Link href="/projects">
                             <FolderKanban />
                             <span>Projects</span>
+                        </Link>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                    <SidebarMenuButton
+                        asChild
+                        isActive={pathname.startsWith('/amc')}
+                        tooltip="AMC"
+                    >
+                        <Link href="/amc">
+                            <Wrench />
+                            <span>AMC</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
