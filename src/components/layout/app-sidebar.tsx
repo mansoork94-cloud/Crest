@@ -87,11 +87,11 @@ export default function AppSidebar() {
                     <SidebarMenuButton
                         asChild
                         isActive={pathname.startsWith('/schedule')}
-                        tooltip="Schedule"
+                        tooltip="Work Schedule"
                     >
                         <Link href="/schedule">
                             <Calendar />
-                            <span>Schedule</span>
+                            <span>Work Schedule</span>
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>

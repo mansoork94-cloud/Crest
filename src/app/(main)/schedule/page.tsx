@@ -1,54 +1,44 @@
 'use client';
 
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import type { AMC, PPMVisit } from '@/lib/types';
+import { useProjects } from '@/context/projects-context';
 import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
+import type { GroupWorkLog } from '@/lib/types';
 
-type ScheduledVisit = PPMVisit & {
-    amcId: string;
-    clientName: string;
+type ScheduledWork = GroupWorkLog & {
+    projectName: string;
+    projectId: string;
 };
 
 export default function SchedulePage() {
-    const firestore = useFirestore();
+    const { projects, isLoading } = useProjects();
 
-    const amcCollection = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'amcs');
-    }, [firestore]);
-
-    const { data: amcs, isLoading } = useCollection<AMC>(amcCollection);
-
-    const allVisits = useMemo(() => {
-        if (!amcs) return [];
-        const visits: ScheduledVisit[] = [];
-        amcs.forEach(amc => {
-            if (amc.ppmVisits) {
-                amc.ppmVisits.forEach(visit => {
-                    if (visit.status === 'Scheduled') {
-                        visits.push({
-                            ...visit,
-                            amcId: amc.id,
-                            clientName: amc.clientName,
-                        });
-                    }
+    const allWorkLogs = useMemo(() => {
+        if (!projects) return [];
+        const logs: ScheduledWork[] = [];
+        projects.forEach(project => {
+            if (project.groupWorkLogs) {
+                project.groupWorkLogs.forEach(log => {
+                    logs.push({
+                        ...log,
+                        projectName: project.name,
+                        projectId: project.id,
+                    });
                 });
             }
         });
-        // Sort by scheduled date
-        return visits.sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
-    }, [amcs]);
+        // Sort by date, most recent first
+        return logs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }, [projects]);
 
     if (isLoading) {
         return (
             <div>
-                <h1 className="text-3xl font-headline font-bold mb-6">Schedule</h1>
+                <h1 className="text-3xl font-headline font-bold mb-6">Work Schedule</h1>
                 <Card>
                     <CardHeader>
                         <Skeleton className="h-7 w-48" />
@@ -66,38 +56,42 @@ export default function SchedulePage() {
 
     return (
         <div>
-            <h1 className="text-3xl font-headline font-bold mb-6">PPM Schedule</h1>
+            <h1 className="text-3xl font-headline font-bold mb-6">Work Schedule</h1>
             <Card>
                 <CardHeader>
-                    <CardTitle>Upcoming Scheduled Visits</CardTitle>
-                    <CardDescription>A list of all scheduled PPM visits across all contracts.</CardDescription>
+                    <CardTitle>Daily Work Logs</CardTitle>
+                    <CardDescription>A list of all daily work logged across all projects.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Scheduled Date</TableHead>
-                                <TableHead>Client</TableHead>
-                                <TableHead>Contract</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Project</TableHead>
+                                <TableHead>Users</TableHead>
+                                <TableHead>Hours</TableHead>
+                                <TableHead>Tasks</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {allVisits.length > 0 ? (
-                                allVisits.map(visit => (
-                                    <TableRow key={visit.id}>
-                                        <TableCell>{visit.scheduledDate ? format(new Date(visit.scheduledDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                                        <TableCell>{visit.clientName}</TableCell>
+                            {allWorkLogs.length > 0 ? (
+                                allWorkLogs.map(log => (
+                                    <TableRow key={log.id}>
+                                        <TableCell>{log.date ? format(new Date(log.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                                         <TableCell>
-                                            <Link href={`/amc/${visit.amcId}`} className="text-primary hover:underline">
-                                                View AMC
+                                            <Link href={`/projects/${log.projectId}`} className="text-primary hover:underline">
+                                                {log.projectName}
                                             </Link>
                                         </TableCell>
+                                        <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
+                                        <TableCell>{log.hours.toFixed(2)}</TableCell>
+                                        <TableCell>{log.loggedTasks.length}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={3} className="text-center text-muted-foreground">
-                                        No upcoming scheduled visits found.
+                                    <TableCell colSpan={5} className="text-center text-muted-foreground">
+                                        No work has been logged yet.
                                     </TableCell>
                                 </TableRow>
                             )}
