@@ -111,8 +111,7 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks 
               <TableHead>Priority</TableHead>
               <TableHead>Start Date</TableHead>
               <TableHead>Due Date</TableHead>
-              <TableHead className="text-center">Qty</TableHead>
-              <TableHead className="text-right">Hours</TableHead>
+              <TableHead className="text-right">Qty</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -147,11 +146,8 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks 
                   {task.startDate ? format(new Date(task.startDate), 'MMM dd, yyyy') : '-'}
                 </TableCell>
                 <TableCell>{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
-                <TableCell className="text-center">
-                  {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
-                </TableCell>
                 <TableCell className="text-right">
-                  {task.loggedHours.toFixed(1)} / {(task.hoursPerQty * (task.quantity || 0)).toFixed(1)}
+                  {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
                 </TableCell>
               </TableRow>
             ))}

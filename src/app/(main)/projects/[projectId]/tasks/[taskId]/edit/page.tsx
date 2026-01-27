@@ -57,12 +57,9 @@ export default function EditTaskPage() {
     const updatedTask = { ...task, ...formData, updatedAt: new Date().toISOString() };
     
     // Auto-update status logic
-    if (updatedTask.workLogs && updatedTask.workLogs.length === 0) {
-        updatedTask.status = 'To-do';
-        updatedTask.startDate = null;
-    } else if (updatedTask.quantity != null && (updatedTask.quantityDone ?? 0) >= updatedTask.quantity) {
+    if (updatedTask.quantity != null && (updatedTask.quantityDone ?? 0) >= updatedTask.quantity) {
         updatedTask.status = 'Done';
-    } else if (updatedTask.workLogs && updatedTask.workLogs.length > 0 && updatedTask.status === 'To-do') {
+    } else if ((updatedTask.quantityDone ?? 0) > 0 && updatedTask.status === 'To-do') {
         updatedTask.status = 'In Progress';
     }
 

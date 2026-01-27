@@ -4,16 +4,14 @@ import type { Project, WorkScope } from '@/lib/types';
 import { useState } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { FolderKanban, Timer } from 'lucide-react';
+import { Card } from '@/components/ui/card';
+import { FolderKanban } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import ProjectMembers from './project-members';
-import Link from 'next/link';
-import GroupTaskHistory from './group-task-history';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -61,14 +59,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               )}
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
-               {canManageContent && (
-                <Button asChild variant="outline">
-                  <Link href={`/projects/${project.id}/log-work`}>
-                    <Timer className="mr-2 h-4 w-4" />
-                    Group Task
-                  </Link>
-                </Button>
-               )}
+               {/* Removed Group Task button */}
             </div>
           </div>
         </div>
@@ -89,17 +80,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             />
           </div>
           
-           <div className="mb-6">
-             <Card>
-                <CardHeader>
-                  <CardTitle>Group Task History</CardTitle>
-                  <CardDescription>A log of all group work sessions for this project.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <GroupTaskHistory project={project} />
-                </CardContent>
-             </Card>
-           </div>
+           {/* Removed Group Task History */}
 
           <div className="mb-6">
             <ProjectMembers project={project} />

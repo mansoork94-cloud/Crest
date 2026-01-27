@@ -11,27 +11,16 @@
 import {ai} from '@/ai/genkit';
 import {z} from 'genkit';
 
-const WorkLogSchema = z.object({
-  id: z.string(),
-  date: z.string(),
-  timeIn: z.string(),
-  timeOut: z.string(),
-  hours: z.number(),
-  quantityDone: z.number().optional(),
-});
-
 const TaskSchema = z.object({
   id: z.string(),
   name: z.string(),
   status: z.enum(['To-do', 'In Progress', 'Done']),
   priority: z.enum(['Low', 'Medium', 'High']),
   dueDate: z.string(),
-  loggedHours: z.number(),
   hoursPerQty: z.number(),
   quantity: z.number().optional(),
   notes: z.string().optional(),
   updatedAt: z.string().optional(),
-  workLogs: z.array(WorkLogSchema).optional().describe('Work logs for the task'),
 });
 
 const GenerateDailySummaryInputSchema = z.object({
@@ -58,22 +47,14 @@ const prompt = ai.definePrompt({
   prompt: `You are an expert project manager providing a daily progress update for the project "{{projectName}}".
 
   Today's date is {{currentDate}}.
-  Based on the tasks updated today, and especially work logs with today's date, generate a brief, encouraging summary of what was accomplished.
+  Based on the tasks updated today, generate a brief, encouraging summary of what was accomplished.
 
-  Updated Tasks & Work Logs:
+  Updated Tasks:
   {{#each tasks}}
   - Task: {{{name}}} (Status: {{{status}}})
-    {{#if workLogs}}
-      Work logged:
-      {{#each workLogs}}
-        - Date: {{{date}}}, From: {{{timeIn}}} to {{{timeOut}}} ({{hours}} hours). {{#if quantityDone}}Quantity done: {{{quantityDone}}}{{/if}}
-      {{/each}}
-    {{else}}
-      - No specific work logs for this task.
-    {{/if}}
   {{/each}}
 
-  Your summary should highlight completed tasks and tasks that are now in progress, focusing on work done today.
+  Your summary should highlight completed tasks and tasks that are now in progress.
   
   Also, provide a "What's Next" section suggesting a next task to focus on.
   

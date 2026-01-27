@@ -6,7 +6,7 @@ import { collection } from 'firebase/firestore';
 import type { Client } from '@/lib/types';
 import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Hourglass, Building, ArrowRight } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
@@ -33,7 +33,6 @@ export default function DashboardPage() {
   const totalTasks = allTasks.length;
   const completedTasks = allTasks.filter(t => t.status === 'Done').length;
   const overdueTasks = allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length;
-  const totalLoggedHours = allTasks.reduce((acc, t) => acc + t.loggedHours, 0);
 
   if (isLoading) {
     return (
@@ -57,7 +56,6 @@ export default function DashboardPage() {
                     </h2>
                     <Card>
                         <div className="p-6 space-y-4">
-                            <Skeleton className="h-8 w-full" />
                             <Skeleton className="h-8 w-full" />
                             <Skeleton className="h-8 w-full" />
                         </div>
@@ -114,13 +112,6 @@ export default function DashboardPage() {
                             <p className="text-xs text-muted-foreground pl-9">{completedTasks} completed</p>
                           </TableCell>
                           <TableCell className="text-right font-bold text-2xl">{totalTasks}</TableCell>
-                        </TableRow>
-                        <TableRow>
-                          <TableCell className="font-medium">
-                            <div className="flex items-center gap-3"><Hourglass className="text-muted-foreground" /> Logged Hours</div>
-                            <p className="text-xs text-muted-foreground pl-9">across all projects</p>
-                          </TableCell>
-                          <TableCell className="text-right font-bold text-2xl">{totalLoggedHours.toFixed(1)}</TableCell>
                         </TableRow>
                         <TableRow className={overdueTasks > 0 ? 'text-destructive' : ''}>
                           <TableCell className="font-medium">
