@@ -23,11 +23,12 @@ interface GroupTaskFormProps {
   project: Project;
   groupWorkLog?: GroupWorkLog; // For editing
   initialDate?: string;
+  isEmbedded?: boolean;
 }
 
 type LoggedTaskEntry = Partial<LoggedTask> & { localId: string };
 
-export default function GroupTaskForm({ project, groupWorkLog, initialDate }: GroupTaskFormProps) {
+export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEmbedded = false }: GroupTaskFormProps) {
   const { updateProject } = useProjects();
   const firestore = useFirestore();
   const { profile } = useAuth();
@@ -147,153 +148,174 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate }: Gr
     
     updateProject(updatedProject);
     toast({ title: groupWorkLog ? 'Daily Log Updated' : 'Daily Log Created' });
-    router.push(`/projects/${project.id}`);
+    if (!isEmbedded) {
+        router.push(`/projects/${project.id}`);
+    } else {
+        toast({ title: 'Success', description: `Work logged for ${project.name}`});
+    }
   };
 
   const allProjectTasks = project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))) || [];
 
-  return (
-    <div>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/projects/${project.id}`}>
-                <ArrowLeft />
-                Back to {project.name}
-            </Link>
-        </Button>
-      <Card>
-        <CardHeader>
-          <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Edit Daily Task Log' : 'Log Daily Task'}</CardTitle>
-          <CardDescription>Log daily work for multiple tasks and users.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="grid gap-2">
-                <Label htmlFor="date">Date</Label>
-                <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="timeIn">Time In</Label>
-                <Input id="timeIn" type="time" value={timeIn} onChange={e => setTimeIn(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <Label htmlFor="timeOut">Time Out</Label>
-                <Input id="timeOut" type="time" value={timeOut} onChange={e => setTimeOut(e.target.value)} />
-              </div>
-              <div className="grid gap-2">
-                <Label>Total Hours</Label>
-                <Input value={hours} disabled className="font-bold" />
-              </div>
-            </div>
+  const formFields = (
+    <div className="space-y-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid gap-2">
+            <Label htmlFor="date">Date</Label>
+            <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="timeIn">Time In</Label>
+            <Input id="timeIn" type="time" value={timeIn} onChange={e => setTimeIn(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="timeOut">Time Out</Label>
+            <Input id="timeOut" type="time" value={timeOut} onChange={e => setTimeOut(e.target.value)} />
+          </div>
+          <div className="grid gap-2">
+            <Label>Total Hours</Label>
+            <Input value={hours} disabled className="font-bold" />
+          </div>
+        </div>
 
-            <div className="grid gap-2">
-                <Label>Users</Label>
-                <Popover>
-                    <PopoverTrigger asChild>
-                        <Button variant="outline" className="w-full justify-between">
-                            <span>
-                                {selectedUserIds.length > 0
-                                    ? `${selectedUserIds.length} user(s) selected`
-                                    : 'Select users'}
-                            </span>
-                            <ChevronDown className="h-4 w-4 opacity-50" />
-                        </Button>
-                    </PopoverTrigger>
-                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                        <div className="p-2">
+        <div className="grid gap-2">
+            <Label>Users</Label>
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button variant="outline" className="w-full justify-between">
+                        <span>
+                            {selectedUserIds.length > 0
+                                ? `${selectedUserIds.length} user(s) selected`
+                                : 'Select users'}
+                        </span>
+                        <ChevronDown className="h-4 w-4 opacity-50" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                    <div className="p-2">
+                        <Input
+                            placeholder="Search users..."
+                            value={userSearch}
+                            onChange={(e) => setUserSearch(e.target.value)}
+                        />
+                    </div>
+                    <ScrollArea className="h-48">
+                        <div className="p-2 space-y-2">
+                            {filteredUsers.map(user => (
+                                <div key={user.uid} className="flex items-center space-x-2">
+                                    <Checkbox
+                                        id={`user-${user.uid}-${project.id}`}
+                                        checked={selectedUserIds.includes(user.uid)}
+                                        onCheckedChange={(checked) => {
+                                            return checked
+                                                ? setSelectedUserIds([...selectedUserIds, user.uid])
+                                                : setSelectedUserIds(selectedUserIds.filter(id => id !== user.uid));
+                                        }}
+                                    />
+                                    <Label
+                                        htmlFor={`user-${user.uid}-${project.id}`}
+                                        className="font-normal cursor-pointer"
+                                    >
+                                        {user.displayName || user.email}
+                                    </Label>
+                                </div>
+                            ))}
+                        </div>
+                    </ScrollArea>
+                </PopoverContent>
+            </Popover>
+        </div>
+
+        <div className="space-y-4">
+            <Label>Tasks</Label>
+            {loggedTasks.map((loggedTask) => {
+                return (
+                    <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
+                        <div className="grid gap-2 flex-1">
+                            <Label htmlFor={`task-select-${loggedTask.localId}`}>Task</Label>
+                            <Select
+                            value={loggedTask.taskId}
+                            onValueChange={value => {
+                                const task = allProjectTasks.find(t => t.id === value);
+                                handleLoggedTaskChange(loggedTask.localId, 'taskId', value);
+                                if(task) handleLoggedTaskChange(loggedTask.localId, 'workScopeId', task.workScopeId);
+                            }}
+                            >
+                            <SelectTrigger id={`task-select-${loggedTask.localId}`}>
+                                <SelectValue placeholder="Select a task" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {project.workScopes.map(ws => (
+                                  <SelectGroup key={ws.id}>
+                                    <SelectLabel>{ws.name}</SelectLabel>
+                                    {ws.tasks.map(task => (
+                                      <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>
+                                    ))}
+                                  </SelectGroup>
+                                ))}
+                            </SelectContent>
+                            </Select>
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor={`quantity-${loggedTask.localId}`}>Qty Done</Label>
                             <Input
-                                placeholder="Search users..."
-                                value={userSearch}
-                                onChange={(e) => setUserSearch(e.target.value)}
+                                id={`quantity-${loggedTask.localId}`}
+                                type="number"
+                                placeholder="0"
+                                value={loggedTask.quantityDone ?? 0}
+                                onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value === '' ? 0 : Number(e.target.value))}
+                                className="w-24"
                             />
                         </div>
-                        <ScrollArea className="h-48">
-                            <div className="p-2 space-y-2">
-                                {filteredUsers.map(user => (
-                                    <div key={user.uid} className="flex items-center space-x-2">
-                                        <Checkbox
-                                            id={`user-${user.uid}`}
-                                            checked={selectedUserIds.includes(user.uid)}
-                                            onCheckedChange={(checked) => {
-                                                return checked
-                                                    ? setSelectedUserIds([...selectedUserIds, user.uid])
-                                                    : setSelectedUserIds(selectedUserIds.filter(id => id !== user.uid));
-                                            }}
-                                        />
-                                        <Label
-                                            htmlFor={`user-${user.uid}`}
-                                            className="font-normal cursor-pointer"
-                                        >
-                                            {user.displayName || user.email}
-                                        </Label>
-                                    </div>
-                                ))}
-                            </div>
-                        </ScrollArea>
-                    </PopoverContent>
-                </Popover>
+
+                        <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1}>
+                            <Trash2 className="text-destructive" />
+                        </Button>
+                    </div>
+                );
+            })}
+             <Button variant="outline" onClick={handleAddLoggedTask} className="w-full">
+                <PlusCircle />
+                Add Another Task
+            </Button>
+        </div>
+      </div>
+    );
+
+    if (isEmbedded) {
+        return (
+            <div>
+                {formFields}
+                <div className="flex justify-end pt-6">
+                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Daily Work'}</Button>
+                </div>
             </div>
-
-            <div className="space-y-4">
-                <Label>Tasks</Label>
-                {loggedTasks.map((loggedTask) => {
-                    return (
-                        <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
-                            <div className="grid gap-2 flex-1">
-                                <Label htmlFor={`task-select-${loggedTask.localId}`}>Task</Label>
-                                <Select
-                                value={loggedTask.taskId}
-                                onValueChange={value => {
-                                    const task = allProjectTasks.find(t => t.id === value);
-                                    handleLoggedTaskChange(loggedTask.localId, 'taskId', value);
-                                    if(task) handleLoggedTaskChange(loggedTask.localId, 'workScopeId', task.workScopeId);
-                                }}
-                                >
-                                <SelectTrigger id={`task-select-${loggedTask.localId}`}>
-                                    <SelectValue placeholder="Select a task" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {project.workScopes.map(ws => (
-                                      <SelectGroup key={ws.id}>
-                                        <SelectLabel>{ws.name}</SelectLabel>
-                                        {ws.tasks.map(task => (
-                                          <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>
-                                        ))}
-                                      </SelectGroup>
-                                    ))}
-                                </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className="grid gap-2">
-                                <Label htmlFor={`quantity-${loggedTask.localId}`}>Qty Done</Label>
-                                <Input
-                                    id={`quantity-${loggedTask.localId}`}
-                                    type="number"
-                                    placeholder="0"
-                                    value={loggedTask.quantityDone ?? 0}
-                                    onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value === '' ? 0 : Number(e.target.value))}
-                                    className="w-24"
-                                />
-                            </div>
-
-                            <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1}>
-                                <Trash2 className="text-destructive" />
-                            </Button>
-                        </div>
-                    );
-                })}
-                 <Button variant="outline" onClick={handleAddLoggedTask} className="w-full">
-                    <PlusCircle />
-                    Add Another Task
+        );
+    }
+  
+    return (
+        <div>
+            {!isEmbedded && (
+                <Button variant="ghost" asChild className="mb-6">
+                    <Link href={`/projects/${project.id}`}>
+                        <ArrowLeft />
+                        Back to {project.name}
+                    </Link>
                 </Button>
-            </div>
-          </div>
-        </CardContent>
-        <CardFooter className="justify-end pt-6">
-            <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Daily Work'}</Button>
-        </CardFooter>
-      </Card>
-    </div>
-  );
+            )}
+            <Card>
+                <CardHeader>
+                <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Edit Daily Task Log' : 'Log Daily Task'}</CardTitle>
+                <CardDescription>Log daily work for multiple tasks and users.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                {formFields}
+                </CardContent>
+                <CardFooter className="justify-end pt-6">
+                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Daily Work'}</Button>
+                </CardFooter>
+            </Card>
+        </div>
+    );
 }
