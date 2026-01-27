@@ -71,7 +71,7 @@ export default function AmcPage() {
                       <TableCell>{amc.mccId || 'N/A'}</TableCell>
                       <TableCell>{amc.startDate ? format(new Date(amc.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                       <TableCell>{amc.endDate ? format(new Date(amc.endDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                      <TableCell>{amc.contractValue.toLocaleString()}</TableCell>
+                      <TableCell>{(amc.contractValue || 0).toLocaleString()}</TableCell>
                       <TableCell>
                         <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
                           {amc.status}
