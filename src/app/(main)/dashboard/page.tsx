@@ -62,7 +62,7 @@ export default function DashboardPage() {
       .sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
   }, [amcs]);
   
-  const canManageGlobalAppointments = useMemo(() => {
+  const canManageGlobal = useMemo(() => {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
@@ -71,7 +71,7 @@ export default function DashboardPage() {
     if (!appointments || !profile) return [];
     const today = new Date();
 
-    const userAppointments = canManageGlobalAppointments
+    const userAppointments = canManageGlobal
         ? appointments
         : appointments.filter(appt => appt.memberUids?.includes(profile.uid));
 
@@ -81,7 +81,7 @@ export default function DashboardPage() {
           return apptDate >= today && appt.status === 'unattended';
       })
       .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
-  }, [appointments, profile, canManageGlobalAppointments]);
+  }, [appointments, profile, canManageGlobal]);
 
   if (isLoading) {
     return (
@@ -157,15 +157,17 @@ export default function DashboardPage() {
                               <Link href="/projects" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">View projects <ArrowRight/></Link>
                             </TableCell>
                           </TableRow>
-                           <TableRow>
-                            <TableCell className="font-medium">
-                              <div className="flex items-center gap-3"><Building className="text-muted-foreground" /> Total Clients</div>
-                            </TableCell>
-                            <TableCell className="font-bold text-2xl">{clients?.length || 0}</TableCell>
-                            <TableCell className="text-right">
-                              <Link href="/clients" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">Manage clients <ArrowRight/></Link>
-                            </TableCell>
-                          </TableRow>
+                           {canManageGlobal && (
+                            <TableRow>
+                              <TableCell className="font-medium">
+                                <div className="flex items-center gap-3"><Building className="text-muted-foreground" /> Total Clients</div>
+                              </TableCell>
+                              <TableCell className="font-bold text-2xl">{clients?.length || 0}</TableCell>
+                              <TableCell className="text-right">
+                                <Link href="/clients" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">Manage clients <ArrowRight/></Link>
+                              </TableCell>
+                            </TableRow>
+                          )}
                         </TableBody>
                       </Table>
                     </CardContent>

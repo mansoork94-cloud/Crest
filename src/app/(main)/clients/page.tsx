@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { Client } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,10 +30,17 @@ export default function ClientsPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const { projects, isLoading: isProjectsLoading } = useProjects();
+
+  useEffect(() => {
+    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+      router.push('/dashboard');
+    }
+  }, [profile, isAuthLoading, router]);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -41,7 +48,9 @@ export default function ClientsPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const isLoading = isClientsLoading || isProjectsLoading;
+  const isLoading = isClientsLoading || isProjectsLoading || isAuthLoading;
+  
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedClientIds.length === 0) return;
@@ -86,6 +95,29 @@ export default function ClientsPage() {
   const numSelected = selectedClientIds.length;
   const allSelected = clients && clients.length > 0 && numSelected === clients.length;
   const isIndeterminate = numSelected > 0 && numSelected < (clients?.length || 0);
+  
+  if (isLoading || !canManage) {
+    return (
+      <div>
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-3xl font-headline font-bold">Manage Clients</h1>
+          <Skeleton className="h-10 w-36" />
+        </div>
+        <Card>
+          <CardHeader>
+            <CardTitle><Skeleton className="h-7 w-36" /></CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div>
@@ -112,89 +144,81 @@ export default function ClientsPage() {
           <CardTitle>Client List</CardTitle>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : (
-            <Table>
-              <TableHeader>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                  <TableHead className="w-[50px] px-4">
+                  <Checkbox
+                    checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                    onCheckedChange={handleSelectAll}
+                    aria-label="Select all clients"
+                  />
+                </TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead>Email</TableHead>
+                <TableHead>Company</TableHead>
+                <TableHead>Mobile Number</TableHead>
+                <TableHead>Place</TableHead>
+                <TableHead>Map Location</TableHead>
+                <TableHead>Represented Projects</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {clients && clients.length > 0 ? (
+                clients.map(client => {
+                  const clientProjects = projects.filter(p => p.clientId === client.id);
+                  return (
+                    <TableRow 
+                      key={client.id} 
+                      data-state={selectedClientIds.includes(client.id) ? "selected" : ""}
+                      onClick={() => router.push(`/clients/${client.id}/edit`)}
+                      className="cursor-pointer"
+                    >
+                      <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                        <Checkbox
+                          checked={selectedClientIds.includes(client.id)}
+                          onCheckedChange={(checked) => handleSelect(client.id, !!checked)}
+                          aria-label={`Select client ${client.name}`}
+                        />
+                      </TableCell>
+                      <TableCell className="font-medium">{client.name}</TableCell>
+                      <TableCell>{client.email || 'N/A'}</TableCell>
+                      <TableCell>{client.companyName}</TableCell>
+                      <TableCell>{client.mobileNumber || 'N/A'}</TableCell>
+                      <TableCell>{client.place || 'N/A'}</TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                          {client.mapLocation ? (
+                              <a href={client.mapLocation} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                  View Map
+                              </a>
+                          ) : 'N/A'}
+                      </TableCell>
+                      <TableCell onClick={(e) => e.stopPropagation()}>
+                        {clientProjects.length > 0 ? (
+                          clientProjects.map((p, index) => (
+                            <span key={p.id}>
+                              <Link href={`/projects/${p.id}`} className="hover:underline text-primary">
+                                {p.name}
+                              </Link>
+                              {index < clientProjects.length - 1 ? ', ' : ''}
+                            </span>
+                          ))
+                        ) : (
+                          'No projects'
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              ) : (
                 <TableRow>
-                   <TableHead className="w-[50px] px-4">
-                    <Checkbox
-                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                      onCheckedChange={handleSelectAll}
-                      aria-label="Select all clients"
-                    />
-                  </TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead>Email</TableHead>
-                  <TableHead>Company</TableHead>
-                  <TableHead>Mobile Number</TableHead>
-                  <TableHead>Place</TableHead>
-                  <TableHead>Map Location</TableHead>
-                  <TableHead>Represented Projects</TableHead>
+                  <TableCell colSpan={8} className="text-center">
+                    No clients found.
+                  </TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {clients && clients.length > 0 ? (
-                  clients.map(client => {
-                    const clientProjects = projects.filter(p => p.clientId === client.id);
-                    return (
-                      <TableRow 
-                        key={client.id} 
-                        data-state={selectedClientIds.includes(client.id) ? "selected" : ""}
-                        onClick={() => router.push(`/clients/${client.id}/edit`)}
-                        className="cursor-pointer"
-                      >
-                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                          <Checkbox
-                            checked={selectedClientIds.includes(client.id)}
-                            onCheckedChange={(checked) => handleSelect(client.id, !!checked)}
-                            aria-label={`Select client ${client.name}`}
-                          />
-                        </TableCell>
-                        <TableCell className="font-medium">{client.name}</TableCell>
-                        <TableCell>{client.email || 'N/A'}</TableCell>
-                        <TableCell>{client.companyName}</TableCell>
-                        <TableCell>{client.mobileNumber || 'N/A'}</TableCell>
-                        <TableCell>{client.place || 'N/A'}</TableCell>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                            {client.mapLocation ? (
-                                <a href={client.mapLocation} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                    View Map
-                                </a>
-                            ) : 'N/A'}
-                        </TableCell>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                          {clientProjects.length > 0 ? (
-                            clientProjects.map((p, index) => (
-                              <span key={p.id}>
-                                <Link href={`/projects/${p.id}`} className="hover:underline text-primary">
-                                  {p.name}
-                                </Link>
-                                {index < clientProjects.length - 1 ? ', ' : ''}
-                              </span>
-                            ))
-                          ) : (
-                            'No projects'
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={8} className="text-center">
-                      No clients found.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          )}
+              )}
+            </TableBody>
+          </Table>
         </CardContent>
       </Card>
       

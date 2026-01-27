@@ -47,18 +47,20 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/clients')}
-                        tooltip="Clients"
-                    >
-                        <Link href="/clients">
-                            <Building />
-                            <span>Clients</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
+                {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton
+                          asChild
+                          isActive={pathname.startsWith('/clients')}
+                          tooltip="Clients"
+                      >
+                          <Link href="/clients">
+                              <Building />
+                              <span>Clients</span>
+                          </Link>
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
                 <SidebarMenuItem>
                     <SidebarMenuButton 
                         asChild

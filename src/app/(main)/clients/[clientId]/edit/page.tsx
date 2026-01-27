@@ -13,7 +13,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import { useEffect } from 'react';
 import type { Client } from '@/lib/types';
@@ -39,12 +39,19 @@ export default function EditClientPage() {
   const params = useParams<{ clientId: string }>();
   const clientId = params.clientId;
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+      router.push('/dashboard');
+    }
+  }, [profile, isAuthLoading, router]);
 
   const clientRef = useMemoFirebase(() => {
     if (!firestore || !clientId) return null;
     return doc(firestore, 'clients', clientId);
   }, [firestore, clientId]);
-  const { data: client, isLoading } = useDoc<Client>(clientRef);
+  const { data: client, isLoading: isClientLoading } = useDoc<Client>(clientRef);
 
   const form = useForm<z.infer<typeof clientSchema>>({
     resolver: zodResolver(clientSchema),
@@ -82,8 +89,11 @@ export default function EditClientPage() {
     });
     router.push('/clients');
   }
+  
+  const isLoading = isClientLoading || isAuthLoading;
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
 
-  if (isLoading) {
+  if (isLoading || !canManage) {
     return (
       <div>
         <Skeleton className="h-8 w-36 mb-6" />
