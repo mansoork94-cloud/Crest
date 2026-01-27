@@ -56,7 +56,6 @@ export default function EditAmcPage() {
   const amcId = params.amcId;
   const { toast } = useToast();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
-  const [amcType, setAmcType] = useState<AMCType | undefined>();
 
   const amcRef = useMemoFirebase(() => {
     if (!firestore || !amcId) return null;
@@ -74,6 +73,7 @@ export default function EditAmcPage() {
     resolver: zodResolver(amcSchema),
     defaultValues: {
       clientId: '',
+      amcType: undefined,
       startDate: '',
       endDate: '',
       contractValue: 0,
@@ -82,6 +82,8 @@ export default function EditAmcPage() {
       status: 'active',
     },
   });
+  
+  const amcType = form.watch('amcType');
 
   useEffect(() => {
     if (amc) {
@@ -95,7 +97,6 @@ export default function EditAmcPage() {
         details: amc.details || '',
         status: amc.status,
       });
-      setAmcType(amc.amcType);
     }
   }, [amc, form]);
 
@@ -213,10 +214,7 @@ export default function EditAmcPage() {
                                 <FormItem>
                                     <FormLabel>AMC Type</FormLabel>
                                     <Select 
-                                        onValueChange={(value: AMCType) => {
-                                            field.onChange(value);
-                                            setAmcType(value);
-                                        }}
+                                        onValueChange={field.onChange}
                                         value={field.value}
                                     >
                                         <FormControl>
