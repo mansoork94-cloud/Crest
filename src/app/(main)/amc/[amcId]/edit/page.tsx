@@ -134,7 +134,12 @@ export default function EditAmcPage() {
   if (isLoading) {
     return (
       <div>
-        <Skeleton className="h-8 w-36 mb-6" />
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/amc">
+                <ArrowLeft />
+                Back to AMC List
+            </Link>
+        </Button>
         <Card>
           <CardHeader>
             <Skeleton className="h-7 w-48" />

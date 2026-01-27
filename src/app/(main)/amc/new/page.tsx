@@ -111,7 +111,12 @@ export default function NewAmcPage() {
   if (isLoading) {
     return (
       <div>
-        <Skeleton className="h-8 w-36 mb-6" />
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/amc">
+                <ArrowLeft />
+                Back to AMC
+            </Link>
+        </Button>
         <Card>
           <CardHeader>
             <Skeleton className="h-7 w-48" />
@@ -262,7 +267,7 @@ export default function NewAmcPage() {
                             <FormItem>
                                 <FormLabel>Details (Optional)</FormLabel>
                                 <FormControl>
-                                    <Textarea placeholder="Enter any additional details about the contract..." {...field} />
+                                    <Textarea placeholder="Enter any additional details about the contract..." {...field} value={field.value ?? ''} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
