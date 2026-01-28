@@ -200,7 +200,7 @@ export default function AppointmentPage() {
                     )}
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
-                    <TableHead>Members</TableHead>
+                    {canManageGlobal && <TableHead>Members</TableHead>}
                     <TableHead>Date & Time</TableHead>
                     <TableHead>Rescheduled To</TableHead>
                     <TableHead>Status</TableHead>
@@ -230,20 +230,22 @@ export default function AppointmentPage() {
                         )}
                         <TableCell className="font-medium">{appointment.title}</TableCell>
                         <TableCell>{appointment.clientName || 'N/A'}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center -space-x-2">
-                            {(appointment.members || []).slice(0, 3).map(member => (
-                              <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
-                                <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
-                              </Avatar>
-                            ))}
-                            {appointment.members && appointment.members.length > 3 && (
-                               <Avatar className="h-8 w-8 border-2 border-background">
-                                <AvatarFallback>+{appointment.members.length - 3}</AvatarFallback>
-                              </Avatar>
-                            )}
-                          </div>
-                        </TableCell>
+                        {canManageGlobal && (
+                          <TableCell>
+                            <div className="flex items-center -space-x-2">
+                              {(appointment.members || []).slice(0, 3).map(member => (
+                                <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
+                                  <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
+                                </Avatar>
+                              ))}
+                              {appointment.members && appointment.members.length > 3 && (
+                                 <Avatar className="h-8 w-8 border-2 border-background">
+                                  <AvatarFallback>+{appointment.members.length - 3}</AvatarFallback>
+                                </Avatar>
+                              )}
+                            </div>
+                          </TableCell>
+                        )}
                         <TableCell>{appointment.date ? `${format(new Date(appointment.date), 'MMM dd, yyyy')}, ${appointment.time}` : 'N/A'}</TableCell>
                         <TableCell>
                           {appointment.status === 'postponed' && appointment.rescheduledDate
@@ -261,7 +263,7 @@ export default function AppointmentPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 8 : 7} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 8 : 6} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>
