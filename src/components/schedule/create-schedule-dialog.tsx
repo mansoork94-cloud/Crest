@@ -22,7 +22,6 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
   const router = useRouter();
   const { toast } = useToast();
   const { projects, isLoading } = useProjects();
-  const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
@@ -32,7 +31,6 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
 
   useEffect(() => {
     if (open) {
-      setSelectedProjectIds([]);
       setDate(new Date().toISOString().split('T')[0]);
       setSelectedUserIds([]);
     }
@@ -46,13 +44,6 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
     );
   }, [projects]);
 
-  const projectOptions: OptionType[] = useMemo(() => {
-    return selectableProjects.map(project => ({
-      value: project.id,
-      label: project.name,
-    }));
-  }, [selectableProjects]);
-
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
       .filter(user => user.status === 'active')
@@ -63,8 +54,8 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
   }, [allUsers]);
 
   const handleContinue = () => {
-    if (selectedProjectIds.length === 0) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Please select at least one project.' });
+    if (selectableProjects.length === 0) {
+      toast({ variant: 'destructive', title: 'Error', description: 'No projects with remaining work found.' });
       return;
     }
     if (!date) {
@@ -76,9 +67,11 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
       return;
     }
     
+    const projectIds = selectableProjects.map(p => p.id);
+
     const query = new URLSearchParams({
         date,
-        projectIds: selectedProjectIds.join(','),
+        projectIds: projectIds.join(','),
         userIds: selectedUserIds.join(','),
     });
 
@@ -91,28 +84,12 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Create Schedule Entry</DialogTitle>
-          <DialogDescription>Select a date and one or more projects to log daily work.</DialogDescription>
+          <DialogDescription>Select a date and users to log daily work. This will apply to all projects with tasks that are not yet "Done".</DialogDescription>
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
             <Label htmlFor="date">Date</Label>
             <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="project">Project(s)</Label>
-            {isLoading ? <p>Loading projects...</p> : selectableProjects.length > 0 ? (
-                 <MultiSelect
-                    options={projectOptions}
-                    selected={selectedProjectIds}
-                    onChange={setSelectedProjectIds}
-                    placeholder="Select projects..."
-                    className="w-full"
-                />
-            ) : (
-                <div className="p-2 text-sm text-center text-muted-foreground border rounded-md h-10 flex items-center justify-center">
-                    No projects with remaining work found.
-                </div>
-            )}
           </div>
           <div className="grid gap-2">
             <Label htmlFor="users">Users</Label>
@@ -131,7 +108,7 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleContinue} disabled={selectedProjectIds.length === 0 || !date || selectedUserIds.length === 0}>Continue</Button>
+          <Button onClick={handleContinue} disabled={!date || selectedUserIds.length === 0 || isLoading}>Continue</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
