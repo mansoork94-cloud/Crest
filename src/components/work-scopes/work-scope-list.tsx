@@ -138,8 +138,9 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
             <TableBody>
               {project.workScopes.map(ws => {
                 const totalTasks = ws.tasks.length;
-                const completedTasks = ws.tasks.filter(t => t.status === 'Done').length;
-                const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+                const totalQuantity = ws.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                const totalQuantityDone = ws.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                const completionPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
                 const isExpanded = expandedScopeIds.includes(ws.id);
 
                 return (
