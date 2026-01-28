@@ -11,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/firebase';
 import { Progress } from '@/components/ui/progress';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function ProjectsPage() {
   const { projects, isLoading } = useProjects();
@@ -21,6 +22,23 @@ export default function ProjectsPage() {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
+
+  const { activeProjects, accomplishedProjects } = useMemo(() => {
+    const active: typeof projects = [];
+    const accomplished: typeof projects = [];
+
+    projects.forEach(project => {
+      const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+      if (allTasks.length > 0 && allTasks.every(task => task.status === 'Done')) {
+        accomplished.push(project);
+      } else {
+        active.push(project);
+      }
+    });
+
+    return { activeProjects: active, accomplishedProjects: accomplished };
+  }, [projects]);
+
 
   if (isLoading) {
     return (
@@ -76,6 +94,70 @@ export default function ProjectsPage() {
     );
   }
 
+  const renderProjectTable = (projectList: typeof projects) => (
+    <Table>
+        <TableHeader>
+            <TableRow>
+            <TableHead>Name</TableHead>
+            {isManagerOrAdmin && <TableHead>Members</TableHead>}
+            <TableHead>Category</TableHead>
+            {isManagerOrAdmin && <TableHead>Client</TableHead>}
+            <TableHead>Work Scopes</TableHead>
+            <TableHead>Number of Tasks</TableHead>
+            <TableHead>Progress</TableHead>
+            </TableRow>
+        </TableHeader>
+        <TableBody>
+            {projectList.length > 0 ? projectList.map(project => {
+                const otherMembers = (project.members || []).filter(m => m.role !== 'owner');
+                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                const totalTasks = allTasks.length;
+                
+                const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+
+                return (
+                    <TableRow key={project.id}>
+                        <TableCell className="font-medium">
+                            <Link href={`/projects/${project.id}`} className="hover:underline">
+                                {project.name}
+                            </Link>
+                        </TableCell>
+                        {isManagerOrAdmin && (
+                          <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                              {otherMembers.length > 0 ? otherMembers.map(m => m.displayName).join(', ') : 'No other members'}
+                          </TableCell>
+                        )}
+                        <TableCell>{project.category}</TableCell>
+                        {isManagerOrAdmin && <TableCell>{project.clientName || 'N/A'}</TableCell>}
+                        <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                            {project.workScopes && project.workScopes.length > 0 
+                            ? project.workScopes.map(ws => ws.name).join(', ') 
+                            : 'No scopes'}
+                        </TableCell>
+                        <TableCell>
+                            {totalTasks}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                              <Progress value={completionPercentage} className="h-2 w-24" />
+                              <span>{completionPercentage.toFixed(0)}%</span>
+                          </div>
+                        </TableCell>
+                    </TableRow>
+                );
+            }) : (
+              <TableRow>
+                <TableCell colSpan={isManagerOrAdmin ? 7 : 5} className="h-24 text-center">
+                  No projects found.
+                </TableCell>
+              </TableRow>
+            )}
+        </TableBody>
+    </Table>
+  );
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -94,69 +176,27 @@ export default function ProjectsPage() {
           onOpenChange={setShowAddProjectDialog}
         />
       )}
-
-      <Card>
-        <CardHeader>
-            <CardTitle>Your Projects</CardTitle>
-        </CardHeader>
-        <CardContent>
-            <Table>
-                <TableHeader>
-                    <TableRow>
-                    <TableHead>Name</TableHead>
-                    {isManagerOrAdmin && <TableHead>Members</TableHead>}
-                    <TableHead>Category</TableHead>
-                    {isManagerOrAdmin && <TableHead>Client</TableHead>}
-                    <TableHead>Work Scopes</TableHead>
-                    <TableHead>Number of Tasks</TableHead>
-                    <TableHead>Progress</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {projects.map(project => {
-                        const otherMembers = (project.members || []).filter(m => m.role !== 'owner');
-                        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                        const totalTasks = allTasks.length;
-                        
-                        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                        const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
-
-                        return (
-                            <TableRow key={project.id}>
-                                <TableCell className="font-medium">
-                                    <Link href={`/projects/${project.id}`} className="hover:underline">
-                                        {project.name}
-                                    </Link>
-                                </TableCell>
-                                {isManagerOrAdmin && (
-                                  <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                                      {otherMembers.length > 0 ? otherMembers.map(m => m.displayName).join(', ') : 'No other members'}
-                                  </TableCell>
-                                )}
-                                <TableCell>{project.category}</TableCell>
-                                {isManagerOrAdmin && <TableCell>{project.clientName || 'N/A'}</TableCell>}
-                                <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                                    {project.workScopes && project.workScopes.length > 0 
-                                    ? project.workScopes.map(ws => ws.name).join(', ') 
-                                    : 'No scopes'}
-                                </TableCell>
-                                <TableCell>
-                                    {totalTasks}
-                                </TableCell>
-                                <TableCell>
-                                  <div className="flex items-center gap-2">
-                                      <Progress value={completionPercentage} className="h-2 w-24" />
-                                      <span>{completionPercentage.toFixed(0)}%</span>
-                                  </div>
-                                </TableCell>
-                            </TableRow>
-                        );
-                    })}
-                </TableBody>
-            </Table>
-        </CardContent>
-      </Card>
+      
+      <Tabs defaultValue="active">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="active">Active Projects</TabsTrigger>
+          <TabsTrigger value="accomplished">Accomplished Projects</TabsTrigger>
+        </TabsList>
+        <TabsContent value="active">
+            <Card>
+                <CardContent className="p-0">
+                    {renderProjectTable(activeProjects)}
+                </CardContent>
+            </Card>
+        </TabsContent>
+        <TabsContent value="accomplished">
+            <Card>
+                <CardContent className="p-0">
+                    {renderProjectTable(accomplishedProjects)}
+                </CardContent>
+            </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
