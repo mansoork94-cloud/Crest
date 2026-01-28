@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { useState } from 'react';
 import type { Project } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
 
 interface HandoverDialogProps {
   project: Project;
@@ -26,13 +27,18 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
   const [archiveProject, setArchiveProject] = useState(true);
   const [notifyClient, setNotifyClient] = useState(false);
   const [generateReport, setGenerateReport] = useState(false);
+  const [projectRepresentative, setProjectRepresentative] = useState('');
   const { toast } = useToast();
 
   const handleHandover = () => {
     // Placeholder logic for handover actions
+    let description = `The following actions for "${project.name}" will be processed: ${archiveProject ? 'Archive Project, ' : ''}${notifyClient ? 'Notify Client, ' : ''}${generateReport ? 'Generate Final Report' : ''}`;
+    if (projectRepresentative) {
+      description += ` Project Representative: ${projectRepresentative}.`;
+    }
     toast({
       title: 'Project Handover Initiated',
-      description: `The following actions for "${project.name}" will be processed: ${archiveProject ? 'Archive Project, ' : ''}${notifyClient ? 'Notify Client, ' : ''}${generateReport ? 'Generate Final Report' : ''}`,
+      description,
     });
     onOpenChange(false);
   };
@@ -70,6 +76,15 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
               onCheckedChange={(checked) => setGenerateReport(!!checked)}
             />
             <Label htmlFor="generateReport">Generate Final Report</Label>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="projectRepresentative">Project Representative</Label>
+            <Input
+              id="projectRepresentative"
+              value={projectRepresentative}
+              onChange={(e) => setProjectRepresentative(e.target.value)}
+              placeholder="Enter name of representative"
+            />
           </div>
         </div>
         <DialogFooter>
