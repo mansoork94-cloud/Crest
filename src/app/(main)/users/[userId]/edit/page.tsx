@@ -18,6 +18,7 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useProjects } from '@/context/projects-context';
+import { MultiSelect } from '@/components/ui/multi-select';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'user', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -60,7 +61,7 @@ export default function EditUserPage() {
   const [role, setRole] = useState<UserRole>('user');
   const [status, setStatus] = useState<UserStatus>('active');
   const [clientId, setClientId] = useState('');
-  const [projectId, setProjectId] = useState('');
+  const [projectIds, setProjectIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [accessProject, setAccessProject] = useState(false);
 
@@ -80,18 +81,17 @@ export default function EditUserPage() {
       setRole(userToEdit.role);
       setStatus(userToEdit.status);
       setClientId(userToEdit.clientId || '');
-      setProjectId(userToEdit.projectId || '');
+      setProjectIds(userToEdit.projectIds || []);
     }
   }, [userToEdit]);
 
   useEffect(() => {
-    if (userToEdit && projects.length > 0 && userToEdit.role === 'client' && userToEdit.projectId) {
-      const project = projects.find(p => p.id === userToEdit.projectId);
-      if (project && project.members.some(m => m.uid === userToEdit.uid)) {
-        setAccessProject(true);
-      } else {
-        setAccessProject(false);
-      }
+    if (userToEdit && projects.length > 0 && userToEdit.role === 'client' && userToEdit.projectIds && userToEdit.projectIds.length > 0) {
+      const hasAccess = userToEdit.projectIds.some(pId => {
+        const project = projects.find(p => p.id === pId);
+        return project?.members.some(m => m.uid === userToEdit.uid);
+      });
+      setAccessProject(hasAccess);
     } else {
       setAccessProject(false);
     }
@@ -133,13 +133,13 @@ export default function EditUserPage() {
     setRole(value);
     if (value !== 'client') {
         setClientId('');
-        setProjectId('');
+        setProjectIds([]);
     }
   };
 
   const handleClientChange = (value: string) => {
       setClientId(value);
-      setProjectId(''); // Reset project selection when client changes
+      setProjectIds([]); // Reset project selection when client changes
   };
 
   const handleSaveChanges = async () => {
@@ -155,54 +155,41 @@ export default function EditUserPage() {
         phoneNumber,
         staffId,
         emiratesId,
-        jobTitle,
+        jobTitle: jobTitle || null,
         dateOfBirth,
-        gender,
-        jobType,
+        gender: gender || null,
+        jobType: jobType || null,
         joinDate,
         role,
         status,
         clientId: role === 'client' ? clientId : '',
-        projectId: role === 'client' && clientId ? projectId : '',
+        projectIds: role === 'client' && clientId ? projectIds : [],
       };
       await updateDoc(userDocRef, dataToUpdate);
 
-      // Handle removing access from old project if project was changed
-      if (userToEdit.role === 'client' && userToEdit.projectId && userToEdit.projectId !== projectId) {
-        const oldProject = projects.find(p => p.id === userToEdit.projectId);
-        if (oldProject) {
-            const memberInfo = oldProject.members.find(m => m.uid === userToEdit.uid);
-            if (memberInfo && memberInfo.role === 'viewer') {
-                const updatedMembers = oldProject.members.filter(m => m.uid !== userToEdit.uid);
-                updateProject({ ...oldProject, members: updatedMembers });
-            }
+      const oldProjectIds = userToEdit.projectIds || [];
+      // If role is client and access is granted, new projects are the selected ones. Otherwise, it's an empty array.
+      const targetProjectIds = (role === 'client' && accessProject) ? projectIds : [];
+
+      const projectsToAdd = targetProjectIds.filter(id => !oldProjectIds.includes(id));
+      const projectsToRemove = oldProjectIds.filter(id => !targetProjectIds.includes(id));
+      
+      // Add user to new projects
+      for (const projectId of projectsToAdd) {
+        const projectToUpdate = projects.find(p => p.id === projectId);
+        if (projectToUpdate && !projectToUpdate.members.some(m => m.uid === userToEdit.uid)) {
+          const newMember: ProjectMember = { uid: userToEdit.uid, email: userToEdit.email, displayName: displayName, role: 'viewer' };
+          updateProject({ ...projectToUpdate, members: [...projectToUpdate.members, newMember] });
         }
       }
 
-      // Handle project access for client user
-      if (role === 'client' && projectId) {
+      // Remove user from old projects
+      for (const projectId of projectsToRemove) {
         const projectToUpdate = projects.find(p => p.id === projectId);
-        if (projectToUpdate) {
-            const isMember = projectToUpdate.members.some(m => m.uid === userToEdit.uid);
-
-            if (accessProject && !isMember) {
-                // Add user to project
-                const newMember: ProjectMember = {
-                    uid: userToEdit.uid,
-                    email: userToEdit.email,
-                    displayName: displayName,
-                    role: 'viewer'
-                };
-                const updatedMembers = [...projectToUpdate.members, newMember];
-                updateProject({ ...projectToUpdate, members: updatedMembers });
-            } else if (!accessProject && isMember) {
-                // Remove user from project, but only if their role is 'viewer'
-                const memberInfo = projectToUpdate.members.find(m => m.uid === userToEdit.uid);
-                if (memberInfo && memberInfo.role === 'viewer') {
-                    const updatedMembers = projectToUpdate.members.filter(m => m.uid !== userToEdit.uid);
-                    updateProject({ ...projectToUpdate, members: updatedMembers });
-                }
-            }
+        const memberInfo = projectToUpdate?.members.find(m => m.uid === userToEdit.uid);
+        if (projectToUpdate && memberInfo && memberInfo.role === 'viewer') {
+          const updatedMembers = projectToUpdate.members.filter(m => m.uid !== userToEdit.uid);
+          updateProject({ ...projectToUpdate, members: updatedMembers });
         }
       }
 
@@ -412,29 +399,27 @@ export default function EditUserPage() {
                             </div>
                             
                             {clientId && (
-                                <div className="grid gap-2">
-                                    <Label htmlFor="project">Project</Label>
-                                    <Select value={projectId} onValueChange={setProjectId} disabled={availableProjects.length === 0}>
-                                        <SelectTrigger id="project">
-                                            <SelectValue placeholder={availableProjects.length > 0 ? "Select a project" : "No projects for this client"} />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {availableProjects.map(p => (
-                                                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                <div className="grid gap-2 md:col-span-2">
+                                    <Label htmlFor="project">Projects</Label>
+                                    <MultiSelect
+                                        options={availableProjects.map(p => ({ label: p.name, value: p.id }))}
+                                        selected={projectIds}
+                                        onChange={setProjectIds}
+                                        placeholder={availableProjects.length > 0 ? "Select projects..." : "No projects for this client"}
+                                        className="w-full"
+                                        disabled={availableProjects.length === 0}
+                                    />
                                 </div>
                             )}
 
-                            {projectId && (
+                            {projectIds.length > 0 && (
                                 <div className="flex items-center space-x-2 pt-2 md:col-span-2">
                                     <Switch
                                         id="access-project"
                                         checked={accessProject}
                                         onCheckedChange={setAccessProject}
                                     />
-                                    <Label htmlFor="access-project">Allow user to view this project</Label>
+                                    <Label htmlFor="access-project">Allow user to view selected project(s)</Label>
                                 </div>
                             )}
                         </>

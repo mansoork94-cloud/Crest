@@ -42,7 +42,11 @@
           "enum": ["active", "disabled"]
         },
         "clientId": { "type": "string", "description": "The ID of the client this user is associated with, if their role is 'client'." },
-        "projectId": { "type": "string", "description": "The ID of the project this user is associated with, if their role is 'client'." }
+        "projectIds": {
+          "type": "array",
+          "description": "The IDs of projects this user is associated with, if their role is 'client'.",
+          "items": { "type": "string" }
+        }
       },
       "required": ["uid", "email", "role", "status"]
     },
