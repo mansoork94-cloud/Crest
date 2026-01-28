@@ -1,6 +1,6 @@
 'use server';
 
-import type { Task, Project, UserProfile } from '@/lib/types';
+import type { Task, Project, UserProfile, Appointment } from '@/lib/types';
 import { generateDailySummary, type GenerateDailySummaryOutput } from '@/ai/flows/generate-daily-summary';
 import { generateWorkSchedule, type GenerateWorkScheduleInput, type GenerateWorkScheduleOutput } from '@/ai/flows/generate-work-schedule';
 
@@ -26,6 +26,7 @@ export async function getDailySummary(
 export async function getAiGeneratedSchedule(
   projects: Project[],
   users: UserProfile[],
+  appointments: Appointment[],
   targetDate: string
 ): Promise<GenerateWorkScheduleOutput | { error: string }> {
    try {
@@ -54,6 +55,15 @@ export async function getAiGeneratedSchedule(
         displayName: u.displayName,
         role: u.role,
         jobTitle: u.jobTitle,
+      })),
+      appointments: appointments.map(a => ({
+        title: a.title,
+        date: a.date,
+        time: a.time,
+        members: a.members.map(m => ({
+            uid: m.uid,
+            displayName: m.displayName,
+        }))
       })),
       targetDate,
     };

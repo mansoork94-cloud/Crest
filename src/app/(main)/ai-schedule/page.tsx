@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useProjects } from '@/context/projects-context';
-import type { UserProfile } from '@/lib/types';
+import type { UserProfile, Appointment } from '@/lib/types';
 import { getAiGeneratedSchedule } from '@/app/actions';
 import type { GenerateWorkScheduleOutput } from '@/ai/flows/generate-work-schedule';
 import { Button } from '@/components/ui/button';
@@ -29,6 +29,9 @@ export default function AiSchedulePage() {
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+  
+  const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
+  const { data: allAppointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -43,17 +46,19 @@ export default function AiSchedulePage() {
 
   const handleGenerateSchedule = () => {
     startTransition(async () => {
-      if (!projects || !allUsers) return;
+      if (!projects || !allUsers || !allAppointments) return;
       const tomorrow = new Date();
       tomorrow.setDate(tomorrow.getDate() + 1);
       const targetDate = tomorrow.toISOString().split('T')[0];
+      
+      const targetDateAppointments = allAppointments.filter(appt => appt.date === targetDate && appt.status !== 'attended' && appt.status !== 'postponed');
 
-      const result = await getAiGeneratedSchedule(projects, allUsers, targetDate);
+      const result = await getAiGeneratedSchedule(projects, allUsers, targetDateAppointments, targetDate);
       setSchedule(result);
     });
   };
 
-  const isLoading = isAuthLoading || isProjectsLoading || isUsersLoading;
+  const isLoading = isAuthLoading || isProjectsLoading || isUsersLoading || isAppointmentsLoading;
 
   if (isLoading || !isManagerOrAdmin) {
     return (

@@ -44,10 +44,23 @@ const AIUserSchema = z.object({
   jobTitle: z.string().optional().nullable(),
 });
 
+const AIAppointmentMemberSchema = z.object({
+  uid: z.string(),
+  displayName: z.string().nullable(),
+});
+
+const AIAppointmentSchema = z.object({
+  title: z.string(),
+  date: z.string(),
+  time: z.string(),
+  members: z.array(AIAppointmentMemberSchema),
+});
+
 // Input Schema for the flow
 const GenerateWorkScheduleInputSchema = z.object({
   projects: z.array(AIProjectSchema).describe('List of all active projects.'),
   users: z.array(AIUserSchema).describe('List of all available users.'),
+  appointments: z.array(AIAppointmentSchema).describe('List of scheduled appointments for the target date.'),
   targetDate: z.string().describe('The target date for the schedule in YYYY-MM-DD format.'),
 });
 export type GenerateWorkScheduleInput = z.infer<typeof GenerateWorkScheduleInputSchema>;
@@ -85,7 +98,9 @@ const prompt = ai.definePrompt({
   Your task is to generate an efficient work schedule for a team for the date: {{targetDate}}.
   A standard workday is from 09:00 to 17:00.
 
-  You will be provided with a list of all active projects, their tasks, and a list of available users.
+  You will be provided with a list of all active projects, their tasks, available users, and any pre-scheduled appointments for the day.
+
+  **Crucially, you must schedule work tasks AROUND the existing appointments. Users are unavailable during their appointments.**
 
   Prioritize tasks based on the following criteria, in order:
   1. Tasks that are already "In Progress".
@@ -93,6 +108,7 @@ const prompt = ai.definePrompt({
   3. Tasks with "High" priority.
 
   Consider the following when assigning tasks:
+  - Block out time for appointments first. Do not schedule any tasks for a user during their appointment times.
   - Assign tasks ONLY to users who are members of that project.
   - Distribute the workload as evenly as possible among the available staff.
   - Use the 'minutesPerQty' to estimate task duration. If a task has a quantity, the duration is 'quantity * minutesPerQty'. If 'minutesPerQty' is not available or the task has no quantity, make a logical estimation based on the task name (e.g., "Initial survey" might take longer than "Replace lightbulb").
@@ -100,8 +116,8 @@ const prompt = ai.definePrompt({
   - For each scheduled item, provide brief notes explaining your decision, like why a certain user was assigned or why a task was prioritized.
 
   Your output must be in JSON format and include:
-  1. A 'summary' of the day's plan.
-  2. A 'schedule' array, where each item represents a time-blocked task.
+  1. A 'summary' of the day's plan, which should mention how the schedule accommodates existing appointments.
+  2. A 'schedule' array, where each item represents a time-blocked task. **Do NOT include the appointments themselves in the output schedule array.**
 
   Here is the data:
   Projects:
@@ -109,6 +125,9 @@ const prompt = ai.definePrompt({
 
   Users:
   {{{json users}}}
+  
+  Appointments for {{targetDate}}:
+  {{{json appointments}}}
   `,
 });
 
