@@ -117,8 +117,11 @@ export default function ProjectsPage() {
                         const otherMembers = (project.members || []).filter(m => m.role !== 'owner');
                         const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
                         const totalTasks = allTasks.length;
-                        const completedTasks = allTasks.filter(t => t.status === 'Done').length;
-                        const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+                        
+                        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                        const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+
                         return (
                             <TableRow key={project.id}>
                                 <TableCell className="font-medium">
