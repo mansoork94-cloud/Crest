@@ -206,7 +206,7 @@ export type SiteVisit = {
   location?: string;
 };
 
-export type HandoverStatus = 'pending' | 'accepted' | 'declined';
+export type HandoverStatus = 'pending' | 'accepted' | 'declined' | 'acknowledged';
 
 export type ProjectHandover = {
   id: string;

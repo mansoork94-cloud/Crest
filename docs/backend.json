@@ -117,7 +117,7 @@
         "clientName": { "type": "string" },
         "status": {
           "type": "string",
-          "enum": ["pending", "accepted", "declined"]
+          "enum": ["pending", "accepted", "declined", "acknowledged"]
         },
         "representativeUid": { "type": "string" },
         "representativeName": { "type": "string" },

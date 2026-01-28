@@ -9,14 +9,23 @@ import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useAuth } from '@/firebase';
+import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { collection } from 'firebase/firestore';
+import type { ProjectHandover } from '@/lib/types';
 
 export default function ProjectsPage() {
-  const { projects, isLoading } = useProjects();
-  const { profile } = useAuth();
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
+  const firestore = useFirestore();
+
+  const handoversCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'handovers');
+  }, [firestore]);
+  const { data: allHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -31,28 +40,27 @@ export default function ProjectsPage() {
 
     projects.forEach(project => {
       const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-      if (allTasks.length === 0) {
-        active.push(project);
-        return;
-      }
+      let isAccomplishedByProgress = false;
       
-      const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-      
-      let isAccomplished = false;
-      if (totalProjectQuantity > 0) {
-        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-        const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
-        if (completionPercentage >= 100) {
-            isAccomplished = true;
-        }
-      } else {
-        // If no tasks have quantities, progress is based on task status
-        if (allTasks.every(t => t.status === 'Done')) {
-            isAccomplished = true;
+      if (allTasks.length > 0) {
+        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+        
+        if (totalProjectQuantity > 0) {
+          const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+          const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
+          if (completionPercentage >= 100) {
+              isAccomplishedByProgress = true;
+          }
+        } else {
+          if (allTasks.every(t => t.status === 'Done')) {
+              isAccomplishedByProgress = true;
+          }
         }
       }
+      
+      const handoverAccepted = allHandovers?.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
 
-      if (isAccomplished) {
+      if (isAccomplishedByProgress && handoverAccepted) {
         accomplished.push(project);
       } else {
         active.push(project);
@@ -60,8 +68,9 @@ export default function ProjectsPage() {
     });
 
     return { activeProjects: active, accomplishedProjects: accomplished };
-  }, [projects]);
+  }, [projects, allHandovers]);
 
+  const isLoading = isProjectsLoading || isAuthLoading || isHandoversLoading;
 
   if (isLoading) {
     return (

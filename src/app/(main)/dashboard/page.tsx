@@ -16,6 +16,7 @@ import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import HandoverNotification from '@/components/dashboard/handover-notification';
+import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
 
 
 export default function DashboardPage() {
@@ -53,18 +54,24 @@ export default function DashboardPage() {
   }, [firestore]);
   const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
 
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   const handoversQuery = useMemoFirebase(() => {
     if (!firestore || !profile || profile.role !== 'client') return null;
     return query(collection(firestore, 'handovers'), where('representativeUid', '==', profile.uid), where('status', '==', 'pending'));
   }, [firestore, profile]);
   const { data: pendingHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversQuery);
+  
+  const acceptedHandoversQuery = useMemoFirebase(() => {
+      if (!firestore || !isManagerOrAdmin) return null;
+      return query(collection(firestore, 'handovers'), where('status', '==', 'accepted'));
+  }, [firestore, isManagerOrAdmin]);
+  const { data: acceptedHandovers, isLoading: isAcceptedHandoversLoading } = useCollection<ProjectHandover>(acceptedHandoversQuery);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading;
-
-  const isManagerOrAdmin = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAcceptedHandoversLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -230,6 +237,7 @@ export default function DashboardPage() {
     return (
       <div>
           <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
+          <AdminHandoverNotification handovers={acceptedHandovers || []} />
           <div className="grid gap-8">
               <section>
                   <h2 className="text-xl font-headline font-semibold mb-4">Overview</h2>

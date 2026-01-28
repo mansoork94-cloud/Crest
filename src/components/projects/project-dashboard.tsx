@@ -1,6 +1,6 @@
 'use client';
 
-import type { Project, WorkScope } from '@/lib/types';
+import type { Project, ProjectHandover, WorkScope } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
@@ -10,11 +10,12 @@ import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
-import { useAuth } from '@/firebase/auth/auth-provider';
+import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import ProjectMembers from './project-members';
 import Link from 'next/link';
 import GroupTaskHistory from './group-task-history';
 import HandoverDialog from './handover-dialog';
+import { collection, query, where } from 'firebase/firestore';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -25,6 +26,17 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { profile } = useAuth();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
   const [showHandoverDialog, setShowHandoverDialog] = useState(false);
+  const firestore = useFirestore();
+
+  const projectHandoversQuery = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return query(collection(firestore, 'handovers'), where('projectId', '==', project.id));
+  }, [firestore, project.id]);
+  const { data: handovers } = useCollection<ProjectHandover>(projectHandoversQuery);
+  
+  const isHandoverAccepted = useMemo(() => {
+    return handovers?.some(h => h.status === 'accepted' || h.status === 'acknowledged');
+  }, [handovers]);
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManageWorkScopes = currentUserProjectRole === 'owner';
@@ -85,10 +97,10 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
                {completionPercentage >= 100 && !isClient && (
-                 <Button onClick={() => setShowHandoverDialog(true)}>Hand over</Button>
+                 <Button onClick={() => setShowHandoverDialog(true)} disabled={isHandoverAccepted}>Hand over</Button>
                )}
                {canLogDailyTasks && (
-                  <Button asChild>
+                  <Button asChild disabled={isHandoverAccepted}>
                       <Link href={`/projects/${project.id}/group-tasks`}>
                           Daily Task
                       </Link>
