@@ -22,6 +22,8 @@ export default function ProjectsPage() {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
+  
+  const isClient = useMemo(() => profile?.role === 'client', [profile]);
 
   const { activeProjects, accomplishedProjects } = useMemo(() => {
     const active: typeof projects = [];
@@ -66,7 +68,7 @@ export default function ProjectsPage() {
       <div>
         <div className="flex justify-between items-center mb-6">
           <Skeleton className="h-9 w-48" />
-          <Skeleton className="h-10 w-36" />
+          {profile?.role === 'admin' && <Skeleton className="h-10 w-36" />}
         </div>
         <Card>
           <CardHeader>
@@ -95,7 +97,7 @@ export default function ProjectsPage() {
               No Projects Yet
             </h3>
             <p className="text-sm text-muted-foreground">
-              Get started by creating your first project.
+              {isClient ? 'You have not been assigned to any projects.' : 'Get started by creating your first project.'}
             </p>
             {profile?.role === 'admin' && (
               <Button className="mt-4" onClick={() => setShowAddProjectDialog(true)}>
@@ -178,6 +180,21 @@ export default function ProjectsPage() {
         </TableBody>
     </Table>
   );
+
+  if (isClient) {
+    return (
+      <div>
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-3xl font-headline font-bold">Projects</h1>
+        </div>
+        <Card>
+          <CardContent className="p-0">
+            {renderProjectTable(projects)}
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div>
