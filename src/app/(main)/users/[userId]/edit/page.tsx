@@ -5,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, updateDoc, collection } from 'firebase/firestore';
-import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project } from '@/lib/types';
+import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -33,7 +33,7 @@ export default function EditUserPage() {
   const userId = params.userId;
   const { toast } = useToast();
 
-  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const { projects, isLoading: isProjectsLoading, updateProject } = useProjects();
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'clients');
@@ -62,6 +62,7 @@ export default function EditUserPage() {
   const [clientId, setClientId] = useState('');
   const [projectId, setProjectId] = useState('');
   const [isSaving, setIsSaving] = useState(false);
+  const [accessProject, setAccessProject] = useState(false);
 
   useEffect(() => {
     if (userToEdit) {
@@ -82,6 +83,19 @@ export default function EditUserPage() {
       setProjectId(userToEdit.projectId || '');
     }
   }, [userToEdit]);
+
+  useEffect(() => {
+    if (userToEdit && projects.length > 0 && userToEdit.role === 'client' && userToEdit.projectId) {
+      const project = projects.find(p => p.id === userToEdit.projectId);
+      if (project && project.members.some(m => m.uid === userToEdit.uid)) {
+        setAccessProject(true);
+      } else {
+        setAccessProject(false);
+      }
+    } else {
+      setAccessProject(false);
+    }
+  }, [userToEdit, projects]);
   
   useEffect(() => {
     if (!isAuthLoading && currentUserProfile?.role !== 'admin') {
@@ -129,7 +143,7 @@ export default function EditUserPage() {
   };
 
   const handleSaveChanges = async () => {
-    if (!userDocRef) return;
+    if (!userDocRef || !userToEdit) return;
     setIsSaving(true);
     try {
       const displayName = `${firstName} ${lastName}`.trim();
@@ -148,10 +162,50 @@ export default function EditUserPage() {
         joinDate,
         role,
         status,
-        clientId: role === 'client' ? clientId : null,
-        projectId: role === 'client' && clientId ? projectId : null,
+        clientId: role === 'client' ? clientId : '',
+        projectId: role === 'client' && clientId ? projectId : '',
       };
       await updateDoc(userDocRef, dataToUpdate);
+
+      // Handle removing access from old project if project was changed
+      if (userToEdit.role === 'client' && userToEdit.projectId && userToEdit.projectId !== projectId) {
+        const oldProject = projects.find(p => p.id === userToEdit.projectId);
+        if (oldProject) {
+            const memberInfo = oldProject.members.find(m => m.uid === userToEdit.uid);
+            if (memberInfo && memberInfo.role === 'viewer') {
+                const updatedMembers = oldProject.members.filter(m => m.uid !== userToEdit.uid);
+                updateProject({ ...oldProject, members: updatedMembers });
+            }
+        }
+      }
+
+      // Handle project access for client user
+      if (role === 'client' && projectId) {
+        const projectToUpdate = projects.find(p => p.id === projectId);
+        if (projectToUpdate) {
+            const isMember = projectToUpdate.members.some(m => m.uid === userToEdit.uid);
+
+            if (accessProject && !isMember) {
+                // Add user to project
+                const newMember: ProjectMember = {
+                    uid: userToEdit.uid,
+                    email: userToEdit.email,
+                    displayName: displayName,
+                    role: 'viewer'
+                };
+                const updatedMembers = [...projectToUpdate.members, newMember];
+                updateProject({ ...projectToUpdate, members: updatedMembers });
+            } else if (!accessProject && isMember) {
+                // Remove user from project, but only if their role is 'viewer'
+                const memberInfo = projectToUpdate.members.find(m => m.uid === userToEdit.uid);
+                if (memberInfo && memberInfo.role === 'viewer') {
+                    const updatedMembers = projectToUpdate.members.filter(m => m.uid !== userToEdit.uid);
+                    updateProject({ ...projectToUpdate, members: updatedMembers });
+                }
+            }
+        }
+      }
+
       toast({
         title: 'User Updated',
         description: 'The user details have been successfully saved.',
@@ -370,6 +424,17 @@ export default function EditUserPage() {
                                             ))}
                                         </SelectContent>
                                     </Select>
+                                </div>
+                            )}
+
+                            {projectId && (
+                                <div className="flex items-center space-x-2 pt-2 md:col-span-2">
+                                    <Switch
+                                        id="access-project"
+                                        checked={accessProject}
+                                        onCheckedChange={setAccessProject}
+                                    />
+                                    <Label htmlFor="access-project">Allow user to view this project</Label>
                                 </div>
                             )}
                         </>
