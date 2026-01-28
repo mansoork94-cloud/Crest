@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -27,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { cn } from '@/lib/utils';
 
 export default function AppointmentPage() {
   const firestore = useFirestore();
@@ -119,6 +121,19 @@ export default function AppointmentPage() {
   const numSelected = selectedAppointmentIds.length;
   const allSelected = filteredAppointments && filteredAppointments.length > 0 && numSelected === filteredAppointments.length;
   const isIndeterminate = numSelected > 0 && numSelected < (filteredAppointments?.length || 0);
+  
+  const getBadgeVariant = (status: Appointment['status']) => {
+    switch (status) {
+      case 'attended':
+        return 'default';
+      case 'unattended':
+        return 'secondary';
+      case 'postponed':
+        return 'outline';
+      default:
+        return 'secondary';
+    }
+  };
 
   return (
     <div>
@@ -232,7 +247,7 @@ export default function AppointmentPage() {
                         <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                         <TableCell>{appointment.time || 'N/A'}</TableCell>
                          <TableCell>
-                          <Badge variant={appointment.status === 'attended' ? 'default' : 'secondary'} className="capitalize">
+                          <Badge variant={getBadgeVariant(appointment.status)} className="capitalize">
                             {appointment.status}
                           </Badge>
                         </TableCell>

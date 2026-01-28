@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -287,7 +288,7 @@
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the appointment was created."},
         "status": {
           "type": "string",
-          "enum": ["attended", "unattended"],
+          "enum": ["attended", "unattended", "postponed"],
           "description": "The status of the appointment."
         },
         "members": {

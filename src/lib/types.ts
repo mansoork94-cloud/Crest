@@ -1,3 +1,4 @@
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user';
@@ -145,7 +146,7 @@ export type AMC = {
   ppmVisits?: PPMVisit[];
 };
 
-export type AppointmentStatus = 'attended' | 'unattended';
+export type AppointmentStatus = 'attended' | 'unattended' | 'postponed';
 export type AppointmentRole = 'owner' | 'editor' | 'viewer';
 
 export type AppointmentMember = {

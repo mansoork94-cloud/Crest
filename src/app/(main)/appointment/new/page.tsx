@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -36,11 +37,11 @@ const appointmentSchema = z.object({
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
-  status: z.enum(['attended', 'unattended']),
+  status: z.enum(['attended', 'unattended', 'postponed']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
 });
 
-const appointmentStatuses: AppointmentStatus[] = ['attended', 'unattended'];
+const appointmentStatuses: AppointmentStatus[] = ['attended', 'unattended', 'postponed'];
 
 export default function NewAppointmentPage() {
   const firestore = useFirestore();
