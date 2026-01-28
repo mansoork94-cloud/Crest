@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState, ChangeEvent } from 'react';
+import { useEffect, useState, ChangeEvent, useMemo } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
-import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle } from '@/lib/types';
+import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, updateDoc, collection } from 'firebase/firestore';
+import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -17,6 +17,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useProjects } from '@/context/projects-context';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'user', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -31,6 +32,13 @@ export default function EditUserPage() {
   const params = useParams<{ userId: string }>();
   const userId = params.userId;
   const { toast } = useToast();
+
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const clientsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'clients');
+  }, [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const userDocRef = useMemoFirebase(() => {
     if (!firestore || !userId) return null;
@@ -51,6 +59,8 @@ export default function EditUserPage() {
   const [joinDate, setJoinDate] = useState('');
   const [role, setRole] = useState<UserRole>('user');
   const [status, setStatus] = useState<UserStatus>('active');
+  const [clientId, setClientId] = useState('');
+  const [projectId, setProjectId] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -68,6 +78,8 @@ export default function EditUserPage() {
       setJoinDate(userToEdit.joinDate || '');
       setRole(userToEdit.role);
       setStatus(userToEdit.status);
+      setClientId(userToEdit.clientId || '');
+      setProjectId(userToEdit.projectId || '');
     }
   }, [userToEdit]);
   
@@ -76,6 +88,11 @@ export default function EditUserPage() {
       router.push('/dashboard');
     }
   }, [currentUserProfile, isAuthLoading, router]);
+  
+  const availableProjects = useMemo(() => {
+    if (!clientId) return [];
+    return projects.filter(p => p.clientId === clientId);
+  }, [projects, clientId]);
 
   const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -97,13 +114,26 @@ export default function EditUserPage() {
       reader.readAsDataURL(file);
     }
   };
+  
+  const handleRoleChange = (value: UserRole) => {
+    setRole(value);
+    if (value !== 'client') {
+        setClientId('');
+        setProjectId('');
+    }
+  };
+
+  const handleClientChange = (value: string) => {
+      setClientId(value);
+      setProjectId(''); // Reset project selection when client changes
+  };
 
   const handleSaveChanges = async () => {
     if (!userDocRef) return;
     setIsSaving(true);
     try {
       const displayName = `${firstName} ${lastName}`.trim();
-      await updateDoc(userDocRef, {
+      const dataToUpdate = {
         firstName,
         lastName,
         displayName,
@@ -118,7 +148,10 @@ export default function EditUserPage() {
         joinDate,
         role,
         status,
-      });
+        clientId: role === 'client' ? clientId : null,
+        projectId: role === 'client' && clientId ? projectId : null,
+      };
+      await updateDoc(userDocRef, dataToUpdate);
       toast({
         title: 'User Updated',
         description: 'The user details have been successfully saved.',
@@ -135,7 +168,7 @@ export default function EditUserPage() {
     }
   };
 
-  const isLoading = isAuthLoading || isUserLoading;
+  const isLoading = isAuthLoading || isUserLoading || isClientsLoading || isProjectsLoading;
 
   if (isLoading || currentUserProfile?.role !== 'admin') {
     return (
@@ -296,7 +329,7 @@ export default function EditUserPage() {
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="role">Role</Label>
-                        <Select value={role} onValueChange={(value: UserRole) => setRole(value)}>
+                        <Select value={role} onValueChange={(value: UserRole) => handleRoleChange(value)}>
                             <SelectTrigger id="role">
                                 <SelectValue placeholder="Select a role" />
                             </SelectTrigger>
@@ -307,6 +340,41 @@ export default function EditUserPage() {
                             </SelectContent>
                         </Select>
                     </div>
+                    
+                    {role === 'client' && (
+                        <>
+                            <div className="grid gap-2">
+                                <Label htmlFor="client">Client</Label>
+                                <Select value={clientId} onValueChange={handleClientChange} disabled={isClientsLoading}>
+                                    <SelectTrigger id="client">
+                                        <SelectValue placeholder="Select a client" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {clients?.map(c => (
+                                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            
+                            {clientId && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="project">Project</Label>
+                                    <Select value={projectId} onValueChange={setProjectId} disabled={availableProjects.length === 0}>
+                                        <SelectTrigger id="project">
+                                            <SelectValue placeholder={availableProjects.length > 0 ? "Select a project" : "No projects for this client"} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {availableProjects.map(p => (
+                                                <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            )}
+                        </>
+                    )}
+
                     <div className="grid gap-2">
                         <Label>Status</Label>
                         <div className="flex items-center space-x-2 pt-2">

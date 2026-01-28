@@ -40,7 +40,9 @@
           "type": "string",
           "description": "The user's account status.",
           "enum": ["active", "disabled"]
-        }
+        },
+        "clientId": { "type": "string", "description": "The ID of the client this user is associated with, if their role is 'client'." },
+        "projectId": { "type": "string", "description": "The ID of the project this user is associated with, if their role is 'client'." }
       },
       "required": ["uid", "email", "role", "status"]
     },

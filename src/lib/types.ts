@@ -114,6 +114,8 @@ export type UserProfile = {
     joinDate?: string | null;
     role: UserRole;
     status: UserStatus;
+    clientId?: string | null;
+    projectId?: string | null;
 };
 
 export type AMCStatus = 'active' | 'expired' | 'cancelled';
