@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { PlusCircle } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
@@ -16,6 +16,11 @@ export default function ProjectsPage() {
   const { projects, isLoading } = useProjects();
   const { profile } = useAuth();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
+
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
 
   if (isLoading) {
     return (
@@ -99,9 +104,9 @@ export default function ProjectsPage() {
                 <TableHeader>
                     <TableRow>
                     <TableHead>Name</TableHead>
-                    <TableHead>Members</TableHead>
+                    {isManagerOrAdmin && <TableHead>Members</TableHead>}
                     <TableHead>Category</TableHead>
-                    <TableHead>Client</TableHead>
+                    {isManagerOrAdmin && <TableHead>Client</TableHead>}
                     <TableHead>Work Scopes</TableHead>
                     <TableHead>Number of Tasks</TableHead>
                     <TableHead>Progress</TableHead>
@@ -121,11 +126,13 @@ export default function ProjectsPage() {
                                         {project.name}
                                     </Link>
                                 </TableCell>
-                                <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                                    {otherMembers.length > 0 ? otherMembers.map(m => m.displayName).join(', ') : 'No other members'}
-                                </TableCell>
+                                {isManagerOrAdmin && (
+                                  <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                                      {otherMembers.length > 0 ? otherMembers.map(m => m.displayName).join(', ') : 'No other members'}
+                                  </TableCell>
+                                )}
                                 <TableCell>{project.category}</TableCell>
-                                <TableCell>{project.clientName || 'N/A'}</TableCell>
+                                {isManagerOrAdmin && <TableCell>{project.clientName || 'N/A'}</TableCell>}
                                 <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
                                     {project.workScopes && project.workScopes.length > 0 
                                     ? project.workScopes.map(ws => ws.name).join(', ') 
