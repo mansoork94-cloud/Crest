@@ -16,6 +16,7 @@ export type WorkLogUser = {
 
 export type WorkLog = {
     id: string;
+    groupWorkLogId?: string;
     date: string;
     timeIn: string;
     timeOut: string;

@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Project, LoggedTask, UserProfile, GroupWorkLog } from '@/lib/types';
+import type { Project, LoggedTask, UserProfile, GroupWorkLog, WorkLog } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -105,51 +105,83 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     }
 
     const users = (allUsers || []).filter(u => selectedUserIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
+    if (users.length === 0) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Please select at least one user.' });
+      return;
+    }
+
     const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ taskId: lt.taskId!, workScopeId: lt.workScopeId!, quantityDone: Number(lt.quantityDone) || 0 }) as LoggedTask);
 
     const updatedProject = { ...project };
+    const groupLogId = groupWorkLog?.id || `gwl-${Date.now()}`;
 
-    // --- Revert old quantities if editing ---
+    // Revert old log if editing by removing all associated individual work logs
     if (groupWorkLog) {
-      groupWorkLog.loggedTasks.forEach(oldLoggedTask => {
-        const workScope = updatedProject.workScopes.find(ws => ws.id === oldLoggedTask.workScopeId);
-        if (workScope) {
-            const task = workScope.tasks.find(t => t.id === oldLoggedTask.taskId);
-            if (task) {
-                task.quantityDone = (task.quantityDone || 0) - oldLoggedTask.quantityDone;
-            }
-        }
+      updatedProject.workScopes.forEach(ws => {
+        ws.tasks.forEach(task => {
+          const initialWorkLogsLength = task.workLogs?.length || 0;
+          task.workLogs = (task.workLogs || []).filter(wl => wl.groupWorkLogId !== groupWorkLog.id);
+
+          if ((task.workLogs?.length || 0) < initialWorkLogsLength) {
+            // Recalculate progress from remaining logs
+            task.loggedHours = task.workLogs.reduce((acc, log) => acc + (log.hours || 0), 0);
+            task.quantityDone = task.workLogs.reduce((acc, log) => acc + (log.quantityDone || 0), 0);
+          }
+        });
       });
     }
 
-    // --- Apply new quantities ---
+    // Apply new quantities and create new work logs
     finalLoggedTasks.forEach(loggedTask => {
         const workScope = updatedProject.workScopes.find(ws => ws.id === loggedTask.workScopeId);
-        if (workScope) {
-            const task = workScope.tasks.find(t => t.id === loggedTask.taskId);
-            if (task) {
-                task.quantityDone = (task.quantityDone || 0) + Number(loggedTask.quantityDone);
+        const task = workScope?.tasks.find(t => t.id === loggedTask.taskId);
 
-                if (!task.startDate) {
-                    task.startDate = date;
-                }
-                if (task.quantity != null && task.quantityDone >= task.quantity) {
-                    task.status = 'Done';
-                } else if (task.quantityDone > 0) {
-                    task.status = 'In Progress';
-                }
+        if (task) {
+            const newWorkLog: WorkLog = {
+                id: `wl-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+                groupWorkLogId: groupLogId,
+                date,
+                timeIn,
+                timeOut,
+                hours,
+                quantityDone: loggedTask.quantityDone,
+                users,
+                description: `From group log on ${date}`,
+            };
+
+            if (!task.workLogs) task.workLogs = [];
+            task.workLogs.push(newWorkLog);
+            
+            // Recalculate totals for the task
+            task.loggedHours = task.workLogs.reduce((acc, log) => acc + (log.hours || 0), 0);
+            task.quantityDone = task.workLogs.reduce((acc, log) => acc + (log.quantityDone || 0), 0);
+
+            // Update task status
+            if (!task.startDate && task.workLogs.length > 0) {
+                task.startDate = date;
+            }
+            if (task.quantity != null && task.quantityDone >= task.quantity) {
+                task.status = 'Done';
+            } else if (task.quantityDone > 0 && task.status === 'To-do') {
+                task.status = 'In Progress';
             }
         }
     });
+    
+    const newOrUpdatedLog: GroupWorkLog = { 
+      id: groupLogId, 
+      date, 
+      timeIn, 
+      timeOut, 
+      hours, 
+      users, 
+      loggedTasks: finalLoggedTasks 
+    };
 
-    if (groupWorkLog) { // --- Update existing log ---
-      const updatedLog: GroupWorkLog = { ...groupWorkLog, date, timeIn, timeOut, hours, users, loggedTasks: finalLoggedTasks };
-      updatedProject.groupWorkLogs = (updatedProject.groupWorkLogs || []).map(log => log.id === updatedLog.id ? updatedLog : log);
-    } else { // --- Add new log ---
-      const newGroupLog: GroupWorkLog = {
-        id: `gwl-${Date.now()}`, date, timeIn, timeOut, hours, users, loggedTasks: finalLoggedTasks,
-      };
-      updatedProject.groupWorkLogs = [...(updatedProject.groupWorkLogs || []), newGroupLog];
+    if (groupWorkLog) {
+      updatedProject.groupWorkLogs = (updatedProject.groupWorkLogs || []).map(log => log.id === newOrUpdatedLog.id ? newOrUpdatedLog : log);
+    } else {
+      updatedProject.groupWorkLogs = [...(updatedProject.groupWorkLogs || []), newOrUpdatedLog];
     }
     
     updateProject(updatedProject);
