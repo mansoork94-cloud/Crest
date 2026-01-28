@@ -39,7 +39,18 @@ const appointmentSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
+  rescheduledDate: z.string().optional(),
+  rescheduledTime: z.string().optional(),
+}).refine(data => {
+    if (data.status === 'postponed') {
+        return !!data.rescheduledDate && !!data.rescheduledTime;
+    }
+    return true;
+}, {
+    message: 'Rescheduled date and time are required when status is Postponed.',
+    path: ['rescheduledDate'],
 });
+
 
 const appointmentStatuses: AppointmentStatus[] = ['attended', 'unattended', 'postponed'];
 
@@ -85,8 +96,12 @@ export default function NewAppointmentPage() {
       notes: '',
       status: 'unattended',
       memberUids: profile ? [profile.uid] : [],
+      rescheduledDate: '',
+      rescheduledTime: '',
     },
   });
+  
+  const status = form.watch('status');
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
@@ -137,6 +152,8 @@ export default function NewAppointmentPage() {
       status: values.status,
       members: members,
       memberUids: values.memberUids,
+      rescheduledDate: values.status === 'postponed' ? values.rescheduledDate : '',
+      rescheduledTime: values.status === 'postponed' ? values.rescheduledTime : '',
     };
     
     addDocumentNonBlocking(appointmentsCollectionRef, newAppointmentData);
@@ -370,6 +387,36 @@ export default function NewAppointmentPage() {
                                 )}
                             />
                         </div>
+                        {status === 'postponed' && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border p-4 rounded-md bg-muted/50">
+                               <FormField
+                                    control={form.control}
+                                    name="rescheduledDate"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Rescheduled Date</FormLabel>
+                                        <FormControl>
+                                            <Input type="date" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                 <FormField
+                                    control={form.control}
+                                    name="rescheduledTime"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Rescheduled Time</FormLabel>
+                                        <FormControl>
+                                            <Input type="time" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                        )}
                         <FormField
                             control={form.control}
                             name="notes"

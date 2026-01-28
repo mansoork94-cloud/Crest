@@ -38,6 +38,16 @@ const appointmentSchema = z.object({
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
+  rescheduledDate: z.string().optional(),
+  rescheduledTime: z.string().optional(),
+}).refine(data => {
+    if (data.status === 'postponed') {
+        return !!data.rescheduledDate && !!data.rescheduledTime;
+    }
+    return true;
+}, {
+    message: 'Rescheduled date and time are required when status is Postponed.',
+    path: ['rescheduledDate'],
 });
 
 const appointmentStatuses: AppointmentStatus[] = ['attended', 'unattended', 'postponed'];
@@ -97,8 +107,12 @@ export default function EditAppointmentPage() {
       time: '',
       notes: '',
       status: 'unattended',
+      rescheduledDate: '',
+      rescheduledTime: '',
     },
   });
+  
+  const status = form.watch('status');
 
   const appointmentStatusOptions = appointmentStatuses.map(status => ({
     value: status,
@@ -114,6 +128,8 @@ export default function EditAppointmentPage() {
         time: appointment.time,
         notes: appointment.notes || '',
         status: appointment.status || 'unattended',
+        rescheduledDate: appointment.rescheduledDate || '',
+        rescheduledTime: appointment.rescheduledTime || '',
       });
     }
   }, [appointment, form]);
@@ -133,6 +149,8 @@ export default function EditAppointmentPage() {
         notes: values.notes,
         clientName: selectedClient?.name || '',
         status: values.status,
+        rescheduledDate: values.status === 'postponed' ? values.rescheduledDate : '',
+        rescheduledTime: values.status === 'postponed' ? values.rescheduledTime : '',
     };
     
     updateDocumentNonBlocking(appointmentDocRef, updatedAppointmentData);
@@ -352,6 +370,36 @@ export default function EditAppointmentPage() {
                                     )}
                                 />
                             </div>
+                             {status === 'postponed' && (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border p-4 rounded-md bg-muted/50">
+                                   <FormField
+                                        control={form.control}
+                                        name="rescheduledDate"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Rescheduled Date</FormLabel>
+                                            <FormControl>
+                                                <Input type="date" {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                     <FormField
+                                        control={form.control}
+                                        name="rescheduledTime"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Rescheduled Time</FormLabel>
+                                            <FormControl>
+                                                <Input type="time" {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                </div>
+                            )}
                             <FormField
                                 control={form.control}
                                 name="notes"

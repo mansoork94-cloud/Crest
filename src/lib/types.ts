@@ -1,4 +1,5 @@
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user';
@@ -167,6 +168,8 @@ export type Appointment = {
   status: AppointmentStatus;
   members: AppointmentMember[];
   memberUids: string[];
+  rescheduledDate?: string;
+  rescheduledTime?: string;
 };
 
 export type SiteVisitStatus = 'planned' | 'completed' | 'cancelled';

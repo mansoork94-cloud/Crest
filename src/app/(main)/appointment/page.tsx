@@ -201,8 +201,8 @@ export default function AppointmentPage() {
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Members</TableHead>
-                    <TableHead>Date</TableHead>
-                    <TableHead>Time</TableHead>
+                    <TableHead>Date & Time</TableHead>
+                    <TableHead>Rescheduled To</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead>Notes</TableHead>
                   </TableRow>
@@ -244,8 +244,13 @@ export default function AppointmentPage() {
                             )}
                           </div>
                         </TableCell>
-                        <TableCell>{appointment.date ? format(new Date(appointment.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                        <TableCell>{appointment.time || 'N/A'}</TableCell>
+                        <TableCell>{appointment.date ? `${format(new Date(appointment.date), 'MMM dd, yyyy')}, ${appointment.time}` : 'N/A'}</TableCell>
+                        <TableCell>
+                          {appointment.status === 'postponed' && appointment.rescheduledDate
+                            ? `${format(new Date(appointment.rescheduledDate), 'MMM dd, yyyy')}, ${appointment.rescheduledTime || ''}`
+                            : 'N/A'
+                          }
+                        </TableCell>
                          <TableCell>
                           <Badge variant={getBadgeVariant(appointment.status)} className="capitalize">
                             {appointment.status}
