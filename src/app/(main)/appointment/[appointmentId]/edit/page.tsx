@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -240,20 +241,20 @@ export default function EditAppointmentPage() {
                 <CardContent>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                            <FormField
+                                control={form.control}
+                                name="title"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Title</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <FormField
-                                    control={form.control}
-                                    name="title"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Title</FormLabel>
-                                        <FormControl>
-                                            <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
                                 <FormField
                                     control={form.control}
                                     name="clientId"
@@ -318,65 +319,65 @@ export default function EditAppointmentPage() {
                                     </FormItem>
                                     )}
                                 />
+                                {clientProjects.length > 0 && (
+                                    <FormField
+                                        control={form.control}
+                                        name="projectId"
+                                        render={({ field }) => (
+                                        <FormItem className="flex flex-col">
+                                            <FormLabel>Project (Optional)</FormLabel>
+                                            <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
+                                                        <Button
+                                                            variant="outline"
+                                                            role="combobox"
+                                                            className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        >
+                                                            {field.value
+                                                                ? clientProjects.find(project => project.id === field.value)?.name
+                                                                : "Select a project"}
+                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                    <Command>
+                                                        <CommandInput placeholder="Search projects..." />
+                                                        <CommandList>
+                                                            <CommandEmpty>No projects found for this client.</CommandEmpty>
+                                                            <CommandGroup>
+                                                                {clientProjects.map(project => (
+                                                                    <CommandItem
+                                                                        value={project.id}
+                                                                        key={project.id}
+                                                                        onSelect={(currentValue) => {
+                                                                            form.setValue("projectId", currentValue === field.value ? "" : currentValue)
+                                                                            setOpenProjectPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                project.id === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {project.name}
+                                                                    </CommandItem>
+                                                                ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                )}
                             </div>
-                             {selectedClientId && clientProjects.length > 0 && (
-                                <FormField
-                                    control={form.control}
-                                    name="projectId"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Project (Optional)</FormLabel>
-                                        <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    >
-                                                        {field.value
-                                                            ? clientProjects.find(project => project.id === field.value)?.name
-                                                            : "Select a project"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandInput placeholder="Search projects..." />
-                                                    <CommandList>
-                                                        <CommandEmpty>No projects found for this client.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {clientProjects.map(project => (
-                                                                <CommandItem
-                                                                    value={project.id}
-                                                                    key={project.id}
-                                                                    onSelect={(currentValue) => {
-                                                                        form.setValue("projectId", currentValue === field.value ? "" : currentValue)
-                                                                        setOpenProjectPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            project.id === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {project.name}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                <FormField
                                     control={form.control}
