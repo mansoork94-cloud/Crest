@@ -156,6 +156,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 <TableHead>Time</TableHead>
                 <TableHead>Hours Logged</TableHead>
                 <TableHead>Total Hours Required</TableHead>
+                <TableHead>Total Qty Done</TableHead>
                 <TableHead>Users</TableHead>
                 <TableHead>Tasks Logged</TableHead>
                 {canManage && <TableHead className="text-right">Actions</TableHead>}
@@ -170,6 +171,8 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                     }
                     return acc;
                 }, 0);
+                
+                const totalQtyDone = log.loggedTasks.reduce((acc, loggedTask) => acc + (loggedTask.quantityDone || 0), 0);
 
                 return (
                     <TableRow key={log.id} data-state={selectedLogIds.includes(log.id) ? "selected" : ""}>
@@ -186,6 +189,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                         <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
                         <TableCell>{log.hours.toFixed(2)}</TableCell>
                         <TableCell>{totalHoursRequired.toFixed(2)}</TableCell>
+                        <TableCell>{totalQtyDone}</TableCell>
                         <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
                         <TableCell>{log.loggedTasks.length}</TableCell>
                         {canManage && (
