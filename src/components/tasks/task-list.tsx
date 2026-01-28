@@ -21,6 +21,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
 import Link from 'next/link';
+import { Progress } from '../ui/progress';
 
 
 const priorityStyles = {
@@ -112,13 +113,16 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
               <TableHead className="w-[35%]">Task</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Priority</TableHead>
+              <TableHead>Progress</TableHead>
               <TableHead>Due Date</TableHead>
               <TableHead>Logged Hrs</TableHead>
               <TableHead className="text-right">Qty</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {tasks.map((task) => (
+            {tasks.map((task) => {
+              const quantityPercentage = task.quantity && task.quantity > 0 ? ((task.quantityDone || 0) / task.quantity) * 100 : 0;
+              return (
               <TableRow 
                 key={task.id}
                 data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
@@ -147,13 +151,23 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
                     {task.priority}
                   </Badge>
                 </TableCell>
+                <TableCell>
+                  {task.quantity && task.quantity > 0 ? (
+                    <div className="flex items-center gap-2">
+                      <Progress value={quantityPercentage} className="h-2 w-20" />
+                      <span className="text-xs text-muted-foreground">{quantityPercentage.toFixed(0)}%</span>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">N/A</span>
+                  )}
+                </TableCell>
                 <TableCell>{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
                 <TableCell>{task.loggedHours?.toFixed(2) ?? '0.00'}</TableCell>
                 <TableCell className="text-right">
                   {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
                 </TableCell>
               </TableRow>
-            ))}
+            )})}
           </TableBody>
         </Table>
       </div>
