@@ -2,8 +2,8 @@
 
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit } from '@/lib/types';
+import { collection, query, where } from 'firebase/firestore';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList } from 'lucide-react';
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import HandoverNotification from '@/components/dashboard/handover-notification';
 
 
 export default function DashboardPage() {
@@ -52,7 +53,13 @@ export default function DashboardPage() {
   }, [firestore]);
   const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading;
+  const handoversQuery = useMemoFirebase(() => {
+    if (!firestore || !profile || profile.role !== 'client') return null;
+    return query(collection(firestore, 'handovers'), where('representativeUid', '==', profile.uid), where('status', '==', 'pending'));
+  }, [firestore, profile]);
+  const { data: pendingHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversQuery);
+
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading;
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -89,7 +96,7 @@ export default function DashboardPage() {
           const apptDate = new Date(`${appt.date}T${appt.time}`);
           return apptDate >= today && appt.status === 'unattended';
       })
-      .sort((a, b) => new Date(`${a.date}T${b.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
+      .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
   }, [appointments, profile, isManagerOrAdmin]);
 
   const scheduleItems = useMemo(() => {
@@ -385,10 +392,12 @@ export default function DashboardPage() {
     );
   }
 
-  // Compact dashboard for User/Staff
+  // Compact dashboard for User/Staff/Client
   return (
     <div>
         <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
+        
+        <HandoverNotification handovers={pendingHandovers || []} />
         
         <div className="grid gap-8">
             <section>

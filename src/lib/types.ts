@@ -205,3 +205,17 @@ export type SiteVisit = {
   longitude?: number;
   location?: string;
 };
+
+export type HandoverStatus = 'pending' | 'accepted' | 'declined';
+
+export type ProjectHandover = {
+  id: string;
+  projectId: string;
+  projectName: string;
+  clientId: string;
+  clientName: string;
+  status: HandoverStatus;
+  representativeUid: string;
+  representativeName: string;
+  requestedAt: string;
+};

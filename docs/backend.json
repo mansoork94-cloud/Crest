@@ -105,6 +105,26 @@
       },
       "required": ["id", "name", "description", "category", "workScopes", "clientId", "clientName", "members", "memberUids"]
     },
+    "ProjectHandover": {
+      "title": "Project Handover",
+      "description": "Represents a project handover request to a client.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "projectId": { "type": "string" },
+        "projectName": { "type": "string" },
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined"]
+        },
+        "representativeUid": { "type": "string" },
+        "representativeName": { "type": "string" },
+        "requestedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "projectId", "projectName", "status", "representativeUid", "requestedAt"]
+    },
     "ProjectMember": {
         "title": "Project Member",
         "type": "object",
@@ -435,6 +455,10 @@
     "/projects/{projectId}": {
       "schema": { "$ref": "#/backend/entities/Project" },
       "description": "Collection of projects. Each document contains all data for a project, including tasks."
+    },
+    "/handovers/{handoverId}": {
+      "schema": { "$ref": "#/backend/entities/ProjectHandover" },
+      "description": "Collection of project handover requests."
     },
     "/users/{userId}": {
         "schema": { "$ref": "#/backend/entities/UserProfile" },

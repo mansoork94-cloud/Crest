@@ -15,9 +15,10 @@ import { Label } from '@/components/ui/label';
 import { useState, useMemo } from 'react';
 import type { Project, UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, query, where, doc } from 'firebase/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useAuth } from '@/firebase/auth/auth-provider';
 
 interface HandoverDialogProps {
   project: Project;
@@ -32,6 +33,7 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
   const [projectRepresentative, setProjectRepresentative] = useState('');
   const { toast } = useToast();
   const firestore = useFirestore();
+  const { profile } = useAuth();
 
   const clientUsersQuery = useMemoFirebase(() => {
     if (!firestore || !project.clientId) return null;
@@ -45,15 +47,41 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
   const { data: clientUsers, isLoading: isLoadingClientUsers } = useCollection<UserProfile>(clientUsersQuery);
 
   const handleHandover = () => {
-    // Placeholder logic for handover actions
-    let description = `The following actions for "${project.name}" will be processed: ${archiveProject ? 'Archive Project, ' : ''}${notifyClient ? 'Notify Client, ' : ''}${generateReport ? 'Generate Final Report' : ''}`;
-    if (projectRepresentative) {
-      const representativeName = clientUsers?.find(u => u.uid === projectRepresentative)?.displayName || projectRepresentative;
-      description += ` Project Representative: ${representativeName}.`;
+    if (!firestore || !profile || !project.clientId) {
+      toast({
+        variant: "destructive",
+        title: "Error",
+        description: "Could not process handover request.",
+      });
+      return;
     }
+    const handoversCollectionRef = collection(firestore, 'handovers');
+    const representative = clientUsers?.find(u => u.uid === projectRepresentative);
+
+    if (!projectRepresentative || !representative) {
+        toast({
+          variant: "destructive",
+          title: "Please select a representative",
+        });
+        return;
+    }
+    
+    const newHandoverData = {
+      projectId: project.id,
+      projectName: project.name,
+      clientId: project.clientId,
+      clientName: project.clientName,
+      status: 'pending',
+      representativeUid: representative.uid,
+      representativeName: representative.displayName || representative.email,
+      requestedAt: new Date().toISOString(),
+    };
+    
+    addDocumentNonBlocking(handoversCollectionRef, newHandoverData);
+
     toast({
       title: 'Project Handover Initiated',
-      description,
+      description: `A notification has been sent to ${representative.displayName || representative.email}.`,
     });
     onOpenChange(false);
   };
