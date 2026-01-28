@@ -38,7 +38,7 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { id, value } = e.target;
-    const numericFields = ['hoursPerQty', 'quantity'];
+    const numericFields = ['minutesPerQty', 'quantity'];
     setFormData(prev => ({ ...prev, [id]: numericFields.includes(id) ? (value === '' ? null : Number(value)) : value }));
   };
 
@@ -142,8 +142,8 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
-                <Label htmlFor="hoursPerQty">Hours/Qty</Label>
-                <Input id="hoursPerQty" type="number" value={formData.hoursPerQty ?? ''} onChange={handleInputChange} />
+                <Label htmlFor="minutesPerQty">Minutes/Qty</Label>
+                <Input id="minutesPerQty" type="number" value={formData.minutesPerQty ?? ''} onChange={handleInputChange} />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="quantity">Quantity</Label>

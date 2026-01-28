@@ -141,7 +141,7 @@
         "dueDate": { "type": "string", "format": "date" },
         "startDate": { "type": "string", "format": "date" },
         "loggedHours": { "type": "number" },
-        "hoursPerQty": { "type": "number", "description": "Hours required per unit of quantity." },
+        "minutesPerQty": { "type": "number", "description": "Minutes required per unit of quantity." },
         "quantity": { "type": "number" },
         "quantityDone": { "type": "number" },
         "notes": { "type": "string" },
@@ -151,7 +151,7 @@
           "items": { "$ref": "#/backend/entities/WorkLog" }
         }
       },
-      "required": ["id", "name", "status", "priority", "dueDate", "loggedHours", "hoursPerQty"]
+      "required": ["id", "name", "status", "priority", "dueDate", "loggedHours", "minutesPerQty"]
     },
     "WorkLog": {
       "title": "WorkLog",

@@ -31,7 +31,7 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
   const [status, setStatus] = useState<TaskStatus>('To-do');
   const [priority, setPriority] = useState<TaskPriority>('Medium');
   const [dueDate, setDueDate] = useState('');
-  const [hoursPerQty, setHoursPerQty] = useState('');
+  const [minutesPerQty, setMinutesPerQty] = useState('');
   const [quantity, setQuantity] = useState('');
   const [notes, setNotes] = useState('');
 
@@ -40,7 +40,7 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
     setStatus('To-do');
     setPriority('Medium');
     setDueDate('');
-    setHoursPerQty('');
+    setMinutesPerQty('');
     setQuantity('');
     setNotes('');
   };
@@ -52,14 +52,14 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
   }, [open]);
 
   const handleAddTask = () => {
-    if (name && dueDate && hoursPerQty) {
+    if (name && dueDate && minutesPerQty) {
       const qty = parseInt(quantity);
       onAddTask({
         name,
         status,
         priority,
         dueDate,
-        hoursPerQty: parseFloat(hoursPerQty) || 0,
+        minutesPerQty: parseFloat(minutesPerQty) || 0,
         quantity: isNaN(qty) ? null : qty,
         notes: notes || null,
       });
@@ -112,8 +112,8 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
-              <Label htmlFor="hours-per-qty">Hours/Qty</Label>
-              <Input id="hours-per-qty" type="number" value={hoursPerQty} onChange={e => setHoursPerQty(e.target.value)} placeholder="e.g. 8" />
+              <Label htmlFor="minutes-per-qty">Minutes/Qty</Label>
+              <Input id="minutes-per-qty" type="number" value={minutesPerQty} onChange={e => setMinutesPerQty(e.target.value)} placeholder="e.g. 60" />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="quantity">Quantity</Label>
@@ -130,7 +130,7 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleAddTask} disabled={!name || !dueDate || !hoursPerQty}>Add Task</Button>
+          <Button onClick={handleAddTask} disabled={!name || !dueDate || !minutesPerQty}>Add Task</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

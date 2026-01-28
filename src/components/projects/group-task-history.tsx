@@ -165,8 +165,8 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
               {groupWorkLogs.map(log => {
                 const totalHoursRequired = log.loggedTasks.reduce((acc, loggedTask) => {
                     const task = allProjectTasks.find(t => t.id === loggedTask.taskId);
-                    if (task && task.hoursPerQty) {
-                        return acc + (loggedTask.quantityDone * task.hoursPerQty);
+                    if (task && task.minutesPerQty) {
+                        return acc + (loggedTask.quantityDone * task.minutesPerQty) / 60;
                     }
                     return acc;
                 }, 0);

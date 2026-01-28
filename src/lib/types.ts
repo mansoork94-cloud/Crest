@@ -49,7 +49,7 @@ export type Task = {
   dueDate: string;
   startDate?: string | null;
   loggedHours?: number;
-  hoursPerQty: number;
+  minutesPerQty: number;
   quantity?: number | null;
   quantityDone?: number | null;
   notes?: string | null;

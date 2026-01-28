@@ -133,8 +133,8 @@ export default function TaskPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
-                        <Label htmlFor="hours-per-qty">Hours/Qty</Label>
-                        <Input id="hours-per-qty" type="number" value={task.hoursPerQty ?? ''} disabled/>
+                        <Label htmlFor="minutes-per-qty">Minutes/Qty</Label>
+                        <Input id="minutes-per-qty" type="number" value={task.minutesPerQty ?? ''} disabled/>
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="quantity">Quantity</Label>
