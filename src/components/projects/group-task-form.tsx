@@ -62,6 +62,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const filteredUsers = useMemo(() => (allUsers || []).filter(user =>
     (user.displayName || user.email).toLowerCase().includes(userSearch.toLowerCase())
   ), [allUsers, userSearch]);
+  
+  const allProjectTasks = project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))) || [];
 
   const calculateHours = (start: string, end: string) => {
     if (!start || !end) return 0;
@@ -78,8 +80,51 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       const newTasks = [...currentTasks];
       const taskIndex = newTasks.findIndex(t => t.localId === localId);
       if (taskIndex > -1) {
-          const updatedTask = { ...newTasks[taskIndex], [field]: value };
-          newTasks[taskIndex] = updatedTask;
+          let updatedTaskInForm = { ...newTasks[taskIndex], [field]: value };
+          
+          if (field === 'quantityDone') {
+            const numericValue = Number(value);
+            const selectedTaskFromProject = allProjectTasks.find(t => t.id === updatedTaskInForm.taskId);
+            
+            if (selectedTaskFromProject && selectedTaskFromProject.quantity != null) {
+                // Total quantity for this task originally in this group log (if editing)
+                let originalTotalInThisLog = 0;
+                if (groupWorkLog) {
+                    groupWorkLog.loggedTasks
+                        .filter(lt => lt.taskId === selectedTaskFromProject.id)
+                        .forEach(lt => originalTotalInThisLog += (lt.quantityDone || 0));
+                }
+
+                // Total quantity from other entries for this task in the current form state
+                const otherEntriesInFormTotal = currentTasks
+                    .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id)
+                    .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
+
+                // Task's quantity done outside of this specific group log
+                const quantityDoneOutsideThisLog = (selectedTaskFromProject.quantityDone || 0) - originalTotalInThisLog;
+
+                // Max value allowed for the current input field
+                const maxForThisInput = (selectedTaskFromProject.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
+
+                if (numericValue > maxForThisInput) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Quantity Exceeded',
+                        description: `Total logged quantity for this task cannot exceed the remaining quantity.`,
+                    });
+                    updatedTaskInForm.quantityDone = maxForThisInput < 0 ? 0 : maxForThisInput;
+                } else {
+                    updatedTaskInForm.quantityDone = numericValue;
+                }
+            } else {
+                updatedTaskInForm.quantityDone = numericValue;
+            }
+          } else if (field === 'taskId') {
+             // when task is changed, reset quantity done
+             updatedTaskInForm = {...updatedTaskInForm, quantityDone: 0}
+          }
+          
+          newTasks[taskIndex] = updatedTaskInForm;
       }
       return newTasks;
     });
@@ -193,7 +238,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     }
   };
 
-  const allProjectTasks = project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))) || [];
 
   const formFields = (
     <div className="space-y-6">
