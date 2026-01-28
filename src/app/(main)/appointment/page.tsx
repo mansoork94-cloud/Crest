@@ -68,10 +68,12 @@ export default function AppointmentPage() {
     return visibleAppointments.filter(appointment => {
       const title = appointment.title?.toLowerCase() || '';
       const clientName = appointment.clientName?.toLowerCase() || '';
+      const projectName = appointment.projectName?.toLowerCase() || '';
       const members = appointment.members?.map(m => m.displayName?.toLowerCase() || '').join(' ') || '';
       
       return title.includes(lowercasedFilter) ||
              clientName.includes(lowercasedFilter) ||
+             projectName.includes(lowercasedFilter) ||
              members.includes(lowercasedFilter);
     });
   }, [visibleAppointments, searchTerm]);
@@ -179,7 +181,7 @@ export default function AppointmentPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by title, client, or member..."
+                          placeholder="Search by title, client, project, or member..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -200,6 +202,7 @@ export default function AppointmentPage() {
                     )}
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
+                    <TableHead>Project</TableHead>
                     {canManageGlobal && <TableHead>Members</TableHead>}
                     <TableHead>Date & Time</TableHead>
                     <TableHead>Rescheduled To</TableHead>
@@ -230,6 +233,7 @@ export default function AppointmentPage() {
                         )}
                         <TableCell className="font-medium">{appointment.title}</TableCell>
                         <TableCell>{appointment.clientName || 'N/A'}</TableCell>
+                        <TableCell>{appointment.projectName || 'N/A'}</TableCell>
                         {canManageGlobal && (
                           <TableCell>
                             <div className="flex items-center -space-x-2">
@@ -263,7 +267,7 @@ export default function AppointmentPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 8 : 6} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 9 : 7} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>

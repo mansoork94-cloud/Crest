@@ -71,10 +71,12 @@ export default function SiteVisitPage() {
     return visibleSiteVisits.filter(visit => {
       const title = visit.title?.toLowerCase() || '';
       const clientName = visit.clientName?.toLowerCase() || '';
+      const projectName = visit.projectName?.toLowerCase() || '';
       const members = visit.members?.map(m => m.displayName?.toLowerCase() || '').join(' ') || '';
       
       return title.includes(lowercasedFilter) ||
              clientName.includes(lowercasedFilter) ||
+             projectName.includes(lowercasedFilter) ||
              members.includes(lowercasedFilter);
     });
   }, [visibleSiteVisits, searchTerm]);
@@ -169,7 +171,7 @@ export default function SiteVisitPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by title, client, or member..."
+                          placeholder="Search by title, client, project or member..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -190,6 +192,7 @@ export default function SiteVisitPage() {
                     )}
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
+                    <TableHead>Project</TableHead>
                     <TableHead>Location</TableHead>
                     <TableHead>Members</TableHead>
                     <TableHead>Date</TableHead>
@@ -221,6 +224,7 @@ export default function SiteVisitPage() {
                         )}
                         <TableCell className="font-medium">{visit.title}</TableCell>
                         <TableCell>{visit.clientName || 'N/A'}</TableCell>
+                        <TableCell>{visit.projectName || 'N/A'}</TableCell>
                         <TableCell onClick={(e) => e.stopPropagation()}>
                           {visit.latitude && visit.longitude ? (
                             <a
@@ -270,7 +274,7 @@ export default function SiteVisitPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 10 : 9} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site visits have been created yet.'}
                       </TableCell>
                     </TableRow>

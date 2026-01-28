@@ -161,6 +161,8 @@ export type Appointment = {
   title: string;
   clientId?: string;
   clientName?: string;
+  projectId?: string;
+  projectName?: string;
   date: string;
   time: string;
   notes?: string;
@@ -186,6 +188,8 @@ export type SiteVisit = {
   title: string;
   clientId?: string;
   clientName?: string;
+  projectId?: string;
+  projectName?: string;
   date: string;
   time: string;
   notes?: string;

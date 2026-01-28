@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "UserProfile": {
@@ -284,6 +283,8 @@
         "time": { "type": "string", "format": "time", "description": "Time of the appointment." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
+        "projectId": { "type": "string", "description": "The ID of the associated project." },
+        "projectName": { "type": "string", "description": "The name of the associated project." },
         "notes": { "type": "string", "description": "Notes for the appointment." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the appointment was created."},
         "status": {
@@ -333,6 +334,8 @@
         "time": { "type": "string", "format": "time", "description": "Time of the site visit." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
+        "projectId": { "type": "string", "description": "The ID of the associated project." },
+        "projectName": { "type": "string", "description": "The name of the associated project." },
         "notes": { "type": "string", "description": "Notes for the site visit." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the site visit was created."},
         "status": {

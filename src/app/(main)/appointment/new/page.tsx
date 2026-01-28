@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, useAuth } from '@/firebase';
+import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -34,6 +35,7 @@ import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
   clientId: z.string().optional(),
+  projectId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
@@ -59,9 +61,11 @@ export default function NewAppointmentPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
+  const { projects, isLoading: isProjectsLoading } = useProjects();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
+  const [openProjectPopover, setOpenProjectPopover] = useState(false);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -96,6 +100,7 @@ export default function NewAppointmentPage() {
     defaultValues: {
       title: '',
       clientId: '',
+      projectId: '',
       date: '',
       time: '',
       notes: '',
@@ -107,6 +112,17 @@ export default function NewAppointmentPage() {
   });
   
   const status = form.watch('status');
+  const selectedClientId = form.watch('clientId');
+
+  const clientProjects = useMemo(() => {
+      if (!selectedClientId || isProjectsLoading) return [];
+      return projects.filter(p => p.clientId === selectedClientId);
+  }, [projects, selectedClientId, isProjectsLoading]);
+  
+  useEffect(() => {
+    form.setValue('projectId', '');
+  }, [selectedClientId, form]);
+
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
@@ -126,6 +142,7 @@ export default function NewAppointmentPage() {
     if (!firestore || !allUsers || !profile) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
+    const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
     
     const appointmentsCollectionRef = collection(firestore, 'appointments');
 
@@ -149,10 +166,12 @@ export default function NewAppointmentPage() {
     const newAppointmentData = {
       title: values.title,
       clientId: values.clientId || '',
+      clientName: selectedClient?.name || '',
+      projectId: values.projectId || '',
+      projectName: selectedProject?.name || '',
       date: values.date,
       time: values.time,
       notes: values.notes,
-      clientName: selectedClient?.name || '',
       createdAt: new Date().toISOString(),
       status: values.status,
       members: members,
@@ -170,7 +189,7 @@ export default function NewAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isAuthLoading || isUsersLoading;
+  const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
   if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
     return (
@@ -232,7 +251,7 @@ export default function NewAppointmentPage() {
                                 control={form.control}
                                 name="clientId"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -281,16 +300,76 @@ export default function NewAppointmentPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
-                                            <PlusCircle className="h-4 w-4" />
-                                            <span className="sr-only">Add new client</span>
-                                        </Button>
+                                        {isManagerOrAdmin && (
+                                            <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
+                                                <PlusCircle className="h-4 w-4" />
+                                                <span className="sr-only">Add new client</span>
+                                            </Button>
+                                        )}
                                     </div>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
+                        {selectedClientId && clientProjects.length > 0 && (
+                            <FormField
+                                control={form.control}
+                                name="projectId"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Project (Optional)</FormLabel>
+                                    <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value
+                                                        ? clientProjects.find(project => project.id === field.value)?.name
+                                                        : "Select a project"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search projects..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No projects found for this client.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {clientProjects.map(project => (
+                                                            <CommandItem
+                                                                value={project.id}
+                                                                key={project.id}
+                                                                onSelect={(currentValue) => {
+                                                                    form.setValue("projectId", currentValue === field.value ? "" : currentValue)
+                                                                    setOpenProjectPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        project.id === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {project.name}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
@@ -322,7 +401,7 @@ export default function NewAppointmentPage() {
                                 control={form.control}
                                 name="status"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Status</FormLabel>
                                     <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                         <PopoverTrigger asChild>

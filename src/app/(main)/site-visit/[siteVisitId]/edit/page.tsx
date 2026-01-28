@@ -17,6 +17,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking, useAuth } from '@/firebase';
+import { useProjects } from '@/context/projects-context';
 import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -36,6 +37,7 @@ import { Separator } from '@/components/ui/separator';
 const siteVisitSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
   clientId: z.string().optional(),
+  projectId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
@@ -54,8 +56,10 @@ export default function EditSiteVisitPage() {
   const siteVisitId = params.siteVisitId;
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
+  const { projects, isLoading: isProjectsLoading } = useProjects();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
+  const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [isGettingLocation, setIsGettingLocation] = useState(false);
 
   const siteVisitRef = useMemoFirebase(() => {
@@ -79,8 +83,11 @@ export default function EditSiteVisitPage() {
     if (!currentUserRole) return false;
     return currentUserRole === 'owner' || currentUserRole === 'editor';
   }, [currentUserRole]);
-
-  const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager';
+  
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
 
   useEffect(() => {
     if (!isSiteVisitLoading && !isAuthLoading && siteVisit && !canEditDetails) {
@@ -98,6 +105,7 @@ export default function EditSiteVisitPage() {
     defaultValues: {
       title: '',
       clientId: '',
+      projectId: '',
       date: '',
       time: '',
       notes: '',
@@ -107,12 +115,20 @@ export default function EditSiteVisitPage() {
       location: '',
     },
   });
+  
+  const selectedClientId = form.watch('clientId');
+
+  const clientProjects = useMemo(() => {
+      if (!selectedClientId || isProjectsLoading) return [];
+      return projects.filter(p => p.clientId === selectedClientId);
+  }, [projects, selectedClientId, isProjectsLoading]);
 
   useEffect(() => {
     if (siteVisit) {
       form.reset({
         title: siteVisit.title,
         clientId: siteVisit.clientId,
+        projectId: siteVisit.projectId,
         date: siteVisit.date,
         time: siteVisit.time,
         notes: siteVisit.notes || '',
@@ -123,6 +139,18 @@ export default function EditSiteVisitPage() {
       });
     }
   }, [siteVisit, form]);
+
+  useEffect(() => {
+    if (clientProjects.length > 0) {
+      const currentProject = clientProjects.find(p => p.id === form.getValues('projectId'));
+      if (!currentProject) {
+        form.setValue('projectId', '');
+      }
+    } else {
+      form.setValue('projectId', '');
+    }
+  }, [selectedClientId, clientProjects, form]);
+
 
   function handleGetLocation() {
     if (!navigator.geolocation) {
@@ -160,16 +188,19 @@ export default function EditSiteVisitPage() {
     if (!firestore || !siteVisit || !canEditDetails) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
+    const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
     
     const siteVisitDocRef = doc(firestore, 'site-visits', siteVisit.id);
     
     const updatedSiteVisitData = {
         title: values.title,
         clientId: values.clientId || '',
+        clientName: selectedClient?.name || '',
+        projectId: values.projectId || '',
+        projectName: selectedProject?.name || '',
         date: values.date,
         time: values.time,
         notes: values.notes,
-        clientName: selectedClient?.name || '',
         status: values.status,
         latitude: values.latitude,
         longitude: values.longitude,
@@ -185,7 +216,7 @@ export default function EditSiteVisitPage() {
     router.push('/site-visit');
   }
 
-  const isLoading = isClientsLoading || isSiteVisitLoading || isAuthLoading;
+  const isLoading = isClientsLoading || isSiteVisitLoading || isAuthLoading || isProjectsLoading;
 
   if (isLoading || !canEditDetails) {
     return (
@@ -300,15 +331,75 @@ export default function EditSiteVisitPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
-                                            <PlusCircle className="h-4 w-4" />
-                                            <span className="sr-only">Add new client</span>
-                                        </Button>
+                                        {isManagerOrAdmin && (
+                                            <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
+                                                <PlusCircle className="h-4 w-4" />
+                                                <span className="sr-only">Add new client</span>
+                                            </Button>
+                                        )}
                                     </div>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
+                            {selectedClientId && clientProjects.length > 0 && (
+                                <FormField
+                                    control={form.control}
+                                    name="projectId"
+                                    render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Project (Optional)</FormLabel>
+                                        <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value
+                                                            ? clientProjects.find(project => project.id === field.value)?.name
+                                                            : "Select a project"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search projects..." />
+                                                    <CommandList>
+                                                        <CommandEmpty>No projects found for this client.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {clientProjects.map(project => (
+                                                                <CommandItem
+                                                                    value={project.id}
+                                                                    key={project.id}
+                                                                    onSelect={(currentValue) => {
+                                                                        form.setValue("projectId", currentValue === field.value ? "" : currentValue)
+                                                                        setOpenProjectPopover(false)
+                                                                    }}
+                                                                >
+                                                                    <Check
+                                                                        className={cn(
+                                                                            "mr-2 h-4 w-4",
+                                                                            project.id === field.value
+                                                                                ? "opacity-100"
+                                                                                : "opacity-0"
+                                                                        )}
+                                                                    />
+                                                                    {project.name}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
                             <FormField
                                 control={form.control}
                                 name="location"
@@ -407,7 +498,7 @@ export default function EditSiteVisitPage() {
                 </CardContent>
             </Card>
             
-            {canSeeMembers && <SiteVisitMembers siteVisit={siteVisit} />}
+            {isManagerOrAdmin && <SiteVisitMembers siteVisit={siteVisit} />}
         </div>
         <AddClientDialog 
           open={showAddClientDialog} 
