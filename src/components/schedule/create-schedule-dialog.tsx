@@ -9,6 +9,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { UserProfile } from '@/lib/types';
 
 interface CreateScheduleDialogProps {
   open: boolean;
@@ -21,11 +24,17 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
   const { projects, isLoading } = useProjects();
   const [selectedProjectIds, setSelectedProjectIds] = useState<string[]>([]);
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const firestore = useFirestore();
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
+
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   useEffect(() => {
     if (open) {
       setSelectedProjectIds([]);
       setDate(new Date().toISOString().split('T')[0]);
+      setSelectedUserIds([]);
     }
   }, [open]);
 
@@ -44,6 +53,14 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
     }));
   }, [selectableProjects]);
 
+  const userOptions: OptionType[] = useMemo(() => {
+    return (allUsers || [])
+      .filter(user => user.status === 'active')
+      .map(user => ({
+        value: user.uid,
+        label: user.displayName || user.email,
+      }));
+  }, [allUsers]);
 
   const handleContinue = () => {
     if (selectedProjectIds.length === 0) {
@@ -54,10 +71,15 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
     }
+    if (selectedUserIds.length === 0) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Please select at least one user.' });
+      return;
+    }
     
     const query = new URLSearchParams({
         date,
         projectIds: selectedProjectIds.join(','),
+        userIds: selectedUserIds.join(','),
     });
 
     router.push(`/group-tasks-entry?${query.toString()}`);
@@ -92,12 +114,24 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
                 </div>
             )}
           </div>
+          <div className="grid gap-2">
+            <Label htmlFor="users">Users</Label>
+            {isUsersLoading ? <p>Loading users...</p> : (
+                 <MultiSelect
+                    options={userOptions}
+                    selected={selectedUserIds}
+                    onChange={setSelectedUserIds}
+                    placeholder="Select users..."
+                    className="w-full"
+                />
+            )}
+          </div>
         </div>
         <DialogFooter>
           <DialogClose asChild>
             <Button variant="outline">Cancel</Button>
           </DialogClose>
-          <Button onClick={handleContinue} disabled={selectedProjectIds.length === 0 || !date}>Continue</Button>
+          <Button onClick={handleContinue} disabled={selectedProjectIds.length === 0 || !date || selectedUserIds.length === 0}>Continue</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

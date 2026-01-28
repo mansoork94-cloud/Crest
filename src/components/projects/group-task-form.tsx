@@ -24,11 +24,12 @@ interface GroupTaskFormProps {
   groupWorkLog?: GroupWorkLog; // For editing
   initialDate?: string;
   isEmbedded?: boolean;
+  initialUserIds?: string[];
 }
 
 type LoggedTaskEntry = Partial<LoggedTask> & { localId: string };
 
-export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEmbedded = false }: GroupTaskFormProps) {
+export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEmbedded = false, initialUserIds }: GroupTaskFormProps) {
   const { updateProject } = useProjects();
   const firestore = useFirestore();
   const { profile } = useAuth();
@@ -38,7 +39,12 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const [date, setDate] = useState(initialDate || groupWorkLog?.date || new Date().toISOString().split('T')[0]);
   const [timeIn, setTimeIn] = useState(groupWorkLog?.timeIn || '09:00');
   const [timeOut, setTimeOut] = useState(groupWorkLog?.timeOut || '17:00');
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>(groupWorkLog?.users.map(u => u.uid) || (profile ? [profile.uid] : []));
+  
+  const [selectedUserIds, setSelectedUserIds] = useState<string[]>(() => {
+    if (initialUserIds && initialUserIds.length > 0) return initialUserIds;
+    if (groupWorkLog) return groupWorkLog.users.map(u => u.uid);
+    return profile ? [profile.uid] : [];
+  });
   
   const [loggedTasks, setLoggedTasks] = useState<LoggedTaskEntry[]>(
     groupWorkLog?.loggedTasks.map(t => ({ ...t, localId: `lt-${Math.random()}` })) || 

@@ -17,6 +17,7 @@ export default function GroupTasksEntryPage() {
   
   const initialDate = searchParams.get('date');
   const projectIds = useMemo(() => searchParams.get('projectIds')?.split(',') || [], [searchParams]);
+  const userIds = useMemo(() => searchParams.get('userIds')?.split(',') || [], [searchParams]);
 
   const selectedProjects = useMemo(() => {
     return projects.filter(p => projectIds.includes(p.id));
@@ -66,7 +67,7 @@ export default function GroupTasksEntryPage() {
                             <div className="font-headline text-xl">{project.name}</div>
                         </AccordionTrigger>
                         <AccordionContent className="p-6">
-                           <GroupTaskForm project={project} initialDate={initialDate || undefined} isEmbedded />
+                           <GroupTaskForm project={project} initialDate={initialDate || undefined} isEmbedded initialUserIds={userIds} />
                         </AccordionContent>
                     </Card>
                 </AccordionItem>
