@@ -158,7 +158,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 <TableHead>Total Hours Required</TableHead>
                 <TableHead>Total Qty Done</TableHead>
                 <TableHead>Users</TableHead>
-                <TableHead>Tasks Logged</TableHead>
+                <TableHead>Logged Tasks</TableHead>
                 {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
@@ -191,7 +191,19 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                         <TableCell>{totalHoursRequired.toFixed(2)}</TableCell>
                         <TableCell>{totalQtyDone}</TableCell>
                         <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
-                        <TableCell>{log.loggedTasks.length}</TableCell>
+                        <TableCell>
+                          {log.loggedTasks.map(loggedTask => {
+                            const task = allProjectTasks.find(t => t.id === loggedTask.taskId);
+                            return (
+                                <div key={loggedTask.taskId}>
+                                    <Link href={`/projects/${project.id}/work-scopes/${loggedTask.workScopeId}/tasks/${loggedTask.taskId}`} className="text-xs hover:underline">
+                                        {task?.name || 'Unknown Task'}
+                                    </Link>
+                                    <span className="text-xs text-muted-foreground">: {loggedTask.quantityDone}</span>
+                                </div>
+                            )
+                          })}
+                        </TableCell>
                         {canManage && (
                         <TableCell className="text-right">
                             <DropdownMenu>
