@@ -18,7 +18,7 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
-const roles: UserRole[] = ['admin', 'manager', 'staff', 'user'];
+const roles: UserRole[] = ['admin', 'manager', 'staff', 'user', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract'];

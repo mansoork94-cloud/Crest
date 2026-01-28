@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -26,13 +26,14 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
-
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
   manager: <UserCog className="h-4 w-4 text-blue-500" />,
   staff: <Briefcase className="h-4 w-4 text-green-500" />,
   user: <UserIcon className="h-4 w-4 text-gray-500" />,
+  client: <Building className="h-4 w-4 text-purple-500" />,
   unassigned: <UserIcon className="h-4 w-4 text-gray-500" />,
 };
 
@@ -45,6 +46,7 @@ export default function UsersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [activeTab, setActiveTab] = useState('company');
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -52,22 +54,43 @@ export default function UsersPage() {
   }, [firestore]);
   const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const filteredUsers = useMemo(() => {
-    if (!users) return [];
-    if (!searchTerm) return users;
-    
-    const lowercasedFilter = searchTerm.toLowerCase();
-    
-    return users.filter(user => {
-      const name = user.displayName || '';
-      const email = user.email || '';
-      const phone = user.phoneNumber || '';
-      return (
-        name.toLowerCase().includes(lowercasedFilter) ||
-        email.toLowerCase().includes(lowercasedFilter) ||
-        phone.includes(lowercasedFilter)
-      );
+  const { companyUsers, clientUsers } = useMemo(() => {
+    if (!users) {
+      return { companyUsers: [], clientUsers: [] };
+    }
+
+    const company: UserProfile[] = [];
+    const client: UserProfile[] = [];
+
+    users.forEach(user => {
+      if (user.role === 'client') {
+        client.push(user);
+      } else {
+        company.push(user);
+      }
     });
+
+    const filterUsers = (userList: UserProfile[]) => {
+      if (!searchTerm) {
+        return userList;
+      }
+      const lowercasedFilter = searchTerm.toLowerCase();
+      return userList.filter(user => {
+        const name = user.displayName || '';
+        const email = user.email || '';
+        const phone = user.phoneNumber || '';
+        return (
+          name.toLowerCase().includes(lowercasedFilter) ||
+          email.toLowerCase().includes(lowercasedFilter) ||
+          phone.includes(lowercasedFilter)
+        );
+      });
+    };
+
+    return {
+      companyUsers: filterUsers(company),
+      clientUsers: filterUsers(client),
+    };
   }, [users, searchTerm]);
 
   const isLoading = isAuthLoading || isUsersLoading;
@@ -176,9 +199,11 @@ export default function UsersPage() {
       setShowBatchDeleteConfirm(false);
   }
 
+  const usersForCurrentTab = activeTab === 'company' ? companyUsers : clientUsers;
+
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedUserIds(filteredUsers?.map(u => u.id) || []);
+      setSelectedUserIds(usersForCurrentTab?.map(u => u.id) || []);
     } else {
       setSelectedUserIds([]);
     }
@@ -191,8 +216,8 @@ export default function UsersPage() {
   };
 
   const numSelected = selectedUserIds.length;
-  const allSelected = filteredUsers && filteredUsers.length > 0 && numSelected === filteredUsers.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (filteredUsers?.length || 0);
+  const allSelected = usersForCurrentTab && usersForCurrentTab.length > 0 && numSelected === usersForCurrentTab.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (usersForCurrentTab?.length || 0);
 
   if (isLoading || (userProfile && userProfile.role !== 'admin')) {
     return (
@@ -213,6 +238,78 @@ export default function UsersPage() {
       </div>
     );
   }
+
+  const renderUserTable = (usersToRender: UserProfile[]) => (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead className="w-[50px] px-4">
+            <Checkbox
+              checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+              onCheckedChange={handleSelectAll}
+              aria-label="Select all users"
+            />
+          </TableHead>
+          <TableHead>User</TableHead>
+          <TableHead>Phone Number</TableHead>
+          <TableHead>Role</TableHead>
+          <TableHead>Status</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {usersToRender && usersToRender.length > 0 ? (
+          usersToRender.map(user => (
+            <TableRow 
+              key={user.id} 
+              data-state={selectedUserIds.includes(user.id) ? "selected" : ""}
+              onClick={() => router.push(`/users/${user.id}/edit`)}
+              className="cursor-pointer"
+            >
+              <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                <Checkbox
+                  checked={selectedUserIds.includes(user.id)}
+                  onCheckedChange={(checked) => handleSelect(user.id, !!checked)}
+                  aria-label={`Select user ${user.displayName || user.email}`}
+                />
+              </TableCell>
+              <TableCell>
+                <div className="flex items-center gap-3">
+                  <Avatar>
+                    <AvatarImage src={user.photoURL || undefined} />
+                    <AvatarFallback>
+                      {user.displayName?.charAt(0) || user.email.charAt(0)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-medium">{user.displayName || 'No Name'}</p>
+                    <p className="text-sm text-muted-foreground">{user.email}</p>
+                  </div>
+                </div>
+              </TableCell>
+              <TableCell>{user.phoneNumber || 'N/A'}</TableCell>
+              <TableCell>
+                <div className="flex items-center gap-2 capitalize">
+                  {roleIcons[user.role || 'unassigned']}
+                  {user.role || 'Unassigned'}
+                </div>
+              </TableCell>
+              <TableCell>
+                <Badge variant={user.status === 'active' ? 'default' : 'destructive'} className="capitalize">
+                  {user.status}
+                </Badge>
+              </TableCell>
+            </TableRow>
+          ))
+        ) : (
+          <TableRow>
+            <TableCell colSpan={5} className="text-center h-24">
+              {searchTerm ? 'No users match your search.' : 'No users found.'}
+            </TableCell>
+          </TableRow>
+        )}
+      </TableBody>
+    </Table>
+  );
 
   return (
     <div>
@@ -257,75 +354,18 @@ export default function UsersPage() {
                     />
                 </div>
             </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-[50px] px-4">
-                  <Checkbox
-                    checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                    onCheckedChange={handleSelectAll}
-                    aria-label="Select all users"
-                  />
-                </TableHead>
-                <TableHead>User</TableHead>
-                <TableHead>Phone Number</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredUsers && filteredUsers.length > 0 ? (
-                filteredUsers.map(user => (
-                  <TableRow 
-                    key={user.id} 
-                    data-state={selectedUserIds.includes(user.id) ? "selected" : ""}
-                    onClick={() => router.push(`/users/${user.id}/edit`)}
-                    className="cursor-pointer"
-                  >
-                    <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                      <Checkbox
-                        checked={selectedUserIds.includes(user.id)}
-                        onCheckedChange={(checked) => handleSelect(user.id, !!checked)}
-                        aria-label={`Select user ${user.displayName || user.email}`}
-                      />
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-3">
-                        <Avatar>
-                          <AvatarImage src={user.photoURL || undefined} />
-                          <AvatarFallback>
-                            {user.displayName?.charAt(0) || user.email.charAt(0)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div>
-                          <p className="font-medium">{user.displayName || 'No Name'}</p>
-                          <p className="text-sm text-muted-foreground">{user.email}</p>
-                        </div>
-                      </div>
-                    </TableCell>
-                    <TableCell>{user.phoneNumber || 'N/A'}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-2 capitalize">
-                        {roleIcons[user.role || 'unassigned']}
-                        {user.role || 'Unassigned'}
-                      </div>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={user.status === 'active' ? 'default' : 'destructive'} className="capitalize">
-                        {user.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))
-              ) : (
-                <TableRow>
-                  <TableCell colSpan={5} className="text-center">
-                    No users found.
-                  </TableCell>
-                </TableRow>
-              )}
-            </TableBody>
-          </Table>
+            <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="company">Company Users</TabsTrigger>
+                    <TabsTrigger value="client">Client Users</TabsTrigger>
+                </TabsList>
+                <TabsContent value="company">
+                    {renderUserTable(companyUsers)}
+                </TabsContent>
+                <TabsContent value="client">
+                    {renderUserTable(clientUsers)}
+                </TabsContent>
+            </Tabs>
         </CardContent>
       </Card>
 
