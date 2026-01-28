@@ -30,6 +30,7 @@ const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
   email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
   companyName: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
+  clientRepresentative: z.string().optional().or(z.literal('')),
   mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }).optional().or(z.literal('')),
   place: z.string().optional().or(z.literal('')),
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
@@ -50,6 +51,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
       name: '',
       email: '',
       companyName: '',
+      clientRepresentative: '',
       mobileNumber: '',
       place: '',
       mapLocation: '',
@@ -70,6 +72,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
       name: values.name,
       email: values.email,
       companyName: values.companyName,
+      clientRepresentative: values.clientRepresentative,
       mobileNumber: values.mobileNumber,
       place: values.place,
       mapLocation: values.mapLocation,
@@ -126,6 +129,19 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                     <FormLabel>Company Name</FormLabel>
                     <FormControl>
                     <Input placeholder="Acme Inc." {...field} />
+                    </FormControl>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
+                name="clientRepresentative"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Client Representative (Optional)</FormLabel>
+                    <FormControl>
+                    <Input placeholder="John Doe" {...field} />
                     </FormControl>
                     <FormMessage />
                 </FormItem>

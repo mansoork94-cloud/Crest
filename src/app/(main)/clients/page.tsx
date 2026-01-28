@@ -157,6 +157,7 @@ export default function ClientsPage() {
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Company</TableHead>
+                <TableHead>Client Representative</TableHead>
                 <TableHead>Mobile Number</TableHead>
                 <TableHead>Place</TableHead>
                 <TableHead>Map Location</TableHead>
@@ -184,6 +185,7 @@ export default function ClientsPage() {
                       <TableCell className="font-medium">{client.name}</TableCell>
                       <TableCell>{client.email || 'N/A'}</TableCell>
                       <TableCell>{client.companyName}</TableCell>
+                      <TableCell>{client.clientRepresentative || 'N/A'}</TableCell>
                       <TableCell>{client.mobileNumber || 'N/A'}</TableCell>
                       <TableCell>{client.place || 'N/A'}</TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
@@ -212,7 +214,7 @@ export default function ClientsPage() {
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={8} className="text-center">
+                  <TableCell colSpan={9} className="text-center">
                     No clients found.
                   </TableCell>
                 </TableRow>

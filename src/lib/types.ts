@@ -91,6 +91,7 @@ export type Client = {
   name: string;
   email?: string | null;
   companyName: string;
+  clientRepresentative?: string | null;
   mobileNumber?: string | null;
   place?: string | null;
   mapLocation?: string | null;
