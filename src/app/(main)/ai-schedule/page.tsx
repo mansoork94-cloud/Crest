@@ -77,6 +77,11 @@ export default function AiSchedulePage() {
 
   const scheduleData = schedule && 'schedule' in schedule ? schedule : null;
 
+  const sortedSchedule = useMemo(() => {
+    if (!scheduleData) return [];
+    return [...scheduleData.schedule].sort((a, b) => a.projectName.localeCompare(b.projectName));
+  }, [scheduleData]);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
@@ -126,8 +131,8 @@ export default function AiSchedulePage() {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {scheduleData.schedule.length > 0 ? (
-                            scheduleData.schedule.map((item, index) => (
+                        {sortedSchedule.length > 0 ? (
+                            sortedSchedule.map((item, index) => (
                                 <TableRow key={`${item.taskId}-${index}`}>
                                     <TableCell className="font-mono text-sm">
                                         <div className="flex items-center gap-2">
