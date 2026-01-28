@@ -228,7 +228,7 @@ export default function EditAppointmentPage() {
                                     control={form.control}
                                     name="clientId"
                                     render={({ field }) => (
-                                    <FormItem className="flex flex-col">
+                                    <FormItem>
                                         <FormLabel>Client (Optional)</FormLabel>
                                         <div className="flex items-center gap-2">
                                             <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -318,7 +318,7 @@ export default function EditAppointmentPage() {
                                     control={form.control}
                                     name="status"
                                     render={({ field }) => (
-                                    <FormItem className="flex flex-col">
+                                    <FormItem>
                                         <FormLabel>Status</FormLabel>
                                         <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                             <PopoverTrigger asChild>
