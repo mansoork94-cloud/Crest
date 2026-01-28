@@ -28,7 +28,6 @@ import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import AppointmentMembers from '@/components/appointments/appointment-members';
 
 const appointmentSchema = z.object({
@@ -51,6 +50,7 @@ export default function EditAppointmentPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
+  const [openStatusPopover, setOpenStatusPopover] = useState(false);
 
   const appointmentRef = useMemoFirebase(() => {
     if (!firestore || !appointmentId) return null;
@@ -98,6 +98,11 @@ export default function EditAppointmentPage() {
       status: 'unattended',
     },
   });
+
+  const appointmentStatusOptions = appointmentStatuses.map(status => ({
+    value: status,
+    label: status.charAt(0).toUpperCase() + status.slice(1)
+  }));
 
   useEffect(() => {
     if (appointment) {
@@ -294,20 +299,53 @@ export default function EditAppointmentPage() {
                                     control={form.control}
                                     name="status"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Status</FormLabel>
-                                        <Select onValueChange={field.onChange} value={field.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Select a status" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {appointmentStatuses.map(status => (
-                                                    <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
+                                        <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value
+                                                            ? appointmentStatusOptions.find(option => option.value === field.value)?.label
+                                                            : "Select a status"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandList>
+                                                        <CommandEmpty>No status found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {appointmentStatusOptions.map(option => (
+                                                                <CommandItem
+                                                                    value={option.label}
+                                                                    key={option.value}
+                                                                    onSelect={() => {
+                                                                        form.setValue("status", option.value)
+                                                                        setOpenStatusPopover(false)
+                                                                    }}
+                                                                >
+                                                                    <Check
+                                                                        className={cn(
+                                                                            "mr-2 h-4 w-4",
+                                                                            option.value === field.value
+                                                                                ? "opacity-100"
+                                                                                : "opacity-0"
+                                                                        )}
+                                                                    />
+                                                                    {option.label}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
                                         <FormMessage />
                                     </FormItem>
                                     )}
