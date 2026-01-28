@@ -1,7 +1,7 @@
 'use client';
 
 import type { Project, WorkScope } from '@/lib/types';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -28,6 +28,24 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const canManageWorkScopes = currentUserProjectRole === 'owner';
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
   const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager';
+  
+  const completionPercentage = useMemo(() => {
+    const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+    if (allTasks.length === 0) {
+      return 0;
+    }
+    
+    const totalQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+    
+    if (totalQuantity > 0) {
+        const totalQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+        return (totalQuantityDone / totalQuantity) * 100;
+    } else {
+        // If no tasks have quantities, progress is based on task status
+        const allTasksDone = allTasks.every(t => t.status === 'Done');
+        return allTasksDone ? 100 : 0;
+    }
+  }, [project.workScopes]);
 
   const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {
     const newWorkScope: WorkScope = {
@@ -63,6 +81,9 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               )}
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
+               {completionPercentage >= 100 && (
+                 <Button>Hand over</Button>
+               )}
                {canLogDailyTasks && (
                   <Button asChild>
                       <Link href={`/projects/${project.id}/group-tasks`}>
