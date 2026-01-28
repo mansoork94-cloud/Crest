@@ -66,7 +66,7 @@ export default function SchedulePage() {
         return (
             <div>
                 <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-3xl font-headline font-bold">Design Work Schedule</h1>
+                    <h1 className="text-3xl font-headline font-bold">Schedule</h1>
                     <Skeleton className="h-10 w-[180px]" />
                 </div>
                 <Card>
@@ -87,7 +87,7 @@ export default function SchedulePage() {
     return (
         <div>
             <div className="flex justify-between items-center mb-6">
-                <h1 className="text-3xl font-headline font-bold">Design Work Schedule</h1>
+                <h1 className="text-3xl font-headline font-bold">Schedule</h1>
                 <Button onClick={() => setShowCreateScheduleDialog(true)}>
                     <PlusCircle />
                     Create Schedule

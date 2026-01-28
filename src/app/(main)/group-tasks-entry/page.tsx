@@ -39,7 +39,7 @@ export default function GroupTasksEntryPage() {
              <Button variant="ghost" asChild className="mb-6">
                 <Link href="/schedule">
                     <ArrowLeft />
-                    Back to Design Schedule
+                    Back to Schedule
                 </Link>
             </Button>
             <p>No projects found for the provided IDs, or projects are still loading. Please try again.</p>
@@ -53,7 +53,7 @@ export default function GroupTasksEntryPage() {
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/schedule">
                 <ArrowLeft />
-                Back to Design Schedule
+                Back to Schedule
             </Link>
         </Button>
         <h1 className="text-3xl font-headline font-bold mb-2">Log Daily Work</h1>
