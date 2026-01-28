@@ -45,7 +45,7 @@ const AIUserSchema = z.object({
 });
 
 // Input Schema for the flow
-export const GenerateWorkScheduleInputSchema = z.object({
+const GenerateWorkScheduleInputSchema = z.object({
   projects: z.array(AIProjectSchema).describe('List of all active projects.'),
   users: z.array(AIUserSchema).describe('List of all available users.'),
   targetDate: z.string().describe('The target date for the schedule in YYYY-MM-DD format.'),
@@ -65,8 +65,8 @@ const ScheduledWorkItemSchema = z.object({
   notes: z.string().describe('Rationale or comments for this scheduled item.'),
 });
 
-export const GenerateWorkScheduleOutputSchema = z.object({
-  summary: z.string().describe('A high-level summary of the day\'s plan and strategy.'),
+const GenerateWorkScheduleOutputSchema = z.object({
+  summary: z.string().describe("A high-level summary of the day's plan and strategy."),
   schedule: z.array(ScheduledWorkItemSchema),
 });
 export type GenerateWorkScheduleOutput = z.infer<typeof GenerateWorkScheduleOutputSchema>;
