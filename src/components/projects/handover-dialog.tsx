@@ -12,10 +12,12 @@ import {
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
-import { useState } from 'react';
-import type { Project } from '@/lib/types';
+import { useState, useMemo } from 'react';
+import type { Project, UserProfile } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { Input } from '@/components/ui/input';
+import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, query, where } from 'firebase/firestore';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 interface HandoverDialogProps {
   project: Project;
@@ -29,12 +31,25 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
   const [generateReport, setGenerateReport] = useState(false);
   const [projectRepresentative, setProjectRepresentative] = useState('');
   const { toast } = useToast();
+  const firestore = useFirestore();
+
+  const clientUsersQuery = useMemoFirebase(() => {
+    if (!firestore || !project.clientId) return null;
+    return query(
+      collection(firestore, 'users'),
+      where('role', '==', 'client'),
+      where('clientId', '==', project.clientId)
+    );
+  }, [firestore, project.clientId]);
+
+  const { data: clientUsers, isLoading: isLoadingClientUsers } = useCollection<UserProfile>(clientUsersQuery);
 
   const handleHandover = () => {
     // Placeholder logic for handover actions
     let description = `The following actions for "${project.name}" will be processed: ${archiveProject ? 'Archive Project, ' : ''}${notifyClient ? 'Notify Client, ' : ''}${generateReport ? 'Generate Final Report' : ''}`;
     if (projectRepresentative) {
-      description += ` Project Representative: ${projectRepresentative}.`;
+      const representativeName = clientUsers?.find(u => u.uid === projectRepresentative)?.displayName || projectRepresentative;
+      description += ` Project Representative: ${representativeName}.`;
     }
     toast({
       title: 'Project Handover Initiated',
@@ -79,12 +94,28 @@ export default function HandoverDialog({ project, open, onOpenChange }: Handover
           </div>
           <div className="grid gap-2">
             <Label htmlFor="projectRepresentative">Project Representative</Label>
-            <Input
-              id="projectRepresentative"
+            <Select
               value={projectRepresentative}
-              onChange={(e) => setProjectRepresentative(e.target.value)}
-              placeholder="Enter name of representative"
-            />
+              onValueChange={setProjectRepresentative}
+              disabled={isLoadingClientUsers}
+            >
+              <SelectTrigger id="projectRepresentative">
+                <SelectValue placeholder="Select a representative" />
+              </SelectTrigger>
+              <SelectContent>
+                {isLoadingClientUsers ? (
+                    <SelectItem value="loading" disabled>Loading...</SelectItem>
+                ) : clientUsers && clientUsers.length > 0 ? (
+                    clientUsers.map(user => (
+                        <SelectItem key={user.uid} value={user.uid}>
+                            {user.displayName || user.email}
+                        </SelectItem>
+                    ))
+                ) : (
+                    <SelectItem value="none" disabled>No client users found for this project</SelectItem>
+                )}
+              </SelectContent>
+            </Select>
           </div>
         </div>
         <DialogFooter>
