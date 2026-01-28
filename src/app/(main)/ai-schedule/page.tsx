@@ -59,6 +59,13 @@ export default function AiSchedulePage() {
   };
 
   const isLoading = isAuthLoading || isProjectsLoading || isUsersLoading || isAppointmentsLoading;
+  
+  const scheduleData = schedule && 'schedule' in schedule ? schedule : null;
+
+  const sortedSchedule = useMemo(() => {
+    if (!scheduleData) return [];
+    return [...scheduleData.schedule].sort((a, b) => a.projectName.localeCompare(b.projectName));
+  }, [scheduleData]);
 
   if (isLoading || !isManagerOrAdmin) {
     return (
@@ -74,13 +81,6 @@ export default function AiSchedulePage() {
       </div>
     );
   }
-
-  const scheduleData = schedule && 'schedule' in schedule ? schedule : null;
-
-  const sortedSchedule = useMemo(() => {
-    if (!scheduleData) return [];
-    return [...scheduleData.schedule].sort((a, b) => a.projectName.localeCompare(b.projectName));
-  }, [scheduleData]);
 
   return (
     <div className="space-y-6">
