@@ -10,6 +10,7 @@ import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth } from '@/firebase';
+import { Progress } from '@/components/ui/progress';
 
 export default function ProjectsPage() {
   const { projects, isLoading } = useProjects();
@@ -103,11 +104,16 @@ export default function ProjectsPage() {
                     <TableHead>Client</TableHead>
                     <TableHead>Work Scopes</TableHead>
                     <TableHead>Number of Tasks</TableHead>
+                    <TableHead>Progress</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {projects.map(project => {
                         const otherMembers = (project.members || []).filter(m => m.role !== 'owner');
+                        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                        const totalTasks = allTasks.length;
+                        const completedTasks = allTasks.filter(t => t.status === 'Done').length;
+                        const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
                         return (
                             <TableRow key={project.id}>
                                 <TableCell className="font-medium">
@@ -126,7 +132,13 @@ export default function ProjectsPage() {
                                     : 'No scopes'}
                                 </TableCell>
                                 <TableCell>
-                                    {(project.workScopes || []).reduce((acc, ws) => acc + (ws.tasks?.length || 0), 0)}
+                                    {totalTasks}
+                                </TableCell>
+                                <TableCell>
+                                  <div className="flex items-center gap-2">
+                                      <Progress value={completionPercentage} className="h-2 w-24" />
+                                      <span>{completionPercentage.toFixed(0)}%</span>
+                                  </div>
                                 </TableCell>
                             </TableRow>
                         );
