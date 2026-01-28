@@ -17,6 +17,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import HandoverNotification from '@/components/dashboard/handover-notification';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
+import DeclinedHandoverNotification from '@/components/dashboard/declined-handover-notification';
 
 
 export default function DashboardPage() {
@@ -71,7 +72,13 @@ export default function DashboardPage() {
   }, [firestore, isManagerOrAdmin]);
   const { data: acceptedHandovers, isLoading: isAcceptedHandoversLoading } = useCollection<ProjectHandover>(acceptedHandoversQuery);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAcceptedHandoversLoading;
+  const declinedHandoversQuery = useMemoFirebase(() => {
+      if (!firestore || !isManagerOrAdmin) return null;
+      return query(collection(firestore, 'handovers'), where('status', '==', 'declined'));
+  }, [firestore, isManagerOrAdmin]);
+  const { data: declinedHandovers, isLoading: isDeclinedHandoversLoading } = useCollection<ProjectHandover>(declinedHandoversQuery);
+
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAcceptedHandoversLoading || isDeclinedHandoversLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -237,6 +244,7 @@ export default function DashboardPage() {
     return (
       <div>
           <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
+          <DeclinedHandoverNotification handovers={declinedHandovers || []} />
           <AdminHandoverNotification handovers={acceptedHandovers || []} />
           <div className="grid gap-8">
               <section>
