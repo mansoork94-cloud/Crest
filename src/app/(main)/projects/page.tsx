@@ -29,7 +29,28 @@ export default function ProjectsPage() {
 
     projects.forEach(project => {
       const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-      if (allTasks.length > 0 && allTasks.every(task => task.status === 'Done')) {
+      if (allTasks.length === 0) {
+        active.push(project);
+        return;
+      }
+      
+      const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+      
+      let isAccomplished = false;
+      if (totalProjectQuantity > 0) {
+        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+        const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
+        if (completionPercentage >= 100) {
+            isAccomplished = true;
+        }
+      } else {
+        // If no tasks have quantities, progress is based on task status
+        if (allTasks.every(t => t.status === 'Done')) {
+            isAccomplished = true;
+        }
+      }
+
+      if (isAccomplished) {
         accomplished.push(project);
       } else {
         active.push(project);

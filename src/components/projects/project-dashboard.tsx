@@ -14,6 +14,7 @@ import { useAuth } from '@/firebase/auth/auth-provider';
 import ProjectMembers from './project-members';
 import Link from 'next/link';
 import GroupTaskHistory from './group-task-history';
+import HandoverDialog from './handover-dialog';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -23,6 +24,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const { profile } = useAuth();
   const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
+  const [showHandoverDialog, setShowHandoverDialog] = useState(false);
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManageWorkScopes = currentUserProjectRole === 'owner';
@@ -82,7 +84,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
                {completionPercentage >= 100 && (
-                 <Button>Hand over</Button>
+                 <Button onClick={() => setShowHandoverDialog(true)}>Hand over</Button>
                )}
                {canLogDailyTasks && (
                   <Button asChild>
@@ -130,6 +132,11 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         open={showAddWorkScopeDialog}
         onOpenChange={setShowAddWorkScopeDialog}
         onAddWorkScope={handleAddWorkScope}
+      />
+      <HandoverDialog
+        project={project}
+        open={showHandoverDialog}
+        onOpenChange={setShowHandoverDialog}
       />
     </div>
   );
