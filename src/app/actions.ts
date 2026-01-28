@@ -10,8 +10,6 @@ export async function getDailySummary(
   projectName: string
 ): Promise<GenerateDailySummaryOutput | { error: string }> {
   try {
-    // The Task type from `@/lib/types` no longer has `workLogs` or `loggedHours`,
-    // so we can pass them directly to the flow which has an updated schema.
     const result = await generateDailySummary({
       tasks,
       projectName: projectName,
@@ -34,11 +32,11 @@ export async function getAiGeneratedSchedule(
       projects: projects.map(p => ({
         id: p.id,
         name: p.name,
-        members: p.members.map(m => ({ uid: m.uid, displayName: m.displayName })),
-        workScopes: p.workScopes.map(ws => ({
+        members: (p.members || []).map(m => ({ uid: m.uid, displayName: m.displayName })),
+        workScopes: (p.workScopes || []).map(ws => ({
           id: ws.id,
           name: ws.name,
-          tasks: ws.tasks.map(t => ({
+          tasks: (ws.tasks || []).map(t => ({
             id: t.id,
             name: t.name,
             status: t.status,
@@ -60,7 +58,7 @@ export async function getAiGeneratedSchedule(
         title: a.title,
         date: a.date,
         time: a.time,
-        members: a.members.map(m => ({
+        members: (a.members || []).map(m => ({
             uid: m.uid,
             displayName: m.displayName,
         }))
