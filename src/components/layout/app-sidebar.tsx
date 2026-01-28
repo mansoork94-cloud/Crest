@@ -47,20 +47,6 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                {profile && (profile.role === 'admin' || profile.role === 'manager') && (
-                  <SidebarMenuItem>
-                      <SidebarMenuButton
-                          asChild
-                          isActive={pathname.startsWith('/clients')}
-                          tooltip="Clients"
-                      >
-                          <Link href="/clients">
-                              <Building />
-                              <span>Clients</span>
-                          </Link>
-                      </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
                 <SidebarMenuItem>
                     <SidebarMenuButton 
                         asChild
@@ -73,109 +59,128 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-                 <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/schedule')}
-                        tooltip="Schedule"
-                    >
-                        <Link href="/schedule">
-                            <Calendar />
-                            <span>Schedule</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+
+                {profile && profile.role !== 'client' && (
+                  <>
+                    {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                      <SidebarMenuItem>
+                          <SidebarMenuButton
+                              asChild
+                              isActive={pathname.startsWith('/clients')}
+                              tooltip="Clients"
+                          >
+                              <Link href="/clients">
+                                  <Building />
+                                  <span>Clients</span>
+                              </Link>
+                          </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    )}
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={pathname.startsWith('/ai-schedule')}
-                            tooltip="AI Schedule"
+                            isActive={pathname.startsWith('/schedule')}
+                            tooltip="Schedule"
                         >
-                            <Link href="/ai-schedule">
-                                <BrainCircuit />
-                                <span>AI Schedule</span>
+                            <Link href="/schedule">
+                                <Calendar />
+                                <span>Schedule</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                )}
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/amc')}
-                        tooltip="AMC"
-                    >
-                        <Link href="/amc">
-                            <Wrench />
-                            <span>AMC</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/appointment')}
-                        tooltip="Appointment"
-                    >
-                        <Link href="/appointment">
-                            <CalendarPlus />
-                            <span>Appointment</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/site-visit')}
-                        tooltip="Site Visit"
-                    >
-                        <Link href="/site-visit">
-                            <MapPin />
-                            <span>Site Visit</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
-                {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                    {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={pathname.startsWith('/ai-schedule')}
+                                tooltip="AI Schedule"
+                            >
+                                <Link href="/ai-schedule">
+                                    <BrainCircuit />
+                                    <span>AI Schedule</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    )}
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={pathname.startsWith('/reports')}
-                            tooltip="Reports"
+                            isActive={pathname.startsWith('/amc')}
+                            tooltip="AMC"
                         >
-                            <Link href="/reports">
-                                <FileText />
-                                <span>Reports</span>
+                            <Link href="/amc">
+                                <Wrench />
+                                <span>AMC</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                )}
-                {profile?.role === 'admin' && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={pathname.startsWith('/users')}
-                            tooltip="Users"
+                            isActive={pathname.startsWith('/appointment')}
+                            tooltip="Appointment"
                         >
-                            <Link href="/users">
-                                <Users />
-                                <span>Users</span>
+                            <Link href="/appointment">
+                                <CalendarPlus />
+                                <span>Appointment</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                )}
-                {profile && (profile.role === 'admin' || profile.role === 'manager') && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={pathname.startsWith('/settings')}
-                            tooltip="Settings"
+                            isActive={pathname.startsWith('/site-visit')}
+                            tooltip="Site Visit"
                         >
-                            <Link href="/settings">
-                                <Settings />
-                                <span>Settings</span>
+                            <Link href="/site-visit">
+                                <MapPin />
+                                <span>Site Visit</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
+                    {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={pathname.startsWith('/reports')}
+                                tooltip="Reports"
+                            >
+                                <Link href="/reports">
+                                    <FileText />
+                                    <span>Reports</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    )}
+                    {profile?.role === 'admin' && (
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={pathname.startsWith('/users')}
+                                tooltip="Users"
+                            >
+                                <Link href="/users">
+                                    <Users />
+                                    <span>Users</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    )}
+                    {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={pathname.startsWith('/settings')}
+                                tooltip="Settings"
+                            >
+                                <Link href="/settings">
+                                    <Settings />
+                                    <span>Settings</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    )}
+                  </>
                 )}
             </SidebarMenu>
         </SidebarGroup>
