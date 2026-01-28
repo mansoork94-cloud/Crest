@@ -230,6 +230,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             <Label>Tasks</Label>
             {loggedTasks.map((loggedTask) => {
                 const selectedTask = allProjectTasks.find(t => t.id === loggedTask.taskId);
+                const remainingQty = (selectedTask?.quantity || 0) - (selectedTask?.quantityDone || 0);
                 return (
                     <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
                         <div className="grid gap-2 flex-1">
@@ -262,6 +263,15 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                             <Label>Total Qty</Label>
                             <Input
                                 value={selectedTask?.quantity ?? ''}
+                                disabled
+                                className="w-24"
+                            />
+                        </div>
+
+                         <div className="grid gap-2">
+                            <Label>Qty Remain</Label>
+                            <Input
+                                value={remainingQty < 0 ? 0 : remainingQty}
                                 disabled
                                 className="w-24"
                             />
