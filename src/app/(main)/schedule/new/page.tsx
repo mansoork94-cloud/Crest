@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser, Ticket } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser, Ticket, Client } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -43,6 +43,9 @@ export default function CreateSchedulePage() {
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const isEditing = useMemo(() => {
     if (!date || !existingSchedules) return false;
@@ -278,7 +281,7 @@ export default function CreateSchedulePage() {
     }
   };
   
-  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading || isTicketsLoading;
+  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading || isTicketsLoading || isClientsLoading;
 
   return (
     <>
@@ -492,7 +495,7 @@ export default function CreateSchedulePage() {
                                 <TableBody>
                                 {scheduledTicketsForDate.map(ticket => (
                                     <TableRow key={ticket.id}>
-                                        <TableCell>{ticket.clientName || 'N/A'}</TableCell>
+                                        <TableCell>{clients?.find(c => c.id === ticket.clientId)?.name || ticket.clientName || 'N/A'}</TableCell>
                                         <TableCell>{ticket.submittedByName}</TableCell>
                                         <TableCell className="font-medium">
                                             <Link href={`/tickets/${ticket.id}`} className="hover:underline">{ticket.title}</Link>

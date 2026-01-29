@@ -316,7 +316,7 @@ export default function DashboardPage() {
                                 { 'status' in item && (item.status === 'Open' || item.status === 'In Progress') && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-blue-500"/></div>}
                                 <div className="flex-1">
                                     <p className="text-sm font-medium">
-                                        {('projectName' in item) ? 
+                                        {('projectName' in item && 'representativeName' in item) ? 
                                             `Handover ${item.status} for ${item.projectName}` :
                                             `New Ticket: ${item.title}`
                                         }
@@ -324,14 +324,14 @@ export default function DashboardPage() {
                                     <p className="text-xs text-muted-foreground">
                                         {('representativeName' in item) ?
                                             `By ${item.representativeName}` :
-                                            `From ${item.clientName}`
+                                            `From ${clients?.find(c => c.id === item.clientId)?.name || item.clientName}`
                                         }
                                         {' | '}
                                         {formatDistanceToNow(new Date('createdAt' in item ? item.createdAt : (item as ProjectHandover).requestedAt), { addSuffix: true })}
                                     </p>
                                 </div>
                                 <Button asChild variant="secondary" size="sm">
-                                    <Link href={('projectName' in item) ? `/projects/${item.projectId}` : `/tickets/${item.id}`}>View</Link>
+                                    <Link href={('projectName' in item && 'representativeName' in item) ? `/projects/${item.projectId}` : `/tickets/${item.id}`}>View</Link>
                                 </Button>
                             </div>
                         ))}
