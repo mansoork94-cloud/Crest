@@ -1,7 +1,7 @@
 import { add, isBefore, isEqual, differenceInDays } from 'date-fns';
 import type { PPMVisit } from './types';
 
-export function generatePpmSchedules(startDate: string, endDate: string, ppmFrequency: number): Omit<PPMVisit, 'id' | 'completionDate' | 'technicianName' | 'reportUrl' | 'notes'>[] {
+export function generatePpmSchedules(startDate: string, endDate: string, ppmFrequency: number): Omit<PPMVisit, 'id' | 'completionDate' | 'technicians' | 'reportUrl' | 'notes'>[] {
   if (!startDate || !endDate || !ppmFrequency || ppmFrequency <= 0) {
     return [];
   }
@@ -30,7 +30,7 @@ export function generatePpmSchedules(startDate: string, endDate: string, ppmFreq
       return [];
   }
   
-  const visits: Omit<PPMVisit, 'id' | 'completionDate' | 'technicianName' | 'reportUrl' | 'notes'>[] = [];
+  const visits: Omit<PPMVisit, 'id' | 'completionDate' | 'technicians' | 'reportUrl' | 'notes'>[] = [];
 
   for (let i = 0; i < totalVisits; i++) {
       // Distribute visits evenly across the contract duration

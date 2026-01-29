@@ -66,7 +66,7 @@ export default function PpmSchedule({ amc }: PpmScheduleProps) {
                                     <TableCell>{format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}</TableCell>
                                     <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge></TableCell>
                                     <TableCell>{visit.completionDate ? format(new Date(visit.completionDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                                    <TableCell>{visit.technicianName || 'N/A'}</TableCell>
+                                    <TableCell>{visit.technicians?.map(t => t.displayName).join(', ') || 'N/A'}</TableCell>
                                     <TableCell>
                                         {visit.reportUrl ? <a href={visit.reportUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">View Report</a> : 'N/A'}
                                     </TableCell>

@@ -293,7 +293,18 @@
             "scheduledDate": { "type": "string", "format": "date", "description": "The date the visit is scheduled for." },
             "completionDate": { "type": "string", "format": "date", "description": "The date the visit was completed." },
             "status": { "type": "string", "enum": ["Scheduled", "Completed", "Missed"], "description": "The status of the visit." },
-            "technicianName": { "type": "string", "description": "Name of the technician who performed the visit." },
+            "technicians": {
+                "type": "array",
+                "description": "Technicians assigned to the visit.",
+                "items": {
+                    "type": "object",
+                    "properties": {
+                        "uid": { "type": "string" },
+                        "displayName": { "type": "string" }
+                    },
+                    "required": ["uid", "displayName"]
+                }
+            },
             "reportUrl": { "type": "string", "format": "uri", "description": "URL to the visit report." },
             "notes": { "type": "string", "description": "Notes from the visit." }
         },

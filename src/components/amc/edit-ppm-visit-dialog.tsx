@@ -1,6 +1,6 @@
 'use client';
 import { useState, useEffect, useMemo } from 'react';
-import type { PPMVisit, PPMVisitStatus, UserProfile } from '@/lib/types';
+import type { PPMVisit, PPMVisitStatus, UserProfile, WorkLogUser } from '@/lib/types';
 import {
   Dialog,
   DialogContent,
@@ -16,6 +16,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 
 
 interface EditPpmVisitDialogProps {
@@ -28,7 +29,8 @@ interface EditPpmVisitDialogProps {
 const visitStatuses: PPMVisitStatus[] = ['Scheduled', 'Completed', 'Missed'];
 
 export default function EditPpmVisitDialog({ open, onOpenChange, visit, onSave }: EditPpmVisitDialogProps) {
-  const [formData, setFormData] = useState<PPMVisit>(visit);
+  const [formData, setFormData] = useState<Omit<PPMVisit, 'technicians'>>(visit);
+  const [selectedTechnicianIds, setSelectedTechnicianIds] = useState<string[]>([]);
   const firestore = useFirestore();
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -36,15 +38,33 @@ export default function EditPpmVisitDialog({ open, onOpenChange, visit, onSave }
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.role === 'staff' || user.role === 'manager' || user.role === 'admin');
+    return allUsers.filter(user => user.role === 'staff');
   }, [allUsers]);
+
+  const staffOptions: OptionType[] = useMemo(() => {
+    return staffUsers.map(user => ({
+        value: user.uid,
+        label: user.displayName || user.email,
+    }));
+  }, [staffUsers]);
   
   useEffect(() => {
-    setFormData(visit);
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { technicians, ...rest } = visit;
+    setFormData(rest);
+    setSelectedTechnicianIds(visit.technicians?.map(t => t.uid) || []);
   }, [visit]);
 
   const handleSave = () => {
-    onSave(formData);
+    const technicians: WorkLogUser[] = selectedTechnicianIds.map(id => {
+        const user = staffUsers.find(u => u.uid === id);
+        return {
+            uid: id,
+            displayName: user?.displayName || user?.email || '',
+        };
+    }).filter(t => t.displayName);
+
+    onSave({ ...formData, technicians });
     onOpenChange(false);
   };
   
@@ -87,23 +107,15 @@ export default function EditPpmVisitDialog({ open, onOpenChange, visit, onSave }
             </div>
           )}
           <div className="grid gap-2">
-            <Label htmlFor="technicianName">Technician</Label>
-             <Select
-                value={formData.technicianName || ''}
-                onValueChange={(value) => setFormData(prev => ({...prev, technicianName: value}))}
+            <Label htmlFor="technicians">Technicians</Label>
+             <MultiSelect
+                options={staffOptions}
+                selected={selectedTechnicianIds}
+                onChange={setSelectedTechnicianIds}
+                placeholder={isUsersLoading ? "Loading..." : "Select technicians..."}
+                className="w-full"
                 disabled={isUsersLoading}
-            >
-                <SelectTrigger id="technicianName">
-                    <SelectValue placeholder={isUsersLoading ? "Loading..." : "Select a technician"} />
-                </SelectTrigger>
-                <SelectContent>
-                    {staffUsers.map(user => (
-                        <SelectItem key={user.uid} value={user.displayName || user.email}>
-                            {user.displayName || user.email}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
+            />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="reportUrl">Report URL</Label>
