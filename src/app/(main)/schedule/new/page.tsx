@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -9,11 +10,12 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Schedule } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -35,6 +37,29 @@ export default function CreateSchedulePage() {
 
   const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
   const { data: siteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const userOptions: OptionType[] = useMemo(() => {
+    if (!allUsers) return [];
+    return allUsers
+        .filter(user => user.status === 'active')
+        .map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email || '',
+        }));
+  }, [allUsers]);
+
+  const staffUserOptions: OptionType[] = useMemo(() => {
+    if (!allUsers) return [];
+    return allUsers
+        .filter(user => user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager'))
+        .map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email || '',
+        }));
+  }, [allUsers]);
 
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date) return [];
@@ -78,6 +103,32 @@ export default function CreateSchedulePage() {
         });
     }
   };
+  
+  const handlePpmVisitMembersChange = (amcId: string, visitId: string, newMemberIds: string[]) => {
+    if (!firestore || !amcs || !allUsers) return;
+    const amc = amcs.find(a => a.id === amcId);
+    if (!amc) return;
+
+    const newMembers: WorkLogUser[] = newMemberIds.map(uid => {
+      const user = allUsers.find(u => u.uid === uid);
+      return {
+        uid,
+        displayName: user?.displayName || user?.email || '',
+      }
+    });
+
+    const updatedVisits = amc.ppmVisits?.map(v => 
+        v.id === visitId ? { ...v, members: newMembers } : v
+    );
+
+    if (updatedVisits) {
+        const amcRef = doc(firestore, 'amcs', amcId);
+        updateDocumentNonBlocking(amcRef, { ppmVisits: updatedVisits });
+        toast({
+            title: "PPM Visit Members Updated",
+        });
+    }
+  };
 
   const handleAppointmentDateChange = (appointmentId: string, newDate: string) => {
     if (!firestore) return;
@@ -86,6 +137,30 @@ export default function CreateSchedulePage() {
     toast({
         title: "Appointment Rescheduled",
         description: `The appointment has been moved to ${newDate}.`,
+    });
+  };
+
+  const handleAppointmentMembersChange = (appointmentId: string, newMemberIds: string[]) => {
+    if (!firestore || !allUsers || !appointments) return;
+    
+    const appointment = appointments.find(a => a.id === appointmentId);
+    if (!appointment) return;
+    
+    const appointmentRef = doc(firestore, 'appointments', appointmentId);
+    
+    const newMembers = newMemberIds.map(uid => {
+      const user = allUsers.find(u => u.uid === uid);
+      const existingMember = appointment.members.find(m => m.uid === uid);
+      return {
+        uid,
+        displayName: user?.displayName || user?.email || '',
+        role: existingMember?.role || 'viewer'
+      }
+    });
+
+    updateDocumentNonBlocking(appointmentRef, { members: newMembers, memberUids: newMemberIds });
+    toast({
+        title: "Appointment Members Updated",
     });
   };
 
@@ -98,6 +173,31 @@ export default function CreateSchedulePage() {
           description: `The site visit has been moved to ${newDate}.`,
       });
   };
+
+  const handleSiteVisitMembersChange = (visitId: string, newMemberIds: string[]) => {
+      if (!firestore || !allUsers || !siteVisits) return;
+
+      const siteVisit = siteVisits.find(sv => sv.id === visitId);
+      if (!siteVisit) return;
+      
+      const siteVisitRef = doc(firestore, 'site-visits', visitId);
+
+      const newMembers = newMemberIds.map(uid => {
+        const user = allUsers.find(u => u.uid === uid);
+        const existingMember = siteVisit.members.find(m => m.uid === uid);
+        return {
+          uid,
+          displayName: user?.displayName || user?.email || '',
+          role: existingMember?.role || 'viewer'
+        }
+      });
+
+      updateDocumentNonBlocking(siteVisitRef, { members: newMembers, memberUids: newMemberIds });
+      toast({
+          title: "Site Visit Members Updated",
+      });
+  };
+
 
   const handleSave = () => {
     if (!date) {
@@ -137,7 +237,7 @@ export default function CreateSchedulePage() {
     router.push('/schedule');
   };
   
-  const isLoading = isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading;
+  const isLoading = isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading;
 
   return (
     <>
@@ -180,7 +280,14 @@ export default function CreateSchedulePage() {
                                                 <Link href={`/amc/${visit.amcId}`} className="hover:underline">{visit.clientName}</Link>
                                             </TableCell>
                                             <TableCell>
-                                                {visit.members?.map(t => t.displayName).join(', ') || 'Not assigned'}
+                                                <MultiSelect
+                                                    options={staffUserOptions}
+                                                    selected={visit.members?.map(m => m.uid) || []}
+                                                    onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
+                                                    placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                                    className="w-full"
+                                                    disabled={isUsersLoading}
+                                                />
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge>
@@ -218,7 +325,7 @@ export default function CreateSchedulePage() {
                                     <TableRow>
                                         <TableHead>Client</TableHead>
                                         <TableHead>Title</TableHead>
-                                        <TableHead>Users</TableHead>
+                                        <TableHead>Members</TableHead>
                                         <TableHead>Time</TableHead>
                                         <TableHead>Date</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
@@ -231,7 +338,16 @@ export default function CreateSchedulePage() {
                                         <TableCell className="font-medium">
                                             <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">{appointment.title}</Link>
                                         </TableCell>
-                                        <TableCell>{appointment.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
+                                        <TableCell>
+                                            <MultiSelect
+                                                options={userOptions}
+                                                selected={appointment.members?.map(m => m.uid) || []}
+                                                onChange={(newMemberIds) => handleAppointmentMembersChange(appointment.id, newMemberIds)}
+                                                placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                                className="w-full"
+                                                disabled={isUsersLoading}
+                                            />
+                                        </TableCell>
                                         <TableCell>{appointment.time}</TableCell>
                                         <TableCell>
                                             <Input
@@ -266,7 +382,7 @@ export default function CreateSchedulePage() {
                                     <TableRow>
                                         <TableHead>Client</TableHead>
                                         <TableHead>Title</TableHead>
-                                        <TableHead>Users</TableHead>
+                                        <TableHead>Members</TableHead>
                                         <TableHead>Time</TableHead>
                                         <TableHead>Date</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
@@ -279,7 +395,16 @@ export default function CreateSchedulePage() {
                                         <TableCell className="font-medium">
                                             <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">{visit.title}</Link>
                                         </TableCell>
-                                        <TableCell>{visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
+                                        <TableCell>
+                                            <MultiSelect
+                                                options={userOptions}
+                                                selected={visit.members?.map(m => m.uid) || []}
+                                                onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
+                                                placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                                className="w-full"
+                                                disabled={isUsersLoading}
+                                            />
+                                        </TableCell>
                                         <TableCell>{visit.time}</TableCell>
                                         <TableCell>
                                             <Input
