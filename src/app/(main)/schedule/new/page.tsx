@@ -335,20 +335,19 @@ export default function CreateSchedulePage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Title</TableHead>
                                         <TableHead>Client</TableHead>
+                                        <TableHead>Title</TableHead>
                                         <TableHead>Members</TableHead>
-                                        <TableHead>Status</TableHead>
                                         <TableHead>Date</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {scheduledVisitsForDate.map(visit => (
                                         <TableRow key={visit.id}>
-                                            <TableCell className="font-medium">{visit.title}</TableCell>
                                             <TableCell>
                                                 {visit.clientName}
                                             </TableCell>
+                                            <TableCell className="font-medium">{visit.title}</TableCell>
                                             <TableCell>
                                                 <MultiSelect
                                                     options={staffUserOptions}
@@ -358,9 +357,6 @@ export default function CreateSchedulePage() {
                                                     className="w-full"
                                                     disabled={isUsersLoading}
                                                 />
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge>
                                             </TableCell>
                                             <TableCell>
                                                 <Input 
