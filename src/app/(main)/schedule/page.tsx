@@ -110,14 +110,14 @@ export default function SchedulePage() {
         );
     };
 
-    const numSelected = selectedScheduleIds.length;
-    const allSelected = sortedSchedules && sortedSchedules.length > 0 && numSelected === sortedSchedules.length;
-    const isIndeterminate = numSelected > 0 && numSelected < (sortedSchedules?.length || 0);
-
     const canEditSchedules = useMemo(() => {
         if (!profile) return false;
         return profile.role === 'admin' || profile.role === 'manager';
     }, [profile]);
+    
+    const numSelected = selectedScheduleIds.length;
+    const allSelected = sortedSchedules && sortedSchedules.length > 0 && numSelected === sortedSchedules.length;
+    const isIndeterminate = numSelected > 0 && numSelected < (sortedSchedules?.length || 0);
 
 
     if (isLoading) {
@@ -156,7 +156,7 @@ export default function SchedulePage() {
                 )}
             </div>
 
-            {numSelected > 0 && (
+            {canEditSchedules && numSelected > 0 && (
                 <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
                     <span className="text-sm font-medium pl-2">{numSelected} schedule{numSelected > 1 ? 's' : ''} selected</span>
                     <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -175,13 +175,15 @@ export default function SchedulePage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="w-[50px] px-4">
-                                    <Checkbox
-                                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                                        onCheckedChange={handleSelectAll}
-                                        aria-label="Select all schedules"
-                                    />
-                                </TableHead>
+                                {canEditSchedules && (
+                                    <TableHead className="w-[50px] px-4">
+                                        <Checkbox
+                                            checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                                            onCheckedChange={handleSelectAll}
+                                            aria-label="Select all schedules"
+                                        />
+                                    </TableHead>
+                                )}
                                 <TableHead>Date</TableHead>
                                 <TableHead>Created By</TableHead>
                                 <TableHead>Created At</TableHead>
@@ -191,14 +193,16 @@ export default function SchedulePage() {
                         <TableBody>
                             {sortedSchedules.length > 0 ? (
                                 sortedSchedules.map(schedule => (
-                                    <TableRow key={schedule.id} data-state={selectedScheduleIds.includes(schedule.id) ? "selected" : ""}>
-                                        <TableCell className="px-4">
-                                            <Checkbox
-                                                checked={selectedScheduleIds.includes(schedule.id)}
-                                                onCheckedChange={(checked) => handleSelect(schedule.id, !!checked)}
-                                                aria-label={`Select schedule for ${format(new Date(schedule.date), 'PPP')}`}
-                                            />
-                                        </TableCell>
+                                    <TableRow key={schedule.id} data-state={canEditSchedules && selectedScheduleIds.includes(schedule.id) ? "selected" : ""}>
+                                        {canEditSchedules && (
+                                            <TableCell className="px-4">
+                                                <Checkbox
+                                                    checked={selectedScheduleIds.includes(schedule.id)}
+                                                    onCheckedChange={(checked) => handleSelect(schedule.id, !!checked)}
+                                                    aria-label={`Select schedule for ${format(new Date(schedule.date), 'PPP')}`}
+                                                />
+                                            </TableCell>
+                                        )}
                                         <TableCell>
                                             {canEditSchedules ? (
                                                 <Link href={`/schedule/new?date=${schedule.date}`} className="font-medium text-primary hover:underline">
@@ -231,7 +235,7 @@ export default function SchedulePage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
+                                    <TableCell colSpan={canEditSchedules ? 5 : 4} className="text-center text-muted-foreground h-24">
                                         No schedules have been saved yet.
                                     </TableCell>
                                 </TableRow>
