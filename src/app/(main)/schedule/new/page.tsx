@@ -169,6 +169,7 @@ export default function CreateSchedulePage() {
                                     <TableRow>
                                         <TableHead>Client</TableHead>
                                         <TableHead>Title</TableHead>
+                                        <TableHead>Users</TableHead>
                                         <TableHead>Time</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
@@ -180,6 +181,7 @@ export default function CreateSchedulePage() {
                                         <TableCell className="font-medium">
                                             <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">{appointment.title}</Link>
                                         </TableCell>
+                                        <TableCell>{appointment.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
                                         <TableCell>{appointment.time}</TableCell>
                                         <TableCell className="text-right">
                                             <Button size="sm" asChild variant="ghost">
@@ -205,6 +207,7 @@ export default function CreateSchedulePage() {
                                     <TableRow>
                                         <TableHead>Client</TableHead>
                                         <TableHead>Title</TableHead>
+                                        <TableHead>Users</TableHead>
                                         <TableHead>Time</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
@@ -216,6 +219,7 @@ export default function CreateSchedulePage() {
                                         <TableCell className="font-medium">
                                             <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">{visit.title}</Link>
                                         </TableCell>
+                                        <TableCell>{visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
                                         <TableCell>{visit.time}</TableCell>
                                         <TableCell className="text-right">
                                             <Button size="sm" asChild variant="ghost">
