@@ -39,7 +39,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   const projectsQuery = useMemoFirebase(() => {
     if (!firestore || !user) return null;
     
-    if (profile?.role === 'admin') {
+    if (profile?.role === 'admin' || profile?.role === 'manager') {
         return collection(firestore, 'projects');
     }
 
