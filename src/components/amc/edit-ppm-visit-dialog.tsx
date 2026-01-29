@@ -44,8 +44,13 @@ export default function EditPpmVisitDialog({ open, onOpenChange, visit, onSave }
         </DialogHeader>
         <div className="grid gap-4 py-4">
           <div className="grid gap-2">
-            <Label>Scheduled Date</Label>
-            <Input type="date" value={formData.scheduledDate} disabled />
+            <Label htmlFor="scheduledDate">Scheduled Date</Label>
+            <Input
+              id="scheduledDate"
+              type="date"
+              value={formData.scheduledDate}
+              onChange={(e) => setFormData(prev => ({...prev, scheduledDate: e.target.value}))}
+            />
           </div>
           <div className="grid gap-2">
             <Label htmlFor="status">Status</Label>
