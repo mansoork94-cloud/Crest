@@ -12,6 +12,22 @@ interface PpmScheduleProps {
     onEditVisit: (visit: PPMVisit) => void;
 }
 
+function getOrdinalSuffix(i: number) {
+    const j = i % 10,
+        k = i % 100;
+    if (j === 1 && k !== 11) {
+        return "st";
+    }
+    if (j === 2 && k !== 12) {
+        return "nd";
+    }
+    if (j === 3 && k !== 13) {
+        return "rd";
+    }
+    return "th";
+}
+
+
 export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
     const sortedVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
 
@@ -37,6 +53,7 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead>Title</TableHead>
                             <TableHead>Scheduled Date</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>Completion Date</TableHead>
@@ -46,8 +63,9 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {sortedVisits.map(visit => (
+                        {sortedVisits.map((visit, index) => (
                             <TableRow key={visit.id}>
+                                <TableCell className="font-medium">{`${index + 1}${getOrdinalSuffix(index + 1)} PPM`}</TableCell>
                                 <TableCell>{format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}</TableCell>
                                 <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge></TableCell>
                                 <TableCell>{visit.completionDate ? format(new Date(visit.completionDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
