@@ -1,9 +1,9 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useProjects } from '@/context/projects-context';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -12,13 +12,10 @@ import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { UserProfile } from '@/lib/types';
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
 
-interface CreateScheduleDialogProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}
-
-export default function CreateScheduleDialog({ open, onOpenChange }: CreateScheduleDialogProps) {
+export default function CreateSchedulePage() {
   const router = useRouter();
   const { toast } = useToast();
   const { projects, isLoading } = useProjects();
@@ -28,13 +25,6 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
-  useEffect(() => {
-    if (open) {
-      setDate(new Date().toISOString().split('T')[0]);
-      setSelectedUserIds([]);
-    }
-  }, [open]);
 
   const selectableProjects = useMemo(() => {
     return projects.filter(project =>
@@ -76,41 +66,45 @@ export default function CreateScheduleDialog({ open, onOpenChange }: CreateSched
     });
 
     router.push(`/group-tasks-entry?${query.toString()}`);
-    onOpenChange(false);
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Create Schedule Entry</DialogTitle>
-          <DialogDescription>Select a date and users to log daily work. This will apply to all projects with tasks that are not yet "Done".</DialogDescription>
-        </DialogHeader>
-        <div className="grid gap-4 py-4">
-          <div className="grid gap-2">
-            <Label htmlFor="date">Date</Label>
-            <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="users">Users</Label>
-            {isUsersLoading ? <p>Loading users...</p> : (
-                 <MultiSelect
-                    options={userOptions}
-                    selected={selectedUserIds}
-                    onChange={setSelectedUserIds}
-                    placeholder="Select users..."
-                    className="w-full"
-                />
-            )}
-          </div>
-        </div>
-        <DialogFooter>
-          <DialogClose asChild>
-            <Button variant="outline">Cancel</Button>
-          </DialogClose>
+    <>
+      <Button variant="ghost" asChild className="mb-6">
+        <Link href="/schedule">
+          <ArrowLeft />
+          Back to Schedule
+        </Link>
+      </Button>
+      <Card>
+        <CardHeader>
+          <CardTitle>Create Schedule Entry</CardTitle>
+          <CardDescription>Select a date and users to log daily work. This will apply to all projects with tasks that are not yet "Done".</CardDescription>
+        </CardHeader>
+        <CardContent>
+            <div className="grid gap-4 py-4">
+            <div className="grid gap-2">
+                <Label htmlFor="date">Date</Label>
+                <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
+            </div>
+            <div className="grid gap-2">
+                <Label htmlFor="users">Users</Label>
+                {isUsersLoading ? <p>Loading users...</p> : (
+                    <MultiSelect
+                        options={userOptions}
+                        selected={selectedUserIds}
+                        onChange={setSelectedUserIds}
+                        placeholder="Select users..."
+                        className="w-full"
+                    />
+                )}
+            </div>
+            </div>
+        </CardContent>
+        <CardFooter className="justify-end">
           <Button onClick={handleContinue} disabled={!date || selectedUserIds.length === 0 || isLoading}>Continue</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+        </CardFooter>
+      </Card>
+    </>
   );
 }

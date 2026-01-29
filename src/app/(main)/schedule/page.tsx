@@ -13,7 +13,6 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Button } from '@/components/ui/button';
 import { UserPlus, PlusCircle } from 'lucide-react';
 import AssignProjectMembersDialog from '@/components/schedule/assign-project-members-dialog';
-import CreateScheduleDialog from '@/components/schedule/create-schedule-dialog';
 import { useAuth } from '@/firebase';
 
 
@@ -29,7 +28,6 @@ export default function SchedulePage() {
     const { projects, isLoading } = useProjects();
     const { profile } = useAuth();
     const [editingProject, setEditingProject] = useState<Project | null>(null);
-    const [showCreateScheduleDialog, setShowCreateScheduleDialog] = useState(false);
 
     const isManagerOrAdmin = useMemo(() => {
         if (!profile) return false;
@@ -88,9 +86,11 @@ export default function SchedulePage() {
         <div>
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-headline font-bold">Schedule</h1>
-                <Button onClick={() => setShowCreateScheduleDialog(true)}>
+                <Button asChild>
+                  <Link href="/schedule/new">
                     <PlusCircle />
                     Create Schedule
+                  </Link>
                 </Button>
             </div>
             <Card>
@@ -190,10 +190,6 @@ export default function SchedulePage() {
                 project={editingProject}
                 open={!!editingProject}
                 onOpenChange={(isOpen) => { if (!isOpen) setEditingProject(null); }}
-            />
-            <CreateScheduleDialog
-                open={showCreateScheduleDialog}
-                onOpenChange={setShowCreateScheduleDialog}
             />
         </div>
     );
