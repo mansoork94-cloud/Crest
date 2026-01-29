@@ -3,27 +3,27 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover } from '@/lib/types';
-import { Card, CardContent, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket } from '@/lib/types';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
-import { format } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import HandoverNotification from '@/components/dashboard/handover-notification';
-import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
-import DeclinedHandoverNotification from '@/components/dashboard/declined-handover-notification';
+import { useRouter } from 'next/navigation';
 
 
 export default function DashboardPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
+  const router = useRouter();
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -54,6 +54,13 @@ export default function DashboardPage() {
     return collection(firestore, 'site-visits');
   }, [firestore]);
   const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+  
+  const ticketsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'tickets');
+  }, [firestore]);
+  const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
+
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -78,7 +85,7 @@ export default function DashboardPage() {
   }, [firestore, isManagerOrAdmin]);
   const { data: declinedHandovers, isLoading: isDeclinedHandoversLoading } = useCollection<ProjectHandover>(declinedHandoversQuery);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAcceptedHandoversLoading || isDeclinedHandoversLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAcceptedHandoversLoading || isDeclinedHandoversLoading || isTicketsLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -113,298 +120,315 @@ export default function DashboardPage() {
       .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
   }, [appointments, profile, isManagerOrAdmin]);
 
-  const scheduleItems = useMemo(() => {
-    if (!profile || isLoading) return [];
+  const totalHoursLogged = useMemo(() => {
+    if (!projects) return 0;
+    return projects.reduce((total, project) => {
+        const projectHours = (project.groupWorkLogs || []).reduce((sum, log) => sum + log.hours, 0);
+        return total + projectHours;
+    }, 0);
+  }, [projects]);
+  
+  const openTickets = useMemo(() => {
+    if (!tickets) return [];
+    return tickets.filter(t => t.status === 'Open' || t.status === 'In Progress');
+  }, [tickets]);
 
+
+  const scheduleItems = useMemo(() => {
+    if (isLoading) return [];
+    
     const items: any[] = [];
     const today = new Date();
     today.setHours(0,0,0,0);
 
-    // Upcoming tasks from projects
-    projects.forEach(project => {
-        project.workScopes?.forEach(ws => {
-            (ws.tasks || []).forEach(task => {
-                const dueDate = new Date(task.dueDate);
-                if (dueDate >= today && task.status !== 'Done') {
-                    items.push({
-                        key: `task-${task.id}`,
-                        date: dueDate,
-                        type: 'Task',
-                        title: task.name,
-                        context: project.name,
-                        link: `/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`,
-                        sortDate: dueDate,
-                    });
-                }
+    // User-specific schedule for non-admins
+    if (profile && !isManagerOrAdmin) {
+        projects.forEach(project => {
+            project.workScopes?.forEach(ws => {
+                (ws.tasks || []).forEach(task => {
+                    const dueDate = new Date(task.dueDate);
+                    if (dueDate >= today && task.status !== 'Done') {
+                        items.push({
+                            key: `task-${task.id}`,
+                            date: dueDate,
+                            type: 'Task',
+                            title: task.name,
+                            context: project.name,
+                            link: `/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`,
+                            sortDate: dueDate,
+                        });
+                    }
+                });
             });
         });
-    });
-
-    // Upcoming appointments
-    const userAppointments = isManagerOrAdmin
-        ? appointments
-        : appointments?.filter(appt => appt.memberUids?.includes(profile.uid));
-    
-    (userAppointments || []).forEach(appt => {
-        const apptDateTime = new Date(`${appt.date}T${appt.time}`);
-        if (apptDateTime >= today && appt.status === 'unattended') {
-            items.push({
-                key: `appt-${appt.id}`,
-                date: apptDateTime,
-                type: 'Appointment',
-                title: appt.title,
-                context: appt.clientName || 'N/A',
-                link: `/appointment/${appt.id}/edit`,
-                sortDate: apptDateTime,
-            });
-        }
-    });
-
-    // Upcoming site visits
-    const userSiteVisits = isManagerOrAdmin
-        ? allSiteVisits
-        : allSiteVisits?.filter(visit => visit.memberUids?.includes(profile.uid));
-    
-    (userSiteVisits || []).forEach(visit => {
-        const visitDateTime = new Date(`${visit.date}T${visit.time}`);
-        if (visitDateTime >= today && visit.status === 'planned') {
-            items.push({
-                key: `visit-${visit.id}`,
-                date: visitDateTime,
-                type: 'Site Visit',
-                title: visit.title,
-                context: visit.clientName || 'N/A',
-                link: `/site-visit/${visit.id}/edit`,
-                sortDate: visitDateTime,
-            });
-        }
-    });
+        const userAppointments = appointments?.filter(appt => appt.memberUids?.includes(profile.uid));
+        (userAppointments || []).forEach(appt => {
+            const apptDateTime = new Date(`${appt.date}T${appt.time}`);
+            if (apptDateTime >= today && appt.status === 'unattended') {
+                items.push({
+                    key: `appt-${appt.id}`,
+                    date: apptDateTime,
+                    type: 'Appointment',
+                    title: appt.title,
+                    context: appt.clientName || 'N/A',
+                    link: `/appointment/${appt.id}/edit`,
+                    sortDate: apptDateTime,
+                });
+            }
+        });
+        const userSiteVisits = allSiteVisits?.filter(visit => visit.memberUids?.includes(profile.uid));
+        (userSiteVisits || []).forEach(visit => {
+            const visitDateTime = new Date(`${visit.date}T${visit.time}`);
+            if (visitDateTime >= today && visit.status === 'planned') {
+                items.push({
+                    key: `visit-${visit.id}`,
+                    date: visitDateTime,
+                    type: 'Site Visit',
+                    title: visit.title,
+                    context: visit.clientName || 'N/A',
+                    link: `/site-visit/${visit.id}/edit`,
+                    sortDate: visitDateTime,
+                });
+            }
+        });
+    } else if (isManagerOrAdmin) { // Admin schedule combines multiple sources
+        (upcomingAppointments || []).slice(0,3).forEach(appt => items.push({
+            key: `appt-${appt.id}`, sortDate: new Date(`${appt.date}T${appt.time}`), type: 'Appointment', title: appt.title, context: appt.clientName || 'N/A', link: `/appointment/${appt.id}/edit`, icon: <CalendarPlus className="h-4 w-4 text-muted-foreground" />
+        }));
+        (upcomingVisits || []).slice(0,3).forEach(visit => items.push({
+            key: `ppm-${visit.id}`, sortDate: new Date(visit.scheduledDate), type: 'PPM Visit', title: `For ${visit.clientName}`, context: 'AMC', link: `/amc/${visit.amcId}`, icon: <Wrench className="h-4 w-4 text-muted-foreground" />
+        }));
+        (allSiteVisits?.filter(v => v.status === 'planned' && new Date(`${v.date}T${v.time}`) >= today) || []).slice(0,3).forEach(visit => items.push({
+            key: `sv-${visit.id}`, sortDate: new Date(`${visit.date}T${visit.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
+        }));
+    }
     
     return items.sort((a, b) => a.sortDate.getTime() - b.sortDate.getTime());
 
-  }, [profile, projects, appointments, allSiteVisits, isLoading, isManagerOrAdmin]);
+  }, [profile, projects, appointments, allSiteVisits, isLoading, isManagerOrAdmin, amcs, upcomingAppointments, upcomingVisits]);
+  
+  const activeProjects = useMemo(() => {
+    return projects.filter(p => {
+       const handoverAccepted = (acceptedHandovers || []).some(h => h.projectId === p.id);
+       const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
+       if (allTasks.length === 0) return !handoverAccepted;
+       const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+       const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+       const isComplete = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 >= 100 : allTasks.every(t => t.status === 'Done');
+       return !(isComplete && handoverAccepted);
+    });
+  }, [projects, acceptedHandovers]);
 
 
   if (isLoading) {
     return (
         <div className="space-y-6">
             <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
-            <div className="grid gap-8">
-                <section>
-                    <h2 className="text-xl font-headline font-semibold mb-4">
-                        <Skeleton className="h-7 w-32" />
-                    </h2>
-                    <Card>
-                        <div className="p-6 space-y-4">
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-8 w-full" />
-                        </div>
-                    </Card>
-                </section>
-                <section>
-                    <h2 className="text-xl font-headline font-semibold mb-4">
-                        <Skeleton className="h-7 w-32" />
-                    </h2>
-                    <Card>
-                        <div className="p-6 space-y-4">
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-8 w-full" />
-                        </div>
-                    </Card>
-                </section>
-                 <section>
-                    <h2 className="text-xl font-headline font-semibold mb-4">
-                        <Skeleton className="h-7 w-48" />
-                    </h2>
-                    <Card>
-                        <div className="p-6 space-y-4">
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-8 w-full" />
-                        </div>
-                    </Card>
-                </section>
-                 <section>
-                    <h2 className="text-xl font-headline font-semibold mb-4">
-                        <Skeleton className="h-7 w-48" />
-                    </h2>
-                    <Card>
-                        <div className="p-6 space-y-4">
-                            <Skeleton className="h-8 w-full" />
-                            <Skeleton className="h-8 w-full" />
-                        </div>
-                    </Card>
-                </section>
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-28 w-full" />
+                <Skeleton className="h-28 w-full" />
             </div>
+             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
+                <Skeleton className="lg:col-span-3 h-64 w-full" />
+                <Skeleton className="lg:col-span-2 h-64 w-full" />
+            </div>
+            <Skeleton className="h-96 w-full" />
         </div>
     )
   }
 
   if (isManagerOrAdmin) {
-    // Original dashboard for Admin/Manager
+    // New elegant dashboard for Admin/Manager
     return (
-      <div>
-          <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
-          <DeclinedHandoverNotification handovers={declinedHandovers || []} />
-          <AdminHandoverNotification handovers={acceptedHandovers || []} />
-          <div className="grid gap-8">
-              <section>
-                  <h2 className="text-xl font-headline font-semibold mb-4">Overview</h2>
-                  <Card>
-                      <CardContent className="p-0">
-                        <Table>
-                          <TableBody>
-                            <TableRow>
-                              <TableCell className="font-medium">
-                                <div className="flex items-center gap-3"><FolderKanban className="text-muted-foreground" /> Total Projects</div>
-                              </TableCell>
-                              <TableCell className="font-bold text-2xl">{projects?.length || 0}</TableCell>
-                              <TableCell className="text-right">
-                                <Link href="/projects" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">View projects <ArrowRight/></Link>
-                              </TableCell>
-                            </TableRow>
-                            {isManagerOrAdmin && (
-                            <TableRow>
-                              <TableCell className="font-medium">
-                                <div className="flex items-center gap-3"><Building className="text-muted-foreground" /> Total Clients</div>
-                              </TableCell>
-                              <TableCell className="font-bold text-2xl">{clients?.length || 0}</TableCell>
-                              <TableCell className="text-right">
-                                <Link href="/clients" className="text-sm text-primary hover:underline flex items-center justify-end gap-2">Manage clients <ArrowRight/></Link>
-                              </TableCell>
-                            </TableRow>
-                          )}
-                          </TableBody>
-                        </Table>
-                      </CardContent>
-                  </Card>
-              </section>
-              <section>
-                  <h2 className="text-xl font-headline font-semibold mb-4">Project Health</h2>
-                  <Card>
-                    <CardContent className="p-0">
-                      <Table>
-                        <TableBody>
-                          <TableRow>
-                            <TableCell className="font-medium">
-                              <div className="flex items-center gap-3"><CheckCircle2 className="text-muted-foreground" /> Total Tasks</div>
-                              <p className="text-xs text-muted-foreground pl-9">{completedTasks} completed</p>
-                            </TableCell>
-                            <TableCell className="text-right font-bold text-2xl">{totalTasks}</TableCell>
-                          </TableRow>
-                          <TableRow className={overdueTasks > 0 ? 'text-destructive' : ''}>
-                            <TableCell className="font-medium">
-                              <div className="flex items-center gap-3"><AlertTriangle /> Overdue Tasks</div>
-                              <p className="text-xs text-muted-foreground pl-9">across all projects</p>
-                            </TableCell>
-                            <TableCell className="text-right font-bold text-2xl">{overdueTasks}</TableCell>
-                          </TableRow>
-                        </TableBody>
-                      </Table>
+        <div className="space-y-6">
+            <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
+
+            {/* Stat Cards */}
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
+                        <FolderKanban className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                        <p className="text-xs text-muted-foreground">
+                            {activeProjects.length} active projects
+                        </p>
                     </CardContent>
-                  </Card>
-              </section>
-              <section>
-                  <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> Upcoming PPM Visits</h2>
-                  <Card>
-                    <CardContent className="p-0">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Client</TableHead>
-                            <TableHead>Date</TableHead>
-                            <TableHead className="text-right">Action</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {upcomingVisits.length > 0 ? (
-                            upcomingVisits.slice(0, 5).map(visit => (
-                              <TableRow key={visit.id}>
-                                <TableCell className="font-medium">{visit.clientName}</TableCell>
-                                <TableCell>{format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}</TableCell>
-                                <TableCell className="text-right">
-                                  <Link href={`/amc/${visit.amcId}`} className="text-sm text-primary hover:underline flex items-center justify-end gap-2">View AMC <ArrowRight/></Link>
-                                </TableCell>
-                              </TableRow>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Clients</CardTitle>
+                        <Building className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{clients?.length || 0}</div>
+                        <Link href="/clients" className="text-xs text-muted-foreground hover:underline">Manage clients</Link>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
+                        <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className={`text-2xl font-bold ${overdueTasks > 0 ? 'text-destructive' : ''}`}>{overdueTasks}</div>
+                        <Link href="/reports" className="text-xs text-muted-foreground hover:underline">View report</Link>
+                    </CardContent>
+                </Card>
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Hours Logged</CardTitle>
+                        <Clock className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{totalHoursLogged.toFixed(2)}</div>
+                        <p className="text-xs text-muted-foreground">
+                            Across all projects
+                        </p>
+                    </CardContent>
+                </Card>
+            </div>
+
+            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
+                {/* Recent Activity */}
+                <Card className="lg:col-span-3">
+                    <CardHeader>
+                        <CardTitle>Recent Activity</CardTitle>
+                        <CardDescription>Handovers and new tickets requiring attention.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {(!acceptedHandovers || acceptedHandovers.length === 0) && (!declinedHandovers || declinedHandovers.length === 0) && (!openTickets || openTickets.length === 0) && (
+                           <p className="text-sm text-muted-foreground text-center py-4">No recent activity.</p>
+                        )}
+                        {[...(acceptedHandovers || []), ...(declinedHandovers || []), ...(openTickets || [])]
+                          .sort((a,b) => new Date( ('createdAt' in b ? b.createdAt : (b as ProjectHandover).requestedAt)).getTime() - new Date( ('createdAt' in a ? a.createdAt : (a as ProjectHandover).requestedAt)).getTime())
+                          .slice(0, 5)
+                          .map(item => (
+                            <div key={item.id} className="flex items-center gap-4">
+                                { 'status' in item && item.status === 'accepted' && <div className="p-2 bg-green-100 dark:bg-green-900/50 rounded-full"><CheckCheck className="h-4 w-4 text-green-500"/></div>}
+                                { 'status' in item && item.status === 'declined' && <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-full"><AlertCircleIcon className="h-4 w-4 text-destructive"/></div>}
+                                { 'status' in item && (item.status === 'Open' || item.status === 'In Progress') && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-blue-500"/></div>}
+                                <div className="flex-1">
+                                    <p className="text-sm font-medium">
+                                        {('projectName' in item) ? 
+                                            `Handover ${item.status} for ${item.projectName}` :
+                                            `New Ticket: ${item.title}`
+                                        }
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {('representativeName' in item) ?
+                                            `By ${item.representativeName}` :
+                                            `From ${item.clientName}`
+                                        }
+                                        {' | '}
+                                        {formatDistanceToNow(new Date('createdAt' in item ? item.createdAt : (item as ProjectHandover).requestedAt), { addSuffix: true })}
+                                    </p>
+                                </div>
+                                <Button asChild variant="secondary" size="sm">
+                                    <Link href={('projectName' in item) ? `/projects/${item.projectId}` : `/tickets/${item.id}`}>View</Link>
+                                </Button>
+                            </div>
+                        ))}
+                    </CardContent>
+                </Card>
+
+                {/* Upcoming */}
+                <Card className="lg:col-span-2">
+                    <CardHeader>
+                        <CardTitle>Upcoming Schedule</CardTitle>
+                        <CardDescription>What's next on the agenda.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                         {scheduleItems.length === 0 ? <p className="text-sm text-muted-foreground text-center py-4">Nothing scheduled.</p> :
+                            scheduleItems.slice(0, 5).map(item => (
+                               <div key={item.key} className="flex items-center gap-4">
+                                   {item.icon}
+                                   <div className="flex-1">
+                                        <p className="text-sm font-medium">{item.title}</p>
+                                        <p className="text-xs text-muted-foreground">
+                                          {format(item.sortDate, 'MMM dd, yyyy, p')}
+                                        </p>
+                                   </div>
+                                    <Button asChild variant="secondary" size="sm">
+                                      <Link href={item.link}>Details</Link>
+                                    </Button>
+                               </div>
                             ))
-                          ) : (
-                            <TableRow>
-                              <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
-                                No upcoming PPM visits scheduled.
-                              </TableCell>
-                            </TableRow>
-                          )}
-                        </TableBody>
-                      </Table>
+                         }
                     </CardContent>
                      <CardFooter className="p-2 border-t">
                         <Button variant="ghost" size="sm" asChild className="w-full">
                             <Link href="/schedule">View Full Schedule</Link>
                         </Button>
                     </CardFooter>
-                  </Card>
-              </section>
-              {upcomingAppointments.length > 0 && (
-                <section>
-                    <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><CalendarPlus /> 
-                      Upcoming Appointments
-                    </h2>
-                    <Card>
-                      <CardContent className="p-0">
-                        <Table>
-                          <TableHeader>
+                </Card>
+            </div>
+            
+            {/* Active Projects Table */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>Active Projects</CardTitle>
+                     <CardDescription>A summary of ongoing projects.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
                             <TableRow>
-                              <TableHead>Title</TableHead>
-                              <TableHead>Client</TableHead>
-                              <TableHead>Members</TableHead>
-                              <TableHead>Date & Time</TableHead>
-                              <TableHead className="text-right">Action</TableHead>
+                                <TableHead>Project</TableHead>
+                                <TableHead>Client</TableHead>
+                                <TableHead>Members</TableHead>
+                                <TableHead className="w-[200px]">Progress</TableHead>
                             </TableRow>
-                          </TableHeader>
-                          <TableBody>
-                            {upcomingAppointments.slice(0, 5).map(appt => {
-                              const currentUserApptRole = appt.members.find(m => m.uid === profile?.uid)?.role;
-                              const canEditAppointment = currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
-                              return (
-                                <TableRow key={appt.id}>
-                                  <TableCell className="font-medium">{appt.title}</TableCell>
-                                  <TableCell>{appt.clientName || 'N/A'}</TableCell>
-                                  <TableCell>
-                                    <div className="flex items-center -space-x-2">
-                                      {(appt.members || []).slice(0, 3).map(member => (
-                                        <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
-                                            <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
-                                        </Avatar>
-                                      ))}
-                                      {appt.members && appt.members.length > 3 && (
-                                        <Avatar className="h-8 w-8 border-2 border-background">
-                                            <AvatarFallback>+{appt.members.length - 3}</AvatarFallback>
-                                        </Avatar>
-                                      )}
-                                    </div>
-                                  </TableCell>
-                                  <TableCell>{format(new Date(`${appt.date}T${appt.time}`), 'MMM dd, yyyy, p')}</TableCell>
-                                  <TableCell className="text-right">
-                                    {canEditAppointment && (
-                                      <Link href={`/appointment/${appt.id}/edit`} className="text-sm text-primary hover:underline flex items-center justify-end gap-2">
-                                        View Appointment <ArrowRight/>
-                                      </Link>
-                                    )}
-                                  </TableCell>
+                        </TableHeader>
+                        <TableBody>
+                            {activeProjects.length > 0 ? activeProjects.slice(0, 5).map(project => {
+                                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                                const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                                const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                                const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+                                return (
+                                <TableRow key={project.id} className="cursor-pointer" onClick={() => router.push(`/projects/${project.id}`)}>
+                                    <TableCell className="font-medium">{project.name}</TableCell>
+                                    <TableCell>{project.clientName}</TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center -space-x-2">
+                                        {(project.members || []).slice(0, 3).map(member => (
+                                            <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
+                                                <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
+                                            </Avatar>
+                                        ))}
+                                        {project.members && project.members.length > 3 && (
+                                            <Avatar className="h-8 w-8 border-2 border-background">
+                                            <AvatarFallback>+{project.members.length - 3}</AvatarFallback>
+                                            </Avatar>
+                                        )}
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            <Progress value={completionPercentage} className="h-2"/>
+                                            <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
+                                        </div>
+                                    </TableCell>
                                 </TableRow>
-                              )})}
-                          </TableBody>
-                        </Table>
-                      </CardContent>
-                       <CardFooter className="p-2 border-t">
-                          <Button variant="ghost" size="sm" asChild className="w-full">
-                              <Link href="/appointment">View All Appointments</Link>
-                          </Button>
-                      </CardFooter>
-                    </Card>
-                </section>
-              )}
-          </div>
-      </div>
+                                )
+                            }) : (
+                                <TableRow><TableCell colSpan={4} className="text-center h-24">No active projects.</TableCell></TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+                <CardFooter className="p-2 border-t">
+                    <Button variant="ghost" size="sm" asChild className="w-full">
+                        <Link href="/projects">View All Projects</Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+        </div>
     );
   }
 
@@ -434,7 +458,7 @@ export default function DashboardPage() {
                       {scheduleItems.length > 0 ? (
                         scheduleItems.slice(0, 10).map(item => (
                           <TableRow key={item.key}>
-                            <TableCell>{format(item.date, 'MMM dd, yyyy')}</TableCell>
+                            <TableCell>{format(item.sortDate, 'MMM dd, yyyy')}</TableCell>
                             <TableCell>
                               <Badge variant="outline" className="flex items-center gap-1.5">
                                 {item.type === 'Task' && <ClipboardList className="h-3 w-3" />}
