@@ -4,7 +4,7 @@ import { useFirestore, useDoc, useCollection, useMemoFirebase, useAuth, updateDo
 import { doc, collection, query, orderBy } from 'firebase/firestore';
 import type { Ticket, TicketComment, TicketStatus, TicketPriority, UserProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, Send } from 'lucide-react';
@@ -24,8 +24,8 @@ const statusColors: Record<TicketStatus, string> = {
     Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
 };
 
-const ticketStatuses: TicketStatus[] = ['Open', 'In Progress', 'Resolved', 'Closed'];
 const ticketPriorities: TicketPriority[] = ['Low', 'Medium', 'High', 'Urgent'];
+const staffTicketStatuses: TicketStatus[] = ['Open', 'In Progress', 'Resolved'];
 
 export default function TicketDetailsPage() {
     const firestore = useFirestore();
@@ -52,6 +52,7 @@ export default function TicketDetailsPage() {
     const staffUsers = useMemo(() => allUsers?.filter(u => u.role === 'staff' || u.role === 'manager' || u.role === 'admin'), [allUsers]);
 
     const canManageTicket = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff', [profile]);
+    const isClientSubmitter = useMemo(() => ticket && profile?.uid === ticket.submittedByUid, [ticket, profile]);
 
     const handleAddComment = () => {
         if (!newComment.trim() || !ticketRef || !profile) return;
@@ -81,6 +82,18 @@ export default function TicketDetailsPage() {
 
         updateDocumentNonBlocking(ticketRef, updateData);
         toast({ title: 'Ticket Updated' });
+    };
+
+    const handleClientConfirmClose = () => {
+        if (!ticketRef || !isClientSubmitter) return;
+        updateDocumentNonBlocking(ticketRef, { status: 'Closed', updatedAt: new Date().toISOString() });
+        toast({ title: 'Ticket Closed', description: 'Thank you for your feedback.' });
+    };
+
+    const handleClientReopen = () => {
+        if (!ticketRef || !isClientSubmitter) return;
+        updateDocumentNonBlocking(ticketRef, { status: 'Open', updatedAt: new Date().toISOString() });
+        toast({ title: 'Ticket Re-opened', description: 'The support team has been notified.' });
     };
 
     const isLoading = isTicketLoading || isCommentsLoading || isAuthLoading || isUsersLoading;
@@ -136,6 +149,12 @@ export default function TicketDetailsPage() {
                         <CardContent>
                             <p className="whitespace-pre-wrap">{ticket.description}</p>
                         </CardContent>
+                        {isClientSubmitter && ticket.status === 'Resolved' && (
+                            <CardFooter className="flex justify-end gap-2">
+                                <Button variant="outline" onClick={handleClientReopen}>Re-open Ticket</Button>
+                                <Button onClick={handleClientConfirmClose}>Confirm and Close</Button>
+                            </CardFooter>
+                        )}
                     </Card>
 
                      <Card>
@@ -193,10 +212,18 @@ export default function TicketDetailsPage() {
                             <CardContent className="space-y-4">
                                 <div className="grid gap-2">
                                     <Label>Status</Label>
-                                    <Select value={ticket.status} onValueChange={(value: TicketStatus) => handleTicketUpdate('status', value)}>
+                                    <Select 
+                                        value={ticket.status} 
+                                        onValueChange={(value: TicketStatus) => handleTicketUpdate('status', value)}
+                                        disabled={ticket.status === 'Closed'}
+                                    >
                                         <SelectTrigger><SelectValue/></SelectTrigger>
                                         <SelectContent>
-                                            {ticketStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                            {ticket.status === 'Closed' ? (
+                                                <SelectItem value="Closed">Closed</SelectItem>
+                                            ) : (
+                                                staffTicketStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)
+                                            )}
                                         </SelectContent>
                                     </Select>
                                 </div>
