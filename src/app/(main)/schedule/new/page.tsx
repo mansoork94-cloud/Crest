@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,29 +9,14 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser, Ticket, Client, Project, ProjectMember, ProjectHandover } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList } from 'lucide-react';
+import type { ProjectMember, Schedule, UserProfile, WorkLogUser } from '@/lib/types';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useProjects } from '@/context/projects-context';
-
-function getOrdinalSuffix(i: number) {
-    const j = i % 10,
-        k = i % 100;
-    if (j === 1 && k !== 11) {
-        return "st";
-    }
-    if (j === 2 && k !== 12) {
-        return "nd";
-    }
-    if (j === 3 && k !== 13) {
-        return "rd";
-    }
-    return "th";
-}
+import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -41,32 +26,27 @@ export default function CreateSchedulePage() {
   const [date, setDate] = useState(initialDate || new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
   const { profile } = useAuth();
-  const { projects, isLoading: isProjectsLoading, updateProject } = useProjects();
+  const { projects, updateProject } = useProjects();
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
   const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
 
-  const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
-  const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
-  
-  const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
-  const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
-
-  const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
-  const { data: siteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
-
-  const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
-  const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
-
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
-  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+  const {
+    isLoading: isDataLoading,
+    scheduledVisitsForDate,
+    scheduledAppointmentsForDate,
+    scheduledSiteVisitsForDate,
+    scheduledTicketsForDate,
+    scheduledTasksByClient,
+    amcs,
+    appointments,
+    siteVisits
+  } = useScheduleReportData(date);
 
-  const handoversCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
-  const { data: allHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
-
+  const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
 
   const isEditing = useMemo(() => {
     if (!date || !existingSchedules) return false;
@@ -94,109 +74,6 @@ export default function CreateSchedulePage() {
             label: user.displayName || user.email || '',
         }));
   }, [staffUsers]);
-
-  const scheduledVisitsForDate = useMemo(() => {
-    if (!amcs || !date) return [];
-    
-    const visitsForDate: any[] = [];
-    amcs.forEach(amc => {
-        const sortedAmcVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
-        
-        sortedAmcVisits.forEach((visit, index) => {
-            if (visit.scheduledDate === date) {
-                visitsForDate.push({
-                    ...visit,
-                    amcId: amc.id,
-                    clientName: amc.clientName,
-                    title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
-                });
-            }
-        });
-    });
-
-    return visitsForDate;
-  }, [amcs, date]);
-
-  const scheduledAppointmentsForDate = useMemo(() => {
-    if (!appointments || !date) return [];
-    return appointments.filter(appointment => appointment.date === date);
-  }, [appointments, date]);
-
-  const scheduledSiteVisitsForDate = useMemo(() => {
-    if (!siteVisits || !date) return [];
-    return siteVisits.filter(visit => visit.date === date);
-  }, [siteVisits, date]);
-
-  const scheduledTicketsForDate = useMemo(() => {
-    if (!tickets || !date) return [];
-    return tickets.filter(ticket => ticket.scheduledDate === date);
-  }, [tickets, date]);
-  
-  const activeProjects = useMemo(() => {
-    if (!projects || !allHandovers) return [];
-    return projects.filter(project => {
-        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-        let isAccomplishedByProgress = false;
-        
-        if (allTasks.length > 0) {
-          const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-          
-          if (totalProjectQuantity > 0) {
-            const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-            const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
-            if (completionPercentage >= 100) {
-                isAccomplishedByProgress = true;
-            }
-          } else {
-            if (allTasks.every(t => t.status === 'Done')) {
-                isAccomplishedByProgress = true;
-            }
-          }
-        }
-        
-        const handoverAccepted = allHandovers.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
-
-        return !(isAccomplishedByProgress && handoverAccepted);
-    });
-  }, [projects, allHandovers]);
-
-  const scheduledTasksForDate = useMemo(() => {
-    if (!activeProjects || !date) return [];
-    const tasksForDate: any[] = [];
-    for (const project of activeProjects) {
-        for (const scope of project.workScopes) {
-            for (const task of scope.tasks) {
-                if (task.dueDate === date) {
-                    tasksForDate.push({
-                        ...task,
-                        projectId: project.id,
-                        workScopeId: scope.id,
-                        clientName: project.clientName,
-                        workScopeName: scope.name,
-                        projectMembers: project.members || [],
-                    });
-                }
-            }
-        }
-    }
-    return tasksForDate;
-  }, [activeProjects, date]);
-  
-  const scheduledTasksByClient = useMemo(() => {
-    if (!scheduledTasksForDate) return {};
-    return scheduledTasksForDate.reduce((acc, task) => {
-      const clientName = task.clientName || 'No Client Assigned';
-      if (!acc[clientName]) {
-        acc[clientName] = {
-          projectId: task.projectId,
-          projectMembers: task.projectMembers || [],
-          tasks: [],
-        };
-      }
-      acc[clientName].tasks.push(task);
-      return acc;
-    }, {} as Record<string, { projectId: string; projectMembers: ProjectMember[]; tasks: any[] }>);
-  }, [scheduledTasksForDate]);
 
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -411,8 +288,6 @@ export default function CreateSchedulePage() {
       router.push('/schedule');
     }
   };
-  
-  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading || isTicketsLoading || isClientsLoading || isProjectsLoading || isHandoversLoading;
 
   return (
     <>
@@ -585,7 +460,7 @@ export default function CreateSchedulePage() {
                 <div className="space-y-2">
                     <h3 className="font-semibold flex items-center gap-2"><ClipboardList className="h-4 w-4 text-muted-foreground"/> Project Tasks</h3>
                     <div className="border rounded-lg">
-                        {scheduledTasksForDate.length > 0 ? (
+                        {Object.keys(scheduledTasksByClient).length > 0 ? (
                             <Table>
                                 <TableHeader>
                                     <TableRow>
@@ -696,7 +571,13 @@ export default function CreateSchedulePage() {
                 </div>
             </div>
         </CardContent>
-        <CardFooter className="justify-end">
+        <CardFooter className="justify-end space-x-2">
+           <Button asChild variant="outline" disabled={!date}>
+              <Link href={`/schedule/report?date=${date}`} target="_blank">
+                  <Printer className="mr-2 h-4 w-4" />
+                  Generate Report
+              </Link>
+          </Button>
           <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading}>
             {isEditing ? 'Update' : 'Save'}
           </Button>

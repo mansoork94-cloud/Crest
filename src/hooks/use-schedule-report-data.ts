@@ -1,0 +1,152 @@
+'use client';
+
+import { useMemo } from 'react';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser } from '@/lib/types';
+import { useProjects } from '@/context/projects-context';
+
+function getOrdinalSuffix(i: number) {
+    const j = i % 10, k = i % 100;
+    if (j === 1 && k !== 11) { return "st"; }
+    if (j === 2 && k !== 12) { return "nd"; }
+    if (j === 3 && k !== 13) { return "rd"; }
+    return "th";
+}
+
+export function useScheduleReportData(date: string | null) {
+  const firestore = useFirestore();
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+
+  const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+  const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+  
+  const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
+  const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
+
+  const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
+  const { data: siteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+
+  const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
+  const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
+
+  const handoversCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
+  const { data: allHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
+
+  const scheduledVisitsForDate = useMemo(() => {
+    if (!amcs || !date) return [];
+    
+    const visitsForDate: (AMC['ppmVisits'][0] & {amcId: string, clientName: string, title: string})[] = [];
+    amcs.forEach(amc => {
+        const sortedAmcVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+        
+        sortedAmcVisits.forEach((visit, index) => {
+            if (visit.scheduledDate === date) {
+                visitsForDate.push({
+                    ...visit,
+                    amcId: amc.id,
+                    clientName: amc.clientName,
+                    title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
+                });
+            }
+        });
+    });
+
+    return visitsForDate;
+  }, [amcs, date]);
+
+  const scheduledAppointmentsForDate = useMemo(() => {
+    if (!appointments || !date) return [];
+    return appointments.filter(appointment => appointment.date === date);
+  }, [appointments, date]);
+
+  const scheduledSiteVisitsForDate = useMemo(() => {
+    if (!siteVisits || !date) return [];
+    return siteVisits.filter(visit => visit.date === date);
+  }, [siteVisits, date]);
+
+  const scheduledTicketsForDate = useMemo(() => {
+    if (!tickets || !date) return [];
+    return tickets.filter(ticket => ticket.scheduledDate === date);
+  }, [tickets, date]);
+  
+  const activeProjects = useMemo(() => {
+    if (!projects || !allHandovers) return [];
+    return projects.filter(project => {
+        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+        let isAccomplishedByProgress = false;
+        
+        if (allTasks.length > 0) {
+          const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+          
+          if (totalProjectQuantity > 0) {
+            const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+            const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
+            if (completionPercentage >= 100) {
+                isAccomplishedByProgress = true;
+            }
+          } else {
+            if (allTasks.every(t => t.status === 'Done')) {
+                isAccomplishedByProgress = true;
+            }
+          }
+        }
+        
+        const handoverAccepted = allHandovers.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
+
+        return !(isAccomplishedByProgress && handoverAccepted);
+    });
+  }, [projects, allHandovers]);
+
+  const scheduledTasksForDate = useMemo(() => {
+    if (!activeProjects || !date) return [];
+    const tasksForDate: any[] = [];
+    for (const project of activeProjects) {
+        for (const scope of project.workScopes) {
+            for (const task of scope.tasks) {
+                if (task.dueDate === date) {
+                    tasksForDate.push({
+                        ...task,
+                        projectId: project.id,
+                        workScopeId: scope.id,
+                        clientName: project.clientName,
+                        workScopeName: scope.name,
+                        projectMembers: project.members || [],
+                    });
+                }
+            }
+        }
+    }
+    return tasksForDate;
+  }, [activeProjects, date]);
+  
+  const scheduledTasksByClient = useMemo(() => {
+    if (!scheduledTasksForDate) return {};
+    return scheduledTasksForDate.reduce((acc, task) => {
+      const clientName = task.clientName || 'No Client Assigned';
+      if (!acc[clientName]) {
+        acc[clientName] = {
+          projectId: task.projectId,
+          projectMembers: task.projectMembers || [],
+          tasks: [],
+        };
+      }
+      acc[clientName].tasks.push(task);
+      return acc;
+    }, {} as Record<string, { projectId: string; projectMembers: ProjectMember[]; tasks: any[] }>);
+  }, [scheduledTasksForDate]);
+
+  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading;
+
+  return {
+    isLoading,
+    scheduledVisitsForDate,
+    scheduledAppointmentsForDate,
+    scheduledSiteVisitsForDate,
+    scheduledTicketsForDate,
+    scheduledTasksByClient,
+    amcs,
+    appointments,
+    siteVisits
+  };
+}
