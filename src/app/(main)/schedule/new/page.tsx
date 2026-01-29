@@ -335,7 +335,7 @@ export default function CreateSchedulePage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Client</TableHead>
+                                        <TableHead>Client Name</TableHead>
                                         <TableHead>Title</TableHead>
                                         <TableHead>Members</TableHead>
                                         <TableHead>Date</TableHead>
@@ -384,11 +384,11 @@ export default function CreateSchedulePage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Client</TableHead>
+                                        <TableHead>Client Name</TableHead>
                                         <TableHead>Title</TableHead>
                                         <TableHead>Members</TableHead>
-                                        <TableHead>Time</TableHead>
                                         <TableHead>Date</TableHead>
+                                        <TableHead>Time</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -410,7 +410,6 @@ export default function CreateSchedulePage() {
                                                 disabled={isUsersLoading}
                                             />
                                         </TableCell>
-                                        <TableCell>{appointment.time}</TableCell>
                                         <TableCell>
                                             <Input
                                                 type="date"
@@ -420,6 +419,7 @@ export default function CreateSchedulePage() {
                                                 onClick={(e) => e.stopPropagation()}
                                             />
                                         </TableCell>
+                                        <TableCell>{appointment.time}</TableCell>
                                     </TableRow>
                                 ))}
                                 </TableBody>
@@ -437,11 +437,11 @@ export default function CreateSchedulePage() {
                              <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Client</TableHead>
+                                        <TableHead>Client Name</TableHead>
                                         <TableHead>Title</TableHead>
                                         <TableHead>Members</TableHead>
-                                        <TableHead>Time</TableHead>
                                         <TableHead>Date</TableHead>
+                                        <TableHead>Time</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -463,7 +463,6 @@ export default function CreateSchedulePage() {
                                                 disabled={isUsersLoading}
                                             />
                                         </TableCell>
-                                        <TableCell>{visit.time}</TableCell>
                                         <TableCell>
                                             <Input
                                                 type="date"
@@ -473,6 +472,7 @@ export default function CreateSchedulePage() {
                                                 onClick={(e) => e.stopPropagation()}
                                             />
                                         </TableCell>
+                                        <TableCell>{visit.time}</TableCell>
                                     </TableRow>
                                 ))}
                                 </TableBody>
@@ -491,23 +491,23 @@ export default function CreateSchedulePage() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Client Name</TableHead>
-                                        <TableHead>User Name</TableHead>
                                         <TableHead>Title</TableHead>
+                                        <TableHead>User Name</TableHead>
                                         <TableHead>Assigned To</TableHead>
-                                        <TableHead>Priority</TableHead>
                                         <TableHead>Date</TableHead>
+                                        <TableHead>Priority</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                 {scheduledTicketsForDate.map(ticket => (
                                     <TableRow key={ticket.id}>
                                         <TableCell>{clients?.find(c => c.id === ticket.clientId)?.name || ticket.clientName || 'N/A'}</TableCell>
-                                        <TableCell>{ticket.submittedByName}</TableCell>
                                         <TableCell className="font-medium">
                                             <Link href={`/tickets/${ticket.id}`} className="hover:underline">
                                                 {ticket.title}
                                             </Link>
                                         </TableCell>
+                                        <TableCell>{ticket.submittedByName}</TableCell>
                                         <TableCell>
                                             <Select
                                                 value={ticket.assignedToUid}
@@ -525,9 +525,6 @@ export default function CreateSchedulePage() {
                                             </Select>
                                         </TableCell>
                                         <TableCell>
-                                            <Badge variant="outline" className="capitalize">{ticket.priority}</Badge>
-                                        </TableCell>
-                                        <TableCell>
                                             <Input
                                                 type="date"
                                                 value={ticket.scheduledDate || ''}
@@ -535,6 +532,9 @@ export default function CreateSchedulePage() {
                                                 className="w-fit"
                                                 onClick={(e) => e.stopPropagation()}
                                             />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant="outline" className="capitalize">{ticket.priority}</Badge>
                                         </TableCell>
                                     </TableRow>
                                 ))}
