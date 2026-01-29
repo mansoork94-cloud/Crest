@@ -15,7 +15,6 @@ import { ArrowLeft, Wrench, CalendarPlus, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -106,22 +105,12 @@ export default function CreateSchedulePage() {
                 <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
             </div>
             
-            <Tabs defaultValue="ppm">
-                <TabsList className="grid w-full grid-cols-3">
-                    <TabsTrigger value="ppm">
-                        <Wrench className="mr-2 h-4 w-4" /> PPM Visits
-                    </TabsTrigger>
-                    <TabsTrigger value="appointments">
-                        <CalendarPlus className="mr-2 h-4 w-4" /> Appointments
-                    </TabsTrigger>
-                    <TabsTrigger value="site-visits">
-                        <MapPin className="mr-2 h-4 w-4" /> Site Visits
-                    </TabsTrigger>
-                </TabsList>
-                <TabsContent value="ppm">
+            <div className="space-y-6">
+                <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2"><Wrench className="h-4 w-4 text-muted-foreground"/> PPM Visits</h3>
                     <div className="border rounded-lg">
                         {scheduledVisitsForDate.length > 0 ? (
-                             <Table>
+                            <Table>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Client</TableHead>
@@ -155,11 +144,13 @@ export default function CreateSchedulePage() {
                             <p className="text-muted-foreground text-center py-8">No PPM visits scheduled for this date.</p>
                         )}
                     </div>
-                </TabsContent>
-                <TabsContent value="appointments">
+                </div>
+
+                 <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2"><CalendarPlus className="h-4 w-4 text-muted-foreground"/> Appointments</h3>
                     <div className="border rounded-lg">
                         {scheduledAppointmentsForDate.length > 0 ? (
-                             <Table>
+                            <Table>
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Title</TableHead>
@@ -186,12 +177,14 @@ export default function CreateSchedulePage() {
                                 </TableBody>
                             </Table>
                         ) : (
-                             <p className="text-muted-foreground text-center py-8">No appointments scheduled for this date.</p>
+                            <p className="text-muted-foreground text-center py-8">No appointments scheduled for this date.</p>
                         )}
                     </div>
-                </TabsContent>
-                <TabsContent value="site-visits">
-                    <div className="border rounded-lg">
+                </div>
+
+                <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground"/> Site Visits</h3>
+                     <div className="border rounded-lg">
                          {scheduledSiteVisitsForDate.length > 0 ? (
                              <Table>
                                 <TableHeader>
@@ -223,8 +216,8 @@ export default function CreateSchedulePage() {
                              <p className="text-muted-foreground text-center py-8">No site visits scheduled for this date.</p>
                         )}
                     </div>
-                </TabsContent>
-            </Tabs>
+                </div>
+            </div>
         </CardContent>
         <CardFooter className="justify-end">
           <Button onClick={handleContinue} disabled={!date || isLoading}>Continue to Log Work</Button>
