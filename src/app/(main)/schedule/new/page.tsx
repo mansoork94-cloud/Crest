@@ -17,6 +17,21 @@ import { Badge } from '@/components/ui/badge';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
+function getOrdinalSuffix(i: number) {
+    const j = i % 10,
+        k = i % 100;
+    if (j === 1 && k !== 11) {
+        return "st";
+    }
+    if (j === 2 && k !== 12) {
+        return "nd";
+    }
+    if (j === 3 && k !== 13) {
+        return "rd";
+    }
+    return "th";
+}
+
 export default function CreateSchedulePage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -77,15 +92,23 @@ export default function CreateSchedulePage() {
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date) return [];
     
-    const allVisits = amcs.flatMap(amc => 
-        (amc.ppmVisits || []).map(visit => ({
-            ...visit,
-            amcId: amc.id,
-            clientName: amc.clientName
-        }))
-    );
+    const visitsForDate: any[] = [];
+    amcs.forEach(amc => {
+        const sortedAmcVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+        
+        sortedAmcVisits.forEach((visit, index) => {
+            if (visit.scheduledDate === date) {
+                visitsForDate.push({
+                    ...visit,
+                    amcId: amc.id,
+                    clientName: amc.clientName,
+                    title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
+                });
+            }
+        });
+    });
 
-    return allVisits.filter(visit => visit.scheduledDate === date);
+    return visitsForDate;
   }, [amcs, date]);
 
   const scheduledAppointmentsForDate = useMemo(() => {
@@ -312,6 +335,7 @@ export default function CreateSchedulePage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Title</TableHead>
                                         <TableHead>Client</TableHead>
                                         <TableHead>Members</TableHead>
                                         <TableHead>Status</TableHead>
@@ -321,7 +345,8 @@ export default function CreateSchedulePage() {
                                 <TableBody>
                                     {scheduledVisitsForDate.map(visit => (
                                         <TableRow key={visit.id}>
-                                            <TableCell className="font-medium">
+                                            <TableCell className="font-medium">{visit.title}</TableCell>
+                                            <TableCell>
                                                 {visit.clientName}
                                             </TableCell>
                                             <TableCell>
@@ -375,7 +400,9 @@ export default function CreateSchedulePage() {
                                     <TableRow key={appointment.id}>
                                         <TableCell>{appointment.clientName || 'N/A'}</TableCell>
                                         <TableCell className="font-medium">
-                                            {appointment.title}
+                                            <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">
+                                                {appointment.title}
+                                            </Link>
                                         </TableCell>
                                         <TableCell>
                                             <MultiSelect
@@ -426,7 +453,9 @@ export default function CreateSchedulePage() {
                                     <TableRow key={visit.id}>
                                         <TableCell>{visit.clientName || 'N/A'}</TableCell>
                                         <TableCell className="font-medium">
-                                            {visit.title}
+                                            <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">
+                                                {visit.title}
+                                            </Link>
                                         </TableCell>
                                         <TableCell>
                                             <MultiSelect
@@ -479,7 +508,9 @@ export default function CreateSchedulePage() {
                                         <TableCell>{clients?.find(c => c.id === ticket.clientId)?.name || ticket.clientName || 'N/A'}</TableCell>
                                         <TableCell>{ticket.submittedByName}</TableCell>
                                         <TableCell className="font-medium">
-                                            {ticket.title}
+                                            <Link href={`/tickets/${ticket.id}`} className="hover:underline">
+                                                {ticket.title}
+                                            </Link>
                                         </TableCell>
                                         <TableCell>
                                             <Select
