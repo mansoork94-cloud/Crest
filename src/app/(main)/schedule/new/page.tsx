@@ -149,6 +149,22 @@ export default function CreateSchedulePage() {
     }
     return tasksForDate;
   }, [projects, date]);
+  
+  const scheduledTasksByClient = useMemo(() => {
+    if (!scheduledTasksForDate) return {};
+    return scheduledTasksForDate.reduce((acc, task) => {
+      const clientName = task.clientName || 'No Client Assigned';
+      if (!acc[clientName]) {
+        acc[clientName] = {
+          projectId: task.projectId,
+          projectMembers: task.projectMembers || [],
+          tasks: [],
+        };
+      }
+      acc[clientName].tasks.push(task);
+      return acc;
+    }, {} as Record<string, { projectId: string; projectMembers: ProjectMember[]; tasks: any[] }>);
+  }, [scheduledTasksForDate]);
 
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -291,27 +307,40 @@ export default function CreateSchedulePage() {
       });
   };
 
-  const handleTaskDueDateChange = (projectId: string, workScopeId: string, taskId: string, newDate: string) => {
-      if (!firestore) return;
-      const project = projects.find(p => p.id === projectId);
-      if (!project) return;
-      
-      const workScope = project.workScopes.find(ws => ws.id === workScopeId);
-      if (!workScope) return;
+  const handleProjectMembersChange = (projectId: string, newMemberIds: string[]) => {
+    if (!firestore || !allUsers) return;
+    const project = projects.find(p => p.id === projectId);
+    if (!project) return;
+    
+    const owners = project.members.filter(m => m.role === 'owner');
+    const ownerIds = owners.map(o => o.uid);
 
-      const updatedTasks = workScope.tasks.map(t => 
-        t.id === taskId ? { ...t, dueDate: newDate } : t
-      );
-      const updatedWorkScope = { ...workScope, tasks: updatedTasks };
-      const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScopeId ? updatedWorkScope : ws);
-      const updatedProject = { ...project, workScopes: updatedWorkScopes };
-      
-      updateProject(updatedProject);
+    const finalMemberIds = [...new Set([...ownerIds, ...newMemberIds])];
 
+    if (ownerIds.some(id => !newMemberIds.includes(id))) {
       toast({
-          title: "Task Rescheduled",
-          description: `The task has been moved to ${newDate}.`,
+        title: 'Info',
+        description: 'Project owners cannot be removed from this view.',
       });
+    }
+
+    const newMembers = finalMemberIds.map(uid => {
+      const user = allUsers.find(u => u.uid === uid);
+      const existingMember = project.members.find(m => m.uid === uid);
+      return {
+        uid,
+        email: user?.email || '',
+        displayName: user?.displayName || user?.email || '',
+        role: existingMember?.role || 'viewer',
+      };
+    });
+
+    const updatedProject = { ...project, members: newMembers, memberUids: newMembers.map(m => m.uid) };
+    updateProject(updatedProject);
+
+    toast({
+      title: 'Project Members Updated',
+    });
   };
 
   const handleSaveOrUpdate = () => {
@@ -409,7 +438,6 @@ export default function CreateSchedulePage() {
                                                     value={visit.scheduledDate} 
                                                     onChange={(e) => handlePpmVisitDateChange(visit.amcId, visit.id, e.target.value)}
                                                     className="w-fit"
-                                                    onClick={(e) => e.stopPropagation()}
                                                 />
                                             </TableCell>
                                         </TableRow>
@@ -460,7 +488,6 @@ export default function CreateSchedulePage() {
                                                 value={appointment.date}
                                                 onChange={(e) => handleAppointmentDateChange(appointment.id, e.target.value)}
                                                 className="w-fit"
-                                                onClick={(e) => e.stopPropagation()}
                                             />
                                         </TableCell>
                                     </TableRow>
@@ -511,7 +538,6 @@ export default function CreateSchedulePage() {
                                                 value={visit.date}
                                                 onChange={(e) => handleSiteVisitDateChange(visit.id, e.target.value)}
                                                 className="w-fit"
-                                                onClick={(e) => e.stopPropagation()}
                                             />
                                         </TableCell>
                                     </TableRow>
@@ -532,34 +558,43 @@ export default function CreateSchedulePage() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Client Name</TableHead>
-                                        <TableHead>Task</TableHead>
-                                        <TableHead>Work Scope</TableHead>
+                                        <TableHead>Tasks</TableHead>
                                         <TableHead>Members</TableHead>
                                         <TableHead>Due Date</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                {scheduledTasksForDate.map(task => (
-                                    <TableRow key={task.id}>
-                                        <TableCell>{task.clientName}</TableCell>
-                                        <TableCell className="font-medium">
-                                            <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="hover:underline">
-                                                {task.name}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell>{task.workScopeName}</TableCell>
+                                {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
+                                    <TableRow key={clientName}>
+                                        <TableCell>{clientName}</TableCell>
                                         <TableCell>
-                                            {task.projectMembers.length > 0
-                                                ? task.projectMembers.map((m: ProjectMember) => m.displayName).join(', ')
-                                                : 'No members'}
+                                            <div className="flex flex-col gap-1">
+                                                {data.tasks.map(task => (
+                                                    <div key={task.id}>
+                                                        <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="hover:underline text-sm font-medium">
+                                                            {task.name}
+                                                        </Link>
+                                                        <span className="text-xs text-muted-foreground ml-2">({task.workScopeName})</span>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <MultiSelect
+                                                options={staffUserOptions}
+                                                selected={data.projectMembers.map((m: ProjectMember) => m.uid)}
+                                                onChange={(newMemberIds) => handleProjectMembersChange(data.projectId, newMemberIds)}
+                                                placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                                className="w-full"
+                                                disabled={isUsersLoading}
+                                            />
                                         </TableCell>
                                         <TableCell>
                                             <Input
                                                 type="date"
-                                                value={task.dueDate}
-                                                onChange={(e) => handleTaskDueDateChange(task.projectId, task.workScopeId, task.id, e.target.value)}
+                                                value={date}
                                                 className="w-fit"
-                                                onClick={(e) => e.stopPropagation()}
+                                                disabled
                                             />
                                         </TableCell>
                                     </TableRow>
@@ -588,7 +623,7 @@ export default function CreateSchedulePage() {
                                 <TableBody>
                                 {scheduledTicketsForDate.map(ticket => (
                                     <TableRow key={ticket.id}>
-                                        <TableCell>{clients?.find(c => c.id === ticket.clientId)?.name || ticket.clientName || 'N/A'}</TableCell>
+                                        <TableCell>{ticket.clientName}</TableCell>
                                         <TableCell className="font-medium">
                                             <Link href={`/tickets/${ticket.id}`} className="hover:underline">
                                                 {ticket.title}
@@ -616,7 +651,6 @@ export default function CreateSchedulePage() {
                                                 value={ticket.scheduledDate || ''}
                                                 onChange={(e) => handleTicketDateChange(ticket.id, e.target.value)}
                                                 className="w-fit"
-                                                onClick={(e) => e.stopPropagation()}
                                             />
                                         </TableCell>
                                     </TableRow>
