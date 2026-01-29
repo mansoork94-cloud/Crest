@@ -22,16 +22,6 @@ export default function AmcDetailsPage() {
     }, [firestore, amcId]);
     const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
 
-    let visitIntervalDescription = 'N/A';
-    if (amc && amc.ppmFrequency > 0) {
-        const intervalDays = Math.max(1, Math.floor(365.25 / amc.ppmFrequency));
-        if (intervalDays > 1) {
-            visitIntervalDescription = `Approx. every ${intervalDays} days`;
-        } else {
-            visitIntervalDescription = `Daily`;
-        }
-    }
-
     if (isAmcLoading) {
         return (
             <div>
@@ -87,7 +77,6 @@ export default function AmcDetailsPage() {
                         <div><span className="font-semibold">End Date: </span>{amc.endDate ? format(new Date(amc.endDate), 'MMM dd, yyyy') : 'N/A'}</div>
                         <div><span className="font-semibold">Contract Value: </span>{(amc.contractValue || 0).toLocaleString()}</div>
                         <div><span className="font-semibold">PPM Frequency: </span>{amc.ppmFrequency} per year</div>
-                        {amc.ppmFrequency > 0 && <div><span className="font-semibold">Calculated Interval: </span>{visitIntervalDescription}</div>}
                         <div><span className="font-semibold">Status: </span><span className="capitalize">{amc.status}</span></div>
                         <div><span className="font-semibold">Entity Status: </span><span className="capitalize">{amc.entityStatus || 'N/A'}</span></div>
                     </div>

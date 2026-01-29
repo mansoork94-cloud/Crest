@@ -1,4 +1,4 @@
-import { add, isBefore, isEqual } from 'date-fns';
+import { add, isBefore, isEqual, differenceInDays } from 'date-fns';
 import type { PPMVisit } from './types';
 
 export function generatePpmSchedules(startDate: string, endDate: string, ppmFrequency: number): Omit<PPMVisit, 'id' | 'completionDate' | 'technicianName' | 'reportUrl' | 'notes'>[] {
@@ -12,20 +12,36 @@ export function generatePpmSchedules(startDate: string, endDate: string, ppmFreq
   if (isBefore(end, start)) {
     return [];
   }
-
-  const visits: Omit<PPMVisit, 'id' | 'completionDate' | 'technicianName' | 'reportUrl' | 'notes'>[] = [];
   
-  // Calculate interval in days. Using 365.25 for an average year including leap years.
-  // We use Math.max(1, ...) to ensure the interval is at least 1 day to prevent infinite loops for very high frequencies.
-  const intervalDays = Math.max(1, Math.floor(365.25 / ppmFrequency));
+  const totalDurationDays = differenceInDays(end, start);
 
-  let currentDate = start;
-  while (isBefore(currentDate, end) || isEqual(currentDate, end)) {
+  if (totalDurationDays < 0) return [];
+
+  // If the contract is for a single day, schedule one visit.
+  if (totalDurationDays === 0) {
+    return [{ scheduledDate: start.toISOString().split('T')[0], status: 'Scheduled' }];
+  }
+
+  // Calculate total number of visits based on the contract duration and yearly frequency
+  const numberOfYears = totalDurationDays / 365.25;
+  const totalVisits = Math.round(ppmFrequency * numberOfYears);
+
+  if (totalVisits <= 0) {
+      return [];
+  }
+  
+  const visits: Omit<PPMVisit, 'id' | 'completionDate' | 'technicianName' | 'reportUrl' | 'notes'>[] = [];
+
+  for (let i = 0; i < totalVisits; i++) {
+      // Distribute visits evenly across the contract duration
+      const progress = totalVisits === 1 ? 0 : i / (totalVisits - 1);
+      const daysToAdd = Math.round(totalDurationDays * progress);
+      const visitDate = add(start, { days: daysToAdd });
+      
       visits.push({
-          scheduledDate: currentDate.toISOString().split('T')[0],
+          scheduledDate: visitDate.toISOString().split('T')[0],
           status: 'Scheduled',
       });
-      currentDate = add(currentDate, { days: intervalDays });
   }
 
   return visits;
