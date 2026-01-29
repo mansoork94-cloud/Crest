@@ -73,19 +73,21 @@ export default function DashboardPage() {
   }, [firestore, profile]);
   const { data: pendingHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversQuery);
   
-  const acceptedHandoversQuery = useMemoFirebase(() => {
-      if (!firestore || !isManagerOrAdmin) return null;
-      return query(collection(firestore, 'handovers'), where('status', '==', 'accepted'));
+  const allHandoversQuery = useMemoFirebase(() => {
+    if (!firestore || !isManagerOrAdmin) return null;
+    return collection(firestore, 'handovers');
   }, [firestore, isManagerOrAdmin]);
-  const { data: acceptedHandovers, isLoading: isAcceptedHandoversLoading } = useCollection<ProjectHandover>(acceptedHandoversQuery);
+  const { data: allHandoversData, isLoading: isAllHandoversLoading } = useCollection<ProjectHandover>(allHandoversQuery);
 
-  const declinedHandoversQuery = useMemoFirebase(() => {
-      if (!firestore || !isManagerOrAdmin) return null;
-      return query(collection(firestore, 'handovers'), where('status', '==', 'declined'));
-  }, [firestore, isManagerOrAdmin]);
-  const { data: declinedHandovers, isLoading: isDeclinedHandoversLoading } = useCollection<ProjectHandover>(declinedHandoversQuery);
+  const acceptedHandovers = useMemo(() =>
+    (allHandoversData || []).filter(h => h.status === 'accepted'),
+  [allHandoversData]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAcceptedHandoversLoading || isDeclinedHandoversLoading || isTicketsLoading;
+  const declinedHandovers = useMemo(() =>
+    (allHandoversData || []).filter(h => h.status === 'declined'),
+  [allHandoversData]);
+
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -209,7 +211,7 @@ export default function DashboardPage() {
   
   const activeProjects = useMemo(() => {
     return projects.filter(p => {
-       const handoverAccepted = (acceptedHandovers || []).some(h => h.projectId === p.id);
+       const handoverAccepted = (allHandoversData || []).some(h => h.projectId === p.id && (h.status === 'accepted' || h.status === 'acknowledged'));
        const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
        if (allTasks.length === 0) return !handoverAccepted;
        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
@@ -217,7 +219,7 @@ export default function DashboardPage() {
        const isComplete = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 >= 100 : allTasks.every(t => t.status === 'Done');
        return !(isComplete && handoverAccepted);
     });
-  }, [projects, acceptedHandovers]);
+  }, [projects, allHandoversData]);
 
 
   if (isLoading) {
