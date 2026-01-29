@@ -480,7 +480,8 @@ export default function CreateSchedulePage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Client</TableHead>
+                                        <TableHead>Client Name</TableHead>
+                                        <TableHead>User Name</TableHead>
                                         <TableHead>Title</TableHead>
                                         <TableHead>Assigned To</TableHead>
                                         <TableHead>Priority</TableHead>
@@ -492,6 +493,7 @@ export default function CreateSchedulePage() {
                                 {scheduledTicketsForDate.map(ticket => (
                                     <TableRow key={ticket.id}>
                                         <TableCell>{ticket.clientName || 'N/A'}</TableCell>
+                                        <TableCell>{ticket.submittedByName}</TableCell>
                                         <TableCell className="font-medium">
                                             <Link href={`/tickets/${ticket.id}`} className="hover:underline">{ticket.title}</Link>
                                         </TableCell>
