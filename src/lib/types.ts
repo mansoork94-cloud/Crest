@@ -248,3 +248,13 @@ export type Ticket = {
   assignedToUid?: string;
   assignedToName?: string;
 };
+
+export type Schedule = {
+  id: string;
+  date: string;
+  createdAt: string;
+  createdBy: {
+    uid: string;
+    displayName: string;
+  };
+};

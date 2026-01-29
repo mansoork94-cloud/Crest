@@ -1,15 +1,15 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Schedule } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -17,9 +17,15 @@ import { Badge } from '@/components/ui/badge';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { toast } = useToast();
-  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const initialDate = searchParams.get('date');
+  const [date, setDate] = useState(initialDate || new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
+  const { profile } = useAuth();
+
+  const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
+  const { data: existingSchedules } = useCollection<Schedule>(schedulesCollection);
 
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
@@ -59,6 +65,32 @@ export default function CreateSchedulePage() {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
     }
+     if (!firestore || !profile) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not save schedule. User not found.' });
+      return;
+    }
+
+    if (existingSchedules?.some(s => s.date === date)) {
+        toast({
+            variant: 'destructive',
+            title: 'Schedule Exists',
+            description: `A schedule for ${date} has already been saved.`,
+        });
+        return;
+    }
+
+    const schedulesRef = collection(firestore, 'schedules');
+    const newScheduleData = {
+        date,
+        createdAt: new Date().toISOString(),
+        createdBy: {
+            uid: profile.uid,
+            displayName: profile.displayName || profile.email,
+        }
+    };
+
+    addDocumentNonBlocking(schedulesRef, newScheduleData);
+
     toast({
       title: 'Schedule Entry Saved',
       description: `The schedule entry for ${date} has been saved.`,

@@ -495,6 +495,25 @@
           "createdAt": { "type": "string", "format": "date-time" }
         },
         "required": ["id", "comment", "authorUid", "authorName", "createdAt"]
+    },
+    "Schedule": {
+      "title": "Schedule",
+      "description": "Represents a saved daily schedule entry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "createdBy": {
+          "type": "object",
+          "properties": {
+            "uid": { "type": "string" },
+            "displayName": { "type": "string" }
+          },
+          "required": ["uid", "displayName"]
+        }
+      },
+      "required": ["date", "createdAt", "createdBy"]
     }
   },
   "auth": {
@@ -540,6 +559,10 @@
     "/tickets/{ticketId}/comments/{commentId}": {
       "schema": { "$ref": "#/backend/entities/TicketComment" },
       "description": "Sub-collection of comments for a specific ticket."
+    },
+    "/schedules/{scheduleId}": {
+      "schema": { "$ref": "#/backend/entities/Schedule" },
+      "description": "Collection of saved daily schedule entries."
     }
   }
 }

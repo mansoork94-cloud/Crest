@@ -1,50 +1,39 @@
 'use client';
 
-import { useProjects } from '@/context/projects-context';
 import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
-import type { GroupWorkLog } from '@/lib/types';
+import type { Schedule } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Button } from '@/components/ui/button';
 import { PlusCircle } from 'lucide-react';
-
-type WorkScheduleItem = GroupWorkLog & {
-    projectName: string;
-    projectId: string;
-};
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 export default function SchedulePage() {
-    const { projects, isLoading } = useProjects();
+    const firestore = useFirestore();
 
-    const workSchedule = useMemo(() => {
-        if (isLoading || !projects) return [];
+    const schedulesCollection = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'schedules');
+    }, [firestore]);
 
-        const allLogs: WorkScheduleItem[] = [];
+    const { data: schedules, isLoading } = useCollection<Schedule>(schedulesCollection);
 
-        projects.forEach(project => {
-            (project.groupWorkLogs || []).forEach(log => {
-                allLogs.push({
-                    ...log,
-                    projectName: project.name,
-                    projectId: project.id,
-                });
-            });
-        });
-
+    const sortedSchedules = useMemo(() => {
+        if (!schedules) return [];
         // Sort by date, most recent first
-        return allLogs.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [projects, isLoading]);
+        return [...schedules].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+    }, [schedules]);
 
     if (isLoading) {
         return (
             <div>
                  <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-3xl font-headline font-bold">Work Schedule</h1>
+                    <h1 className="text-3xl font-headline font-bold">Schedule</h1>
                     <Skeleton className="h-10 w-44" />
                 </div>
                 <Card>
@@ -65,7 +54,7 @@ export default function SchedulePage() {
     return (
         <div>
             <div className="flex justify-between items-center mb-6">
-                <h1 className="text-3xl font-headline font-bold">Work Schedule</h1>
+                <h1 className="text-3xl font-headline font-bold">Schedule</h1>
                 <Button asChild>
                   <Link href="/schedule/new">
                     <PlusCircle />
@@ -75,60 +64,44 @@ export default function SchedulePage() {
             </div>
             <Card>
                 <CardHeader>
-                    <CardTitle>Daily Work Logs</CardTitle>
-                    <CardDescription>A complete log of all daily work sessions across all projects.</CardDescription>
+                    <CardTitle>Saved Schedules</CardTitle>
+                    <CardDescription>A list of all saved daily schedules.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
                         <TableHeader>
                             <TableRow>
                                 <TableHead>Date</TableHead>
-                                <TableHead>Project</TableHead>
-                                <TableHead>Users</TableHead>
-                                <TableHead>Time</TableHead>
-                                <TableHead>Hours Logged</TableHead>
-                                <TableHead>Tasks Logged</TableHead>
+                                <TableHead>Created By</TableHead>
+                                <TableHead>Created At</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {workSchedule.length > 0 ? (
-                                workSchedule.map(log => (
-                                    <TableRow key={log.id}>
-                                        <TableCell>{log.date ? format(new Date(log.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                            {sortedSchedules.length > 0 ? (
+                                sortedSchedules.map(schedule => (
+                                    <TableRow key={schedule.id}>
                                         <TableCell>
-                                            <Link href={`/projects/${log.projectId}`} className="text-primary hover:underline">
-                                                {log.projectName}
+                                            <Link href={`/schedule/new?date=${schedule.date}`} className="font-medium text-primary hover:underline">
+                                                {format(new Date(schedule.date), 'PPP')}
                                             </Link>
                                         </TableCell>
                                         <TableCell>
-                                            <div className="flex items-center -space-x-2">
-                                                <TooltipProvider>
-                                                    {log.users.map(user => (
-                                                        <Tooltip key={user.uid}>
-                                                            <TooltipTrigger>
-                                                                <Avatar className="h-8 w-8">
-                                                                    <AvatarFallback>
-                                                                        {user.displayName?.charAt(0) || '?'}
-                                                                    </AvatarFallback>
-                                                                </Avatar>
-                                                            </TooltipTrigger>
-                                                            <TooltipContent>
-                                                                <p>{user.displayName}</p>
-                                                            </TooltipContent>
-                                                        </Tooltip>
-                                                    ))}
-                                                </TooltipProvider>
+                                            <div className="flex items-center gap-2">
+                                                <Avatar className="h-8 w-8">
+                                                    <AvatarFallback>
+                                                        {schedule.createdBy.displayName?.charAt(0) || '?'}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <span>{schedule.createdBy.displayName}</span>
                                             </div>
                                         </TableCell>
-                                        <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
-                                        <TableCell>{log.hours.toFixed(2)}</TableCell>
-                                        <TableCell>{log.loggedTasks.length}</TableCell>
+                                        <TableCell>{format(new Date(schedule.createdAt), 'PP p')}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center text-muted-foreground h-24">
-                                        No work has been logged yet.
+                                    <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                                        No schedules have been saved yet.
                                     </TableCell>
                                 </TableRow>
                             )}
