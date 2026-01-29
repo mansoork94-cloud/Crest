@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -34,8 +34,11 @@ export function useScheduleReportData(date: string | null) {
   const handoversCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
   const { data: allHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
 
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
   const scheduledVisitsForDate = useMemo(() => {
-    if (!amcs || !date) return [];
+    if (!amcs || !date || !allUsers) return [];
     
     const visitsForDate: (AMC['ppmVisits'][0] & {amcId: string, clientName: string, title: string})[] = [];
     amcs.forEach(amc => {
@@ -43,8 +46,14 @@ export function useScheduleReportData(date: string | null) {
         
         sortedAmcVisits.forEach((visit, index) => {
             if (visit.scheduledDate === date) {
+                const nonAdminMembers = visit.members?.filter(member => {
+                    const userProfile = allUsers.find(u => u.uid === member.uid);
+                    return userProfile?.role !== 'admin';
+                });
+
                 visitsForDate.push({
                     ...visit,
+                    members: nonAdminMembers,
                     amcId: amc.id,
                     clientName: amc.clientName,
                     title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
@@ -54,17 +63,29 @@ export function useScheduleReportData(date: string | null) {
     });
 
     return visitsForDate;
-  }, [amcs, date]);
+  }, [amcs, date, allUsers]);
 
   const scheduledAppointmentsForDate = useMemo(() => {
-    if (!appointments || !date) return [];
-    return appointments.filter(appointment => appointment.date === date);
-  }, [appointments, date]);
+    if (!appointments || !date || !allUsers) return [];
+    return appointments.filter(appointment => appointment.date === date).map(appointment => ({
+        ...appointment,
+        members: appointment.members.filter(member => {
+            const userProfile = allUsers.find(u => u.uid === member.uid);
+            return userProfile?.role !== 'admin';
+        })
+    }));
+  }, [appointments, date, allUsers]);
 
   const scheduledSiteVisitsForDate = useMemo(() => {
-    if (!siteVisits || !date) return [];
-    return siteVisits.filter(visit => visit.date === date);
-  }, [siteVisits, date]);
+    if (!siteVisits || !date || !allUsers) return [];
+    return siteVisits.filter(visit => visit.date === date).map(visit => ({
+        ...visit,
+        members: visit.members.filter(member => {
+            const userProfile = allUsers.find(u => u.uid === member.uid);
+            return userProfile?.role !== 'admin';
+        })
+    }));
+  }, [siteVisits, date, allUsers]);
 
   const scheduledTicketsForDate = useMemo(() => {
     if (!tickets || !date) return [];
@@ -122,22 +143,29 @@ export function useScheduleReportData(date: string | null) {
   }, [activeProjects, date]);
   
   const scheduledTasksByClient = useMemo(() => {
-    if (!scheduledTasksForDate) return {};
+    if (!scheduledTasksForDate || !allUsers) return {};
     return scheduledTasksForDate.reduce((acc, task) => {
       const clientName = task.clientName || 'No Client Assigned';
       if (!acc[clientName]) {
         acc[clientName] = {
           projectId: task.projectId,
-          projectMembers: task.projectMembers || [],
+          projectMembers: [],
           tasks: [],
         };
       }
+      
+      const nonAdminMembers = (task.projectMembers || []).filter((member: ProjectMember) => {
+        const userProfile = allUsers.find(u => u.uid === member.uid);
+        return userProfile?.role !== 'admin';
+      });
+
+      acc[clientName].projectMembers = nonAdminMembers;
       acc[clientName].tasks.push(task);
       return acc;
     }, {} as Record<string, { projectId: string; projectMembers: ProjectMember[]; tasks: any[] }>);
-  }, [scheduledTasksForDate]);
+  }, [scheduledTasksForDate, allUsers]);
 
-  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading;
+  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading;
 
   return {
     isLoading,
