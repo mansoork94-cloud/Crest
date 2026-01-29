@@ -322,7 +322,7 @@ export default function CreateSchedulePage() {
                                     {scheduledVisitsForDate.map(visit => (
                                         <TableRow key={visit.id}>
                                             <TableCell className="font-medium">
-                                                <Link href={`/amc/${visit.amcId}`} className="hover:underline">{visit.clientName}</Link>
+                                                {visit.clientName}
                                             </TableCell>
                                             <TableCell>
                                                 <MultiSelect
@@ -375,7 +375,7 @@ export default function CreateSchedulePage() {
                                     <TableRow key={appointment.id}>
                                         <TableCell>{appointment.clientName || 'N/A'}</TableCell>
                                         <TableCell className="font-medium">
-                                            <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">{appointment.title}</Link>
+                                            {appointment.title}
                                         </TableCell>
                                         <TableCell>
                                             <MultiSelect
@@ -426,7 +426,7 @@ export default function CreateSchedulePage() {
                                     <TableRow key={visit.id}>
                                         <TableCell>{visit.clientName || 'N/A'}</TableCell>
                                         <TableCell className="font-medium">
-                                            <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">{visit.title}</Link>
+                                            {visit.title}
                                         </TableCell>
                                         <TableCell>
                                             <MultiSelect
@@ -479,7 +479,7 @@ export default function CreateSchedulePage() {
                                         <TableCell>{clients?.find(c => c.id === ticket.clientId)?.name || ticket.clientName || 'N/A'}</TableCell>
                                         <TableCell>{ticket.submittedByName}</TableCell>
                                         <TableCell className="font-medium">
-                                            <Link href={`/tickets/${ticket.id}`} className="hover:underline">{ticket.title}</Link>
+                                            {ticket.title}
                                         </TableCell>
                                         <TableCell>
                                             <Select
