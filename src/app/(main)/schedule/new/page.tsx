@@ -8,10 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserProfile, AMC, Appointment, SiteVisit } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
@@ -22,11 +21,7 @@ export default function CreateSchedulePage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
-  const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
-  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
-  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-  
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
   
@@ -68,15 +63,6 @@ export default function CreateSchedulePage() {
     );
   }, [projects]);
 
-  const userOptions: OptionType[] = useMemo(() => {
-    return (allUsers || [])
-      .filter(user => user.status === 'active')
-      .map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-      }));
-  }, [allUsers]);
-
   const handleContinue = () => {
     if (selectableProjects.length === 0) {
       toast({ variant: 'destructive', title: 'Error', description: 'No projects with remaining work found.' });
@@ -86,23 +72,18 @@ export default function CreateSchedulePage() {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
     }
-    if (selectedUserIds.length === 0) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Please select at least one user.' });
-      return;
-    }
     
     const projectIds = selectableProjects.map(p => p.id);
 
     const query = new URLSearchParams({
         date,
         projectIds: projectIds.join(','),
-        userIds: selectedUserIds.join(','),
     });
 
     router.push(`/group-tasks-entry?${query.toString()}`);
   };
   
-  const isLoading = isProjectsLoading || isUsersLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading;
+  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading;
 
   return (
     <>
@@ -116,7 +97,7 @@ export default function CreateSchedulePage() {
         <Card>
           <CardHeader>
             <CardTitle>Create Schedule Entry</CardTitle>
-            <CardDescription>Select a date and users to log daily work. This will apply to all projects with tasks that are not yet "Done".</CardDescription>
+            <CardDescription>Select a date to log daily work. This will apply to all projects with tasks that are not yet "Done".</CardDescription>
           </CardHeader>
           <CardContent>
               <div className="grid gap-4 py-4">
@@ -124,22 +105,10 @@ export default function CreateSchedulePage() {
                   <Label htmlFor="date">Date</Label>
                   <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
               </div>
-              <div className="grid gap-2">
-                  <Label htmlFor="users">Users</Label>
-                  {isUsersLoading ? <p>Loading users...</p> : (
-                      <MultiSelect
-                          options={userOptions}
-                          selected={selectedUserIds}
-                          onChange={setSelectedUserIds}
-                          placeholder="Select users..."
-                          className="w-full"
-                      />
-                  )}
-              </div>
               </div>
           </CardContent>
           <CardFooter className="justify-end">
-            <Button onClick={handleContinue} disabled={!date || selectedUserIds.length === 0 || isLoading}>Continue to Log Work</Button>
+            <Button onClick={handleContinue} disabled={!date || isLoading}>Continue to Log Work</Button>
           </CardFooter>
         </Card>
 
