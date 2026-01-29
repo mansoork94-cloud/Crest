@@ -247,6 +247,7 @@ export type Ticket = {
   submittedByName: string;
   assignedToUid?: string;
   assignedToName?: string;
+  scheduledDate?: string;
 };
 
 export type Schedule = {
@@ -258,3 +259,5 @@ export type Schedule = {
     displayName: string;
   };
 };
+
+    

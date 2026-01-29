@@ -479,7 +479,8 @@
         "submittedByUid": { "type": "string" },
         "submittedByName": { "type": "string" },
         "assignedToUid": { "type": "string" },
-        "assignedToName": { "type": "string" }
+        "assignedToName": { "type": "string" },
+        "scheduledDate": { "type": "string", "format": "date", "description": "The date scheduled for addressing the ticket." }
       },
       "required": ["id", "title", "description", "clientId", "clientName", "status", "priority", "createdAt", "updatedAt", "submittedByUid", "submittedByName"]
     },
@@ -566,3 +567,5 @@
     }
   }
 }
+
+    
