@@ -7,8 +7,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
 import type { AMC, Appointment, SiteVisit, Schedule } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin } from 'lucide-react';
 import Link from 'next/link';
@@ -59,6 +59,45 @@ export default function CreateSchedulePage() {
     if (!siteVisits || !date) return [];
     return siteVisits.filter(visit => visit.date === date);
   }, [siteVisits, date]);
+
+  const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
+    if (!firestore || !amcs) return;
+    const amc = amcs.find(a => a.id === amcId);
+    if (!amc) return;
+
+    const updatedVisits = amc.ppmVisits?.map(v => 
+        v.id === visitId ? { ...v, scheduledDate: newDate } : v
+    );
+
+    if (updatedVisits) {
+        const amcRef = doc(firestore, 'amcs', amcId);
+        updateDocumentNonBlocking(amcRef, { ppmVisits: updatedVisits });
+        toast({
+            title: "PPM Visit Rescheduled",
+            description: `The visit has been moved to ${newDate}.`,
+        });
+    }
+  };
+
+  const handleAppointmentDateChange = (appointmentId: string, newDate: string) => {
+    if (!firestore) return;
+    const appointmentRef = doc(firestore, 'appointments', appointmentId);
+    updateDocumentNonBlocking(appointmentRef, { date: newDate });
+    toast({
+        title: "Appointment Rescheduled",
+        description: `The appointment has been moved to ${newDate}.`,
+    });
+  };
+
+  const handleSiteVisitDateChange = (visitId: string, newDate: string) => {
+      if (!firestore) return;
+      const siteVisitRef = doc(firestore, 'site-visits', visitId);
+      updateDocumentNonBlocking(siteVisitRef, { date: newDate });
+      toast({
+          title: "Site Visit Rescheduled",
+          description: `The site visit has been moved to ${newDate}.`,
+      });
+  };
 
   const handleSave = () => {
     if (!date) {
@@ -130,6 +169,7 @@ export default function CreateSchedulePage() {
                                         <TableHead>Client</TableHead>
                                         <TableHead>Technicians</TableHead>
                                         <TableHead>Status</TableHead>
+                                        <TableHead>Date</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -144,6 +184,15 @@ export default function CreateSchedulePage() {
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge>
+                                            </TableCell>
+                                            <TableCell>
+                                                <Input 
+                                                    type="date" 
+                                                    value={visit.scheduledDate} 
+                                                    onChange={(e) => handlePpmVisitDateChange(visit.amcId, visit.id, e.target.value)}
+                                                    className="w-fit"
+                                                    onClick={(e) => e.stopPropagation()}
+                                                />
                                             </TableCell>
                                             <TableCell className="text-right">
                                                 <Button size="sm" asChild variant="ghost">
@@ -171,6 +220,7 @@ export default function CreateSchedulePage() {
                                         <TableHead>Title</TableHead>
                                         <TableHead>Users</TableHead>
                                         <TableHead>Time</TableHead>
+                                        <TableHead>Date</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -183,6 +233,15 @@ export default function CreateSchedulePage() {
                                         </TableCell>
                                         <TableCell>{appointment.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
                                         <TableCell>{appointment.time}</TableCell>
+                                        <TableCell>
+                                            <Input
+                                                type="date"
+                                                value={appointment.date}
+                                                onChange={(e) => handleAppointmentDateChange(appointment.id, e.target.value)}
+                                                className="w-fit"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                        </TableCell>
                                         <TableCell className="text-right">
                                             <Button size="sm" asChild variant="ghost">
                                                 <Link href={`/appointment/${appointment.id}/edit`}>View</Link>
@@ -209,6 +268,7 @@ export default function CreateSchedulePage() {
                                         <TableHead>Title</TableHead>
                                         <TableHead>Users</TableHead>
                                         <TableHead>Time</TableHead>
+                                        <TableHead>Date</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -221,6 +281,15 @@ export default function CreateSchedulePage() {
                                         </TableCell>
                                         <TableCell>{visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
                                         <TableCell>{visit.time}</TableCell>
+                                        <TableCell>
+                                            <Input
+                                                type="date"
+                                                value={visit.date}
+                                                onChange={(e) => handleSiteVisitDateChange(visit.id, e.target.value)}
+                                                className="w-fit"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                        </TableCell>
                                         <TableCell className="text-right">
                                             <Button size="sm" asChild variant="ghost">
                                                 <Link href={`/site-visit/${visit.id}/edit`}>View</Link>
