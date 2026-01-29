@@ -9,13 +9,14 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser, Ticket, Client } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy } from 'lucide-react';
+import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser, Ticket, Client, Project, ProjectMember } from '@/lib/types';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useProjects } from '@/context/projects-context';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10,
@@ -40,6 +41,7 @@ export default function CreateSchedulePage() {
   const [date, setDate] = useState(initialDate || new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
   const { profile } = useAuth();
+  const { projects, isLoading: isProjectsLoading, updateProject } = useProjects();
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
   const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
@@ -125,6 +127,29 @@ export default function CreateSchedulePage() {
     if (!tickets || !date) return [];
     return tickets.filter(ticket => ticket.scheduledDate === date);
   }, [tickets, date]);
+  
+  const scheduledTasksForDate = useMemo(() => {
+    if (!projects || !date) return [];
+    const tasksForDate: any[] = [];
+    for (const project of projects) {
+        for (const scope of project.workScopes) {
+            for (const task of scope.tasks) {
+                if (task.dueDate === date) {
+                    tasksForDate.push({
+                        ...task,
+                        projectId: project.id,
+                        workScopeId: scope.id,
+                        clientName: project.clientName,
+                        workScopeName: scope.name,
+                        projectMembers: project.members || [],
+                    });
+                }
+            }
+        }
+    }
+    return tasksForDate;
+  }, [projects, date]);
+
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
     if (!firestore || !amcs) return;
@@ -266,6 +291,28 @@ export default function CreateSchedulePage() {
       });
   };
 
+  const handleTaskDueDateChange = (projectId: string, workScopeId: string, taskId: string, newDate: string) => {
+      if (!firestore) return;
+      const project = projects.find(p => p.id === projectId);
+      if (!project) return;
+      
+      const workScope = project.workScopes.find(ws => ws.id === workScopeId);
+      if (!workScope) return;
+
+      const updatedTasks = workScope.tasks.map(t => 
+        t.id === taskId ? { ...t, dueDate: newDate } : t
+      );
+      const updatedWorkScope = { ...workScope, tasks: updatedTasks };
+      const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScopeId ? updatedWorkScope : ws);
+      const updatedProject = { ...project, workScopes: updatedWorkScopes };
+      
+      updateProject(updatedProject);
+
+      toast({
+          title: "Task Rescheduled",
+          description: `The task has been moved to ${newDate}.`,
+      });
+  };
 
   const handleSaveOrUpdate = () => {
     if (!date) {
@@ -304,7 +351,7 @@ export default function CreateSchedulePage() {
     }
   };
   
-  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading || isTicketsLoading || isClientsLoading;
+  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading || isTicketsLoading || isClientsLoading || isProjectsLoading;
 
   return (
     <>
@@ -344,14 +391,12 @@ export default function CreateSchedulePage() {
                                 <TableBody>
                                     {scheduledVisitsForDate.map(visit => (
                                         <TableRow key={visit.id}>
-                                            <TableCell>
-                                                {visit.clientName}
-                                            </TableCell>
+                                            <TableCell>{visit.clientName}</TableCell>
                                             <TableCell className="font-medium">{visit.title}</TableCell>
                                             <TableCell>
                                                 <MultiSelect
                                                     options={staffUserOptions}
-                                                    selected={visit.members?.map(m => m.uid) || []}
+                                                    selected={visit.members?.map((m: WorkLogUser) => m.uid) || []}
                                                     onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
                                                     placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                                     className="w-full"
@@ -388,7 +433,6 @@ export default function CreateSchedulePage() {
                                         <TableHead>Title</TableHead>
                                         <TableHead>Members</TableHead>
                                         <TableHead>Date</TableHead>
-                                        <TableHead>Time</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -419,7 +463,6 @@ export default function CreateSchedulePage() {
                                                 onClick={(e) => e.stopPropagation()}
                                             />
                                         </TableCell>
-                                        <TableCell>{appointment.time}</TableCell>
                                     </TableRow>
                                 ))}
                                 </TableBody>
@@ -441,7 +484,6 @@ export default function CreateSchedulePage() {
                                         <TableHead>Title</TableHead>
                                         <TableHead>Members</TableHead>
                                         <TableHead>Date</TableHead>
-                                        <TableHead>Time</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -472,13 +514,60 @@ export default function CreateSchedulePage() {
                                                 onClick={(e) => e.stopPropagation()}
                                             />
                                         </TableCell>
-                                        <TableCell>{visit.time}</TableCell>
                                     </TableRow>
                                 ))}
                                 </TableBody>
                             </Table>
                         ) : (
                              <p className="text-muted-foreground text-center py-8">No site visits scheduled for this date.</p>
+                        )}
+                    </div>
+                </div>
+                
+                <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2"><ClipboardList className="h-4 w-4 text-muted-foreground"/> Project Tasks</h3>
+                    <div className="border rounded-lg">
+                        {scheduledTasksForDate.length > 0 ? (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Client Name</TableHead>
+                                        <TableHead>Task</TableHead>
+                                        <TableHead>Work Scope</TableHead>
+                                        <TableHead>Members</TableHead>
+                                        <TableHead>Due Date</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                {scheduledTasksForDate.map(task => (
+                                    <TableRow key={task.id}>
+                                        <TableCell>{task.clientName}</TableCell>
+                                        <TableCell className="font-medium">
+                                            <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="hover:underline">
+                                                {task.name}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell>{task.workScopeName}</TableCell>
+                                        <TableCell>
+                                            {task.projectMembers.length > 0
+                                                ? task.projectMembers.map((m: ProjectMember) => m.displayName).join(', ')
+                                                : 'No members'}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Input
+                                                type="date"
+                                                value={task.dueDate}
+                                                onChange={(e) => handleTaskDueDateChange(task.projectId, task.workScopeId, task.id, e.target.value)}
+                                                className="w-fit"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                            <p className="text-muted-foreground text-center py-8">No project tasks due on this date.</p>
                         )}
                     </div>
                 </div>
@@ -492,10 +581,8 @@ export default function CreateSchedulePage() {
                                     <TableRow>
                                         <TableHead>Client Name</TableHead>
                                         <TableHead>Title</TableHead>
-                                        <TableHead>User Name</TableHead>
                                         <TableHead>Assigned To</TableHead>
                                         <TableHead>Date</TableHead>
-                                        <TableHead>Priority</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -507,7 +594,6 @@ export default function CreateSchedulePage() {
                                                 {ticket.title}
                                             </Link>
                                         </TableCell>
-                                        <TableCell>{ticket.submittedByName}</TableCell>
                                         <TableCell>
                                             <Select
                                                 value={ticket.assignedToUid}
@@ -532,9 +618,6 @@ export default function CreateSchedulePage() {
                                                 className="w-fit"
                                                 onClick={(e) => e.stopPropagation()}
                                             />
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant="outline" className="capitalize">{ticket.priority}</Badge>
                                         </TableCell>
                                     </TableRow>
                                 ))}
