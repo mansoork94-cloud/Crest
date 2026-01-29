@@ -13,7 +13,7 @@ import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebas
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection } from 'firebase/firestore';
-import type { ProjectHandover } from '@/lib/types';
+import type { ProjectHandover, UserProfile } from '@/lib/types';
 
 export default function ProjectsPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -26,6 +26,12 @@ export default function ProjectsPage() {
     return collection(firestore, 'handovers');
   }, [firestore]);
   const { data: allHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
+
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: allUsers, isLoading: isAllUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -70,7 +76,7 @@ export default function ProjectsPage() {
     return { activeProjects: active, accomplishedProjects: accomplished };
   }, [projects, allHandovers]);
 
-  const isLoading = isProjectsLoading || isAuthLoading || isHandoversLoading;
+  const isLoading = isProjectsLoading || isAuthLoading || isHandoversLoading || isAllUsersLoading;
 
   if (isLoading) {
     return (
@@ -141,7 +147,10 @@ export default function ProjectsPage() {
         </TableHeader>
         <TableBody>
             {projectList.length > 0 ? projectList.map(project => {
-                const otherMembers = (project.members || []).filter(m => m.role !== 'owner');
+                const otherMembers = (project.members || []).filter(m => {
+                  const user = allUsers?.find(u => u.uid === m.uid);
+                  return m.role !== 'owner' && user?.role !== 'admin';
+                });
                 const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
                 const totalTasks = allTasks.length;
                 
