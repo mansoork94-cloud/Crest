@@ -489,7 +489,6 @@ export default function CreateSchedulePage() {
                                         <TableHead>Assigned To</TableHead>
                                         <TableHead>Priority</TableHead>
                                         <TableHead>Date</TableHead>
-                                        <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -527,11 +526,6 @@ export default function CreateSchedulePage() {
                                                 className="w-fit"
                                                 onClick={(e) => e.stopPropagation()}
                                             />
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button size="sm" asChild variant="ghost">
-                                                <Link href={`/tickets/${ticket.id}`}>View</Link>
-                                            </Button>
                                         </TableCell>
                                     </TableRow>
                                 ))}
