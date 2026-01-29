@@ -11,8 +11,8 @@ import { useToast } from '@/hooks/use-toast';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserProfile, AMC } from '@/lib/types';
-import { ArrowLeft, Wrench } from 'lucide-react';
+import type { UserProfile, AMC, Appointment } from '@/lib/types';
+import { ArrowLeft, Wrench, CalendarPlus } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
 
@@ -29,6 +29,9 @@ export default function CreateSchedulePage() {
   
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+  
+  const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
+  const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
 
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date) return [];
@@ -43,6 +46,11 @@ export default function CreateSchedulePage() {
 
     return allVisits.filter(visit => visit.scheduledDate === date);
   }, [amcs, date]);
+
+  const scheduledAppointmentsForDate = useMemo(() => {
+    if (!appointments || !date) return [];
+    return appointments.filter(appointment => appointment.date === date);
+  }, [appointments, date]);
 
   const selectableProjects = useMemo(() => {
     return projects.filter(project =>
@@ -86,7 +94,7 @@ export default function CreateSchedulePage() {
     router.push(`/group-tasks-entry?${query.toString()}`);
   };
   
-  const isLoading = isProjectsLoading || isUsersLoading || isAmcsLoading;
+  const isLoading = isProjectsLoading || isUsersLoading || isAmcsLoading || isAppointmentsLoading;
 
   return (
     <>
@@ -145,6 +153,32 @@ export default function CreateSchedulePage() {
                                 </div>
                                 <Button size="sm" asChild variant="secondary">
                                     <Link href={`/amc/${visit.amcId}`}>View AMC</Link>
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                </CardContent>
+            </Card>
+        )}
+
+        {scheduledAppointmentsForDate.length > 0 && (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><CalendarPlus />Appointments for {format(new Date(date.replace(/-/g, '/')), 'MMM dd, yyyy')}</CardTitle>
+                    <CardDescription>The following appointments are scheduled for the selected date.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-4">
+                        {scheduledAppointmentsForDate.map(appointment => (
+                            <div key={appointment.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                                <div>
+                                    <Link href={`/appointment/${appointment.id}/edit`} className="font-semibold hover:underline">{appointment.title}</Link>
+                                    <p className="text-sm text-muted-foreground">
+                                        Client: {appointment.clientName || 'N/A'} | Time: {appointment.time}
+                                    </p>
+                                </div>
+                                <Button size="sm" asChild variant="secondary">
+                                    <Link href={`/appointment/${appointment.id}/edit`}>View</Link>
                                 </Button>
                             </div>
                         ))}
