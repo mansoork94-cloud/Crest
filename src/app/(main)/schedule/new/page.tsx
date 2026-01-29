@@ -14,6 +14,8 @@ import type { AMC, Appointment, SiteVisit } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { format } from 'date-fns';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -119,21 +121,36 @@ export default function CreateSchedulePage() {
                     <CardDescription>The following maintenance visits are scheduled for the selected date.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-4">
-                        {scheduledVisitsForDate.map(visit => (
-                            <div key={visit.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                <div>
-                                    <Link href={`/amc/${visit.amcId}`} className="font-semibold hover:underline">{visit.clientName}</Link>
-                                    <p className="text-sm text-muted-foreground">
-                                        Technicians: {visit.technicians?.map(t => t.displayName).join(', ') || 'Not assigned'}
-                                    </p>
-                                </div>
-                                <Button size="sm" asChild variant="secondary">
-                                    <Link href={`/amc/${visit.amcId}`}>View AMC</Link>
-                                </Button>
-                            </div>
-                        ))}
-                    </div>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Client</TableHead>
+                                <TableHead>Technicians</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead className="text-right">Action</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {scheduledVisitsForDate.map(visit => (
+                                <TableRow key={visit.id}>
+                                    <TableCell className="font-medium">
+                                        <Link href={`/amc/${visit.amcId}`} className="hover:underline">{visit.clientName}</Link>
+                                    </TableCell>
+                                    <TableCell>
+                                        {visit.technicians?.map(t => t.displayName).join(', ') || 'Not assigned'}
+                                    </TableCell>
+                                    <TableCell>
+                                        <Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge>
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        <Button size="sm" asChild variant="ghost">
+                                            <Link href={`/amc/${visit.amcId}`}>View AMC</Link>
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         )}
@@ -145,21 +162,32 @@ export default function CreateSchedulePage() {
                     <CardDescription>The following appointments are scheduled for the selected date.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-4">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Title</TableHead>
+                                <TableHead>Client</TableHead>
+                                <TableHead>Time</TableHead>
+                                <TableHead className="text-right">Action</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                         {scheduledAppointmentsForDate.map(appointment => (
-                            <div key={appointment.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                <div>
-                                    <Link href={`/appointment/${appointment.id}/edit`} className="font-semibold hover:underline">{appointment.title}</Link>
-                                    <p className="text-sm text-muted-foreground">
-                                        Client: {appointment.clientName || 'N/A'} | Time: {appointment.time}
-                                    </p>
-                                </div>
-                                <Button size="sm" asChild variant="secondary">
-                                    <Link href={`/appointment/${appointment.id}/edit`}>View</Link>
-                                </Button>
-                            </div>
+                            <TableRow key={appointment.id}>
+                                <TableCell className="font-medium">
+                                    <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">{appointment.title}</Link>
+                                </TableCell>
+                                <TableCell>{appointment.clientName || 'N/A'}</TableCell>
+                                <TableCell>{appointment.time}</TableCell>
+                                <TableCell className="text-right">
+                                    <Button size="sm" asChild variant="ghost">
+                                        <Link href={`/appointment/${appointment.id}/edit`}>View</Link>
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
                         ))}
-                    </div>
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         )}
@@ -171,21 +199,32 @@ export default function CreateSchedulePage() {
                     <CardDescription>The following site visits are scheduled for the selected date.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="space-y-4">
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Title</TableHead>
+                                <TableHead>Client</TableHead>
+                                <TableHead>Time</TableHead>
+                                <TableHead className="text-right">Action</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                         {scheduledSiteVisitsForDate.map(visit => (
-                            <div key={visit.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                                <div>
-                                    <Link href={`/site-visit/${visit.id}/edit`} className="font-semibold hover:underline">{visit.title}</Link>
-                                    <p className="text-sm text-muted-foreground">
-                                        Client: {visit.clientName || 'N/A'} | Time: {visit.time}
-                                    </p>
-                                </div>
-                                <Button size="sm" asChild variant="secondary">
-                                    <Link href={`/site-visit/${visit.id}/edit`}>View</Link>
-                                </Button>
-                            </div>
+                            <TableRow key={visit.id}>
+                                <TableCell className="font-medium">
+                                    <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">{visit.title}</Link>
+                                </TableCell>
+                                <TableCell>{visit.clientName || 'N/A'}</TableCell>
+                                <TableCell>{visit.time}</TableCell>
+                                <TableCell className="text-right">
+                                    <Button size="sm" asChild variant="ghost">
+                                        <Link href={`/site-visit/${visit.id}/edit`}>View</Link>
+                                    </Button>
+                                </TableCell>
+                            </TableRow>
                         ))}
-                    </div>
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         )}
