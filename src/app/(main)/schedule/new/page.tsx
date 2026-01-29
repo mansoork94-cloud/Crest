@@ -9,12 +9,13 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin } from 'lucide-react';
+import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser, Ticket } from '@/lib/types';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -37,6 +38,9 @@ export default function CreateSchedulePage() {
   const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
   const { data: siteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
 
+  const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
+  const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
+
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
@@ -55,15 +59,17 @@ export default function CreateSchedulePage() {
         }));
   }, [allUsers]);
 
-  const staffUserOptions: OptionType[] = useMemo(() => {
+  const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers
-        .filter(user => user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager'))
-        .map(user => ({
+    return allUsers.filter(user => user.role === 'staff' || user.role === 'admin' || user.role === 'manager');
+  }, [allUsers]);
+
+  const staffUserOptions: OptionType[] = useMemo(() => {
+    return staffUsers.map(user => ({
             value: user.uid,
             label: user.displayName || user.email || '',
         }));
-  }, [allUsers]);
+  }, [staffUsers]);
 
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date) return [];
@@ -88,6 +94,11 @@ export default function CreateSchedulePage() {
     if (!siteVisits || !date) return [];
     return siteVisits.filter(visit => visit.date === date);
   }, [siteVisits, date]);
+
+  const scheduledTicketsForDate = useMemo(() => {
+    if (!tickets || !date) return [];
+    return tickets.filter(ticket => ticket.scheduledDate === date);
+  }, [tickets, date]);
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
     if (!firestore || !amcs) return;
@@ -202,6 +213,33 @@ export default function CreateSchedulePage() {
       });
   };
 
+  const handleTicketDateChange = (ticketId: string, newDate: string) => {
+    if (!firestore) return;
+    const ticketRef = doc(firestore, 'tickets', ticketId);
+    updateDocumentNonBlocking(ticketRef, { scheduledDate: newDate, updatedAt: new Date().toISOString() });
+    toast({
+        title: "Ticket Rescheduled",
+        description: `The ticket has been moved to ${newDate}.`,
+    });
+  };
+
+  const handleTicketAssignmentChange = (ticketId: string, newAssigneeId: string) => {
+      if (!firestore || !staffUsers) return;
+      const ticketRef = doc(firestore, 'tickets', ticketId);
+      const assignedUser = staffUsers.find(u => u.uid === newAssigneeId);
+
+      const updateData = {
+          assignedToUid: newAssigneeId,
+          assignedToName: assignedUser?.displayName || assignedUser?.email || '',
+          updatedAt: new Date().toISOString(),
+      };
+
+      updateDocumentNonBlocking(ticketRef, updateData);
+      toast({
+          title: "Ticket Reassigned",
+      });
+  };
+
 
   const handleSaveOrUpdate = () => {
     if (!date) {
@@ -240,7 +278,7 @@ export default function CreateSchedulePage() {
     }
   };
   
-  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading;
+  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading || isTicketsLoading;
 
   return (
     <>
@@ -431,6 +469,71 @@ export default function CreateSchedulePage() {
                             </Table>
                         ) : (
                              <p className="text-muted-foreground text-center py-8">No site visits scheduled for this date.</p>
+                        )}
+                    </div>
+                </div>
+
+                <div className="space-y-2">
+                    <h3 className="font-semibold flex items-center gap-2"><LifeBuoy className="h-4 w-4 text-muted-foreground"/> Tickets</h3>
+                    <div className="border rounded-lg">
+                        {scheduledTicketsForDate.length > 0 ? (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Client</TableHead>
+                                        <TableHead>Title</TableHead>
+                                        <TableHead>Assigned To</TableHead>
+                                        <TableHead>Priority</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead className="text-right">Action</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                {scheduledTicketsForDate.map(ticket => (
+                                    <TableRow key={ticket.id}>
+                                        <TableCell>{ticket.clientName || 'N/A'}</TableCell>
+                                        <TableCell className="font-medium">
+                                            <Link href={`/tickets/${ticket.id}`} className="hover:underline">{ticket.title}</Link>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Select
+                                                value={ticket.assignedToUid}
+                                                onValueChange={(value) => handleTicketAssignmentChange(ticket.id, value)}
+                                                disabled={isUsersLoading}
+                                            >
+                                                <SelectTrigger className="w-[180px]">
+                                                    <SelectValue placeholder="Unassigned" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {staffUsers.map(user => (
+                                                        <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge variant="outline" className="capitalize">{ticket.priority}</Badge>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Input
+                                                type="date"
+                                                value={ticket.scheduledDate || ''}
+                                                onChange={(e) => handleTicketDateChange(ticket.id, e.target.value)}
+                                                className="w-fit"
+                                                onClick={(e) => e.stopPropagation()}
+                                            />
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Button size="sm" asChild variant="ghost">
+                                                <Link href={`/tickets/${ticket.id}`}>View</Link>
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                             <p className="text-muted-foreground text-center py-8">No tickets scheduled for this date.</p>
                         )}
                     </div>
                 </div>
