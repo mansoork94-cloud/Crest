@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
@@ -8,13 +8,28 @@ import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import type { Schedule } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
-import { PlusCircle } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { PlusCircle, Trash2 } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function SchedulePage() {
     const firestore = useFirestore();
+    const { toast } = useToast();
+    const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
+    const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
     const schedulesCollection = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -28,6 +43,51 @@ export default function SchedulePage() {
         // Sort by date, most recent first
         return [...schedules].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     }, [schedules]);
+
+    const handleBatchDelete = async () => {
+        if (!firestore || selectedScheduleIds.length === 0) return;
+
+        const batch = writeBatch(firestore);
+        selectedScheduleIds.forEach(scheduleId => {
+            const scheduleDocRef = doc(firestore, 'schedules', scheduleId);
+            batch.delete(scheduleDocRef);
+        });
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'Batch Delete Successful',
+                description: `${selectedScheduleIds.length} schedule(s) have been deleted.`
+            });
+            setSelectedScheduleIds([]);
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Batch Delete Failed',
+                description: error.message,
+            });
+        }
+        setShowBatchDeleteConfirm(false);
+    };
+
+    const handleSelectAll = (checked: boolean | 'indeterminate') => {
+        if (checked === true) {
+            setSelectedScheduleIds(sortedSchedules?.map(s => s.id) || []);
+        } else {
+            setSelectedScheduleIds([]);
+        }
+    };
+
+    const handleSelect = (scheduleId: string, checked: boolean) => {
+        setSelectedScheduleIds(prev =>
+            checked ? [...prev, scheduleId] : prev.filter(id => id !== scheduleId)
+        );
+    };
+
+    const numSelected = selectedScheduleIds.length;
+    const allSelected = sortedSchedules && sortedSchedules.length > 0 && numSelected === sortedSchedules.length;
+    const isIndeterminate = numSelected > 0 && numSelected < (sortedSchedules?.length || 0);
+
 
     if (isLoading) {
         return (
@@ -62,6 +122,17 @@ export default function SchedulePage() {
                   </Link>
                 </Button>
             </div>
+
+            {numSelected > 0 && (
+                <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+                    <span className="text-sm font-medium pl-2">{numSelected} schedule{numSelected > 1 ? 's' : ''} selected</span>
+                    <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Selected
+                    </Button>
+                </div>
+            )}
+
             <Card>
                 <CardHeader>
                     <CardTitle>Saved Schedules</CardTitle>
@@ -71,6 +142,13 @@ export default function SchedulePage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead className="w-[50px] px-4">
+                                    <Checkbox
+                                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                                        onCheckedChange={handleSelectAll}
+                                        aria-label="Select all schedules"
+                                    />
+                                </TableHead>
                                 <TableHead>Date</TableHead>
                                 <TableHead>Created By</TableHead>
                                 <TableHead>Created At</TableHead>
@@ -79,7 +157,14 @@ export default function SchedulePage() {
                         <TableBody>
                             {sortedSchedules.length > 0 ? (
                                 sortedSchedules.map(schedule => (
-                                    <TableRow key={schedule.id}>
+                                    <TableRow key={schedule.id} data-state={selectedScheduleIds.includes(schedule.id) ? "selected" : ""}>
+                                        <TableCell className="px-4">
+                                            <Checkbox
+                                                checked={selectedScheduleIds.includes(schedule.id)}
+                                                onCheckedChange={(checked) => handleSelect(schedule.id, !!checked)}
+                                                aria-label={`Select schedule for ${format(new Date(schedule.date), 'PPP')}`}
+                                            />
+                                        </TableCell>
                                         <TableCell>
                                             <Link href={`/schedule/new?date=${schedule.date}`} className="font-medium text-primary hover:underline">
                                                 {format(new Date(schedule.date), 'PPP')}
@@ -100,7 +185,7 @@ export default function SchedulePage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={3} className="text-center text-muted-foreground h-24">
+                                    <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
                                         No schedules have been saved yet.
                                     </TableCell>
                                 </TableRow>
@@ -109,6 +194,23 @@ export default function SchedulePage() {
                     </Table>
                 </CardContent>
             </Card>
+
+             <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the {numSelected} selected schedules. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }
