@@ -167,8 +167,8 @@ export default function CreateSchedulePage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Title</TableHead>
                                         <TableHead>Client</TableHead>
+                                        <TableHead>Title</TableHead>
                                         <TableHead>Time</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
@@ -176,10 +176,10 @@ export default function CreateSchedulePage() {
                                 <TableBody>
                                 {scheduledAppointmentsForDate.map(appointment => (
                                     <TableRow key={appointment.id}>
+                                        <TableCell>{appointment.clientName || 'N/A'}</TableCell>
                                         <TableCell className="font-medium">
                                             <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">{appointment.title}</Link>
                                         </TableCell>
-                                        <TableCell>{appointment.clientName || 'N/A'}</TableCell>
                                         <TableCell>{appointment.time}</TableCell>
                                         <TableCell className="text-right">
                                             <Button size="sm" asChild variant="ghost">
@@ -203,8 +203,8 @@ export default function CreateSchedulePage() {
                              <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Title</TableHead>
                                         <TableHead>Client</TableHead>
+                                        <TableHead>Title</TableHead>
                                         <TableHead>Time</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
@@ -212,10 +212,10 @@ export default function CreateSchedulePage() {
                                 <TableBody>
                                 {scheduledSiteVisitsForDate.map(visit => (
                                     <TableRow key={visit.id}>
+                                        <TableCell>{visit.clientName || 'N/A'}</TableCell>
                                         <TableCell className="font-medium">
                                             <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">{visit.title}</Link>
                                         </TableCell>
-                                        <TableCell>{visit.clientName || 'N/A'}</TableCell>
                                         <TableCell>{visit.time}</TableCell>
                                         <TableCell className="text-right">
                                             <Button size="sm" asChild variant="ghost">
