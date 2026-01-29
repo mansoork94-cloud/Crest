@@ -3,8 +3,7 @@
 import { useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser } from '@/lib/types';
-import { useProjects } from '@/context/projects-context';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -16,7 +15,9 @@ function getOrdinalSuffix(i: number) {
 
 export function useScheduleReportData(date: string | null) {
   const firestore = useFirestore();
-  const { projects, isLoading: isProjectsLoading } = useProjects();
+
+  const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
+  const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsCollection);
 
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
