@@ -13,9 +13,9 @@ import { collection } from 'firebase/firestore';
 import type { AMC, Appointment, SiteVisit } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin } from 'lucide-react';
 import Link from 'next/link';
-import { format } from 'date-fns';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -95,140 +95,141 @@ export default function CreateSchedulePage() {
           Back to Schedule
         </Link>
       </Button>
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle>Create Schedule Entry</CardTitle>
-            <CardDescription>Select a date to log daily work. This will apply to all projects with tasks that are not yet "Done".</CardDescription>
-          </CardHeader>
-          <CardContent>
-              <div className="grid gap-4 py-4">
-              <div className="grid gap-2">
-                  <Label htmlFor="date">Date</Label>
-                  <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
-              </div>
-              </div>
-          </CardContent>
-          <CardFooter className="justify-end">
-            <Button onClick={handleContinue} disabled={!date || isLoading}>Continue to Log Work</Button>
-          </CardFooter>
-        </Card>
-
-        {scheduledVisitsForDate.length > 0 && (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Wrench />PPM Visits for {format(new Date(date.replace(/-/g, '/')), 'MMM dd, yyyy')}</CardTitle>
-                    <CardDescription>The following maintenance visits are scheduled for the selected date.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Client</TableHead>
-                                <TableHead>Technicians</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead className="text-right">Action</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {scheduledVisitsForDate.map(visit => (
-                                <TableRow key={visit.id}>
-                                    <TableCell className="font-medium">
-                                        <Link href={`/amc/${visit.amcId}`} className="hover:underline">{visit.clientName}</Link>
-                                    </TableCell>
-                                    <TableCell>
-                                        {visit.technicians?.map(t => t.displayName).join(', ') || 'Not assigned'}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge>
-                                    </TableCell>
-                                    <TableCell className="text-right">
-                                        <Button size="sm" asChild variant="ghost">
-                                            <Link href={`/amc/${visit.amcId}`}>View AMC</Link>
-                                        </Button>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        )}
-
-        {scheduledAppointmentsForDate.length > 0 && (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><CalendarPlus />Appointments for {format(new Date(date.replace(/-/g, '/')), 'MMM dd, yyyy')}</CardTitle>
-                    <CardDescription>The following appointments are scheduled for the selected date.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Title</TableHead>
-                                <TableHead>Client</TableHead>
-                                <TableHead>Time</TableHead>
-                                <TableHead className="text-right">Action</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                        {scheduledAppointmentsForDate.map(appointment => (
-                            <TableRow key={appointment.id}>
-                                <TableCell className="font-medium">
-                                    <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">{appointment.title}</Link>
-                                </TableCell>
-                                <TableCell>{appointment.clientName || 'N/A'}</TableCell>
-                                <TableCell>{appointment.time}</TableCell>
-                                <TableCell className="text-right">
-                                    <Button size="sm" asChild variant="ghost">
-                                        <Link href={`/appointment/${appointment.id}/edit`}>View</Link>
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        )}
-
-        {scheduledSiteVisitsForDate.length > 0 && (
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><MapPin />Site Visits for {format(new Date(date.replace(/-/g, '/')), 'MMM dd, yyyy')}</CardTitle>
-                    <CardDescription>The following site visits are scheduled for the selected date.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Title</TableHead>
-                                <TableHead>Client</TableHead>
-                                <TableHead>Time</TableHead>
-                                <TableHead className="text-right">Action</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                        {scheduledSiteVisitsForDate.map(visit => (
-                            <TableRow key={visit.id}>
-                                <TableCell className="font-medium">
-                                    <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">{visit.title}</Link>
-                                </TableCell>
-                                <TableCell>{visit.clientName || 'N/A'}</TableCell>
-                                <TableCell>{visit.time}</TableCell>
-                                <TableCell className="text-right">
-                                    <Button size="sm" asChild variant="ghost">
-                                        <Link href={`/site-visit/${visit.id}/edit`}>View</Link>
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        )}
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle>Create Schedule Entry</CardTitle>
+          <CardDescription>Select a date to see scheduled events and log daily work for projects.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+            <div className="grid gap-2 max-w-sm">
+                <Label htmlFor="date">Date</Label>
+                <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
+            </div>
+            
+            <Tabs defaultValue="ppm">
+                <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="ppm">
+                        <Wrench className="mr-2 h-4 w-4" /> PPM Visits
+                    </TabsTrigger>
+                    <TabsTrigger value="appointments">
+                        <CalendarPlus className="mr-2 h-4 w-4" /> Appointments
+                    </TabsTrigger>
+                    <TabsTrigger value="site-visits">
+                        <MapPin className="mr-2 h-4 w-4" /> Site Visits
+                    </TabsTrigger>
+                </TabsList>
+                <TabsContent value="ppm">
+                    <div className="border rounded-lg">
+                        {scheduledVisitsForDate.length > 0 ? (
+                             <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Client</TableHead>
+                                        <TableHead>Technicians</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead className="text-right">Action</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {scheduledVisitsForDate.map(visit => (
+                                        <TableRow key={visit.id}>
+                                            <TableCell className="font-medium">
+                                                <Link href={`/amc/${visit.amcId}`} className="hover:underline">{visit.clientName}</Link>
+                                            </TableCell>
+                                            <TableCell>
+                                                {visit.technicians?.map(t => t.displayName).join(', ') || 'Not assigned'}
+                                            </TableCell>
+                                            <TableCell>
+                                                <Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge>
+                                            </TableCell>
+                                            <TableCell className="text-right">
+                                                <Button size="sm" asChild variant="ghost">
+                                                    <Link href={`/amc/${visit.amcId}`}>View AMC</Link>
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                            <p className="text-muted-foreground text-center py-8">No PPM visits scheduled for this date.</p>
+                        )}
+                    </div>
+                </TabsContent>
+                <TabsContent value="appointments">
+                    <div className="border rounded-lg">
+                        {scheduledAppointmentsForDate.length > 0 ? (
+                             <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Title</TableHead>
+                                        <TableHead>Client</TableHead>
+                                        <TableHead>Time</TableHead>
+                                        <TableHead className="text-right">Action</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                {scheduledAppointmentsForDate.map(appointment => (
+                                    <TableRow key={appointment.id}>
+                                        <TableCell className="font-medium">
+                                            <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">{appointment.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{appointment.clientName || 'N/A'}</TableCell>
+                                        <TableCell>{appointment.time}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button size="sm" asChild variant="ghost">
+                                                <Link href={`/appointment/${appointment.id}/edit`}>View</Link>
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                             <p className="text-muted-foreground text-center py-8">No appointments scheduled for this date.</p>
+                        )}
+                    </div>
+                </TabsContent>
+                <TabsContent value="site-visits">
+                    <div className="border rounded-lg">
+                         {scheduledSiteVisitsForDate.length > 0 ? (
+                             <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Title</TableHead>
+                                        <TableHead>Client</TableHead>
+                                        <TableHead>Time</TableHead>
+                                        <TableHead className="text-right">Action</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                {scheduledSiteVisitsForDate.map(visit => (
+                                    <TableRow key={visit.id}>
+                                        <TableCell className="font-medium">
+                                            <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">{visit.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{visit.clientName || 'N/A'}</TableCell>
+                                        <TableCell>{visit.time}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button size="sm" asChild variant="ghost">
+                                                <Link href={`/site-visit/${visit.id}/edit`}>View</Link>
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                                </TableBody>
+                            </Table>
+                        ) : (
+                             <p className="text-muted-foreground text-center py-8">No site visits scheduled for this date.</p>
+                        )}
+                    </div>
+                </TabsContent>
+            </Tabs>
+        </CardContent>
+        <CardFooter className="justify-end">
+          <Button onClick={handleContinue} disabled={!date || isLoading}>Continue to Log Work</Button>
+        </CardFooter>
+      </Card>
     </>
   );
 }
