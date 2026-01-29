@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -27,7 +26,7 @@ export default function CreateSchedulePage() {
   const { profile } = useAuth();
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
-  const { data: existingSchedules } = useCollection<Schedule>(schedulesCollection);
+  const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
 
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
@@ -40,6 +39,11 @@ export default function CreateSchedulePage() {
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const isEditing = useMemo(() => {
+    if (!date || !existingSchedules) return false;
+    return existingSchedules.some(s => s.date === date);
+  }, [date, existingSchedules]);
 
   const userOptions: OptionType[] = useMemo(() => {
     if (!allUsers) return [];
@@ -199,45 +203,44 @@ export default function CreateSchedulePage() {
   };
 
 
-  const handleSave = () => {
+  const handleSaveOrUpdate = () => {
     if (!date) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
     }
-     if (!firestore || !profile) {
+    if (!firestore || !profile) {
       toast({ variant: 'destructive', title: 'Error', description: 'Could not save schedule. User not found.' });
       return;
     }
 
-    if (existingSchedules?.some(s => s.date === date)) {
-        toast({
-            variant: 'destructive',
-            title: 'Schedule Exists',
-            description: `A schedule for ${date} has already been saved.`,
-        });
-        return;
-    }
-
-    const schedulesRef = collection(firestore, 'schedules');
-    const newScheduleData = {
+    if (isEditing) {
+      toast({
+        title: 'Schedule Updated',
+        description: `Changes for ${date} have been saved.`,
+      });
+      router.push('/schedule');
+    } else {
+      const schedulesRef = collection(firestore, 'schedules');
+      const newScheduleData = {
         date,
         createdAt: new Date().toISOString(),
         createdBy: {
             uid: profile.uid,
             displayName: profile.displayName || profile.email,
         }
-    };
+      };
 
-    addDocumentNonBlocking(schedulesRef, newScheduleData);
+      addDocumentNonBlocking(schedulesRef, newScheduleData);
 
-    toast({
-      title: 'Schedule Entry Saved',
-      description: `The schedule entry for ${date} has been saved.`,
-    });
-    router.push('/schedule');
+      toast({
+        title: 'Schedule Entry Saved',
+        description: `The schedule entry for ${date} has been saved.`,
+      });
+      router.push('/schedule');
+    }
   };
   
-  const isLoading = isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading;
+  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading;
 
   return (
     <>
@@ -249,8 +252,10 @@ export default function CreateSchedulePage() {
       </Button>
       <Card>
         <CardHeader>
-          <CardTitle>Create Schedule Entry</CardTitle>
-          <CardDescription>Select a date to see scheduled events.</CardDescription>
+          <CardTitle>{isEditing ? 'Edit Schedule Entry' : 'Create Schedule Entry'}</CardTitle>
+          <CardDescription>
+            {isEditing ? `Viewing schedule for ${date}. Any event changes are saved automatically.` : 'Select a date to see scheduled events and save the daily schedule.'}
+          </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
             <div className="grid gap-2 max-w-sm">
@@ -432,7 +437,9 @@ export default function CreateSchedulePage() {
             </div>
         </CardContent>
         <CardFooter className="justify-end">
-          <Button onClick={handleSave} disabled={!date || isLoading}>Save</Button>
+          <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading}>
+            {isEditing ? 'Update' : 'Save'}
+          </Button>
         </CardFooter>
       </Card>
     </>
