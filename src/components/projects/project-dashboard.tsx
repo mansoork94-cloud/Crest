@@ -5,7 +5,7 @@ import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { FolderKanban } from 'lucide-react';
+import { FolderKanban, ArrowLeft } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
@@ -82,6 +82,12 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
     <div className="flex flex-col h-full">
       <header className="bg-card border-b p-4 sm:p-6">
         <div className="max-w-7xl mx-auto">
+          <Button variant="ghost" asChild className="mb-4">
+              <Link href="/projects">
+                  <ArrowLeft />
+                  Back to Projects
+              </Link>
+          </Button>
           <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
             <div>
               <h1 className="text-3xl font-headline font-bold text-foreground">{project.name}</h1>
