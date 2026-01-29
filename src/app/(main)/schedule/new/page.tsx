@@ -11,20 +11,38 @@ import { useToast } from '@/hooks/use-toast';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserProfile } from '@/lib/types';
-import { ArrowLeft } from 'lucide-react';
+import type { UserProfile, AMC } from '@/lib/types';
+import { ArrowLeft, Wrench } from 'lucide-react';
 import Link from 'next/link';
+import { format } from 'date-fns';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { projects, isLoading } = useProjects();
+  const { projects, isLoading: isProjectsLoading } = useProjects();
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+  
+  const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+  const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+
+  const scheduledVisitsForDate = useMemo(() => {
+    if (!amcs || !date) return [];
+    
+    const allVisits = amcs.flatMap(amc => 
+        (amc.ppmVisits || []).map(visit => ({
+            ...visit,
+            amcId: amc.id,
+            clientName: amc.clientName
+        }))
+    );
+
+    return allVisits.filter(visit => visit.scheduledDate === date);
+  }, [amcs, date]);
 
   const selectableProjects = useMemo(() => {
     return projects.filter(project =>
@@ -67,6 +85,8 @@ export default function CreateSchedulePage() {
 
     router.push(`/group-tasks-entry?${query.toString()}`);
   };
+  
+  const isLoading = isProjectsLoading || isUsersLoading || isAmcsLoading;
 
   return (
     <>
@@ -76,35 +96,63 @@ export default function CreateSchedulePage() {
           Back to Schedule
         </Link>
       </Button>
-      <Card>
-        <CardHeader>
-          <CardTitle>Create Schedule Entry</CardTitle>
-          <CardDescription>Select a date and users to log daily work. This will apply to all projects with tasks that are not yet "Done".</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-                <Label htmlFor="date">Date</Label>
-                <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
-            </div>
-            <div className="grid gap-2">
-                <Label htmlFor="users">Users</Label>
-                {isUsersLoading ? <p>Loading users...</p> : (
-                    <MultiSelect
-                        options={userOptions}
-                        selected={selectedUserIds}
-                        onChange={setSelectedUserIds}
-                        placeholder="Select users..."
-                        className="w-full"
-                    />
-                )}
-            </div>
-            </div>
-        </CardContent>
-        <CardFooter className="justify-end">
-          <Button onClick={handleContinue} disabled={!date || selectedUserIds.length === 0 || isLoading}>Continue</Button>
-        </CardFooter>
-      </Card>
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>Create Schedule Entry</CardTitle>
+            <CardDescription>Select a date and users to log daily work. This will apply to all projects with tasks that are not yet "Done".</CardDescription>
+          </CardHeader>
+          <CardContent>
+              <div className="grid gap-4 py-4">
+              <div className="grid gap-2">
+                  <Label htmlFor="date">Date</Label>
+                  <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
+              </div>
+              <div className="grid gap-2">
+                  <Label htmlFor="users">Users</Label>
+                  {isUsersLoading ? <p>Loading users...</p> : (
+                      <MultiSelect
+                          options={userOptions}
+                          selected={selectedUserIds}
+                          onChange={setSelectedUserIds}
+                          placeholder="Select users..."
+                          className="w-full"
+                      />
+                  )}
+              </div>
+              </div>
+          </CardContent>
+          <CardFooter className="justify-end">
+            <Button onClick={handleContinue} disabled={!date || selectedUserIds.length === 0 || isLoading}>Continue to Log Work</Button>
+          </CardFooter>
+        </Card>
+
+        {scheduledVisitsForDate.length > 0 && (
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Wrench />PPM Visits for {format(new Date(date.replace(/-/g, '/')), 'MMM dd, yyyy')}</CardTitle>
+                    <CardDescription>The following maintenance visits are scheduled for the selected date.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-4">
+                        {scheduledVisitsForDate.map(visit => (
+                            <div key={visit.id} className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                                <div>
+                                    <Link href={`/amc/${visit.amcId}`} className="font-semibold hover:underline">{visit.clientName}</Link>
+                                    <p className="text-sm text-muted-foreground">
+                                        Technicians: {visit.technicians?.map(t => t.displayName).join(', ') || 'Not assigned'}
+                                    </p>
+                                </div>
+                                <Button size="sm" asChild variant="secondary">
+                                    <Link href={`/amc/${visit.amcId}`}>View AMC</Link>
+                                </Button>
+                            </div>
+                        ))}
+                    </div>
+                </CardContent>
+            </Card>
+        )}
+      </div>
     </>
   );
 }
