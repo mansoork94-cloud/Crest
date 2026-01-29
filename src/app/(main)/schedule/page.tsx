@@ -10,7 +10,7 @@ import type { Schedule } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { PlusCircle, Trash2, Printer } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -28,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 export default function SchedulePage() {
     const firestore = useFirestore();
     const { toast } = useToast();
+    const { profile } = useAuth();
     const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
@@ -45,10 +46,35 @@ export default function SchedulePage() {
     }, [schedules]);
 
     const handleBatchDelete = async () => {
-        if (!firestore || selectedScheduleIds.length === 0) return;
+        if (!firestore || selectedScheduleIds.length === 0 || !profile) return;
 
         const batch = writeBatch(firestore);
-        selectedScheduleIds.forEach(scheduleId => {
+
+        const schedulesToDelete = sortedSchedules.filter(s => selectedScheduleIds.includes(s.id));
+        const authorizedDeletes: string[] = [];
+        
+        schedulesToDelete.forEach(schedule => {
+            const canDelete = profile.role === 'admin' || profile.role === 'manager' || schedule.createdBy.uid === profile.uid;
+            if (canDelete) {
+                authorizedDeletes.push(schedule.id);
+            }
+        });
+
+        const unauthorizedCount = selectedScheduleIds.length - authorizedDeletes.length;
+        if (unauthorizedCount > 0) {
+            toast({
+                variant: 'destructive',
+                title: 'Permission Denied',
+                description: `You do not have permission to delete ${unauthorizedCount} of the selected schedules.`
+            });
+        }
+
+        if (authorizedDeletes.length === 0) {
+            setShowBatchDeleteConfirm(false);
+            return;
+        }
+
+        authorizedDeletes.forEach(scheduleId => {
             const scheduleDocRef = doc(firestore, 'schedules', scheduleId);
             batch.delete(scheduleDocRef);
         });
@@ -57,9 +83,9 @@ export default function SchedulePage() {
             await batch.commit();
             toast({
                 title: 'Batch Delete Successful',
-                description: `${selectedScheduleIds.length} schedule(s) have been deleted.`
+                description: `${authorizedDeletes.length} schedule(s) have been deleted.`
             });
-            setSelectedScheduleIds([]);
+            setSelectedScheduleIds(ids => ids.filter(id => !authorizedDeletes.includes(id)));
         } catch (error: any) {
             toast({
                 variant: 'destructive',
