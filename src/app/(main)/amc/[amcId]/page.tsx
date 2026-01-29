@@ -1,8 +1,8 @@
 'use client';
 import { useParams } from 'next/navigation';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import type { AMC } from '@/lib/types';
+import type { AMC, PPMVisit } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,17 +10,29 @@ import Link from 'next/link';
 import { ArrowLeft, Edit } from 'lucide-react';
 import { format } from 'date-fns';
 import PpmSchedule from '@/components/amc/ppm-schedule';
+import { useState } from 'react';
+import EditPpmVisitForm from '@/components/amc/edit-ppm-visit-form';
 
 export default function AmcDetailsPage() {
     const firestore = useFirestore();
     const params = useParams<{ amcId: string }>();
     const amcId = params.amcId;
+    const [editingVisit, setEditingVisit] = useState<PPMVisit | null>(null);
 
     const amcRef = useMemoFirebase(() => {
         if (!firestore || !amcId) return null;
         return doc(firestore, 'amcs', amcId);
     }, [firestore, amcId]);
     const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
+
+    const handleUpdateVisit = (updatedVisit: PPMVisit) => {
+        if (!firestore || !amc) return;
+        
+        const updatedVisits = (amc.ppmVisits || []).map(v => v.id === updatedVisit.id ? updatedVisit : v);
+        const amcDocRef = doc(firestore, 'amcs', amc.id);
+        updateDocumentNonBlocking(amcDocRef, { ppmVisits: updatedVisits });
+        setEditingVisit(null);
+    }
 
     if (isAmcLoading) {
         return (
@@ -84,7 +96,17 @@ export default function AmcDetailsPage() {
                 </CardContent>
             </Card>
 
-            <PpmSchedule amc={amc} />
+            <PpmSchedule amc={amc} onEditVisit={setEditingVisit} />
+
+            {editingVisit && (
+                <div className="mt-6">
+                    <EditPpmVisitForm
+                        visit={editingVisit}
+                        onSave={handleUpdateVisit}
+                        onCancel={() => setEditingVisit(null)}
+                    />
+                </div>
+            )}
         </div>
     )
 }
