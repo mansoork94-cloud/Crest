@@ -90,7 +90,6 @@ export default function TicketsPage() {
                 <TableRow>
                   <TableHead>Title</TableHead>
                   <TableHead>Client Name</TableHead>
-                  <TableHead>Company Name</TableHead>
                   <TableHead>User Name</TableHead>
                   <TableHead>Project</TableHead>
                   <TableHead>Status</TableHead>
@@ -108,7 +107,6 @@ export default function TicketsPage() {
                     >
                       <TableCell className="font-medium">{ticket.title}</TableCell>
                       <TableCell>{ticket.clientData?.name || 'N/A'}</TableCell>
-                      <TableCell>{ticket.clientData?.companyName || 'N/A'}</TableCell>
                       <TableCell>{ticket.submittedByName}</TableCell>
                       <TableCell>{ticket.projectName || 'N/A'}</TableCell>
                       <TableCell>
@@ -120,7 +118,7 @@ export default function TicketsPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={8} className="text-center h-24">
+                    <TableCell colSpan={7} className="text-center h-24">
                       No tickets found.
                     </TableCell>
                   </TableRow>

@@ -210,7 +210,6 @@ export default function TicketDetailsPage() {
                         <CardHeader><CardTitle>Details</CardTitle></CardHeader>
                         <CardContent className="space-y-4 text-sm">
                              <div><span className="font-semibold">Client Name: </span>{client?.name || 'N/A'}</div>
-                             <div><span className="font-semibold">Company Name: </span>{client?.companyName || 'N/A'}</div>
                              <div><span className="font-semibold">Project: </span>{ticket.projectName || 'N/A'}</div>
                              <div><span className="font-semibold">Created: </span>{format(new Date(ticket.createdAt), 'MMM dd, yyyy p')}</div>
                              <div><span className="font-semibold">Last Update: </span>{format(new Date(ticket.updatedAt), 'MMM dd, yyyy p')}</div>
