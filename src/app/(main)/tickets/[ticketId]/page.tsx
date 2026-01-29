@@ -2,7 +2,7 @@
 import { useParams } from 'next/navigation';
 import { useFirestore, useDoc, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
 import { doc, collection, query, orderBy } from 'firebase/firestore';
-import type { Ticket, TicketComment, TicketStatus, TicketPriority, UserProfile } from '@/lib/types';
+import type { Ticket, TicketComment, TicketStatus, TicketPriority, UserProfile, Client } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -52,6 +52,14 @@ export default function TicketDetailsPage() {
     const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
     const staffUsers = useMemo(() => allUsers?.filter(u => u.role === 'staff' || u.role === 'manager' || u.role === 'admin'), [allUsers]);
 
+    const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
+    const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+    const client = useMemo(() => {
+      if (!ticket || !clients) return null;
+      return clients.find(c => c.id === ticket.clientId);
+    }, [ticket, clients]);
+
     const canManageTicket = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff', [profile]);
     const isClientSubmitter = useMemo(() => ticket && profile?.uid === ticket.submittedByUid, [ticket, profile]);
 
@@ -97,7 +105,7 @@ export default function TicketDetailsPage() {
         toast({ title: 'Ticket Re-opened', description: 'The support team has been notified.' });
     };
 
-    const isLoading = isTicketLoading || isCommentsLoading || isAuthLoading || isUsersLoading;
+    const isLoading = isTicketLoading || isCommentsLoading || isAuthLoading || isUsersLoading || isClientsLoading;
 
     if (isLoading) {
         return (
@@ -201,7 +209,8 @@ export default function TicketDetailsPage() {
                      <Card>
                         <CardHeader><CardTitle>Details</CardTitle></CardHeader>
                         <CardContent className="space-y-4 text-sm">
-                             <div><span className="font-semibold">Client: </span>{ticket.clientName}</div>
+                             <div><span className="font-semibold">Client Name: </span>{client?.name || 'N/A'}</div>
+                             <div><span className="font-semibold">Company Name: </span>{client?.companyName || 'N/A'}</div>
                              <div><span className="font-semibold">Project: </span>{ticket.projectName || 'N/A'}</div>
                              <div><span className="font-semibold">Created: </span>{format(new Date(ticket.createdAt), 'MMM dd, yyyy p')}</div>
                              <div><span className="font-semibold">Last Update: </span>{format(new Date(ticket.updatedAt), 'MMM dd, yyyy p')}</div>
@@ -271,5 +280,3 @@ export default function TicketDetailsPage() {
         </div>
     )
 }
-
-    

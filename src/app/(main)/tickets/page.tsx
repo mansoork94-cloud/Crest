@@ -7,7 +7,7 @@ import { PlusCircle } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import type { Ticket, TicketStatus } from '@/lib/types';
+import type { Ticket, TicketStatus, Client } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDistanceToNow } from 'date-fns';
@@ -36,8 +36,25 @@ export default function TicketsPage() {
   }, [firestore, profile]);
 
   const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsQuery);
+
+  const clientsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'clients');
+  }, [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
   
-  const isLoading = isAuthLoading || isTicketsLoading;
+  const isLoading = isAuthLoading || isTicketsLoading || isClientsLoading;
+
+  const enrichedTickets = useMemo(() => {
+    if (!tickets || !clients) return [];
+    return tickets.map(ticket => {
+      const client = clients.find(c => c.id === ticket.clientId);
+      return {
+        ...ticket,
+        clientData: client,
+      };
+    });
+  }, [tickets, clients]);
 
   return (
     <div>
@@ -72,6 +89,9 @@ export default function TicketsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Title</TableHead>
+                  <TableHead>Client Name</TableHead>
+                  <TableHead>Company Name</TableHead>
+                  <TableHead>Submitted By</TableHead>
                   <TableHead>Project</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Priority</TableHead>
@@ -79,14 +99,17 @@ export default function TicketsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {tickets && tickets.length > 0 ? (
-                  tickets.map(ticket => (
+                {enrichedTickets && enrichedTickets.length > 0 ? (
+                  enrichedTickets.map(ticket => (
                     <TableRow 
                       key={ticket.id} 
                       onClick={() => router.push(`/tickets/${ticket.id}`)} 
                       className="cursor-pointer"
                     >
                       <TableCell className="font-medium">{ticket.title}</TableCell>
+                      <TableCell>{ticket.clientData?.name || 'N/A'}</TableCell>
+                      <TableCell>{ticket.clientData?.companyName || 'N/A'}</TableCell>
+                      <TableCell>{ticket.submittedByName}</TableCell>
                       <TableCell>{ticket.projectName || 'N/A'}</TableCell>
                       <TableCell>
                         <Badge className={statusColors[ticket.status]}>{ticket.status}</Badge>
@@ -97,7 +120,7 @@ export default function TicketsPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center h-24">
+                    <TableCell colSpan={8} className="text-center h-24">
                       No tickets found.
                     </TableCell>
                   </TableRow>
