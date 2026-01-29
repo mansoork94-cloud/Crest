@@ -32,6 +32,9 @@ export default function TicketsPage() {
     if (profile.role === 'client') {
       return query(baseQuery, where('clientId', '==', profile.clientId));
     }
+    if (profile.role === 'staff' || profile.role === 'user') {
+        return query(baseQuery, where('assignedToUid', '==', profile.uid));
+    }
     return baseQuery;
   }, [firestore, profile]);
 
