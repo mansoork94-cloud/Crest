@@ -15,6 +15,7 @@ import { Button } from '../ui/button';
 import { LogOut } from 'lucide-react';
 import { getAuth, signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
+import { ThemeToggle } from '../theme-toggle';
 
 export default function AppHeader() {
   const { profile } = useAuth();
@@ -30,6 +31,7 @@ export default function AppHeader() {
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-end gap-4 border-b bg-background px-4 sm:px-6">
         <SidebarTrigger className="mr-auto md:hidden" />
+        <ThemeToggle />
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="relative h-8 w-8 rounded-full">
