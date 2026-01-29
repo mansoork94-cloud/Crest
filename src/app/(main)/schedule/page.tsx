@@ -146,12 +146,14 @@ export default function SchedulePage() {
         <div>
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-headline font-bold">Schedule</h1>
-                <Button asChild>
-                  <Link href="/schedule/new">
-                    <PlusCircle />
-                    Create Schedule Entry
-                  </Link>
-                </Button>
+                {canEditSchedules && (
+                  <Button asChild>
+                    <Link href="/schedule/new">
+                      <PlusCircle />
+                      Create Schedule Entry
+                    </Link>
+                  </Button>
+                )}
             </div>
 
             {numSelected > 0 && (
