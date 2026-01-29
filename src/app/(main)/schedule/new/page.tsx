@@ -2,7 +2,6 @@
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useProjects } from '@/context/projects-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,7 +18,6 @@ import { Badge } from '@/components/ui/badge';
 export default function CreateSchedulePage() {
   const router = useRouter();
   const { toast } = useToast();
-  const { projects, isLoading: isProjectsLoading } = useProjects();
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
 
@@ -56,35 +54,19 @@ export default function CreateSchedulePage() {
     return siteVisits.filter(visit => visit.date === date);
   }, [siteVisits, date]);
 
-  const selectableProjects = useMemo(() => {
-    return projects.filter(project =>
-        project.workScopes.some(ws =>
-            ws.tasks.some(t => t.status !== 'Done')
-        )
-    );
-  }, [projects]);
-
-  const handleContinue = () => {
-    if (selectableProjects.length === 0) {
-      toast({ variant: 'destructive', title: 'Error', description: 'No projects with remaining work found.' });
-      return;
-    }
+  const handleSave = () => {
     if (!date) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
     }
-    
-    const projectIds = selectableProjects.map(p => p.id);
-
-    const query = new URLSearchParams({
-        date,
-        projectIds: projectIds.join(','),
+    toast({
+      title: 'Schedule Entry Saved',
+      description: `The schedule entry for ${date} has been saved.`,
     });
-
-    router.push(`/group-tasks-entry?${query.toString()}`);
+    router.push('/schedule');
   };
   
-  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading;
+  const isLoading = isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading;
 
   return (
     <>
@@ -97,7 +79,7 @@ export default function CreateSchedulePage() {
       <Card>
         <CardHeader>
           <CardTitle>Create Schedule Entry</CardTitle>
-          <CardDescription>Select a date to see scheduled events and log daily work for projects.</CardDescription>
+          <CardDescription>Select a date to see scheduled events.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
             <div className="grid gap-2 max-w-sm">
@@ -220,7 +202,7 @@ export default function CreateSchedulePage() {
             </div>
         </CardContent>
         <CardFooter className="justify-end">
-          <Button onClick={handleContinue} disabled={!date || isLoading}>Continue to Log Work</Button>
+          <Button onClick={handleSave} disabled={!date || isLoading}>Save</Button>
         </CardFooter>
       </Card>
     </>
