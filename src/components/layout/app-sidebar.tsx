@@ -103,20 +103,6 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                    {profile && (profile.role === 'admin' || profile.role === 'manager') && (
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={pathname.startsWith('/ai-schedule')}
-                                tooltip="AI Schedule"
-                            >
-                                <Link href="/ai-schedule">
-                                    <BrainCircuit />
-                                    <span>AI Schedule</span>
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    )}
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
