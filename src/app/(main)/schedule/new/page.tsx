@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser, Ticket, Client, Project, ProjectMember } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Schedule, UserProfile, WorkLogUser, Ticket, Client, Project, ProjectMember, ProjectHandover } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -63,6 +63,10 @@ export default function CreateSchedulePage() {
 
   const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+  const handoversCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
+  const { data: allHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
+
 
   const isEditing = useMemo(() => {
     if (!date || !existingSchedules) return false;
@@ -128,10 +132,38 @@ export default function CreateSchedulePage() {
     return tickets.filter(ticket => ticket.scheduledDate === date);
   }, [tickets, date]);
   
+  const activeProjects = useMemo(() => {
+    if (!projects || !allHandovers) return [];
+    return projects.filter(project => {
+        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+        let isAccomplishedByProgress = false;
+        
+        if (allTasks.length > 0) {
+          const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+          
+          if (totalProjectQuantity > 0) {
+            const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+            const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
+            if (completionPercentage >= 100) {
+                isAccomplishedByProgress = true;
+            }
+          } else {
+            if (allTasks.every(t => t.status === 'Done')) {
+                isAccomplishedByProgress = true;
+            }
+          }
+        }
+        
+        const handoverAccepted = allHandovers.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
+
+        return !(isAccomplishedByProgress && handoverAccepted);
+    });
+  }, [projects, allHandovers]);
+
   const scheduledTasksForDate = useMemo(() => {
-    if (!projects || !date) return [];
+    if (!activeProjects || !date) return [];
     const tasksForDate: any[] = [];
-    for (const project of projects) {
+    for (const project of activeProjects) {
         for (const scope of project.workScopes) {
             for (const task of scope.tasks) {
                 if (task.dueDate === date) {
@@ -148,7 +180,7 @@ export default function CreateSchedulePage() {
         }
     }
     return tasksForDate;
-  }, [projects, date]);
+  }, [activeProjects, date]);
   
   const scheduledTasksByClient = useMemo(() => {
     if (!scheduledTasksForDate) return {};
@@ -380,7 +412,7 @@ export default function CreateSchedulePage() {
     }
   };
   
-  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading || isTicketsLoading || isClientsLoading || isProjectsLoading;
+  const isLoading = isSchedulesLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isUsersLoading || isTicketsLoading || isClientsLoading || isProjectsLoading || isHandoversLoading;
 
   return (
     <>
