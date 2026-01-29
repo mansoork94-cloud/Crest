@@ -114,6 +114,11 @@ export default function SchedulePage() {
     const allSelected = sortedSchedules && sortedSchedules.length > 0 && numSelected === sortedSchedules.length;
     const isIndeterminate = numSelected > 0 && numSelected < (sortedSchedules?.length || 0);
 
+    const canEditSchedules = useMemo(() => {
+        if (!profile) return false;
+        return profile.role === 'admin' || profile.role === 'manager';
+    }, [profile]);
+
 
     if (isLoading) {
         return (
@@ -193,9 +198,13 @@ export default function SchedulePage() {
                                             />
                                         </TableCell>
                                         <TableCell>
-                                            <Link href={`/schedule/new?date=${schedule.date}`} className="font-medium text-primary hover:underline">
-                                                {format(new Date(schedule.date), 'PPP')}
-                                            </Link>
+                                            {canEditSchedules ? (
+                                                <Link href={`/schedule/new?date=${schedule.date}`} className="font-medium text-primary hover:underline">
+                                                    {format(new Date(schedule.date), 'PPP')}
+                                                </Link>
+                                            ) : (
+                                                <span className="font-medium">{format(new Date(schedule.date), 'PPP')}</span>
+                                            )}
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
