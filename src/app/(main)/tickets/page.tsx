@@ -91,7 +91,7 @@ export default function TicketsPage() {
                   <TableHead>Title</TableHead>
                   <TableHead>Client Name</TableHead>
                   <TableHead>Company Name</TableHead>
-                  <TableHead>Submitted By</TableHead>
+                  <TableHead>User Name</TableHead>
                   <TableHead>Project</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Priority</TableHead>

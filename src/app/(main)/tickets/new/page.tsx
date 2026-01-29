@@ -15,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, addDocumentNonBlocking, useAuth } from '@/firebase';
+import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { TicketPriority } from '@/lib/types';
+import type { Client, TicketPriority } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const ticketSchema = z.object({
@@ -43,6 +43,9 @@ export default function NewTicketPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
+  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
   const form = useForm<z.infer<typeof ticketSchema>>({
     resolver: zodResolver(ticketSchema),
     defaultValues: {
@@ -60,6 +63,11 @@ export default function NewTicketPage() {
     }
     
     const selectedProject = projects.find(p => p.id === values.projectId);
+    const client = clients?.find(c => c.id === profile.clientId);
+    if (!client) {
+      toast({ variant: 'destructive', title: 'Error', description: 'Could not find client information.' });
+      return;
+    }
 
     const ticketsCollectionRef = collection(firestore, 'tickets');
     
@@ -68,7 +76,7 @@ export default function NewTicketPage() {
     const newTicketData = {
       ...values,
       clientId: profile.clientId,
-      clientName: profile.displayName || profile.email,
+      clientName: client.name,
       projectId: selectedProject?.id || '',
       projectName: selectedProject?.name || '',
       status: 'Open',
@@ -87,7 +95,7 @@ export default function NewTicketPage() {
     router.push('/tickets');
   }
 
-  const isLoading = isAuthLoading || isProjectsLoading;
+  const isLoading = isAuthLoading || isProjectsLoading || isClientsLoading;
 
   if (isLoading) {
     return (
