@@ -21,8 +21,8 @@ interface EditPpmVisitFormProps {
 const visitStatuses: PPMVisitStatus[] = ['Scheduled', 'Completed', 'Missed'];
 
 export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVisitFormProps) {
-  const [formData, setFormData] = useState<Omit<PPMVisit, 'technicians'>>(visit);
-  const [selectedTechnicianIds, setSelectedTechnicianIds] = useState<string[]>([]);
+  const [formData, setFormData] = useState<Omit<PPMVisit, 'members'>>(visit);
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const firestore = useFirestore();
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -30,7 +30,7 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.role === 'staff');
+    return allUsers.filter(user => user.role === 'staff' || user.role === 'admin' || user.role === 'manager');
   }, [allUsers]);
 
   const staffOptions: OptionType[] = useMemo(() => {
@@ -42,13 +42,13 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
   
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { technicians, ...rest } = visit;
+    const { members, ...rest } = visit;
     setFormData(rest);
-    setSelectedTechnicianIds(visit.technicians?.map(t => t.uid) || []);
+    setSelectedMemberIds(visit.members?.map(t => t.uid) || []);
   }, [visit]);
 
   const handleSave = () => {
-    const technicians: WorkLogUser[] = selectedTechnicianIds.map(id => {
+    const members: WorkLogUser[] = selectedMemberIds.map(id => {
         const user = staffUsers.find(u => u.uid === id);
         return {
             uid: id,
@@ -56,7 +56,7 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
         };
     }).filter(t => t.displayName);
 
-    onSave({ ...formData, technicians });
+    onSave({ ...formData, members });
   };
   
   return (
@@ -100,12 +100,12 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
         </div>
         )}
         <div className="grid gap-2">
-        <Label htmlFor="technicians">Technicians</Label>
+        <Label htmlFor="members">Members</Label>
             <MultiSelect
             options={staffOptions}
-            selected={selectedTechnicianIds}
-            onChange={setSelectedTechnicianIds}
-            placeholder={isUsersLoading ? "Loading..." : "Select technicians..."}
+            selected={selectedMemberIds}
+            onChange={setSelectedMemberIds}
+            placeholder={isUsersLoading ? "Loading..." : "Select members..."}
             className="w-full"
             disabled={isUsersLoading}
         />

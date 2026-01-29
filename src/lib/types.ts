@@ -129,7 +129,7 @@ export type PPMVisit = {
   scheduledDate: string;
   completionDate?: string;
   status: PPMVisitStatus;
-  technicians?: WorkLogUser[];
+  members?: WorkLogUser[];
   reportUrl?: string;
   notes?: string;
 };

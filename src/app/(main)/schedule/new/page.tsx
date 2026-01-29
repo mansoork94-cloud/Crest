@@ -167,7 +167,7 @@ export default function CreateSchedulePage() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Client</TableHead>
-                                        <TableHead>Technicians</TableHead>
+                                        <TableHead>Members</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Date</TableHead>
                                         <TableHead className="text-right">Action</TableHead>
@@ -180,7 +180,7 @@ export default function CreateSchedulePage() {
                                                 <Link href={`/amc/${visit.amcId}`} className="hover:underline">{visit.clientName}</Link>
                                             </TableCell>
                                             <TableCell>
-                                                {visit.technicians?.map(t => t.displayName).join(', ') || 'Not assigned'}
+                                                {visit.members?.map(t => t.displayName).join(', ') || 'Not assigned'}
                                             </TableCell>
                                             <TableCell>
                                                 <Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge>

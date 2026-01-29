@@ -293,9 +293,9 @@
             "scheduledDate": { "type": "string", "format": "date", "description": "The date the visit is scheduled for." },
             "completionDate": { "type": "string", "format": "date", "description": "The date the visit was completed." },
             "status": { "type": "string", "enum": ["Scheduled", "Completed", "Missed"], "description": "The status of the visit." },
-            "technicians": {
+            "members": {
                 "type": "array",
-                "description": "Technicians assigned to the visit.",
+                "description": "Members assigned to the visit.",
                 "items": {
                     "type": "object",
                     "properties": {
