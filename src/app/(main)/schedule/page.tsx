@@ -9,7 +9,7 @@ import Link from 'next/link';
 import type { Schedule } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { PlusCircle, Trash2 } from 'lucide-react';
+import { PlusCircle, Trash2, Printer } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -152,6 +152,7 @@ export default function SchedulePage() {
                                 <TableHead>Date</TableHead>
                                 <TableHead>Created By</TableHead>
                                 <TableHead>Created At</TableHead>
+                                <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -181,11 +182,19 @@ export default function SchedulePage() {
                                             </div>
                                         </TableCell>
                                         <TableCell>{format(new Date(schedule.createdAt), 'PP p')}</TableCell>
+                                        <TableCell className="text-right">
+                                            <Button asChild variant="ghost" size="icon">
+                                                <Link href={`/schedule/report?date=${schedule.date}`} target="_blank">
+                                                    <Printer className="h-4 w-4" />
+                                                    <span className="sr-only">Generate Report</span>
+                                                </Link>
+                                            </Button>
+                                        </TableCell>
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={4} className="text-center text-muted-foreground h-24">
+                                    <TableCell colSpan={5} className="text-center text-muted-foreground h-24">
                                         No schedules have been saved yet.
                                     </TableCell>
                                 </TableRow>

@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { ProjectMember, Schedule, UserProfile, WorkLogUser } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, Printer } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
@@ -572,12 +572,6 @@ export default function CreateSchedulePage() {
             </div>
         </CardContent>
         <CardFooter className="justify-end space-x-2">
-           <Button asChild variant="outline" disabled={!date}>
-              <Link href={`/schedule/report?date=${date}`} target="_blank">
-                  <Printer className="mr-2 h-4 w-4" />
-                  Generate Report
-              </Link>
-          </Button>
           <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading}>
             {isEditing ? 'Update' : 'Save'}
           </Button>
