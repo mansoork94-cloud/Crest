@@ -219,3 +219,32 @@ export type ProjectHandover = {
   representativeName: string;
   requestedAt: string;
 };
+
+export type TicketStatus = 'Open' | 'In Progress' | 'Resolved' | 'Closed';
+export type TicketPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
+
+export type TicketComment = {
+  id: string;
+  comment: string;
+  authorUid: string;
+  authorName: string;
+  createdAt: string;
+};
+
+export type Ticket = {
+  id: string;
+  title: string;
+  description: string;
+  clientId: string;
+  clientName: string;
+  projectId?: string;
+  projectName?: string;
+  status: TicketStatus;
+  priority: TicketPriority;
+  createdAt: string;
+  updatedAt: string;
+  submittedByUid: string;
+  submittedByName: string;
+  assignedToUid?: string;
+  assignedToName?: string;
+};

@@ -11,7 +11,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, BrainCircuit } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, BrainCircuit, LifeBuoy } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -59,6 +59,21 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
+
+                {profile && profile.role === 'client' && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton 
+                          asChild
+                          isActive={pathname.startsWith('/tickets')}
+                          tooltip="Support Tickets"
+                      >
+                          <Link href="/tickets">
+                              <LifeBuoy />
+                              <span>Tickets</span>
+                          </Link>
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
 
                 {profile && profile.role !== 'client' && (
                   <>
@@ -135,6 +150,18 @@ export default function AppSidebar() {
                             <Link href="/site-visit">
                                 <MapPin />
                                 <span>Site Visit</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                     <SidebarMenuItem>
+                        <SidebarMenuButton 
+                            asChild
+                            isActive={pathname.startsWith('/tickets')}
+                            tooltip="Support Tickets"
+                        >
+                            <Link href="/tickets">
+                                <LifeBuoy />
+                                <span>Tickets</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>

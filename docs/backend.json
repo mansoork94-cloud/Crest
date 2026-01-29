@@ -442,6 +442,48 @@
             "notes": { "type": "string", "description": "AI-generated notes or rationale for the schedule item." }
         },
         "required": ["taskId", "taskName", "projectId", "projectName", "startTime", "endTime", "assignedUsers"]
+    },
+    "Ticket": {
+      "title": "Ticket",
+      "description": "Represents a support or request ticket submitted by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "clientId": { "type": "string", "description": "The ID of the client who submitted the ticket." },
+        "clientName": { "type": "string" },
+        "projectId": { "type": "string", "description": "Optional ID of the project this ticket relates to." },
+        "projectName": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["Open", "In Progress", "Resolved", "Closed"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High", "Urgent"]
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "submittedByUid": { "type": "string" },
+        "submittedByName": { "type": "string" },
+        "assignedToUid": { "type": "string" },
+        "assignedToName": { "type": "string" }
+      },
+      "required": ["id", "title", "description", "clientId", "clientName", "status", "priority", "createdAt", "updatedAt", "submittedByUid", "submittedByName"]
+    },
+    "TicketComment": {
+        "title": "Ticket Comment",
+        "description": "A comment on a support ticket.",
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "comment": { "type": "string" },
+          "authorUid": { "type": "string" },
+          "authorName": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "comment", "authorUid", "authorName", "createdAt"]
     }
   },
   "auth": {
@@ -479,6 +521,14 @@
     "/ai-schedules/{scheduleId}": {
       "schema": { "$ref": "#/backend/entities/WorkSchedule" },
       "description": "Collection of AI-generated daily work schedules."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/backend/entities/Ticket" },
+      "description": "Collection of support tickets."
+    },
+    "/tickets/{ticketId}/comments/{commentId}": {
+      "schema": { "$ref": "#/backend/entities/TicketComment" },
+      "description": "Sub-collection of comments for a specific ticket."
     }
   }
 }
