@@ -316,7 +316,6 @@ export default function CreateSchedulePage() {
                                         <TableHead>Members</TableHead>
                                         <TableHead>Status</TableHead>
                                         <TableHead>Date</TableHead>
-                                        <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -347,11 +346,6 @@ export default function CreateSchedulePage() {
                                                     onClick={(e) => e.stopPropagation()}
                                                 />
                                             </TableCell>
-                                            <TableCell className="text-right">
-                                                <Button size="sm" asChild variant="ghost">
-                                                    <Link href={`/amc/${visit.amcId}`}>View AMC</Link>
-                                                </Button>
-                                            </TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -374,7 +368,6 @@ export default function CreateSchedulePage() {
                                         <TableHead>Members</TableHead>
                                         <TableHead>Time</TableHead>
                                         <TableHead>Date</TableHead>
-                                        <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -404,11 +397,6 @@ export default function CreateSchedulePage() {
                                                 onClick={(e) => e.stopPropagation()}
                                             />
                                         </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button size="sm" asChild variant="ghost">
-                                                <Link href={`/appointment/${appointment.id}/edit`}>View</Link>
-                                            </Button>
-                                        </TableCell>
                                     </TableRow>
                                 ))}
                                 </TableBody>
@@ -431,7 +419,6 @@ export default function CreateSchedulePage() {
                                         <TableHead>Members</TableHead>
                                         <TableHead>Time</TableHead>
                                         <TableHead>Date</TableHead>
-                                        <TableHead className="text-right">Action</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -460,11 +447,6 @@ export default function CreateSchedulePage() {
                                                 className="w-fit"
                                                 onClick={(e) => e.stopPropagation()}
                                             />
-                                        </TableCell>
-                                        <TableCell className="text-right">
-                                            <Button size="sm" asChild variant="ghost">
-                                                <Link href={`/site-visit/${visit.id}/edit`}>View</Link>
-                                            </Button>
                                         </TableCell>
                                     </TableRow>
                                 ))}
