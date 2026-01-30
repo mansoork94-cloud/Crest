@@ -377,8 +377,6 @@ export default function EditAppointmentPage() {
                                         )}
                                     />
                                 )}
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                <FormField
                                     control={form.control}
                                     name="date"

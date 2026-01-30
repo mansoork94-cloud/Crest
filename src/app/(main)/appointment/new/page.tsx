@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -374,8 +373,6 @@ export default function NewAppointmentPage() {
                                     )}
                                 />
                             )}
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="date"
