@@ -293,13 +293,15 @@ export default function EditUserPage() {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="phoneNumber">Phone Number</Label>
-                            <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="emiratesId">Emirates ID</Label>
-                            <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} />
+                        <div className="grid grid-cols-2 gap-4 col-span-2">
+                            <div className="grid gap-2">
+                                <Label htmlFor="phoneNumber">Phone Number</Label>
+                                <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="emiratesId">Emirates ID</Label>
+                                <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
+                            </div>
                         </div>
                     </div>
                 </div>
