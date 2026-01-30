@@ -535,6 +535,19 @@
         "website": { "type": "string", "format": "uri", "description": "The company's website URL." }
       },
       "required": ["id", "name"]
+    },
+    "TimeAttendance": {
+      "title": "Time Attendance",
+      "description": "Represents a time attendance record for a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "checkInTime": { "type": "string", "format": "date-time" },
+        "checkOutTime": { "type": "string", "format": "date-time" },
+        "date": { "type": "string", "format": "date" }
+      },
+      "required": ["userId", "checkInTime", "date"]
     }
   },
   "auth": {
@@ -588,8 +601,10 @@
     "/companyProfile/{profileId}": {
         "schema": { "$ref": "#/backend/entities/CompanyProfile" },
         "description": "Stores the company profile. Should only contain a single document."
+    },
+    "/timeAttendance/{timeAttendanceId}": {
+      "schema": { "$ref": "#/backend/entities/TimeAttendance" },
+      "description": "Collection of time attendance records."
     }
   }
 }
-
-    

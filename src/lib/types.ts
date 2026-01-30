@@ -271,4 +271,11 @@ export type CompanyProfile = {
   website?: string | null;
 };
 
+export type TimeAttendance = {
+  id: string;
+  userId: string;
+  checkInTime: string;
+  checkOutTime?: string;
+  date: string;
+};
     

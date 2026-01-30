@@ -1,12 +1,12 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket } from '@/lib/types';
+import { useCollection, useFirestore, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { collection, query, where, doc } from 'firebase/firestore';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TimeAttendance } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Clock4 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -17,6 +17,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import HandoverNotification from '@/components/dashboard/handover-notification';
 import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
 
 
 export default function DashboardPage() {
@@ -25,11 +26,47 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const [now, setNow] = useState(new Date());
+  const { toast } = useToast();
+
+  const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
+  
+  const attendanceQuery = useMemoFirebase(() => {
+    if (!firestore || !profile) return null;
+    return query(collection(firestore, 'timeAttendance'), where('userId', '==', profile.uid), where('date', '==', todayStr));
+  }, [firestore, profile, todayStr]);
+
+  const { data: todayAttendance, isLoading: isAttendanceLoading } = useCollection<TimeAttendance>(attendanceQuery);
+
+  const latestAttendance = useMemo(() => {
+    if (!todayAttendance || todayAttendance.length === 0) return null;
+    return [...todayAttendance].sort((a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime())[0];
+  }, [todayAttendance]);
+
+  const isCheckedIn = latestAttendance && !latestAttendance.checkOutTime;
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 60000); // update every minute
+    const timer = setInterval(() => setNow(new Date()), 1000); // update every second
     return () => clearInterval(timer);
   }, []);
+
+  const handleCheckIn = () => {
+    if (!firestore || !profile) return;
+    const newAttendance = {
+      userId: profile.uid,
+      checkInTime: new Date().toISOString(),
+      date: todayStr,
+    };
+    addDocumentNonBlocking(collection(firestore, 'timeAttendance'), newAttendance);
+    toast({ title: "Checked In", description: `You checked in at ${format(new Date(), 'p')}`});
+  };
+
+  const handleCheckOut = () => {
+    if (!firestore || !latestAttendance) return;
+    updateDocumentNonBlocking(doc(firestore, 'timeAttendance', latestAttendance.id), {
+      checkOutTime: new Date().toISOString(),
+    });
+    toast({ title: "Checked Out", description: `You checked out at ${format(new Date(), 'p')}`});
+  };
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -87,7 +124,7 @@ export default function DashboardPage() {
     (allHandoversData || []).filter(h => h.status === 'declined'),
   [allHandoversData]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isAttendanceLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -437,6 +474,33 @@ export default function DashboardPage() {
   // Compact dashboard for User/Staff/Client
   return (
     <div>
+        <Card className="mb-6">
+            <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                    <Clock4 /> Time Attendance
+                </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col items-center justify-center gap-4">
+                <div className="text-6xl font-bold font-mono">
+                    {format(now, 'HH:mm:ss')}
+                </div>
+                <div className="text-lg text-muted-foreground">
+                    {format(now, 'PPP')}
+                </div>
+                {isCheckedIn ? (
+                <div className="text-center">
+                    <p>Checked in at {format(new Date(latestAttendance.checkInTime), 'p')}.</p>
+                    <Button onClick={handleCheckOut} className="mt-4" size="lg">Check Out</Button>
+                </div>
+                ) : (
+                <div className="text-center">
+                    <p>You are currently checked out.</p>
+                    {latestAttendance && latestAttendance.checkOutTime && <p className="text-sm text-muted-foreground">Last check out: {format(new Date(latestAttendance.checkOutTime), 'p')}</p>}
+                    <Button onClick={handleCheckIn} className="mt-4" size="lg">Check In</Button>
+                </div>
+                )}
+            </CardContent>
+        </Card>
         <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
         
         <HandoverNotification handovers={pendingHandovers || []} />
