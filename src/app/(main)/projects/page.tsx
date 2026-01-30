@@ -2,11 +2,11 @@
 
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, Search } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
-import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -14,11 +14,13 @@ import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection } from 'firebase/firestore';
 import type { ProjectHandover, UserProfile } from '@/lib/types';
+import { Input } from '@/components/ui/input';
 
 export default function ProjectsPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const firestore = useFirestore();
 
   const handoversCollection = useMemoFirebase(() => {
@@ -40,11 +42,21 @@ export default function ProjectsPage() {
   
   const isClient = useMemo(() => profile?.role === 'client', [profile]);
 
+  const filteredProjects = useMemo(() => {
+    if (!searchTerm) return projects;
+    const lowercasedFilter = searchTerm.toLowerCase();
+    return projects.filter(project => 
+        (project.name && project.name.toLowerCase().includes(lowercasedFilter)) ||
+        (project.clientName && project.clientName.toLowerCase().includes(lowercasedFilter)) ||
+        (project.category && project.category.toLowerCase().includes(lowercasedFilter))
+    );
+  }, [projects, searchTerm]);
+
   const { activeProjects, accomplishedProjects } = useMemo(() => {
     const active: typeof projects = [];
     const accomplished: typeof projects = [];
 
-    projects.forEach(project => {
+    filteredProjects.forEach(project => {
       const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
       let isAccomplishedByProgress = false;
       
@@ -74,7 +86,7 @@ export default function ProjectsPage() {
     });
 
     return { activeProjects: active, accomplishedProjects: accomplished };
-  }, [projects, allHandovers]);
+  }, [filteredProjects, allHandovers]);
 
   const isLoading = isProjectsLoading || isAuthLoading || isHandoversLoading || isAllUsersLoading;
 
@@ -103,7 +115,7 @@ export default function ProjectsPage() {
     )
   }
 
-  if (projects.length === 0) {
+  if (projects.length === 0 && !searchTerm) {
     return (
       <>
         <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm m-6">
@@ -206,8 +218,25 @@ export default function ProjectsPage() {
           <h1 className="text-3xl font-headline font-bold">Projects</h1>
         </div>
         <Card>
-          <CardContent className="p-0">
-            {renderProjectTable(projects)}
+           <CardHeader>
+              <CardTitle>Your Projects</CardTitle>
+              <CardDescription>View and search your assigned projects.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="flex items-center py-4">
+                <div className="relative w-full max-w-sm">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="Search projects..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="pl-8"
+                    />
+                </div>
+            </div>
+            <div className="rounded-md border">
+              {renderProjectTable(filteredProjects)}
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -233,26 +262,41 @@ export default function ProjectsPage() {
         />
       )}
       
-      <Tabs defaultValue="active">
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="active">Active Projects</TabsTrigger>
-          <TabsTrigger value="accomplished">Accomplished Projects</TabsTrigger>
-        </TabsList>
-        <TabsContent value="active">
-            <Card>
-                <CardContent className="p-0">
-                    {renderProjectTable(activeProjects)}
-                </CardContent>
-            </Card>
-        </TabsContent>
-        <TabsContent value="accomplished">
-            <Card>
-                <CardContent className="p-0">
-                    {renderProjectTable(accomplishedProjects)}
-                </CardContent>
-            </Card>
-        </TabsContent>
-      </Tabs>
+      <Card>
+        <CardHeader>
+          <CardTitle>Projects</CardTitle>
+          <CardDescription>View, search, and manage projects.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center py-4">
+            <div className="relative w-full max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name, client, or category..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+          </div>
+          <Tabs defaultValue="active">
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="active">Active Projects</TabsTrigger>
+              <TabsTrigger value="accomplished">Accomplished Projects</TabsTrigger>
+            </TabsList>
+            <TabsContent value="active">
+              <div className="mt-4 rounded-md border">
+                {renderProjectTable(activeProjects)}
+              </div>
+            </TabsContent>
+            <TabsContent value="accomplished">
+              <div className="mt-4 rounded-md border">
+                {renderProjectTable(accomplishedProjects)}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </CardContent>
+      </Card>
     </div>
   );
 }
