@@ -33,7 +33,6 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import SiteVisitMembers from '@/components/site-visits/site-visit-members';
-import { Separator } from '@/components/ui/separator';
 
 const siteVisitSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -266,20 +265,20 @@ export default function EditSiteVisitPage() {
                 <CardContent>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                            <FormField
-                                control={form.control}
-                                name="title"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Title</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="e.g. Initial Site Survey" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <FormField
+                                    control={form.control}
+                                    name="title"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Title</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="e.g. Initial Site Survey" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                                 <FormField
                                     control={form.control}
                                     name="clientId"
@@ -402,34 +401,31 @@ export default function EditSiteVisitPage() {
                                         )}
                                     />
                                 )}
-                            </div>
-                            <FormField
-                                control={form.control}
-                                name="location"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Location</FormLabel>
-                                    <div className="flex items-center gap-2">
-                                        <FormControl>
-                                            <Input placeholder="e.g. Building A, Site 123" {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <Button type="button" variant="outline" size="icon" onClick={handleGetLocation} disabled={isGettingLocation}>
-                                            {isGettingLocation ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div> : <MapPin className="h-4 w-4" />}
-                                            <span className="sr-only">Get Current Location</span>
-                                        </Button>
-                                    </div>
-                                    {form.watch('latitude') && form.watch('longitude') && (
-                                        <FormDescription>
-                                            Lat: {form.watch('latitude')?.toFixed(4)}, Lng: {form.watch('longitude')?.toFixed(4)}
-                                        </FormDescription>
+                                <FormField
+                                    control={form.control}
+                                    name="location"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Location</FormLabel>
+                                        <div className="flex items-center gap-2">
+                                            <FormControl>
+                                                <Input placeholder="e.g. Building A, Site 123" {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <Button type="button" variant="outline" size="icon" onClick={handleGetLocation} disabled={isGettingLocation}>
+                                                {isGettingLocation ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div> : <MapPin className="h-4 w-4" />}
+                                                <span className="sr-only">Get Current Location</span>
+                                            </Button>
+                                        </div>
+                                        {form.watch('latitude') && form.watch('longitude') && (
+                                            <FormDescription>
+                                                Lat: {form.watch('latitude')?.toFixed(4)}, Lng: {form.watch('longitude')?.toFixed(4)}
+                                            </FormDescription>
+                                        )}
+                                        <FormMessage />
+                                    </FormItem>
                                     )}
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                              <FormField
+                                />
+                                <FormField
                                     control={form.control}
                                     name="date"
                                     render={({ field }) => (
@@ -477,20 +473,22 @@ export default function EditSiteVisitPage() {
                                     </FormItem>
                                     )}
                                 />
+                                <div className="md:col-span-2">
+                                <FormField
+                                    control={form.control}
+                                    name="notes"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Notes (Optional)</FormLabel>
+                                        <FormControl>
+                                            <Textarea placeholder="Enter any notes for the site visit..." {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                </div>
                             </div>
-                            <FormField
-                                control={form.control}
-                                name="notes"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Notes (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Textarea placeholder="Enter any notes for the site visit..." {...field} value={field.value ?? ''} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
                             <div className="flex justify-end pt-4">
                                 <Button type="submit" disabled={form.formState.isSubmitting}>
                                     {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
