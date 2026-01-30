@@ -295,7 +295,7 @@ export default function EditUserPage() {
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="phoneNumber">Phone Number</Label>
-                            <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+                            <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="emiratesId">Emirates ID</Label>
@@ -400,5 +400,3 @@ export default function EditUserPage() {
     </div>
   );
 }
-
-    
