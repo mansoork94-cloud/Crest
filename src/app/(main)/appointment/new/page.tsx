@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -237,20 +238,20 @@ export default function NewAppointmentPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                        <FormField
-                            control={form.control}
-                            name="title"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Title</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="title"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Title</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="clientId"
@@ -454,72 +455,73 @@ export default function NewAppointmentPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-                        {isManagerOrAdmin && (
+
+                            {isManagerOrAdmin && (
+                                <FormField
+                                    control={form.control}
+                                    name="memberUids"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Assign Members</FormLabel>
+                                        <FormControl>
+                                            <MultiSelect
+                                                options={userOptions}
+                                                selected={field.value}
+                                                onChange={field.onChange}
+                                                placeholder="Select users..."
+                                                className="w-full"
+                                                disabled={isUsersLoading}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
+                            {status === 'postponed' && (
+                                <>
+                                <FormField
+                                        control={form.control}
+                                        name="rescheduledDate"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Rescheduled Date</FormLabel>
+                                            <FormControl>
+                                                <Input type="date" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name="rescheduledTime"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Rescheduled Time</FormLabel>
+                                            <FormControl>
+                                                <Input type="time" {...field} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                </>
+                            )}
                             <FormField
                                 control={form.control}
-                                name="memberUids"
+                                name="notes"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Assign Members</FormLabel>
+                                    <FormLabel>Notes (Optional)</FormLabel>
                                     <FormControl>
-                                        <MultiSelect
-                                            options={userOptions}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder="Select users..."
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
+                                        <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                        )}
-                        {status === 'postponed' && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 border p-4 rounded-md bg-muted/50">
-                            <FormField
-                                    control={form.control}
-                                    name="rescheduledDate"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Rescheduled Date</FormLabel>
-                                        <FormControl>
-                                            <Input type="date" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="rescheduledTime"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Rescheduled Time</FormLabel>
-                                        <FormControl>
-                                            <Input type="time" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            </div>
-                        )}
-                        <FormField
-                            control={form.control}
-                            name="notes"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Notes (Optional)</FormLabel>
-                                <FormControl>
-                                    <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                        </div>
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting ? 'Creating...' : 'Create Appointment'}
