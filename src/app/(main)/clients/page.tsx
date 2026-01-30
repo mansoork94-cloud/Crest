@@ -156,11 +156,7 @@ export default function ClientsPage() {
                 </TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
-                <TableHead>Company</TableHead>
-                <TableHead>Client Representative</TableHead>
-                <TableHead>Mobile Number</TableHead>
                 <TableHead>Place</TableHead>
-                <TableHead>Map Location</TableHead>
                 <TableHead>Represented Projects</TableHead>
               </TableRow>
             </TableHeader>
@@ -184,17 +180,7 @@ export default function ClientsPage() {
                       </TableCell>
                       <TableCell className="font-medium">{client.name}</TableCell>
                       <TableCell>{client.email || 'N/A'}</TableCell>
-                      <TableCell>{client.companyName}</TableCell>
-                      <TableCell>{client.clientRepresentative || 'N/A'}</TableCell>
-                      <TableCell>{client.mobileNumber || 'N/A'}</TableCell>
                       <TableCell>{client.place || 'N/A'}</TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                          {client.mapLocation ? (
-                              <a href={client.mapLocation} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                  View Map
-                              </a>
-                          ) : 'N/A'}
-                      </TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         {clientProjects.length > 0 ? (
                           clientProjects.map((p, index) => (
@@ -214,7 +200,7 @@ export default function ClientsPage() {
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={9} className="text-center">
+                  <TableCell colSpan={5} className="text-center">
                     No clients found.
                   </TableCell>
                 </TableRow>
