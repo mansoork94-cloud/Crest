@@ -159,7 +159,6 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 <TableHead>Total Qty Done</TableHead>
                 <TableHead>Users</TableHead>
                 <TableHead>Logged Tasks</TableHead>
-                {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -204,31 +203,6 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                             )
                           })}
                         </TableCell>
-                        {canManage && (
-                        <TableCell className="text-right">
-                            <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" disabled={numSelected > 0}>
-                                <MoreHorizontal />
-                                </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                <DropdownMenuItem asChild>
-                                <Link href={`/projects/${project.id}/group-tasks/${log.id}/edit`}>
-                                    <Edit className="mr-2 h-4 w-4" />
-                                    Edit
-                                </Link>
-                                </DropdownMenuItem>
-                                {canDelete && (
-                                  <DropdownMenuItem onSelect={() => setLogToDelete(log)} className="text-destructive focus:text-destructive">
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete
-                                  </DropdownMenuItem>
-                                )}
-                            </DropdownMenuContent>
-                            </DropdownMenu>
-                        </TableCell>
-                        )}
                     </TableRow>
                 );
               })}
