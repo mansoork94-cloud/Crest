@@ -11,7 +11,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -171,6 +171,7 @@ export default function AppSidebar() {
                         </SidebarMenuItem>
                     )}
                     {profile?.role === 'admin' && (
+                        <>
                         <SidebarMenuItem>
                             <SidebarMenuButton
                                 asChild
@@ -183,6 +184,19 @@ export default function AppSidebar() {
                                 </Link>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={pathname.startsWith('/attendance')}
+                                tooltip="Attendance"
+                            >
+                                <Link href="/attendance">
+                                    <Clock />
+                                    <span>Attendance</span>
+                                </Link>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                        </>
                     )}
                     {profile && (profile.role === 'admin' || profile.role === 'manager') && (
                         <SidebarMenuItem>
