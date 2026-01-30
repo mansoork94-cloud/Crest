@@ -62,6 +62,11 @@
         "clientRepresentative": { "type": "string", "description": "Name of the client representative." },
         "mobileNumber": { "type": "string", "description": "The client's mobile phone number." },
         "place": { "type": "string", "description": "The location/place of the client." },
+        "emirates": {
+          "type": "string",
+          "description": "The emirate where the client is located.",
+          "enum": ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"]
+        },
         "mapLocation": { "type": "string", "format": "uri", "description": "A URL to the client's location on a map." }
       },
       "required": ["id", "name", "companyName"]
@@ -586,3 +591,5 @@
     }
   }
 }
+
+    

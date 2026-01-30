@@ -94,6 +94,7 @@ export type Client = {
   clientRepresentative?: string | null;
   mobileNumber?: string | null;
   place?: string | null;
+  emirates?: string | null;
   mapLocation?: string | null;
 };
 
@@ -269,3 +270,5 @@ export type CompanyProfile = {
   email?: string | null;
   website?: string | null;
 };
+
+    

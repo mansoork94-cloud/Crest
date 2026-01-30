@@ -23,6 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -31,8 +32,11 @@ const clientSchema = z.object({
   clientRepresentative: z.string().optional().or(z.literal('')),
   mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }).optional().or(z.literal('')),
   place: z.string().optional().or(z.literal('')),
+  emirates: z.string().optional().or(z.literal('')),
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
 });
+
+const emirates = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
 
 export default function EditClientPage() {
   const firestore = useFirestore();
@@ -63,6 +67,7 @@ export default function EditClientPage() {
       clientRepresentative: '',
       mobileNumber: '',
       place: '',
+      emirates: '',
       mapLocation: '',
     },
   });
@@ -76,6 +81,7 @@ export default function EditClientPage() {
         clientRepresentative: client.clientRepresentative || '',
         mobileNumber: client.mobileNumber || '',
         place: client.place || '',
+        emirates: client.emirates || '',
         mapLocation: client.mapLocation || '',
       });
     }
@@ -219,6 +225,28 @@ export default function EditClientPage() {
                             />
                             <FormField
                                 control={form.control}
+                                name="emirates"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Emirates (Optional)</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value ?? ''}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select an Emirate" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {emirates.map(emirate => (
+                                                <SelectItem key={emirate} value={emirate}>{emirate}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
                                 name="mapLocation"
                                 render={({ field }) => (
                                 <FormItem>
@@ -243,3 +271,5 @@ export default function EditClientPage() {
     </div>
   );
 }
+
+    

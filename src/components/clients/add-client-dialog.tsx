@@ -25,6 +25,7 @@ import { useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -33,8 +34,11 @@ const clientSchema = z.object({
   clientRepresentative: z.string().optional().or(z.literal('')),
   mobileNumber: z.string().min(10, { message: 'Mobile number must be at least 10 digits.' }).optional().or(z.literal('')),
   place: z.string().optional().or(z.literal('')),
+  emirates: z.string().optional().or(z.literal('')),
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
 });
+
+const emirates = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
 
 interface AddClientDialogProps {
     open: boolean;
@@ -54,6 +58,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
       clientRepresentative: '',
       mobileNumber: '',
       place: '',
+      emirates: '',
       mapLocation: '',
     },
   });
@@ -75,6 +80,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
       clientRepresentative: values.clientRepresentative,
       mobileNumber: values.mobileNumber,
       place: values.place,
+      emirates: values.emirates,
       mapLocation: values.mapLocation,
     };
     
@@ -175,6 +181,28 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
             />
             <FormField
                 control={form.control}
+                name="emirates"
+                render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Emirates (Optional)</FormLabel>
+                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                        <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select an Emirate" />
+                            </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                            {emirates.map(emirate => (
+                                <SelectItem key={emirate} value={emirate}>{emirate}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                </FormItem>
+                )}
+            />
+            <FormField
+                control={form.control}
                 name="mapLocation"
                 render={({ field }) => (
                 <FormItem>
@@ -200,3 +228,5 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
     </Dialog>
   );
 }
+
+    
