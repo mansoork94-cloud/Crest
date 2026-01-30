@@ -128,6 +128,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                   </TableHead>
                 )}
                 <TableHead className="w-[40px] px-2"></TableHead>
+                <TableHead>No.</TableHead>
                 <TableHead>Name</TableHead>
                 <TableHead>Description</TableHead>
                 <TableHead>Tasks</TableHead>
@@ -136,7 +137,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
               </TableRow>
             </TableHeader>
             <TableBody>
-              {project.workScopes.map(ws => {
+              {project.workScopes.map((ws, index) => {
                 const totalTasks = ws.tasks.length;
                 const totalQuantity = ws.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
                 const totalQuantityDone = ws.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
@@ -162,6 +163,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                            {ws.tasks.length > 0 ? (isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />) : null}
                         </Button>
                       </TableCell>
+                      <TableCell className="font-medium">{index + 1}</TableCell>
                       <TableCell className="font-medium">
                         <Link href={`/projects/${project.id}/work-scopes/${ws.id}`} className="hover:underline">
                           {ws.name}
@@ -189,7 +191,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                     </TableRow>
                     {isExpanded && (
                        <TableRow>
-                         <TableCell colSpan={canManage ? 7 : 5} className="p-0">
+                         <TableCell colSpan={canManage ? 8 : 6} className="p-0">
                            <div className="p-4 bg-muted/50">
                              <h4 className="font-bold mb-4 ml-2">Tasks for {ws.name}</h4>
                              <TaskList
