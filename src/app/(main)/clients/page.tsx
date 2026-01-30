@@ -8,7 +8,7 @@ import type { Client } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, Trash2, Search } from 'lucide-react';
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import {
   AlertDialog,
@@ -37,6 +37,9 @@ export default function ClientsPage() {
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const { projects, isLoading: isProjectsLoading } = useProjects();
+  
+  type SortableKey = keyof Client | 'representedProjects';
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
 
   useEffect(() => {
     if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
@@ -50,23 +53,67 @@ export default function ClientsPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-  const filteredClients = useMemo(() => {
+  const sortedClients = useMemo(() => {
     if (!clients) return [];
-    if (!searchTerm) return clients;
 
-    const lowercasedFilter = searchTerm.toLowerCase();
-    return clients.filter(client => {
-      const name = client.name?.toLowerCase() || '';
-      const email = client.email?.toLowerCase() || '';
-      const company = client.companyName?.toLowerCase() || '';
-      const place = client.place?.toLowerCase() || '';
+    let filteredClients = [...clients];
+    if (searchTerm) {
+        const lowercasedFilter = searchTerm.toLowerCase();
+        filteredClients = filteredClients.filter(client => {
+          const name = client.name?.toLowerCase() || '';
+          const email = client.email?.toLowerCase() || '';
+          const company = client.companyName?.toLowerCase() || '';
+          const place = client.place?.toLowerCase() || '';
 
-      return name.includes(lowercasedFilter) ||
-             email.includes(lowercasedFilter) ||
-             company.includes(lowercasedFilter) ||
-             place.includes(lowercasedFilter);
-    });
-  }, [clients, searchTerm]);
+          return name.includes(lowercasedFilter) ||
+                 email.includes(lowercasedFilter) ||
+                 company.includes(lowercasedFilter) ||
+                 place.includes(lowercasedFilter);
+        });
+    }
+    
+    if (sortConfig !== null) {
+      filteredClients.sort((a, b) => {
+        if (sortConfig.key === 'representedProjects') {
+            const projectCountA = projects.filter(p => p.clientId === a.id).length;
+            const projectCountB = projects.filter(p => p.clientId === b.id).length;
+             if (projectCountA < projectCountB) {
+                return sortConfig.direction === 'ascending' ? -1 : 1;
+            }
+            if (projectCountA > projectCountB) {
+                return sortConfig.direction === 'ascending' ? 1 : -1;
+            }
+            return 0;
+        }
+
+        const key = sortConfig.key as keyof Client;
+        if (a[key]! < b[key]!) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (a[key]! > b[key]!) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+
+    return filteredClients;
+  }, [clients, searchTerm, sortConfig, projects]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+  
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) {
+        return null;
+    }
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  }
 
   const isLoading = isClientsLoading || isProjectsLoading || isAuthLoading;
   
@@ -100,7 +147,7 @@ export default function ClientsPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedClientIds(filteredClients?.map(c => c.id) || []);
+      setSelectedClientIds(sortedClients?.map(c => c.id) || []);
     } else {
       setSelectedClientIds([]);
     }
@@ -113,8 +160,8 @@ export default function ClientsPage() {
   };
   
   const numSelected = selectedClientIds.length;
-  const allSelected = filteredClients && filteredClients.length > 0 && numSelected === filteredClients.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (filteredClients?.length || 0);
+  const allSelected = sortedClients && sortedClients.length > 0 && numSelected === sortedClients.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (sortedClients?.length || 0);
   
   if (isLoading || !canManage) {
     return (
@@ -186,13 +233,23 @@ export default function ClientsPage() {
                     aria-label="Select all clients"
                   />
                 </TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Represented Projects</TableHead>
+                <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('name')}>
+                        Name
+                        {getSortIndicator('name')}
+                    </Button>
+                </TableHead>
+                <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('representedProjects')}>
+                        Represented Projects
+                        {getSortIndicator('representedProjects')}
+                    </Button>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredClients && filteredClients.length > 0 ? (
-                filteredClients.map(client => {
+              {sortedClients && sortedClients.length > 0 ? (
+                sortedClients.map(client => {
                   const clientProjects = projects.filter(p => p.clientId === client.id);
                   return (
                     <TableRow 
