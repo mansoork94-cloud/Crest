@@ -144,7 +144,7 @@ export default function EditClientPage() {
                                 name="name"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Full Name</FormLabel>
+                                    <FormLabel>Client Name</FormLabel>
                                     <FormControl>
                                     <Input placeholder="Jane Smith" {...field} />
                                     </FormControl>
