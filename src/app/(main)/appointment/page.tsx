@@ -51,6 +51,11 @@ export default function AppointmentPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
+  const canCreateAppointment = useMemo(() => {
+    if (!profile) return false;
+    return ['admin', 'manager', 'staff', 'user'].includes(profile.role);
+  }, [profile]);
+  
   const visibleAppointments = useMemo(() => {
     if (!allAppointments || !profile) return [];
     if (canManageGlobal) {
@@ -141,7 +146,7 @@ export default function AppointmentPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Appointments</h1>
-        {canManageGlobal && (
+        {canCreateAppointment && (
           <Button asChild>
             <Link href="/appointment/new">
               <PlusCircle />

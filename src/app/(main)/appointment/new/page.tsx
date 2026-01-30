@@ -71,9 +71,14 @@ export default function NewAppointmentPage() {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
+
+  const canCreate = useMemo(() => {
+    if (!profile) return false;
+    return ['admin', 'manager', 'staff', 'user'].includes(profile.role);
+  }, [profile]);
   
   useEffect(() => {
-    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+    if (!isAuthLoading && !canCreate) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -81,7 +86,7 @@ export default function NewAppointmentPage() {
       });
       router.push('/appointment');
     }
-  }, [profile, isAuthLoading, router, toast]);
+  }, [profile, isAuthLoading, canCreate, router, toast]);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -191,7 +196,7 @@ export default function NewAppointmentPage() {
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
+  if (isLoading || !canCreate) {
     return (
       <div>
         <Button variant="ghost" asChild className="mb-6">
