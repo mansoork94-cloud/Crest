@@ -169,6 +169,7 @@ export function useScheduleReportData(date: string | null) {
 
   return {
     isLoading,
+    activeProjects,
     scheduledVisitsForDate,
     scheduledAppointmentsForDate,
     scheduledSiteVisitsForDate,

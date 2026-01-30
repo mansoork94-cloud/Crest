@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { ProjectMember, Schedule, UserProfile, WorkLogUser } from '@/lib/types';
+import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -36,11 +36,11 @@ export default function CreateSchedulePage() {
 
   const {
     isLoading: isDataLoading,
+    activeProjects,
     scheduledVisitsForDate,
     scheduledAppointmentsForDate,
     scheduledSiteVisitsForDate,
     scheduledTicketsForDate,
-    scheduledTasksByClient,
     amcs,
     appointments,
     siteVisits
@@ -460,56 +460,59 @@ export default function CreateSchedulePage() {
                 <div className="space-y-2">
                     <h3 className="font-semibold flex items-center gap-2"><ClipboardList className="h-4 w-4 text-muted-foreground"/> Project Tasks</h3>
                     <div className="border rounded-lg">
-                        {Object.keys(scheduledTasksByClient).length > 0 ? (
+                        {activeProjects && activeProjects.length > 0 ? (
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Client Name</TableHead>
-                                        <TableHead>Tasks</TableHead>
+                                        <TableHead>Project</TableHead>
+                                        <TableHead>Tasks for {date}</TableHead>
                                         <TableHead>Members</TableHead>
-                                        <TableHead>Due Date</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
-                                    <TableRow key={clientName}>
-                                        <TableCell>{clientName}</TableCell>
-                                        <TableCell>
-                                            <div className="flex flex-col gap-1">
-                                                {data.tasks.map(task => (
-                                                    <div key={task.id}>
-                                                        <Link href={`/projects/${task.projectId}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="hover:underline text-sm font-medium">
-                                                            {task.name}
-                                                        </Link>
-                                                        <span className="text-xs text-muted-foreground ml-2">({task.workScopeName})</span>
-                                                    </div>
-                                                ))}
-                                            </div>
+                                {activeProjects.map((project) => {
+                                  const tasksForDate = (project.workScopes || [])
+                                      .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
+                                      .filter(t => t.dueDate === date);
+                                  
+                                  const nonAdminMembers = (project.members || []).filter(member => {
+                                      const userProfile = allUsers?.find(u => u.uid === member.uid);
+                                      return userProfile?.role !== 'admin';
+                                  });
+                                  
+                                  return (
+                                    <TableRow key={project.id}>
+                                        <TableCell className='font-semibold align-top'>{project.name}<br/><span className='text-xs text-muted-foreground font-normal'>{project.clientName}</span></TableCell>
+                                        <TableCell className='align-top'>
+                                            {tasksForDate.length > 0 ? (
+                                                <div className="flex flex-col gap-1">
+                                                    {tasksForDate.map(task => (
+                                                        <div key={task.id}>
+                                                            <Link href={`/projects/${project.id}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="hover:underline text-sm font-medium">
+                                                                {task.name}
+                                                            </Link>
+                                                            <span className="text-xs text-muted-foreground ml-2">({task.workScopeName})</span>
+                                                        </div>
+                                                    ))}
+                                                </div>
+                                            ) : <p className="text-xs text-muted-foreground">No tasks due today.</p>}
                                         </TableCell>
-                                        <TableCell>
+                                        <TableCell className='align-top'>
                                             <MultiSelect
                                                 options={staffUserOptions}
-                                                selected={data.projectMembers.map((m: ProjectMember) => m.uid)}
-                                                onChange={(newMemberIds) => handleProjectMembersChange(data.projectId, newMemberIds)}
+                                                selected={nonAdminMembers.map((m: ProjectMember) => m.uid)}
+                                                onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
                                                 placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                                 className="w-full"
                                                 disabled={isUsersLoading}
                                             />
                                         </TableCell>
-                                        <TableCell>
-                                            <Input
-                                                type="date"
-                                                value={date}
-                                                className="w-fit"
-                                                disabled
-                                            />
-                                        </TableCell>
                                     </TableRow>
-                                ))}
+                                )})}
                                 </TableBody>
                             </Table>
                         ) : (
-                            <p className="text-muted-foreground text-center py-8">No project tasks due on this date.</p>
+                            <p className="text-muted-foreground text-center py-8">No active projects.</p>
                         )}
                     </div>
                 </div>
