@@ -47,6 +47,21 @@ export default function AppSidebar() {
                         </Link>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
+
+                {profile && profile.role !== 'client' && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton
+                          asChild
+                          isActive={pathname.startsWith('/schedule')}
+                          tooltip="Schedule"
+                      >
+                          <Link href="/schedule">
+                              <Calendar />
+                              <span>Schedule</span>
+                          </Link>
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
                 
                 {profile && (profile.role === 'admin' || profile.role === 'manager') && (
                   <SidebarMenuItem>
@@ -93,18 +108,6 @@ export default function AppSidebar() {
 
                 {profile && profile.role !== 'client' && (
                   <>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/schedule')}
-                            tooltip="Schedule"
-                        >
-                            <Link href="/schedule">
-                                <Calendar />
-                                <span>Schedule</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
