@@ -15,15 +15,17 @@ import {
 } from '@/components/ui/form';
 import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import type { Client } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -45,6 +47,7 @@ export default function EditClientPage() {
   const clientId = params.clientId;
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
+  const [openEmiratesPopover, setOpenEmiratesPopover] = useState(false);
 
   useEffect(() => {
     if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
@@ -227,20 +230,54 @@ export default function EditClientPage() {
                                 control={form.control}
                                 name="emirates"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Emirates (Optional)</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value ?? ''}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select an Emirate" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {emirates.map(emirate => (
-                                                <SelectItem key={emirate} value={emirate}>{emirate}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <Popover open={openEmiratesPopover} onOpenChange={setOpenEmiratesPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value
+                                                        ? emirates.find(emirate => emirate === field.value)
+                                                        : "Select an Emirate"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search emirate..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No emirate found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {emirates.map(emirate => (
+                                                            <CommandItem
+                                                                value={emirate}
+                                                                key={emirate}
+                                                                onSelect={() => {
+                                                                    form.setValue("emirates", emirate === field.value ? "" : emirate)
+                                                                    setOpenEmiratesPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        emirate === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {emirate}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -271,5 +308,3 @@ export default function EditClientPage() {
     </div>
   );
 }
-
-    

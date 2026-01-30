@@ -24,8 +24,11 @@ import {
 import { useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { useEffect } from 'react';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useEffect, useState } from 'react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Check, ChevronsUpDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -48,6 +51,7 @@ interface AddClientDialogProps {
 export default function AddClientDialog({ open, onOpenChange }: AddClientDialogProps) {
   const firestore = useFirestore();
   const { toast } = useToast();
+  const [openEmiratesPopover, setOpenEmiratesPopover] = useState(false);
 
   const form = useForm<z.infer<typeof clientSchema>>({
     resolver: zodResolver(clientSchema),
@@ -183,20 +187,54 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                 control={form.control}
                 name="emirates"
                 render={({ field }) => (
-                <FormItem>
+                <FormItem className="flex flex-col">
                     <FormLabel>Emirates (Optional)</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                        <FormControl>
-                            <SelectTrigger>
-                                <SelectValue placeholder="Select an Emirate" />
-                            </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                            {emirates.map(emirate => (
-                                <SelectItem key={emirate} value={emirate}>{emirate}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+                     <Popover open={openEmiratesPopover} onOpenChange={setOpenEmiratesPopover}>
+                        <PopoverTrigger asChild>
+                            <FormControl>
+                                <Button
+                                    variant="outline"
+                                    role="combobox"
+                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                >
+                                    {field.value
+                                        ? emirates.find(emirate => emirate === field.value)
+                                        : "Select an Emirate"}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                            </FormControl>
+                        </PopoverTrigger>
+                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                                <CommandInput placeholder="Search emirate..." />
+                                <CommandList>
+                                    <CommandEmpty>No emirate found.</CommandEmpty>
+                                    <CommandGroup>
+                                        {emirates.map(emirate => (
+                                            <CommandItem
+                                                value={emirate}
+                                                key={emirate}
+                                                onSelect={() => {
+                                                    form.setValue("emirates", emirate === field.value ? "" : emirate)
+                                                    setOpenEmiratesPopover(false)
+                                                }}
+                                            >
+                                                <Check
+                                                    className={cn(
+                                                        "mr-2 h-4 w-4",
+                                                        emirate === field.value
+                                                            ? "opacity-100"
+                                                            : "opacity-0"
+                                                    )}
+                                                />
+                                                {emirate}
+                                            </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                </CommandList>
+                            </Command>
+                        </PopoverContent>
+                    </Popover>
                     <FormMessage />
                 </FormItem>
                 )}
@@ -228,5 +266,3 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
     </Dialog>
   );
 }
-
-    
