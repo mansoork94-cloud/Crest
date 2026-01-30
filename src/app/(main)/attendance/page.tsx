@@ -5,18 +5,30 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
-import { collection, query, where, doc } from 'firebase/firestore';
+import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile } from '@/lib/types';
 import { format } from 'date-fns';
-import { Button } from '@/components/ui/button';
-import { Clock4 } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Clock4, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 export default function AttendancePage() {
     const firestore = useFirestore();
     const { profile, isLoading: isAuthLoading } = useAuth();
     const { toast } = useToast();
     const [now, setNow] = useState(new Date());
+    const [isClearing, setIsClearing] = useState(false);
 
     // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -123,6 +135,32 @@ export default function AttendancePage() {
 
     const isLoading = isAuthLoading || isMyAttendancesLoading || isAllAttendancesLoading || isUsersLoading;
 
+    const handleClearAll = async () => {
+        if (!firestore || !allAttendances) return;
+        setIsClearing(true);
+        const batch = writeBatch(firestore);
+        allAttendances.forEach(att => {
+            const docRef = doc(firestore, 'timeAttendance', att.id);
+            batch.delete(docRef);
+        });
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'Records Cleared',
+                description: 'All attendance records have been deleted.'
+            });
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: `Could not clear records: ${error.message}`
+            });
+        } finally {
+            setIsClearing(false);
+        }
+    };
+
     const enrichedAttendances = useMemo(() => {
         if (!allAttendances || !users) return [];
         return allAttendances.map(att => {
@@ -157,8 +195,37 @@ export default function AttendancePage() {
                 <h1 className="text-3xl font-headline font-bold mb-6">Attendance</h1>
                 <Card>
                     <CardHeader>
-                        <CardTitle>Attendance Records</CardTitle>
-                        <CardDescription>A log of all user check-ins and check-outs.</CardDescription>
+                         <div className="flex justify-between items-center">
+                            <div>
+                                <CardTitle>Attendance Records</CardTitle>
+                                <CardDescription>A log of all user check-ins and check-outs.</CardDescription>
+                            </div>
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        {isClearing ? 'Clearing...' : 'Clear All Records'}
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This action cannot be undone. This will permanently delete all attendance records.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction 
+                                          onClick={handleClearAll}
+                                          className={buttonVariants({ variant: "destructive" })}
+                                        >
+                                            Yes, clear all records
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </div>
                     </CardHeader>
                     <CardContent>
                         <Table>
