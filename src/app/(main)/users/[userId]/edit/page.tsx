@@ -19,6 +19,7 @@ import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useProjects } from '@/context/projects-context';
 import { MultiSelect } from '@/components/ui/multi-select';
+import { Separator } from '@/components/ui/separator';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'user', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -252,154 +253,123 @@ export default function EditUserPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="pt-6">
-                 <div className="flex flex-col items-center gap-4 mb-6">
-                    <Avatar className="h-24 w-24">
-                        <AvatarImage src={photoURL || undefined} alt={userToEdit.displayName || ''} />
-                        <AvatarFallback>{firstName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
-                        Upload Photo
-                    </Button>
-                    <input 
-                        id="photo-upload"
-                        type="file"
-                        accept="image/png, image/jpeg, image/gif"
-                        className="hidden"
-                        onChange={handlePhotoUpload}
-                    />
-                    <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
+                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
+                        <Avatar className="h-32 w-32">
+                            <AvatarImage src={photoURL || undefined} alt={userToEdit.displayName || ''} />
+                            <AvatarFallback className="text-4xl">{firstName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                            Upload Photo
+                        </Button>
+                        <input 
+                            id="photo-upload"
+                            type="file"
+                            accept="image/png, image/jpeg, image/gif"
+                            className="hidden"
+                            onChange={handlePhotoUpload}
+                        />
+                        <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
+                    </div>
+                    <div className="md:col-span-2 grid grid-cols-2 gap-6">
+                        <div className="grid gap-2">
+                            <Label htmlFor="firstName">First name</Label>
+                            <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="lastName">Last name</Label>
+                            <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                            <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="gender">Gender</Label>
+                            <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
+                                <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                <SelectContent>
+                                    {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2 col-span-2">
+                            <Label htmlFor="phoneNumber">Phone Number</Label>
+                            <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2 col-span-2">
+                            <Label htmlFor="emiratesId">Emirates ID</Label>
+                            <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} />
+                        </div>
+                    </div>
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="grid gap-2">
-                        <Label htmlFor="firstName">First name</Label>
-                        <Input 
-                            id="firstName" 
-                            value={firstName} 
-                            onChange={(e) => setFirstName(e.target.value)}
-                        />
-                    </div>
-                     <div className="grid gap-2">
-                        <Label htmlFor="lastName">Last name</Label>
-                        <Input 
-                            id="lastName" 
-                            value={lastName} 
-                            onChange={(e) => setLastName(e.target.value)}
-                        />
-                    </div>
-                     <div className="grid gap-2">
-                        <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                        <Input 
-                            id="dateOfBirth" 
-                            type="date"
-                            value={dateOfBirth} 
-                            onChange={(e) => setDateOfBirth(e.target.value)}
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="gender">Gender</Label>
-                        <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
-                            <SelectTrigger id="gender">
-                                <SelectValue placeholder="Select a gender" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {genders.map(g => (
-                                    <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                     <div className="grid gap-2">
-                        <Label htmlFor="jobTitle">Job Title</Label>
-                        <Select value={jobTitle || ''} onValueChange={(value: UserJobTitle) => setJobTitle(value)}>
-                            <SelectTrigger id="jobTitle">
-                                <SelectValue placeholder="Select a job title" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {jobTitles.map(jt => (
-                                    <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="jobType">Job Type</Label>
-                        <Select value={jobType || ''} onValueChange={(value: UserJobType) => setJobType(value)}>
-                            <SelectTrigger id="jobType">
-                                <SelectValue placeholder="Select a job type" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {jobTypes.map(jt => (
-                                    <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="joinDate">Join Date</Label>
-                        <Input 
-                            id="joinDate" 
-                            type="date"
-                            value={joinDate} 
-                            onChange={(e) => setJoinDate(e.target.value)}
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="phoneNumber">Phone Number</Label>
-                        <Input 
-                            id="phoneNumber" 
-                            type="tel"
-                            value={phoneNumber} 
-                            onChange={(e) => setPhoneNumber(e.target.value)}
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="staffId">Staff ID</Label>
-                        <Input 
-                            id="staffId" 
-                            value={staffId} 
-                            onChange={(e) => setStaffId(e.target.value)}
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="emiratesId">Emirates ID</Label>
-                        <Input 
-                            id="emiratesId" 
-                            value={emiratesId} 
-                            onChange={(e) => setEmiratesId(e.target.value)}
-                        />
-                    </div>
-                    <div className="grid gap-2">
-                        <Label htmlFor="role">Role</Label>
-                        <Select value={role} onValueChange={(value: UserRole) => handleRoleChange(value)}>
-                            <SelectTrigger id="role">
-                                <SelectValue placeholder="Select a role" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {roles.map(r => (
-                                    <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
-                    
-                    {role === 'client' && (
-                        <>
-                            <div className="grid gap-2">
-                                <Label htmlFor="client">Client</Label>
-                                <Select value={clientId} onValueChange={handleClientChange} disabled={isClientsLoading}>
-                                    <SelectTrigger id="client">
-                                        <SelectValue placeholder="Select a client" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {clients?.map(c => (
-                                            <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                
+                <Separator className="my-8" />
+
+                <div className="space-y-6">
+                    <h3 className="text-lg font-medium">Company & Role</h3>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="grid gap-2">
+                            <Label htmlFor="staffId">Staff ID</Label>
+                            <Input id="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="joinDate">Join Date</Label>
+                            <Input id="joinDate" type="date" value={joinDate} onChange={(e) => setJoinDate(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="jobType">Job Type</Label>
+                            <Select value={jobType || ''} onValueChange={(value: UserJobType) => setJobType(value)}>
+                                <SelectTrigger id="jobType"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                <SelectContent>
+                                    {jobTypes.map(jt => <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                         <div className="grid gap-2">
+                            <Label htmlFor="jobTitle">Job Title</Label>
+                            <Select value={jobTitle || ''} onValueChange={(value: UserJobTitle) => setJobTitle(value)}>
+                                <SelectTrigger id="jobTitle"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                <SelectContent>
+                                    {jobTitles.map(jt => <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="role">Role</Label>
+                            <Select value={role} onValueChange={(value: UserRole) => handleRoleChange(value)}>
+                                <SelectTrigger id="role"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                <SelectContent>
+                                    {roles.map(r => <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>)}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                         <div className="grid gap-2">
+                            <Label>Status</Label>
+                            <div className="flex items-center space-x-2 pt-2">
+                                <Switch id="status-switch" checked={status === 'active'} onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')} />
+                                <Label htmlFor="status-switch" className="capitalize">{status}</Label>
                             </div>
-                            
-                            {clientId && (
-                                <div className="grid gap-2 md:col-span-2">
+                        </div>
+                    </div>
+                </div>
+
+                {role === 'client' && (
+                    <>
+                        <Separator className="my-8" />
+                        <div className="space-y-6">
+                            <h3 className="text-lg font-medium">Client Access</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="client">Client</Label>
+                                    <Select value={clientId} onValueChange={handleClientChange} disabled={isClientsLoading}>
+                                        <SelectTrigger id="client"><SelectValue placeholder="Select a client" /></SelectTrigger>
+                                        <SelectContent>
+                                            {clients?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
                                     <Label htmlFor="project">Projects</Label>
                                     <MultiSelect
                                         options={availableProjects.map(p => ({ label: p.name, value: p.id }))}
@@ -410,35 +380,16 @@ export default function EditUserPage() {
                                         disabled={availableProjects.length === 0}
                                     />
                                 </div>
-                            )}
-
+                            </div>
                             {projectIds.length > 0 && (
-                                <div className="flex items-center space-x-2 pt-2 md:col-span-2">
-                                    <Switch
-                                        id="access-project"
-                                        checked={accessProject}
-                                        onCheckedChange={setAccessProject}
-                                    />
+                                <div className="flex items-center space-x-2 pt-2">
+                                    <Switch id="access-project" checked={accessProject} onCheckedChange={setAccessProject} />
                                     <Label htmlFor="access-project">Allow user to view selected project(s)</Label>
                                 </div>
                             )}
-                        </>
-                    )}
-
-                    <div className="grid gap-2">
-                        <Label>Status</Label>
-                        <div className="flex items-center space-x-2 pt-2">
-                            <Switch
-                                id="status-switch"
-                                checked={status === 'active'}
-                                onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')}
-                            />
-                            <Label htmlFor="status-switch" className="capitalize">
-                                {status}
-                            </Label>
                         </div>
-                    </div>
-                </div>
+                    </>
+                )}
             </CardContent>
             <CardFooter>
                  <Button onClick={handleSaveChanges} disabled={isSaving}>
