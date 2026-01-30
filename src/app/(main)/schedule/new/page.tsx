@@ -17,6 +17,8 @@ import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useProjects } from '@/context/projects-context';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Badge } from '@/components/ui/badge';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -74,6 +76,19 @@ export default function CreateSchedulePage() {
             label: user.displayName || user.email || '',
         }));
   }, [staffUsers]);
+
+  const projectsWithTasksOnDate = useMemo(() => {
+    if (!activeProjects || !date) return [];
+    return activeProjects.filter(p => p.workScopes.some(ws => ws.tasks.some(t => t.dueDate === date)));
+  }, [activeProjects, date]);
+
+  const defaultOpen = useMemo(() => [
+    (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
+    (scheduledAppointmentsForDate.length > 0 ? 'appointments' : undefined),
+    (scheduledSiteVisitsForDate.length > 0 ? 'site-visits' : undefined),
+    (projectsWithTasksOnDate.length > 0 ? 'project-tasks' : undefined),
+    (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, projectsWithTasksOnDate, scheduledTicketsForDate]);
 
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -310,269 +325,309 @@ export default function CreateSchedulePage() {
                 <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} />
             </div>
             
-            <div className="space-y-6">
-                <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2"><Wrench className="h-4 w-4 text-muted-foreground"/> PPM Visits</h3>
-                    <div className="border rounded-lg">
-                        {scheduledVisitsForDate.length > 0 ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Client Name</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Members</TableHead>
-                                        <TableHead>Date</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {scheduledVisitsForDate.map(visit => (
-                                        <TableRow key={visit.id}>
-                                            <TableCell>{visit.clientName}</TableCell>
-                                            <TableCell className="font-medium">{visit.title}</TableCell>
-                                            <TableCell>
-                                                <MultiSelect
-                                                    options={staffUserOptions}
-                                                    selected={visit.members?.map((m: WorkLogUser) => m.uid) || []}
-                                                    onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
-                                                    placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-                                                    className="w-full"
-                                                    disabled={isUsersLoading}
-                                                />
-                                            </TableCell>
-                                            <TableCell>
-                                                <Input 
-                                                    type="date" 
-                                                    value={visit.scheduledDate} 
-                                                    onChange={(e) => handlePpmVisitDateChange(visit.amcId, visit.id, e.target.value)}
-                                                    className="w-fit"
-                                                />
-                                            </TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                        ) : (
-                            <p className="text-muted-foreground text-center py-8">No PPM visits scheduled for this date.</p>
-                        )}
+            <Accordion type="multiple" defaultValue={defaultOpen} className="w-full space-y-4">
+              <Card>
+                <AccordionItem value="ppm-visits" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                    <div className="flex items-center gap-3">
+                      <Wrench className="h-5 w-5 text-muted-foreground"/>
+                      <span>PPM Visits</span>
+                      <Badge variant="secondary">{scheduledVisitsForDate.length}</Badge>
                     </div>
-                </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                      {scheduledVisitsForDate.length > 0 ? (
+                          <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead>Client Name</TableHead>
+                                      <TableHead>Title</TableHead>
+                                      <TableHead>Members</TableHead>
+                                      <TableHead>Date</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                  {scheduledVisitsForDate.map(visit => (
+                                      <TableRow key={visit.id}>
+                                          <TableCell>{visit.clientName}</TableCell>
+                                          <TableCell className="font-medium">{visit.title}</TableCell>
+                                          <TableCell>
+                                              <MultiSelect
+                                                  options={staffUserOptions}
+                                                  selected={visit.members?.map((m: WorkLogUser) => m.uid) || []}
+                                                  onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
+                                                  placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                                  className="w-full"
+                                                  disabled={isUsersLoading}
+                                              />
+                                          </TableCell>
+                                          <TableCell>
+                                              <Input 
+                                                  type="date" 
+                                                  value={visit.scheduledDate} 
+                                                  onChange={(e) => handlePpmVisitDateChange(visit.amcId, visit.id, e.target.value)}
+                                                  className="w-fit"
+                                              />
+                                          </TableCell>
+                                      </TableRow>
+                                  ))}
+                              </TableBody>
+                          </Table>
+                      ) : (
+                          <p className="text-muted-foreground text-center py-8">No PPM visits scheduled for this date.</p>
+                      )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
 
-                 <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2"><CalendarPlus className="h-4 w-4 text-muted-foreground"/> Appointments</h3>
-                    <div className="border rounded-lg">
-                        {scheduledAppointmentsForDate.length > 0 ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Client Name</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Members</TableHead>
-                                        <TableHead>Date</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {scheduledAppointmentsForDate.map(appointment => (
-                                    <TableRow key={appointment.id}>
-                                        <TableCell>{appointment.clientName || 'N/A'}</TableCell>
-                                        <TableCell className="font-medium">
-                                            <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">
-                                                {appointment.title}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell>
-                                            <MultiSelect
-                                                options={userOptions}
-                                                selected={appointment.members?.map(m => m.uid) || []}
-                                                onChange={(newMemberIds) => handleAppointmentMembersChange(appointment.id, newMemberIds)}
-                                                placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-                                                className="w-full"
-                                                disabled={isUsersLoading}
-                                            />
-                                        </TableCell>
-                                        <TableCell>
-                                            <Input
-                                                type="date"
-                                                value={appointment.date}
-                                                onChange={(e) => handleAppointmentDateChange(appointment.id, e.target.value)}
-                                                className="w-fit"
-                                            />
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                                </TableBody>
-                            </Table>
-                        ) : (
-                            <p className="text-muted-foreground text-center py-8">No appointments scheduled for this date.</p>
-                        )}
+              <Card>
+                <AccordionItem value="appointments" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                     <div className="flex items-center gap-3">
+                      <CalendarPlus className="h-5 w-5 text-muted-foreground"/>
+                      <span>Appointments</span>
+                      <Badge variant="secondary">{scheduledAppointmentsForDate.length}</Badge>
                     </div>
-                </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                      {scheduledAppointmentsForDate.length > 0 ? (
+                          <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead>Client Name</TableHead>
+                                      <TableHead>Title</TableHead>
+                                      <TableHead>Members</TableHead>
+                                      <TableHead>Date</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                              {scheduledAppointmentsForDate.map(appointment => (
+                                  <TableRow key={appointment.id}>
+                                      <TableCell>{appointment.clientName || 'N/A'}</TableCell>
+                                      <TableCell className="font-medium">
+                                          <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">
+                                              {appointment.title}
+                                          </Link>
+                                      </TableCell>
+                                      <TableCell>
+                                          <MultiSelect
+                                              options={userOptions}
+                                              selected={appointment.members?.map(m => m.uid) || []}
+                                              onChange={(newMemberIds) => handleAppointmentMembersChange(appointment.id, newMemberIds)}
+                                              placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                              className="w-full"
+                                              disabled={isUsersLoading}
+                                          />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              type="date"
+                                              value={appointment.date}
+                                              onChange={(e) => handleAppointmentDateChange(appointment.id, e.target.value)}
+                                              className="w-fit"
+                                          />
+                                      </TableCell>
+                                  </TableRow>
+                              ))}
+                              </TableBody>
+                          </Table>
+                      ) : (
+                          <p className="text-muted-foreground text-center py-8">No appointments scheduled for this date.</p>
+                      )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
 
-                <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2"><MapPin className="h-4 w-4 text-muted-foreground"/> Site Visits</h3>
-                     <div className="border rounded-lg">
-                         {scheduledSiteVisitsForDate.length > 0 ? (
-                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Client Name</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Members</TableHead>
-                                        <TableHead>Date</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {scheduledSiteVisitsForDate.map(visit => (
-                                    <TableRow key={visit.id}>
-                                        <TableCell>{visit.clientName || 'N/A'}</TableCell>
-                                        <TableCell className="font-medium">
-                                            <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">
-                                                {visit.title}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell>
-                                            <MultiSelect
-                                                options={userOptions}
-                                                selected={visit.members?.map(m => m.uid) || []}
-                                                onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
-                                                placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-                                                className="w-full"
-                                                disabled={isUsersLoading}
-                                            />
-                                        </TableCell>
-                                        <TableCell>
-                                            <Input
-                                                type="date"
-                                                value={visit.date}
-                                                onChange={(e) => handleSiteVisitDateChange(visit.id, e.target.value)}
-                                                className="w-fit"
-                                            />
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                                </TableBody>
-                            </Table>
-                        ) : (
-                             <p className="text-muted-foreground text-center py-8">No site visits scheduled for this date.</p>
-                        )}
+              <Card>
+                <AccordionItem value="site-visits" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                     <div className="flex items-center gap-3">
+                      <MapPin className="h-5 w-5 text-muted-foreground"/>
+                      <span>Site Visits</span>
+                      <Badge variant="secondary">{scheduledSiteVisitsForDate.length}</Badge>
                     </div>
-                </div>
-                
-                <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2"><ClipboardList className="h-4 w-4 text-muted-foreground"/> Project Tasks</h3>
-                    <div className="border rounded-lg">
-                        {activeProjects && activeProjects.length > 0 ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Project</TableHead>
-                                        <TableHead>Tasks for {date}</TableHead>
-                                        <TableHead>Members</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {activeProjects.map((project) => {
-                                  const tasksForDate = (project.workScopes || [])
-                                      .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
-                                      .filter(t => t.dueDate === date);
-                                  
-                                  const nonAdminMembers = (project.members || []).filter(member => {
-                                      const userProfile = allUsers?.find(u => u.uid === member.uid);
-                                      return userProfile?.role !== 'admin';
-                                  });
-                                  
-                                  return (
-                                    <TableRow key={project.id}>
-                                        <TableCell className='font-semibold align-top'>{project.name}<br/><span className='text-xs text-muted-foreground font-normal'>{project.clientName}</span></TableCell>
-                                        <TableCell className='align-top'>
-                                            {tasksForDate.length > 0 ? (
-                                                <div className="flex flex-col gap-1">
-                                                    {tasksForDate.map(task => (
-                                                        <div key={task.id}>
-                                                            <Link href={`/projects/${project.id}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="hover:underline text-sm font-medium">
-                                                                {task.name}
-                                                            </Link>
-                                                            <span className="text-xs text-muted-foreground ml-2">({task.workScopeName})</span>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            ) : <p className="text-xs text-muted-foreground">No tasks due today.</p>}
-                                        </TableCell>
-                                        <TableCell className='align-top'>
-                                            <MultiSelect
-                                                options={staffUserOptions}
-                                                selected={nonAdminMembers.map((m: ProjectMember) => m.uid)}
-                                                onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
-                                                placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-                                                className="w-full"
-                                                disabled={isUsersLoading}
-                                            />
-                                        </TableCell>
-                                    </TableRow>
-                                )})}
-                                </TableBody>
-                            </Table>
-                        ) : (
-                            <p className="text-muted-foreground text-center py-8">No active projects.</p>
-                        )}
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                       {scheduledSiteVisitsForDate.length > 0 ? (
+                           <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead>Client Name</TableHead>
+                                      <TableHead>Title</TableHead>
+                                      <TableHead>Members</TableHead>
+                                      <TableHead>Date</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                              {scheduledSiteVisitsForDate.map(visit => (
+                                  <TableRow key={visit.id}>
+                                      <TableCell>{visit.clientName || 'N/A'}</TableCell>
+                                      <TableCell className="font-medium">
+                                          <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">
+                                              {visit.title}
+                                          </Link>
+                                      </TableCell>
+                                      <TableCell>
+                                          <MultiSelect
+                                              options={userOptions}
+                                              selected={visit.members?.map(m => m.uid) || []}
+                                              onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
+                                              placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                              className="w-full"
+                                              disabled={isUsersLoading}
+                                          />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              type="date"
+                                              value={visit.date}
+                                              onChange={(e) => handleSiteVisitDateChange(visit.id, e.target.value)}
+                                              className="w-fit"
+                                          />
+                                      </TableCell>
+                                  </TableRow>
+                              ))}
+                              </TableBody>
+                          </Table>
+                      ) : (
+                           <p className="text-muted-foreground text-center py-8">No site visits scheduled for this date.</p>
+                      )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
+              
+              <Card>
+                <AccordionItem value="project-tasks" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                     <div className="flex items-center gap-3">
+                      <ClipboardList className="h-5 w-5 text-muted-foreground"/>
+                      <span>Project Tasks</span>
+                      <Badge variant="secondary">{projectsWithTasksOnDate.length}</Badge>
                     </div>
-                </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                      {projectsWithTasksOnDate && projectsWithTasksOnDate.length > 0 ? (
+                          <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead>Project</TableHead>
+                                      <TableHead>Tasks for {date}</TableHead>
+                                      <TableHead>Members</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                              {projectsWithTasksOnDate.map((project) => {
+                                const tasksForDate = (project.workScopes || [])
+                                    .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
+                                    .filter(t => t.dueDate === date);
+                                
+                                const nonAdminMembers = (project.members || []).filter(member => {
+                                    const userProfile = allUsers?.find(u => u.uid === member.uid);
+                                    return userProfile?.role !== 'admin';
+                                });
+                                
+                                return (
+                                  <TableRow key={project.id}>
+                                      <TableCell className='font-semibold align-top'>{project.name}<br/><span className='text-xs text-muted-foreground font-normal'>{project.clientName}</span></TableCell>
+                                      <TableCell className='align-top'>
+                                          {tasksForDate.length > 0 ? (
+                                              <div className="flex flex-col gap-1">
+                                                  {tasksForDate.map(task => (
+                                                      <div key={task.id}>
+                                                          <Link href={`/projects/${project.id}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="hover:underline text-sm font-medium">
+                                                              {task.name}
+                                                          </Link>
+                                                          <span className="text-xs text-muted-foreground ml-2">({task.workScopeName})</span>
+                                                      </div>
+                                                  ))}
+                                              </div>
+                                          ) : <p className="text-xs text-muted-foreground">No tasks due today.</p>}
+                                      </TableCell>
+                                      <TableCell className='align-top'>
+                                          <MultiSelect
+                                              options={staffUserOptions}
+                                              selected={nonAdminMembers.map((m: ProjectMember) => m.uid)}
+                                              onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
+                                              placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                              className="w-full"
+                                              disabled={isUsersLoading}
+                                          />
+                                      </TableCell>
+                                  </TableRow>
+                              )})}
+                              </TableBody>
+                          </Table>
+                      ) : (
+                          <p className="text-muted-foreground text-center py-8">No active projects with tasks due on this date.</p>
+                      )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
 
-                <div className="space-y-2">
-                    <h3 className="font-semibold flex items-center gap-2"><LifeBuoy className="h-4 w-4 text-muted-foreground"/> Tickets</h3>
-                    <div className="border rounded-lg">
-                        {scheduledTicketsForDate.length > 0 ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Client Name</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Assigned To</TableHead>
-                                        <TableHead>Date</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {scheduledTicketsForDate.map(ticket => (
-                                    <TableRow key={ticket.id}>
-                                        <TableCell>{ticket.clientName}</TableCell>
-                                        <TableCell className="font-medium">
-                                            <Link href={`/tickets/${ticket.id}`} className="hover:underline">
-                                                {ticket.title}
-                                            </Link>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Select
-                                                value={ticket.assignedToUid}
-                                                onValueChange={(value) => handleTicketAssignmentChange(ticket.id, value)}
-                                                disabled={isUsersLoading}
-                                            >
-                                                <SelectTrigger className="w-[180px]">
-                                                    <SelectValue placeholder="Unassigned" />
-                                                </SelectTrigger>
-                                                <SelectContent>
-                                                    {staffUsers.map(user => (
-                                                        <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Input
-                                                type="date"
-                                                value={ticket.scheduledDate || ''}
-                                                onChange={(e) => handleTicketDateChange(ticket.id, e.target.value)}
-                                                className="w-fit"
-                                            />
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                                </TableBody>
-                            </Table>
-                        ) : (
-                             <p className="text-muted-foreground text-center py-8">No tickets scheduled for this date.</p>
-                        )}
+              <Card>
+                <AccordionItem value="tickets" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                     <div className="flex items-center gap-3">
+                      <LifeBuoy className="h-5 w-5 text-muted-foreground"/>
+                      <span>Tickets</span>
+                      <Badge variant="secondary">{scheduledTicketsForDate.length}</Badge>
                     </div>
-                </div>
-            </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                      {scheduledTicketsForDate.length > 0 ? (
+                          <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead>Client Name</TableHead>
+                                      <TableHead>Title</TableHead>
+                                      <TableHead>Assigned To</TableHead>
+                                      <TableHead>Date</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                              {scheduledTicketsForDate.map(ticket => (
+                                  <TableRow key={ticket.id}>
+                                      <TableCell>{ticket.clientName}</TableCell>
+                                      <TableCell className="font-medium">
+                                          <Link href={`/tickets/${ticket.id}`} className="hover:underline">
+                                              {ticket.title}
+                                          </Link>
+                                      </TableCell>
+                                      <TableCell>
+                                          <Select
+                                              value={ticket.assignedToUid}
+                                              onValueChange={(value) => handleTicketAssignmentChange(ticket.id, value)}
+                                              disabled={isUsersLoading}
+                                          >
+                                              <SelectTrigger className="w-[180px]">
+                                                  <SelectValue placeholder="Unassigned" />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                  {staffUsers.map(user => (
+                                                      <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                  ))}
+                                              </SelectContent>
+                                          </Select>
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              type="date"
+                                              value={ticket.scheduledDate || ''}
+                                              onChange={(e) => handleTicketDateChange(ticket.id, e.target.value)}
+                                              className="w-fit"
+                                          />
+                                      </TableCell>
+                                  </TableRow>
+                              ))}
+                              </TableBody>
+                          </Table>
+                      ) : (
+                           <p className="text-muted-foreground text-center py-8">No tickets scheduled for this date.</p>
+                      )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
+            </Accordion>
         </CardContent>
         <CardFooter className="justify-end space-x-2">
           <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading}>

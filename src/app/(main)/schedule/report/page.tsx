@@ -77,7 +77,7 @@ function ScheduleReportContent() {
             </style>
 
             <Card className="print:shadow-none print:border-none">
-                <CardContent className={cn("p-0 sm:p-6 space-y-6", !hasContent && "text-center py-12")}>
+                <CardContent className={cn("p-6 print:p-0 space-y-6", !hasContent && "text-center py-12")}>
                     {hasContent ? (
                     <>
                         <section>
