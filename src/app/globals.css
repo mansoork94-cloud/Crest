@@ -2,13 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
-body {
-  font-family: Arial, Helvetica, sans-serif;
-}
-
 @layer base {
   :root {
-    --background: 0 0% 96%;
+    --background: 0 0% 100%;
     --foreground: 240 10% 3.9%;
     --card: 0 0% 100%;
     --card-foreground: 240 10% 3.9%;
@@ -16,32 +12,33 @@ body {
     --popover-foreground: 240 10% 3.9%;
     --primary: 130 36% 56%;
     --primary-foreground: 130 36% 98%;
-    --secondary: 0 0% 90%;
-    --secondary-foreground: 240 10% 3.9%;
-    --muted: 0 0% 90%;
+    --secondary: 240 4.8% 95.9%;
+    --secondary-foreground: 240 5.9% 10%;
+    --muted: 240 4.8% 95.9%;
     --muted-foreground: 240 3.8% 46.1%;
-    --accent: 109 43% 79%;
-    --accent-foreground: 130 36% 15%;
+    --accent: 240 4.8% 95.9%;
+    --accent-foreground: 240 5.9% 10%;
     --destructive: 0 84.2% 60.2%;
     --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
+    --border: 240 5.9% 90%;
+    --input: 240 5.9% 90%;
     --ring: 130 36% 56%;
+    --radius: 0.5rem;
     --chart-1: 130 36% 56%;
     --chart-2: 109 43% 65%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --radius: 0.5rem;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 0 0% 98%;
     --sidebar-primary: 130 36% 56%;
-    --sidebar-primary-foreground: 0 0% 98%;
-    --sidebar-accent: 130 36% 92%;
-    --sidebar-accent-foreground: 130 36% 20%;
-    --sidebar-border: 220 13% 91%;
+    --sidebar-primary-foreground: 130 36% 98%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 0 0% 98%;
+    --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 130 36% 56%;
   }
+
   .dark {
     --background: 240 10% 3.9%;
     --foreground: 0 0% 98%;
@@ -55,19 +52,19 @@ body {
     --secondary-foreground: 0 0% 98%;
     --muted: 240 3.7% 15.9%;
     --muted-foreground: 240 5% 64.9%;
-    --accent: 109 43% 20%;
-    --accent-foreground: 109 43% 85%;
+    --accent: 240 3.7% 15.9%;
+    --accent-foreground: 0 0% 98%;
     --destructive: 0 62.8% 30.6%;
     --destructive-foreground: 0 0% 98%;
     --border: 240 3.7% 15.9%;
     --input: 240 3.7% 15.9%;
     --ring: 130 36% 56%;
     --sidebar-background: 240 5.9% 10%;
-    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-foreground: 0 0% 98%;
     --sidebar-primary: 130 36% 56%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 130 30% 20%;
-    --sidebar-accent-foreground: 130 36% 85%;
+    --sidebar-primary-foreground: 130 36% 98%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 0 0% 98%;
     --sidebar-border: 240 3.7% 15.9%;
     --sidebar-ring: 130 36% 56%;
   }

@@ -11,7 +11,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Sun, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, BrainCircuit, LifeBuoy } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -24,8 +24,8 @@ export default function AppSidebar() {
       <SidebarHeader>
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
-            <div className="bg-primary p-2 rounded-lg">
-                <Sun className="text-primary-foreground" />
+             <div className="bg-primary p-1.5 rounded-lg flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
             </div>
             <span className="font-headline text-2xl font-bold">Crest</span>
           </Link>
@@ -48,21 +48,6 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
 
-                {profile && profile.role !== 'client' && (
-                  <SidebarMenuItem>
-                      <SidebarMenuButton
-                          asChild
-                          isActive={pathname.startsWith('/schedule')}
-                          tooltip="Schedule"
-                      >
-                          <Link href="/schedule">
-                              <Calendar />
-                              <span>Schedule</span>
-                          </Link>
-                      </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-                
                 {profile && (profile.role === 'admin' || profile.role === 'manager') && (
                   <SidebarMenuItem>
                       <SidebarMenuButton
@@ -73,6 +58,21 @@ export default function AppSidebar() {
                           <Link href="/clients">
                               <Building />
                               <span>Clients</span>
+                          </Link>
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+
+                {profile && profile.role !== 'client' && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton
+                          asChild
+                          isActive={pathname.startsWith('/schedule')}
+                          tooltip="Schedule"
+                      >
+                          <Link href="/schedule">
+                              <Calendar />
+                              <span>Schedule</span>
                           </Link>
                       </SidebarMenuButton>
                   </SidebarMenuItem>

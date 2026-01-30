@@ -8,7 +8,6 @@ import { useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import type { UserProfile } from '@/lib/types';
@@ -81,104 +80,95 @@ export default function SignupPage() {
 
   if (isSuccess) {
     return (
-      <Card>
-        <CardHeader className="space-y-1 text-center">
-          <CardTitle className="text-2xl font-headline">Account Created</CardTitle>
-          <CardDescription>Your account is pending approval by an administrator.</CardDescription>
-        </CardHeader>
-        <CardContent>
-            <p className="text-sm text-muted-foreground text-center">
-                You will be able to log in once your account has been approved.
-            </p>
-        </CardContent>
-        <CardFooter>
-            <Button className="w-full" asChild>
-                <Link href="/login">Back to Login</Link>
-            </Button>
-        </CardFooter>
-      </Card>
+      <div className="text-center">
+        <h1 className="text-2xl font-headline font-bold">Account Created</h1>
+        <p className="text-balance text-muted-foreground mt-2">
+            Your account is pending approval by an administrator. You will be able to log in once your account has been approved.
+        </p>
+        <Button className="w-full mt-6" asChild>
+            <Link href="/login">Back to Login</Link>
+        </Button>
+      </div>
     )
   }
 
   return (
-    <Card>
-      <CardHeader className="space-y-1 text-center">
-        <CardTitle className="text-2xl font-headline">Create an Account</CardTitle>
-        <CardDescription>Enter your details to get started</CardDescription>
-      </CardHeader>
-       <form onSubmit={handleSignup}>
-        <CardContent className="space-y-4">
-           <div className="grid grid-cols-2 gap-4">
+    <div className="grid gap-6">
+      <div className="text-center">
+        <h1 className="text-3xl font-headline font-bold">Create an Account</h1>
+        <p className="text-balance text-muted-foreground">
+          Enter your details to get started
+        </p>
+      </div>
+       <form onSubmit={handleSignup} className="grid gap-4">
+            <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                    <Label htmlFor="firstName">First name</Label>
+                    <Input
+                    id="firstName"
+                    type="text"
+                    placeholder="John"
+                    required
+                    value={firstName}
+                    onChange={(e) => setFirstName(e.target.value)}
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="lastName">Last name</Label>
+                    <Input
+                    id="lastName"
+                    type="text"
+                    placeholder="Doe"
+                    required
+                    value={lastName}
+                    onChange={(e) => setLastName(e.target.value)}
+                    />
+                </div>
+            </div>
             <div className="grid gap-2">
-                <Label htmlFor="firstName">First name</Label>
+                <Label htmlFor="email">Email</Label>
                 <Input
-                id="firstName"
-                type="text"
-                placeholder="John"
+                id="email"
+                type="email"
+                placeholder="m@example.com"
                 required
-                value={firstName}
-                onChange={(e) => setFirstName(e.target.value)}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 />
             </div>
             <div className="grid gap-2">
-                <Label htmlFor="lastName">Last name</Label>
+                <Label htmlFor="phoneNumber">Phone Number (Optional)</Label>
                 <Input
-                id="lastName"
-                type="text"
-                placeholder="Doe"
-                required
-                value={lastName}
-                onChange={(e) => setLastName(e.target.value)}
+                id="phoneNumber"
+                type="tel"
+                placeholder="123-456-7890"
+                value={phoneNumber}
+                onChange={(e) => setPhoneNumber(e.target.value)}
                 />
             </div>
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              placeholder="m@example.com"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </div>
-           <div className="grid gap-2">
-            <Label htmlFor="phoneNumber">Phone Number (Optional)</Label>
-            <Input
-              id="phoneNumber"
-              type="tel"
-              placeholder="123-456-7890"
-              value={phoneNumber}
-              onChange={(e) => setPhoneNumber(e.target.value)}
-            />
-          </div>
-          <div className="grid gap-2">
-            <Label htmlFor="password">Password</Label>
-            <Input
-              id="password"
-              type="password"
-              required
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </div>
-        </CardContent>
-        <CardFooter className="flex flex-col gap-4">
-          <Button className="w-full" type="submit" disabled={isLoading}>
-            {isLoading ? 'Creating account...' : 'Sign Up'}
-          </Button>
-           <p className="text-center text-sm text-muted-foreground">
-            Already have an account?{' '}
-            <Link
-              href="/login"
-              className="font-semibold text-primary underline-offset-4 hover:underline"
-            >
-              Login
-            </Link>
-          </p>
-        </CardFooter>
-      </form>
-    </Card>
+            <div className="grid gap-2">
+                <Label htmlFor="password">Password</Label>
+                <Input
+                id="password"
+                type="password"
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                />
+            </div>
+            <Button className="w-full" type="submit" disabled={isLoading}>
+                {isLoading ? 'Creating account...' : 'Sign Up'}
+            </Button>
+        </form>
+       <p className="text-center text-sm text-muted-foreground">
+        Already have an account?{' '}
+        <Link
+          href="/login"
+          className="font-semibold text-primary underline-offset-4 hover:underline"
+        >
+          Login
+        </Link>
+      </p>
+    </div>
   );
 }
