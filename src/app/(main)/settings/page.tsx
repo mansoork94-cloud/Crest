@@ -54,6 +54,24 @@ export default function SettingsPage() {
                 </Button>
             </CardFooter>
         </Card>
+        <Card>
+            <CardHeader>
+                <CardTitle>Company Profile</CardTitle>
+                <CardDescription>
+                    Manage your company's profile information.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <p className="text-muted-foreground">Update your company logo, address, and contact details.</p>
+            </CardContent>
+            <CardFooter>
+                <Button asChild>
+                    <Link href="/settings/company-profile">
+                        Manage Profile <ChevronRight className="ml-2 h-4 w-4" />
+                    </Link>
+                </Button>
+            </CardFooter>
+        </Card>
       </div>
     </div>
   );

@@ -260,4 +260,12 @@ export type Schedule = {
   };
 };
 
-    
+export type CompanyProfile = {
+  id: string;
+  name: string;
+  logoUrl?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  website?: string | null;
+};

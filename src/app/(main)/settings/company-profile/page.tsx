@@ -1,0 +1,232 @@
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useFirestore, useDoc, useMemoFirebase, useAuth, setDocumentNonBlocking } from '@/firebase';
+import { doc } from 'firebase/firestore';
+import { useEffect } from 'react';
+import type { CompanyProfile } from '@/lib/types';
+import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+
+const companyProfileSchema = z.object({
+  name: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
+  logoUrl: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  address: z.string().optional().or(z.literal('')),
+  phone: z.string().optional().or(z.literal('')),
+  email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
+  website: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+});
+
+export default function CompanyProfilePage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isAuthLoading && profile && profile.role !== 'admin') {
+      router.push('/dashboard');
+    }
+  }, [profile, isAuthLoading, router]);
+
+  const companyProfileRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return doc(firestore, 'companyProfile', 'main');
+  }, [firestore]);
+  const { data: companyProfile, isLoading: isProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+
+  const form = useForm<z.infer<typeof companyProfileSchema>>({
+    resolver: zodResolver(companyProfileSchema),
+    defaultValues: {
+      name: '',
+      logoUrl: '',
+      address: '',
+      phone: '',
+      email: '',
+      website: '',
+    },
+  });
+  
+  const logoUrl = form.watch('logoUrl');
+
+  useEffect(() => {
+    if (companyProfile) {
+      form.reset({
+        name: companyProfile.name || '',
+        logoUrl: companyProfile.logoUrl || '',
+        address: companyProfile.address || '',
+        phone: companyProfile.phone || '',
+        email: companyProfile.email || '',
+        website: companyProfile.website || '',
+      });
+    }
+  }, [companyProfile, form]);
+
+  function onSubmit(values: z.infer<typeof companyProfileSchema>) {
+    if (!firestore || !companyProfileRef) return;
+    
+    // Using set with merge to create the document if it doesn't exist
+    setDocumentNonBlocking(companyProfileRef, values, { merge: true });
+    
+    toast({
+      title: 'Company Profile Updated',
+      description: 'Your company details have been saved.',
+    });
+  }
+  
+  const isLoading = isProfileLoading || isAuthLoading;
+  const canManage = profile?.role === 'admin';
+
+  if (isLoading || !canManage) {
+    return (
+      <div>
+        <Skeleton className="h-8 w-36 mb-6" />
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-6 pt-6">
+            <Skeleton className="h-24 w-24 rounded-full mx-auto" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/settings">
+                <ArrowLeft />
+                Back to Settings
+            </Link>
+        </Button>
+        <Card>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)}>
+                    <CardHeader>
+                        <CardTitle className="font-headline text-2xl">Company Profile</CardTitle>
+                        <CardDescription>
+                            Update your company's profile information.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
+                        <div className="flex flex-col items-center gap-4">
+                            <Avatar className="h-24 w-24">
+                                <AvatarImage src={logoUrl || undefined} alt={form.getValues('name')} />
+                                <AvatarFallback>{form.getValues('name')?.charAt(0) || 'C'}</AvatarFallback>
+                            </Avatar>
+                        </div>
+                        <FormField
+                            control={form.control}
+                            name="name"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Company Name</FormLabel>
+                                <FormControl>
+                                <Input placeholder="Your Company LLC" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="logoUrl"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Logo URL</FormLabel>
+                                <FormControl>
+                                <Input placeholder="https://example.com/logo.png" {...field} value={field.value ?? ''} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                             <FormField
+                                control={form.control}
+                                name="email"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Contact Email</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="contact@example.com" {...field} value={field.value ?? ''}/>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="phone"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Contact Phone</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="+1 234 567 890" {...field} value={field.value ?? ''}/>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                         <FormField
+                            control={form.control}
+                            name="address"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Address</FormLabel>
+                                <FormControl>
+                                <Input placeholder="123 Main St, Anytown, USA" {...field} value={field.value ?? ''}/>
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="website"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Website</FormLabel>
+                                <FormControl>
+                                <Input placeholder="https://example.com" {...field} value={field.value ?? ''}/>
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </CardContent>
+                    <CardFooter>
+                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </CardFooter>
+                </form>
+            </Form>
+        </Card>
+    </div>
+  );
+}
