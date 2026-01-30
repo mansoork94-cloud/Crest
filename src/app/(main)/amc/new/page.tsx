@@ -308,32 +308,34 @@ export default function NewAmcPage() {
                                 )}
                             />
                         </div>
-                        <FormField
-                            control={form.control}
-                            name="contractValue"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Contract Value</FormLabel>
-                                <FormControl>
-                                    <Input type="number" placeholder="0.00" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="ppmFrequency"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>PPM Frequency (per year)</FormLabel>
-                                <FormControl>
-                                    <Input type="number" placeholder="e.g. 4" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="contractValue"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Contract Value</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0.00" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="ppmFrequency"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>PPM Frequency (per year)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="e.g. 4" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
                          <FormField
                             control={form.control}
                             name="entityStatus"
