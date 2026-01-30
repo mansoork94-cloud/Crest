@@ -1,14 +1,14 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { Client } from '@/lib/types';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, Trash2 } from 'lucide-react';
+import { PlusCircle, Trash2, Search } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import {
   AlertDialog,
@@ -25,6 +25,7 @@ import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { Input } from '@/components/ui/input';
 
 export default function ClientsPage() {
   const firestore = useFirestore();
@@ -34,6 +35,7 @@ export default function ClientsPage() {
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
   useEffect(() => {
@@ -47,6 +49,24 @@ export default function ClientsPage() {
     return collection(firestore, 'clients');
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+  const filteredClients = useMemo(() => {
+    if (!clients) return [];
+    if (!searchTerm) return clients;
+
+    const lowercasedFilter = searchTerm.toLowerCase();
+    return clients.filter(client => {
+      const name = client.name?.toLowerCase() || '';
+      const email = client.email?.toLowerCase() || '';
+      const company = client.companyName?.toLowerCase() || '';
+      const place = client.place?.toLowerCase() || '';
+
+      return name.includes(lowercasedFilter) ||
+             email.includes(lowercasedFilter) ||
+             company.includes(lowercasedFilter) ||
+             place.includes(lowercasedFilter);
+    });
+  }, [clients, searchTerm]);
 
   const isLoading = isClientsLoading || isProjectsLoading || isAuthLoading;
   
@@ -80,7 +100,7 @@ export default function ClientsPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedClientIds(clients?.map(c => c.id) || []);
+      setSelectedClientIds(filteredClients?.map(c => c.id) || []);
     } else {
       setSelectedClientIds([]);
     }
@@ -93,8 +113,8 @@ export default function ClientsPage() {
   };
   
   const numSelected = selectedClientIds.length;
-  const allSelected = clients && clients.length > 0 && numSelected === clients.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (clients?.length || 0);
+  const allSelected = filteredClients && filteredClients.length > 0 && numSelected === filteredClients.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (filteredClients?.length || 0);
   
   if (isLoading || !canManage) {
     return (
@@ -142,8 +162,20 @@ export default function ClientsPage() {
       <Card>
         <CardHeader>
           <CardTitle>Client List</CardTitle>
+          <CardDescription>View, search, and manage your clients.</CardDescription>
         </CardHeader>
         <CardContent>
+          <div className="flex items-center py-4">
+            <div className="relative w-full max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name, email, company..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-8"
+              />
+            </div>
+          </div>
           <Table>
             <TableHeader>
               <TableRow>
@@ -161,8 +193,8 @@ export default function ClientsPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {clients && clients.length > 0 ? (
-                clients.map(client => {
+              {filteredClients && filteredClients.length > 0 ? (
+                filteredClients.map(client => {
                   const clientProjects = projects.filter(p => p.clientId === client.id);
                   return (
                     <TableRow 
@@ -201,7 +233,7 @@ export default function ClientsPage() {
               ) : (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center">
-                    No clients found.
+                    {searchTerm ? 'No clients match your search.' : 'No clients found.'}
                   </TableCell>
                 </TableRow>
               )}
