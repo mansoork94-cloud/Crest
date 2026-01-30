@@ -545,7 +545,11 @@
         "userId": { "type": "string" },
         "checkInTime": { "type": "string", "format": "date-time" },
         "checkOutTime": { "type": "string", "format": "date-time" },
-        "date": { "type": "string", "format": "date" }
+        "date": { "type": "string", "format": "date" },
+        "checkInLatitude": { "type": "number", "description": "Latitude of check-in location." },
+        "checkInLongitude": { "type": "number", "description": "Longitude of check-in location." },
+        "checkOutLatitude": { "type": "number", "description": "Latitude of check-out location." },
+        "checkOutLongitude": { "type": "number", "description": "Longitude of check-out location." }
       },
       "required": ["userId", "checkInTime", "date"]
     }

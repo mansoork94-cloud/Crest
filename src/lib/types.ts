@@ -277,5 +277,9 @@ export type TimeAttendance = {
   checkInTime: string;
   checkOutTime?: string;
   date: string;
+  checkInLatitude?: number;
+  checkInLongitude?: number;
+  checkOutLatitude?: number;
+  checkOutLongitude?: number;
 };
     

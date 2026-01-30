@@ -44,21 +44,68 @@ export default function AttendancePage() {
 
     const handleCheckIn = () => {
         if (!firestore || !profile) return;
-        const newAttendance = {
-            userId: profile.uid,
-            checkInTime: new Date().toISOString(),
-            date: todayStr,
-        };
-        addDocumentNonBlocking(collection(firestore, 'timeAttendance'), newAttendance);
-        toast({ title: "Checked In", description: `You checked in at ${format(new Date(), 'p')}`});
+        if (!navigator.geolocation) {
+            toast({
+                variant: 'destructive',
+                title: 'Geolocation not supported',
+                description: 'Your browser does not support geolocation.',
+            });
+            return;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const { latitude, longitude } = position.coords;
+                const newAttendance = {
+                    userId: profile.uid,
+                    checkInTime: new Date().toISOString(),
+                    date: todayStr,
+                    checkInLatitude: latitude,
+                    checkInLongitude: longitude,
+                };
+                addDocumentNonBlocking(collection(firestore, 'timeAttendance'), newAttendance);
+                toast({ title: "Checked In", description: `You checked in at ${format(new Date(), 'p')}`});
+            },
+            (error) => {
+                toast({
+                    variant: 'destructive',
+                    title: 'Location Error',
+                    description: `Could not get location: ${error.message}. Please check your browser permissions. Check-in aborted.`,
+                });
+            }
+        );
     };
 
     const handleCheckOut = () => {
         if (!firestore || !latestAttendance) return;
-        updateDocumentNonBlocking(doc(firestore, 'timeAttendance', latestAttendance.id), {
-            checkOutTime: new Date().toISOString(),
-        });
-        toast({ title: "Checked Out", description: `You checked out at ${format(new Date(), 'p')}`});
+
+        if (!navigator.geolocation) {
+            toast({
+                variant: 'destructive',
+                title: 'Geolocation not supported',
+                description: 'Your browser does not support geolocation.',
+            });
+            return;
+        }
+    
+        navigator.geolocation.getCurrentPosition(
+            (position) => {
+                const { latitude, longitude } = position.coords;
+                updateDocumentNonBlocking(doc(firestore, 'timeAttendance', latestAttendance.id), {
+                    checkOutTime: new Date().toISOString(),
+                    checkOutLatitude: latitude,
+                    checkOutLongitude: longitude,
+                });
+                toast({ title: "Checked Out", description: `You checked out at ${format(new Date(), 'p')}`});
+            },
+            (error) => {
+                 toast({
+                    variant: 'destructive',
+                    title: 'Location Error',
+                    description: `Could not get location: ${error.message}. Please check your browser permissions. Check-out aborted.`,
+                });
+            }
+        );
     };
 
     // --- Logic for admin/manager users ---
@@ -120,7 +167,9 @@ export default function AttendancePage() {
                                     <TableHead>User</TableHead>
                                     <TableHead>Date</TableHead>
                                     <TableHead>Check-in Time</TableHead>
+                                    <TableHead>Check-in Location</TableHead>
                                     <TableHead>Check-out Time</TableHead>
+                                    <TableHead>Check-out Location</TableHead>
                                     <TableHead>Duration</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -142,14 +191,28 @@ export default function AttendancePage() {
                                                 <TableCell className="font-medium">{att.userName}</TableCell>
                                                 <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
                                                 <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
+                                                <TableCell>
+                                                    {att.checkInLatitude && att.checkInLongitude ? (
+                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkInLatitude},${att.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                                            View Map
+                                                        </a>
+                                                    ) : 'N/A'}
+                                                </TableCell>
                                                 <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
+                                                <TableCell>
+                                                    {att.checkOutLatitude && att.checkOutLongitude ? (
+                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkOutLatitude},${att.checkOutLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                                            View Map
+                                                        </a>
+                                                    ) : 'N/A'}
+                                                </TableCell>
                                                 <TableCell>{duration}</TableCell>
                                             </TableRow>
                                         );
                                     })
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={5} className="text-center h-24">No attendance records found.</TableCell>
+                                        <TableCell colSpan={7} className="text-center h-24">No attendance records found.</TableCell>
                                     </TableRow>
                                 )}
                             </TableBody>
