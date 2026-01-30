@@ -131,7 +131,7 @@ export default function NewAppointmentPage() {
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-        .filter(user => user.status === 'active')
+        .filter(user => user.status === 'active' && user.role !== 'admin')
         .map(user => ({
             value: user.uid,
             label: user.displayName || user.email,

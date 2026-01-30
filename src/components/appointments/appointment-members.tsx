@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -51,7 +52,9 @@ export default function AppointmentMembers({ appointment }: AppointmentMembersPr
   const canManageMembers = currentUserAppointmentRole === 'owner';
 
   const potentialNewMembers = allUsers?.filter(user => 
-    user.status === 'active' && !members.some(member => member.uid === user.uid)
+    user.status === 'active' &&
+    user.role !== 'admin' &&
+    !members.some(member => member.uid === user.uid)
   ) || [];
 
   const updateAppointmentMembers = (updatedMembers: AppointmentMember[]) => {
