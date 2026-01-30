@@ -187,8 +187,6 @@ export default function ClientsPage() {
                   />
                 </TableHead>
                 <TableHead>Name</TableHead>
-                <TableHead>Email</TableHead>
-                <TableHead>Place</TableHead>
                 <TableHead>Represented Projects</TableHead>
               </TableRow>
             </TableHeader>
@@ -211,8 +209,6 @@ export default function ClientsPage() {
                         />
                       </TableCell>
                       <TableCell className="font-medium">{client.name}</TableCell>
-                      <TableCell>{client.email || 'N/A'}</TableCell>
-                      <TableCell>{client.place || 'N/A'}</TableCell>
                       <TableCell onClick={(e) => e.stopPropagation()}>
                         {clientProjects.length > 0 ? (
                           clientProjects.map((p, index) => (
@@ -232,7 +228,7 @@ export default function ClientsPage() {
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center">
+                  <TableCell colSpan={3} className="text-center">
                     {searchTerm ? 'No clients match your search.' : 'No clients found.'}
                   </TableCell>
                 </TableRow>
