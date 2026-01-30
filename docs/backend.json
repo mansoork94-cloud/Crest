@@ -69,7 +69,7 @@
     "Project": {
       "title": "Project",
       "type": "object",
-      "description": "Represents a project within the Daylight application.",
+      "description": "Represents a project within the Crest application.",
       "properties": {
         "id": { "type": "string", "description": "Unique identifier for the project." },
         "name": { "type": "string", "description": "Name of the project." },
@@ -567,5 +567,3 @@
     }
   }
 }
-
-    

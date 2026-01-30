@@ -33,7 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   const userProfile = docSnap.data() as UserProfile;
                   
                   // Self-healing for admin role
-                  if (userProfile.email === 'admin@daylight.app' && userProfile.role !== 'admin') {
+                  if (userProfile.email === 'admin@crest.app' && userProfile.role !== 'admin') {
                       userProfile.role = 'admin';
                       await setDoc(profileRef, userProfile, { merge: true });
                   }
@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                       displayName: displayName,
                       photoURL: user.photoURL,
                       phoneNumber: user.phoneNumber || undefined,
-                      role: user.email === 'admin@daylight.app' ? 'admin' : 'user',
+                      role: user.email === 'admin@crest.app' ? 'admin' : 'user',
                       status: 'active',
                   };
                   await setDoc(profileRef, newProfile);

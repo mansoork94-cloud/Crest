@@ -27,7 +27,7 @@ export default function AppSidebar() {
             <div className="bg-primary p-2 rounded-lg">
                 <Sun className="text-primary-foreground" />
             </div>
-            <span className="font-headline text-2xl font-bold">Daylight</span>
+            <span className="font-headline text-2xl font-bold">Crest</span>
           </Link>
         </div>
       </SidebarHeader>

@@ -6,7 +6,7 @@ import { AuthProvider } from '@/firebase/auth/auth-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 
 export const metadata: Metadata = {
-  title: 'Daylight',
+  title: 'Crest',
   description: 'A project management application focused on daily task tracking and progress updates.',
 };
 
