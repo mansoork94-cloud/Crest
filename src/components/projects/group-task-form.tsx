@@ -59,9 +59,13 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   }, [firestore]);
   const { data: allUsers } = useCollection<UserProfile>(usersQuery);
 
-  const filteredUsers = useMemo(() => (allUsers || []).filter(user =>
+  const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
+    user.role === 'staff' || user.role === 'user'
+  ), [allUsers]);
+
+  const filteredUsers = useMemo(() => staffAndUsers.filter(user =>
     (user.displayName || user.email).toLowerCase().includes(userSearch.toLowerCase())
-  ), [allUsers, userSearch]);
+  ), [staffAndUsers, userSearch]);
   
   const allProjectTasks = project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))) || [];
 
