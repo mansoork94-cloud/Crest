@@ -171,7 +171,6 @@ export default function AppSidebar() {
                         </SidebarMenuItem>
                     )}
                     {profile?.role === 'admin' && (
-                        <>
                         <SidebarMenuItem>
                             <SidebarMenuButton
                                 asChild
@@ -184,20 +183,19 @@ export default function AppSidebar() {
                                 </Link>
                             </SidebarMenuButton>
                         </SidebarMenuItem>
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={pathname.startsWith('/attendance')}
-                                tooltip="Attendance"
-                            >
-                                <Link href="/attendance">
-                                    <Clock />
-                                    <span>Attendance</span>
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                        </>
                     )}
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/attendance')}
+                            tooltip="Attendance"
+                        >
+                            <Link href="/attendance">
+                                <Clock />
+                                <span>Attendance</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
                     {profile && (profile.role === 'admin' || profile.role === 'manager') && (
                         <SidebarMenuItem>
                             <SidebarMenuButton
