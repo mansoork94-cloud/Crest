@@ -47,7 +47,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   const completionPercentage = workScope.tasks.length > 0 ? (workScope.tasks.filter(t=>t.status === 'Done').length / workScope.tasks.length) * 100 : 0;
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canManageTasks = currentUserProjectRole === 'owner';
+  const canManageTasks = currentUserProjectRole === 'owner' || profile?.role === 'admin';
 
   return (
     <div className="flex flex-col h-full">
