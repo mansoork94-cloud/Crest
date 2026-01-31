@@ -15,6 +15,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection } from 'firebase/firestore';
 import type { ProjectHandover, UserProfile } from '@/lib/types';
 import { Input } from '@/components/ui/input';
+import { useRouter } from 'next/navigation';
 
 export default function ProjectsPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -22,6 +23,7 @@ export default function ProjectsPage() {
   const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const firestore = useFirestore();
+  const router = useRouter();
 
   const handoversCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -171,11 +173,13 @@ export default function ProjectsPage() {
                 const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
 
                 return (
-                    <TableRow key={project.id}>
+                    <TableRow 
+                        key={project.id}
+                        onClick={() => router.push(`/projects/${project.id}`)}
+                        className="cursor-pointer"
+                    >
                         <TableCell className="font-medium">
-                            <Link href={`/projects/${project.id}`} className="hover:underline">
-                                {project.name}
-                            </Link>
+                            {project.name}
                         </TableCell>
                         {isManagerOrAdmin && (
                           <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
