@@ -23,6 +23,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Checkbox } from '../ui/checkbox';
 import TaskList from '../tasks/task-list';
 import { useProjects } from '@/context/projects-context';
+import { useRouter } from 'next/navigation';
 
 interface WorkScopeListProps {
   project: Project;
@@ -34,6 +35,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
   const [selectedWorkScopeIds, setSelectedWorkScopeIds] = useState<string[]>([]);
   const [expandedScopeIds, setExpandedScopeIds] = useState<string[]>([]);
   const { updateProject } = useProjects();
+  const router = useRouter();
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -148,9 +150,11 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                   <React.Fragment key={ws.id}>
                     <TableRow 
                       data-state={selectedWorkScopeIds.includes(ws.id) ? "selected" : ""}
+                      onClick={() => router.push(`/projects/${project.id}/work-scopes/${ws.id}`)}
+                      className="cursor-pointer"
                     >
                       {canManage && (
-                        <TableCell className="px-4">
+                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             checked={selectedWorkScopeIds.includes(ws.id)}
                             onCheckedChange={(checked) => handleSelect(ws.id, !!checked)}
@@ -158,16 +162,14 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                           />
                         </TableCell>
                       )}
-                       <TableCell className="px-2">
+                       <TableCell className="px-2" onClick={(e) => e.stopPropagation()}>
                         <Button variant="ghost" size="icon" onClick={() => toggleExpand(ws.id)} disabled={ws.tasks.length === 0}>
                            {ws.tasks.length > 0 ? (isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />) : null}
                         </Button>
                       </TableCell>
                       <TableCell className="font-medium">{index + 1}</TableCell>
                       <TableCell className="font-medium">
-                        <Link href={`/projects/${project.id}/work-scopes/${ws.id}`} className="hover:underline">
-                          {ws.name}
-                        </Link>
+                        {ws.name}
                       </TableCell>
                       <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
                         {ws.description}
@@ -180,7 +182,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                         </div>
                       </TableCell>
                       {canManage && (
-                          <TableCell className="text-right">
+                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                               <Button asChild variant="ghost" size="icon" disabled={numSelected > 0}>
                                   <Link href={`/projects/${project.id}/work-scopes/${ws.id}/edit`}>
                                       <Edit className="h-4 w-4" />
@@ -191,7 +193,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                     </TableRow>
                     {isExpanded && (
                        <TableRow>
-                         <TableCell colSpan={canManage ? 8 : 6} className="p-0">
+                         <TableCell colSpan={canManage ? 8 : 7} className="p-0">
                            <div className="p-4 bg-muted/50">
                              <h4 className="font-bold mb-4 ml-2">Tasks for {ws.name}</h4>
                              <TaskList
