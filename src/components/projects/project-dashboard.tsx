@@ -39,7 +39,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   }, [handovers]);
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canManageWorkScopes = currentUserProjectRole === 'owner' || profile?.role === 'admin';
+  const canManageWorkScopes = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
   const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager';
   const isClient = profile?.role === 'client';
