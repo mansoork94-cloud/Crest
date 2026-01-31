@@ -219,7 +219,7 @@ export default function AppointmentPage() {
                   {filteredAppointments && filteredAppointments.length > 0 ? (
                     filteredAppointments.map(appointment => {
                       const currentUserApptRole = appointment.members.find(m => m.uid === profile?.uid)?.role;
-                      const canEditAppointment = currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
+                      const canEditAppointment = canManageGlobal || currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
                       return (
                       <TableRow 
                         key={appointment.id} 

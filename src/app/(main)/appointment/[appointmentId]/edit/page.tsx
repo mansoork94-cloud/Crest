@@ -84,15 +84,17 @@ export default function EditAppointmentPage() {
     return appointment.members.find(m => m.uid === profile.uid)?.role;
   }, [appointment, profile]);
 
-  const canEditDetails = useMemo(() => {
-    if (!currentUserApptRole) return false;
-    return currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
-  }, [currentUserApptRole]);
-
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
+  
+  const canEditDetails = useMemo(() => {
+    if (isManagerOrAdmin) return true;
+    if (!currentUserApptRole) return false;
+    return currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
+  }, [currentUserApptRole, isManagerOrAdmin]);
+
 
   useEffect(() => {
     if (!isAppointmentLoading && !isAuthLoading && appointment && !canEditDetails) {
