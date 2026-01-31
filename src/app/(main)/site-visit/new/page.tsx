@@ -58,7 +58,6 @@ export default function NewSiteVisitPage() {
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
-  const [isGettingLocation, setIsGettingLocation] = useState(false);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -125,38 +124,6 @@ export default function NewSiteVisitPage() {
             label: user.displayName || user.email,
         }));
   }, [allUsers]);
-
-  function handleGetLocation() {
-    if (!navigator.geolocation) {
-        toast({
-            variant: 'destructive',
-            title: 'Geolocation not supported',
-            description: 'Your browser does not support geolocation.',
-        });
-        return;
-    }
-    setIsGettingLocation(true);
-    navigator.geolocation.getCurrentPosition(
-        (position) => {
-            const { latitude, longitude } = position.coords;
-            form.setValue('latitude', latitude);
-            form.setValue('longitude', longitude);
-            toast({
-                title: 'Location Acquired',
-                description: `Set to current location.`,
-            });
-            setIsGettingLocation(false);
-        },
-        (error) => {
-            toast({
-                variant: 'destructive',
-                title: 'Location Error',
-                description: error.message,
-            });
-            setIsGettingLocation(false);
-        }
-    );
-  }
 
   function onSubmit(values: z.infer<typeof siteVisitSchema>) {
     if (!firestore || !allUsers || !profile) return;
@@ -390,31 +357,47 @@ export default function NewSiteVisitPage() {
                                     )}
                                 />
                             )}
-                            <FormField
-                                control={form.control}
-                                name="location"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Location (Optional)</FormLabel>
-                                    <div className="flex items-center gap-2">
+                            <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-2">
+                                 <FormField
+                                     control={form.control}
+                                     name="location"
+                                     render={({ field }) => (
+                                     <FormItem className="md:col-span-2">
+                                         <FormLabel>Location Name (Optional)</FormLabel>
+                                         <FormControl>
+                                             <Input placeholder="e.g. Building A, Site 123" {...field} value={field.value ?? ''} />
+                                         </FormControl>
+                                         <FormMessage />
+                                     </FormItem>
+                                     )}
+                                 />
+                                <FormField
+                                    control={form.control}
+                                    name="latitude"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Latitude (Optional)</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="e.g. Building A, Site 123" {...field} value={field.value ?? ''} />
+                                            <Input type="number" placeholder="e.g. 25.2048" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} />
                                         </FormControl>
-                                        <Button type="button" variant="outline" size="icon" onClick={handleGetLocation} disabled={isGettingLocation}>
-                                            {isGettingLocation ? <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div> : <MapPin className="h-4 w-4" />}
-                                            <span className="sr-only">Get Current Location</span>
-                                        </Button>
-                                    </div>
-                                    <FormDescription>
-                                        {form.watch('latitude') && form.watch('longitude') 
-                                            ? `Current coordinates: Lat: ${form.watch('latitude')?.toFixed(4)}, Lng: ${form.watch('longitude')?.toFixed(4)}`
-                                            : 'You can manually enter a location or use the pin to get coordinates.'
-                                        }
-                                    </FormDescription>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="longitude"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Longitude (Optional)</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" placeholder="e.g. 55.2708" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
                             <FormField
                                 control={form.control}
                                 name="date"
