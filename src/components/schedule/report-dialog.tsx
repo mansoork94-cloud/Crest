@@ -107,7 +107,6 @@ function ReportContent({ date }: { date: string | null }) {
                                         <li key={visit.id}>
                                             <p><span className="font-semibold">{visit.clientName || 'Internal'}:</span> {visit.title}</p>
                                             <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                            {visit.location && <p className="text-sm text-muted-foreground pl-2">Location: {visit.location}</p>}
                                         </li>
                                     ))}
                                 </ul>

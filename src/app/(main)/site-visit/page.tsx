@@ -193,7 +193,6 @@ export default function SiteVisitPage() {
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Project</TableHead>
-                    <TableHead>Location</TableHead>
                     <TableHead>Members</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
@@ -225,29 +224,6 @@ export default function SiteVisitPage() {
                         <TableCell className="font-medium">{visit.title}</TableCell>
                         <TableCell>{visit.clientName || 'N/A'}</TableCell>
                         <TableCell>{visit.projectName || 'N/A'}</TableCell>
-                        <TableCell onClick={(e) => e.stopPropagation()}>
-                          {visit.latitude && visit.longitude ? (
-                            <a
-                              href={`https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-primary hover:underline"
-                            >
-                              {visit.location || `View on Map`}
-                            </a>
-                          ) : visit.location ? (
-                            <a
-                              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(visit.location)}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="text-primary hover:underline"
-                            >
-                              {visit.location}
-                            </a>
-                          ) : (
-                            'N/A'
-                          )}
-                        </TableCell>
                         <TableCell>
                           <div className="flex items-center -space-x-2">
                             {(visit.members || []).slice(0, 3).map(member => (
@@ -274,7 +250,7 @@ export default function SiteVisitPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 10 : 9} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site visits have been created yet.'}
                       </TableCell>
                     </TableRow>

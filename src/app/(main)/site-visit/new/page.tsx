@@ -22,7 +22,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteVisitStatus, UserProfile, SiteVisitMember } from '@/lib/types';
@@ -42,9 +42,6 @@ const siteVisitSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['planned', 'completed', 'cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
-  location: z.string().optional(),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
@@ -98,9 +95,6 @@ export default function NewSiteVisitPage() {
       notes: '',
       status: 'planned',
       memberUids: profile ? [profile.uid] : [],
-      latitude: undefined,
-      longitude: undefined,
-      location: '',
     },
   });
 
@@ -163,9 +157,6 @@ export default function NewSiteVisitPage() {
       status: values.status,
       members: members,
       memberUids: values.memberUids,
-      latitude: values.latitude,
-      longitude: values.longitude,
-      location: values.location,
     };
     
     addDocumentNonBlocking(siteVisitsCollectionRef, newSiteVisitData);
@@ -357,47 +348,6 @@ export default function NewSiteVisitPage() {
                                     )}
                                 />
                             )}
-                            <div className="md:col-span-2 grid grid-cols-1 md:grid-cols-2 gap-2">
-                                 <FormField
-                                     control={form.control}
-                                     name="location"
-                                     render={({ field }) => (
-                                     <FormItem className="md:col-span-2">
-                                         <FormLabel>Location Name (Optional)</FormLabel>
-                                         <FormControl>
-                                             <Input placeholder="e.g. Building A, Site 123" {...field} value={field.value ?? ''} />
-                                         </FormControl>
-                                         <FormMessage />
-                                     </FormItem>
-                                     )}
-                                 />
-                                <FormField
-                                    control={form.control}
-                                    name="latitude"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Latitude (Optional)</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" placeholder="e.g. 25.2048" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="longitude"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Longitude (Optional)</FormLabel>
-                                        <FormControl>
-                                            <Input type="number" placeholder="e.g. 55.2708" {...field} value={field.value ?? ''} onChange={e => field.onChange(e.target.value === '' ? undefined : parseFloat(e.target.value))} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            </div>
                             <FormField
                                 control={form.control}
                                 name="date"

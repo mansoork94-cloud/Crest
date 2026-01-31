@@ -386,9 +386,6 @@
           "enum": ["planned", "completed", "cancelled"],
           "description": "The status of the site visit."
         },
-        "latitude": { "type": "number", "description": "The latitude of the site visit location." },
-        "longitude": { "type": "number", "description": "The longitude of the site visit location." },
-        "location": { "type": "string", "description": "The address or name of the site visit location." },
         "members": {
           "type": "array",
           "description": "Users who are members of this site visit.",
