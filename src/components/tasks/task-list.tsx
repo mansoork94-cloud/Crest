@@ -20,7 +20,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Checkbox } from '@/components/ui/checkbox';
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Progress } from '../ui/progress';
 
 
@@ -46,6 +46,7 @@ interface TaskListProps {
 
 export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks, canManage }: TaskListProps) {
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+  const router = useRouter();
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -126,9 +127,11 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
               <TableRow 
                 key={task.id}
                 data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
+                onClick={() => router.push(`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${task.id}`)}
+                className="cursor-pointer"
               >
                  {canManage && (
-                    <TableCell className="px-4">
+                    <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                     <Checkbox
                       checked={selectedTaskIds.includes(task.id)}
                       onCheckedChange={(checked) => handleSelect(task.id, !!checked)}
@@ -137,9 +140,7 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
                   </TableCell>
                  )}
                 <TableCell className="font-medium">
-                    <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${task.id}`} className="hover:underline">
-                      {task.name}
-                    </Link>
+                  {task.name}
                 </TableCell>
                 <TableCell>
                   <Badge variant="outline" className={cn('font-semibold', statusStyles[task.status])}>
