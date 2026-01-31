@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -406,11 +405,12 @@ export default function NewSiteVisitPage() {
                                             <span className="sr-only">Get Current Location</span>
                                         </Button>
                                     </div>
-                                    {form.watch('latitude') && form.watch('longitude') && (
-                                        <FormDescription>
-                                            Lat: {form.watch('latitude')?.toFixed(4)}, Lng: {form.watch('longitude')?.toFixed(4)}
-                                        </FormDescription>
-                                    )}
+                                    <FormDescription>
+                                        {form.watch('latitude') && form.watch('longitude') 
+                                            ? `Current coordinates: Lat: ${form.watch('latitude')?.toFixed(4)}, Lng: ${form.watch('longitude')?.toFixed(4)}`
+                                            : 'You can manually enter a location or use the pin to get coordinates.'
+                                        }
+                                    </FormDescription>
                                     <FormMessage />
                                 </FormItem>
                                 )}
