@@ -1,18 +1,30 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle } from "lucide-react";
+import { PlusCircle, Trash2 } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { Ticket, TicketStatus, Client } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { formatDistanceToNow } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -25,6 +37,9 @@ export default function TicketsPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { profile, isLoading: isAuthLoading } = useAuth();
+  const { toast } = useToast();
+  const [selectedTicketIds, setSelectedTicketIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   
   const ticketsQuery = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
@@ -56,8 +71,57 @@ export default function TicketsPage() {
         ...ticket,
         clientData: client,
       };
-    });
+    }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [tickets, clients]);
+
+  const canManageTickets = useMemo(() => {
+      if (!profile) return false;
+      return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
+  const handleBatchDelete = async () => {
+    if (!firestore || selectedTicketIds.length === 0) return;
+
+    const batch = writeBatch(firestore);
+    selectedTicketIds.forEach(ticketId => {
+        const ticketDocRef = doc(firestore, 'tickets', ticketId);
+        batch.delete(ticketDocRef);
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Delete Successful',
+            description: `${selectedTicketIds.length} ticket(s) have been deleted.`
+        });
+        setSelectedTicketIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Batch Delete Failed',
+            description: error.message,
+        });
+    }
+    setShowBatchDeleteConfirm(false);
+  };
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedTicketIds(enrichedTickets?.map(t => t.id) || []);
+    } else {
+      setSelectedTicketIds([]);
+    }
+  };
+
+  const handleSelect = (ticketId: string, checked: boolean) => {
+    setSelectedTicketIds(prev =>
+      checked ? [...prev, ticketId] : prev.filter(id => id !== ticketId)
+    );
+  };
+
+  const numSelected = selectedTicketIds.length;
+  const allSelected = enrichedTickets && enrichedTickets.length > 0 && numSelected === enrichedTickets.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (enrichedTickets?.length || 0);
 
   return (
     <div>
@@ -72,6 +136,16 @@ export default function TicketsPage() {
           </Button>
         )}
       </div>
+
+      {canManageTickets && numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} ticket{numSelected > 1 ? 's' : ''} selected</span>
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+            </Button>
+        </div>
+      )}
 
       <Card>
         <CardHeader>
@@ -91,6 +165,15 @@ export default function TicketsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  {canManageTickets && (
+                    <TableHead className="w-[50px] px-4">
+                      <Checkbox
+                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                        onCheckedChange={handleSelectAll}
+                        aria-label="Select all tickets"
+                      />
+                    </TableHead>
+                  )}
                   <TableHead>Title</TableHead>
                   <TableHead>Client Name</TableHead>
                   <TableHead>User Name</TableHead>
@@ -104,10 +187,24 @@ export default function TicketsPage() {
                 {enrichedTickets && enrichedTickets.length > 0 ? (
                   enrichedTickets.map(ticket => (
                     <TableRow 
-                      key={ticket.id} 
-                      onClick={() => router.push(`/tickets/${ticket.id}`)} 
+                      key={ticket.id}
+                      data-state={selectedTicketIds.includes(ticket.id) ? "selected" : ""}
+                      onClick={(e) => {
+                          const target = e.target as HTMLElement;
+                          if (target.closest('[role="checkbox"]')) return;
+                          router.push(`/tickets/${ticket.id}`)
+                      }}
                       className="cursor-pointer"
                     >
+                      {canManageTickets && (
+                        <TableCell className="px-4">
+                          <Checkbox
+                            checked={selectedTicketIds.includes(ticket.id)}
+                            onCheckedChange={(checked) => handleSelect(ticket.id, !!checked)}
+                            aria-label={`Select ticket "${ticket.title}"`}
+                          />
+                        </TableCell>
+                      )}
                       <TableCell className="font-medium">{ticket.title}</TableCell>
                       <TableCell>{ticket.clientData?.name || 'N/A'}</TableCell>
                       <TableCell>{ticket.submittedByName}</TableCell>
@@ -121,7 +218,7 @@ export default function TicketsPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={7} className="text-center h-24">
+                    <TableCell colSpan={canManageTickets ? 8 : 7} className="text-center h-24">
                       No tickets found.
                     </TableCell>
                   </TableRow>
@@ -131,6 +228,23 @@ export default function TicketsPage() {
           )}
         </CardContent>
       </Card>
+      
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected tickets. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
