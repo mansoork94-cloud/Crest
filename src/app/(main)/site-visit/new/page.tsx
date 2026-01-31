@@ -396,7 +396,7 @@ export default function NewSiteVisitPage() {
                                 name="location"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Location</FormLabel>
+                                    <FormLabel>Location (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <FormControl>
                                             <Input placeholder="e.g. Building A, Site 123" {...field} value={field.value ?? ''} />
