@@ -500,15 +500,13 @@ export default function DashboardPage() {
                     <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
                     <Card>
                         <CardContent className="p-4">
-                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                             <div className="space-y-2">
                                 {projects.map(project => (
                                     <Link key={project.id} href={`/projects/${project.id}`} className="block group">
-                                        <Card className="h-full hover:border-primary transition-colors">
-                                            <CardContent className="p-4 flex items-center justify-between">
-                                                <span className="font-semibold">{project.name}</span>
-                                                <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform" />
-                                            </CardContent>
-                                        </Card>
+                                        <div className="p-3 rounded-md border hover:bg-muted/50 transition-colors flex items-center justify-between">
+                                            <span className="font-semibold">{project.name}</span>
+                                            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                                        </div>
                                     </Link>
                                 ))}
                             </div>
