@@ -156,18 +156,6 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/troubleshooting')}
-                            tooltip="Troubleshooting"
-                        >
-                            <Link href="/troubleshooting">
-                                <ShieldQuestion />
-                                <span>Troubleshooting</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
                     {profile && (profile.role === 'admin' || profile.role === 'manager') && (
                         <SidebarMenuItem>
                             <SidebarMenuButton
