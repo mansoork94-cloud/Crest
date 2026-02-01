@@ -15,12 +15,10 @@ import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
-import { UserGender, UserJobTitle, UserJobType } from '@/lib/types';
+import { UserGender } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
-const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract'];
-const jobTitles: UserJobTitle[] = ['Project Manager', 'Engineer', 'Designer', 'Technician', 'Accountant', 'Supervisor'];
 
 
 export default function ProfilePage() {
@@ -32,13 +30,9 @@ export default function ProfilePage() {
   const [lastName, setLastName] = useState('');
   const [photoURL, setPhotoURL] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [staffId, setStaffId] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
-  const [jobTitle, setJobTitle] = useState<UserJobTitle | ''>('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<UserGender | ''>('');
-  const [jobType, setJobType] = useState<UserJobType | ''>('');
-  const [joinDate, setJoinDate] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -47,13 +41,9 @@ export default function ProfilePage() {
       setLastName(profile.lastName || '');
       setPhotoURL(profile.photoURL || '');
       setPhoneNumber(profile.phoneNumber || '');
-      setStaffId(profile.staffId || '');
       setEmiratesId(profile.emiratesId || '');
-      setJobTitle(profile.jobTitle || '');
       setDateOfBirth(profile.dateOfBirth || '');
       setGender(profile.gender || '');
-      setJobType(profile.jobType || '');
-      setJoinDate(profile.joinDate || '');
     }
   }, [profile]);
 
@@ -90,13 +80,9 @@ export default function ProfilePage() {
         displayName,
         photoURL,
         phoneNumber,
-        staffId,
         emiratesId,
-        jobTitle: jobTitle || null,
         dateOfBirth,
         gender: gender || null,
-        jobType: jobType || null,
-        joinDate,
       };
       await updateDoc(userDocRef, dataToUpdate);
 
@@ -228,40 +214,6 @@ export default function ProfilePage() {
                         <div className="grid gap-2 col-span-2">
                             <Label htmlFor="emiratesId">Emirates ID</Label>
                             <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
-                        </div>
-                    </div>
-                </div>
-                
-                <Separator className="my-8" />
-
-                 <div className="space-y-6">
-                    <h3 className="text-lg font-medium">Work Details</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="staffId">Staff ID</Label>
-                            <Input id="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="joinDate">Join Date</Label>
-                            <Input id="joinDate" type="date" value={joinDate} onChange={(e) => setJoinDate(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="jobType">Job Type</Label>
-                            <Select value={jobType || ''} onValueChange={(value: UserJobType) => setJobType(value)}>
-                                <SelectTrigger id="jobType"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                    {jobTypes.map(jt => <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                         <div className="grid gap-2">
-                            <Label htmlFor="jobTitle">Job Title</Label>
-                            <Select value={jobTitle || ''} onValueChange={(value: UserJobTitle) => setJobTitle(value)}>
-                                <SelectTrigger id="jobTitle"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                    {jobTitles.map(jt => <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
                         </div>
                     </div>
                 </div>
