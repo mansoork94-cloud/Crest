@@ -495,19 +495,48 @@ export default function DashboardPage() {
             </section>
             )}
 
+            {profile?.role === 'client' && projects && projects.length > 0 && (
+                <section>
+                    <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
+                    <Card>
+                        <CardContent className="p-4">
+                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                                {projects.map(project => (
+                                    <Link key={project.id} href={`/projects/${project.id}`} className="block group">
+                                        <Card className="h-full hover:border-primary transition-colors">
+                                            <CardContent className="p-4 flex items-center justify-between">
+                                                <span className="font-semibold">{project.name}</span>
+                                                <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform" />
+                                            </CardContent>
+                                        </Card>
+                                    </Link>
+                                ))}
+                            </div>
+                        </CardContent>
+                        <CardFooter className="p-4 border-t">
+                            <Button asChild variant="link" className="p-0 h-auto">
+                                <Link href="/projects">View all projects <ArrowRight className="ml-1 h-4 w-4" /></Link>
+                            </Button>
+                        </CardFooter>
+                    </Card>
+                </section>
+            )}
+
             <section>
                 <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                  <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
-                      <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{projects?.length || 0}</div>
-                      <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View all your projects</Link>
-                    </CardContent>
-                  </Card>
+                <div className={`grid gap-4 md:grid-cols-2 ${profile?.role !== 'client' ? 'lg:grid-cols-3' : ''}`}>
+                  {profile?.role !== 'client' && 
+                    <Card>
+                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
+                        <FolderKanban className="h-4 w-4 text-muted-foreground" />
+                      </CardHeader>
+                      <CardContent>
+                        <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                        <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View all your projects</Link>
+                      </CardContent>
+                    </Card>
+                  }
                    <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                       <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
