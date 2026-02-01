@@ -1,6 +1,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -294,5 +295,13 @@ export type PurchaseRequest = {
   requestedByName: string;
   createdAt: string;
   updatedAt: string;
+};
+
+export type PurchaseRequestComment = {
+  id: string;
+  comment: string;
+  authorUid: string;
+  authorName: string;
+  createdAt: string;
 };
     

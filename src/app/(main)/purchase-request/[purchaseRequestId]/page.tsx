@@ -1,19 +1,21 @@
 'use client';
 import { useParams } from 'next/navigation';
-import { useFirestore, useDoc, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import type { PurchaseRequest, PurchaseRequestStatus } from '@/lib/types';
+import { useFirestore, useDoc, useMemoFirebase, useAuth, updateDocumentNonBlocking, addDocumentNonBlocking, useCollection } from '@/firebase';
+import { doc, collection, query, orderBy } from 'firebase/firestore';
+import type { PurchaseRequest, PurchaseRequestStatus, PurchaseRequestComment, UserProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Send } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Textarea } from '@/components/ui/textarea';
 
 const statusColors: Record<PurchaseRequestStatus, string> = {
     Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
@@ -31,6 +33,7 @@ export default function PurchaseRequestDetailsPage() {
     const purchaseRequestId = params.purchaseRequestId;
     const { profile, isLoading: isAuthLoading } = useAuth();
     const { toast } = useToast();
+    const [newComment, setNewComment] = useState('');
 
     const requestRef = useMemoFirebase(() => {
         if (!firestore || !purchaseRequestId) return null;
@@ -38,7 +41,31 @@ export default function PurchaseRequestDetailsPage() {
     }, [firestore, purchaseRequestId]);
     const { data: request, isLoading: isRequestLoading } = useDoc<PurchaseRequest>(requestRef);
 
+    const commentsQuery = useMemoFirebase(() => {
+        if (!requestRef) return null;
+        return query(collection(requestRef, 'comments'), orderBy('createdAt', 'asc'));
+    }, [requestRef]);
+    const { data: comments, isLoading: isCommentsLoading } = useCollection<PurchaseRequestComment>(commentsQuery);
+
+    const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+    const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
     const canManageRequest = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+
+    const handleAddComment = () => {
+        if (!newComment.trim() || !requestRef || !profile) return;
+        const commentsCollectionRef = collection(requestRef, 'comments');
+        const commentData = {
+            comment: newComment,
+            authorUid: profile.uid,
+            authorName: profile.displayName || profile.email,
+            createdAt: new Date().toISOString(),
+        };
+        addDocumentNonBlocking(commentsCollectionRef, commentData);
+        updateDocumentNonBlocking(requestRef, { updatedAt: new Date().toISOString() });
+        setNewComment('');
+        toast({ title: 'Comment Added' });
+    };
 
     const handleRequestUpdate = (field: keyof PurchaseRequest, value: string) => {
         if (!requestRef || !canManageRequest) return;
@@ -49,7 +76,7 @@ export default function PurchaseRequestDetailsPage() {
         toast({ title: 'Request Updated' });
     };
 
-    const isLoading = isRequestLoading || isAuthLoading;
+    const isLoading = isRequestLoading || isAuthLoading || isCommentsLoading || isUsersLoading;
 
     if (isLoading) {
         return (
@@ -99,6 +126,44 @@ export default function PurchaseRequestDetailsPage() {
                         </CardHeader>
                         <CardContent>
                             <p className="whitespace-pre-wrap">{request.description}</p>
+                        </CardContent>
+                    </Card>
+
+                    <Card>
+                        <CardHeader><CardTitle>Conversation</CardTitle></CardHeader>
+                        <CardContent className="space-y-6">
+                            {comments && comments.map(comment => (
+                                <div key={comment.id} className="flex gap-3">
+                                    <Avatar>
+                                        <AvatarImage src={allUsers?.find(u => u.uid === comment.authorUid)?.photoURL || undefined} />
+                                        <AvatarFallback>{comment.authorName.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    <div className="flex-1">
+                                        <div className="flex justify-between items-center">
+                                            <p className="font-semibold">{comment.authorName}</p>
+                                            <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}</p>
+                                        </div>
+                                        <div className="p-3 bg-muted/50 rounded-lg mt-1">
+                                            <p className="text-sm whitespace-pre-wrap">{comment.comment}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            ))}
+                            {comments?.length === 0 && <p className="text-center text-muted-foreground py-4">No comments yet.</p>}
+                        </CardContent>
+                        <CardContent>
+                            <div className="relative">
+                                <Textarea 
+                                    placeholder="Type your comment..."
+                                    value={newComment}
+                                    onChange={e => setNewComment(e.target.value)}
+                                    rows={4}
+                                    className="pr-12"
+                                />
+                                <Button size="icon" className="absolute bottom-2 right-2 h-8 w-8" onClick={handleAddComment} disabled={!newComment.trim()}>
+                                    <Send className="h-4 w-4" />
+                                </Button>
+                            </div>
                         </CardContent>
                     </Card>
                 </div>

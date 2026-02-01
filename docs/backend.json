@@ -570,6 +570,19 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "title", "description", "status", "createdAt", "updatedAt", "requestedByUid", "requestedByName"]
+    },
+    "PurchaseRequestComment": {
+        "title": "Purchase Request Comment",
+        "description": "A comment on a purchase request.",
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "comment": { "type": "string" },
+          "authorUid": { "type": "string" },
+          "authorName": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "comment", "authorUid", "authorName", "createdAt"]
     }
   },
   "auth": {
@@ -631,6 +644,10 @@
     "/purchase-requests/{purchaseRequestId}": {
       "schema": { "$ref": "#/backend/entities/PurchaseRequest" },
       "description": "Collection of purchase requests."
+    },
+    "/purchase-requests/{purchaseRequestId}/comments/{commentId}": {
+      "schema": { "$ref": "#/backend/entities/PurchaseRequestComment" },
+      "description": "Sub-collection of comments for a specific purchase request."
     }
   }
 }
