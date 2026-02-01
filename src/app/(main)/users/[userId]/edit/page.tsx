@@ -20,6 +20,7 @@ import { useProjects } from '@/context/projects-context';
 import { MultiSelect } from '@/components/ui/multi-select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
+import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'user', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -193,6 +194,24 @@ export default function EditUserPage() {
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!userToEdit) return;
+    const auth = getAuth();
+    try {
+      await sendPasswordResetEmail(auth, userToEdit.email);
+      toast({
+        title: 'Password Reset Email Sent',
+        description: `An email has been sent to ${userToEdit.email} with instructions to reset their password.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Failed to Send Reset Email',
+        description: error.message,
+      });
     }
   };
 
@@ -372,6 +391,22 @@ export default function EditUserPage() {
                         </div>
                     </>
                 )}
+
+                <Separator className="my-8" />
+
+                <div className="space-y-6">
+                    <h3 className="text-lg font-medium">Security</h3>
+                    <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
+                        <div>
+                            <p className="font-medium">Reset Password</p>
+                            <p className="text-sm text-muted-foreground">Send an email to the user to reset their password.</p>
+                        </div>
+                        <Button variant="outline" type="button" onClick={handlePasswordReset}>
+                            Send Reset Email
+                        </Button>
+                    </div>
+                </div>
+
             </CardContent>
             <CardFooter>
                  <Button onClick={handleSaveChanges} disabled={isSaving}>
