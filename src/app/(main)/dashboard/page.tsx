@@ -248,7 +248,7 @@ export default function DashboardPage() {
             <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
 
             {/* Stat Cards */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
@@ -281,7 +281,7 @@ export default function DashboardPage() {
                         <Link href="/reports" className="text-xs text-muted-foreground hover:underline">View report</Link>
                     </CardContent>
                 </Card>
-                 <Card>
+                 <Card className="lg:col-span-2">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
                         <LifeBuoy className="h-4 w-4 text-muted-foreground" />
@@ -589,3 +589,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
