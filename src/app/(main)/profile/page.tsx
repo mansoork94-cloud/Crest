@@ -163,76 +163,77 @@ export default function ProfilePage() {
                 </CardDescription>
             </CardHeader>
             <CardContent className="pt-6">
-                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
-                        <Avatar className="h-32 w-32">
-                            <AvatarImage src={photoURL || undefined} alt={profile.displayName || ''} />
-                            <AvatarFallback className="text-4xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
-                            Upload Photo
-                        </Button>
-                        <input 
-                            id="photo-upload"
-                            type="file"
-                            accept="image/png, image/jpeg, image/gif"
-                            className="hidden"
-                            onChange={handlePhotoUpload}
-                        />
-                        <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
+                <div className="space-y-8">
+                    <div className="flex items-start gap-8">
+                        <div className="flex flex-col items-center gap-2 flex-shrink-0">
+                            <Avatar className="h-24 w-24">
+                                <AvatarImage src={photoURL || undefined} alt={profile.displayName || ''} />
+                                <AvatarFallback className="text-3xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                                Upload
+                            </Button>
+                            <input 
+                                id="photo-upload"
+                                type="file"
+                                accept="image/png, image/jpeg, image/gif"
+                                className="hidden"
+                                onChange={handlePhotoUpload}
+                            />
+                             <p className="text-xs text-muted-foreground">Max: 250KB</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4 flex-1">
+                            <div className="grid gap-2">
+                                <Label htmlFor="firstName">First name</Label>
+                                <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="lastName">Last name</Label>
+                                <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                            </div>
+                            <div className="grid gap-2 col-span-2">
+                                <Label htmlFor="email">Email</Label>
+                                <Input id="email" type="email" value={profile.email} disabled />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="phoneNumber">Phone Number</Label>
+                                <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="emiratesId">Emirates ID</Label>
+                                <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                                <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="gender">Gender</Label>
+                                <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
+                                    <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                    <SelectContent>
+                                        {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
                     </div>
-                    <div className="md:col-span-2 grid grid-cols-2 gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="firstName">First name</Label>
-                            <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="lastName">Last name</Label>
-                            <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2 col-span-2">
-                            <Label htmlFor="email">Email</Label>
-                            <Input id="email" type="email" value={profile.email} disabled />
-                        </div>
-                        <div className="grid gap-2 col-span-2">
-                            <Label htmlFor="phoneNumber">Phone Number</Label>
-                            <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
-                        </div>
-                         <div className="grid gap-2">
-                            <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                            <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="gender">Gender</Label>
-                            <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
-                                <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                    {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2 col-span-2">
-                            <Label htmlFor="emiratesId">Emirates ID</Label>
-                            <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
+
+                    <Separator />
+
+                    <div className="space-y-6">
+                        <h3 className="text-lg font-medium">Security</h3>
+                        <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
+                            <div>
+                                <p className="font-medium">Reset Password</p>
+                                <p className="text-sm text-muted-foreground">Send an email to yourself to reset your password.</p>
+                            </div>
+                            <Button variant="outline" type="button" onClick={handlePasswordReset}>
+                                Send Reset Email
+                            </Button>
                         </div>
                     </div>
                 </div>
-
-                <Separator className="my-8" />
-
-                <div className="space-y-6">
-                    <h3 className="text-lg font-medium">Security</h3>
-                    <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
-                        <div>
-                            <p className="font-medium">Reset Password</p>
-                            <p className="text-sm text-muted-foreground">Send an email to yourself to reset your password.</p>
-                        </div>
-                        <Button variant="outline" type="button" onClick={handlePasswordReset}>
-                            Send Reset Email
-                        </Button>
-                    </div>
-                </div>
-
             </CardContent>
             <CardFooter>
                  <Button onClick={handleSaveChanges} disabled={isSaving}>
