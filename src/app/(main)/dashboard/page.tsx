@@ -442,6 +442,7 @@ export default function DashboardPage() {
         <HandoverNotification handovers={pendingHandovers || []} />
         
         <div className="grid gap-8">
+            {profile?.role !== 'client' && (
             <section>
               <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
               <Card>
@@ -492,6 +493,7 @@ export default function DashboardPage() {
                 </CardContent>
               </Card>
             </section>
+            )}
 
             <section>
                 <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
