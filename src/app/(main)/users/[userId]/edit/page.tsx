@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
@@ -20,6 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useProjects } from '@/context/projects-context';
 import { MultiSelect } from '@/components/ui/multi-select';
 import { Separator } from '@/components/ui/separator';
+import { Switch } from '@/components/ui/switch';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'user', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -64,7 +64,6 @@ export default function EditUserPage() {
   const [clientId, setClientId] = useState('');
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
-  const [accessProject, setAccessProject] = useState(false);
 
   useEffect(() => {
     if (userToEdit) {
@@ -86,18 +85,6 @@ export default function EditUserPage() {
     }
   }, [userToEdit]);
 
-  useEffect(() => {
-    if (userToEdit && projects.length > 0 && userToEdit.role === 'client' && userToEdit.projectIds && userToEdit.projectIds.length > 0) {
-      const hasAccess = userToEdit.projectIds.some(pId => {
-        const project = projects.find(p => p.id === pId);
-        return project?.members.some(m => m.uid === userToEdit.uid);
-      });
-      setAccessProject(hasAccess);
-    } else {
-      setAccessProject(false);
-    }
-  }, [userToEdit, projects]);
-  
   useEffect(() => {
     if (!isAuthLoading && currentUserProfile?.role !== 'admin') {
       router.push('/dashboard');
@@ -169,8 +156,7 @@ export default function EditUserPage() {
       await updateDoc(userDocRef, dataToUpdate);
 
       const oldProjectIds = userToEdit.projectIds || [];
-      // If role is client and access is granted, new projects are the selected ones. Otherwise, it's an empty array.
-      const targetProjectIds = (role === 'client' && accessProject) ? projectIds : [];
+      const targetProjectIds = (role === 'client' && clientId) ? projectIds : [];
 
       const projectsToAdd = targetProjectIds.filter(id => !oldProjectIds.includes(id));
       const projectsToRemove = oldProjectIds.filter(id => !targetProjectIds.includes(id));
@@ -383,12 +369,6 @@ export default function EditUserPage() {
                                     />
                                 </div>
                             </div>
-                            {projectIds.length > 0 && (
-                                <div className="flex items-center space-x-2 pt-2">
-                                    <Switch id="access-project" checked={accessProject} onCheckedChange={setAccessProject} />
-                                    <Label htmlFor="access-project">Allow user to view selected project(s)</Label>
-                                </div>
-                            )}
                         </div>
                     </>
                 )}
