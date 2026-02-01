@@ -142,6 +142,23 @@ export default function DashboardPage() {
     return tickets.filter(t => t.status === 'Open' || t.status === 'In Progress');
   }, [tickets]);
 
+  const clientRecentActivities = useMemo(() => {
+    if (!tickets || !profile || profile.role !== 'client' || !profile.clientId) return [];
+    
+    const clientTickets = tickets.filter(t => t.clientId === profile.clientId);
+    
+    const sortedTickets = clientTickets
+        .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+        .slice(0, 5);
+
+    return sortedTickets.map(ticket => ({
+        id: ticket.id,
+        title: `Ticket "${ticket.title}" updated`,
+        description: `Status is now ${ticket.status}.`,
+        timestamp: ticket.updatedAt,
+        link: `/tickets/${ticket.id}`
+    }));
+  }, [tickets, profile]);
 
   const scheduleItems = useMemo(() => {
     if (isLoading) return [];
@@ -551,6 +568,36 @@ export default function DashboardPage() {
             </section>
             )}
 
+            {profile?.role === 'client' && (
+              <section>
+                <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
+                <Card>
+                  <CardContent className="p-6">
+                    {clientRecentActivities.length > 0 ? (
+                      <div className="space-y-4">
+                        {clientRecentActivities.map(activity => (
+                          <div key={activity.id} className="flex items-start justify-between gap-4">
+                            <div>
+                              <p className="font-medium text-sm leading-tight">{activity.title}</p>
+                              <p className="text-sm text-muted-foreground mt-1">{activity.description}</p>
+                              <p className="text-xs text-muted-foreground mt-1">
+                                {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
+                              </p>
+                            </div>
+                            <Button asChild variant="secondary" size="sm" className="flex-shrink-0">
+                              <Link href={activity.link}>View</Link>
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground text-center">No recent activity.</p>
+                    )}
+                  </CardContent>
+                </Card>
+              </section>
+            )}
+
             <section>
                 <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
                 <Card>
@@ -635,5 +682,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
