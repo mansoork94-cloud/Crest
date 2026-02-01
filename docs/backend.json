@@ -549,6 +549,27 @@
         "checkOutLongitude": { "type": "number", "description": "Longitude of check-out location." }
       },
       "required": ["userId", "checkInTime", "date"]
+    },
+    "PurchaseRequest": {
+      "title": "Purchase Request",
+      "description": "Represents a request for purchasing goods or services.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string", "description": "Detailed description of items and justification." },
+        "projectId": { "type": "string", "description": "Optional ID of the project this request relates to." },
+        "projectName": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Rejected", "Ordered", "Completed"]
+        },
+        "requestedByUid": { "type": "string" },
+        "requestedByName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "description", "status", "createdAt", "updatedAt", "requestedByUid", "requestedByName"]
     }
   },
   "auth": {
@@ -606,6 +627,10 @@
     "/timeAttendance/{timeAttendanceId}": {
       "schema": { "$ref": "#/backend/entities/TimeAttendance" },
       "description": "Collection of time attendance records."
+    },
+    "/purchase-requests/{purchaseRequestId}": {
+      "schema": { "$ref": "#/backend/entities/PurchaseRequest" },
+      "description": "Collection of purchase requests."
     }
   }
 }

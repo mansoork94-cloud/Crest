@@ -1,5 +1,6 @@
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -278,5 +279,20 @@ export type TimeAttendance = {
   checkInLongitude?: number;
   checkOutLatitude?: number;
   checkOutLongitude?: number;
+};
+
+export type PurchaseRequestStatus = 'Pending' | 'Approved' | 'Rejected' | 'Ordered' | 'Completed';
+
+export type PurchaseRequest = {
+  id: string;
+  title: string;
+  description: string;
+  projectId?: string;
+  projectName?: string;
+  status: PurchaseRequestStatus;
+  requestedByUid: string;
+  requestedByName: string;
+  createdAt: string;
+  updatedAt: string;
 };
     
