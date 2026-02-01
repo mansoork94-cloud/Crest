@@ -3,7 +3,7 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, query, where } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon } from 'lucide-react';
@@ -17,7 +17,14 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import HandoverNotification from '@/components/dashboard/handover-notification';
 import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
 
+const statusColors: Record<TicketStatus, string> = {
+    Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+    'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+    Resolved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+    Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+};
 
 export default function DashboardPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
@@ -306,42 +313,35 @@ export default function DashboardPage() {
             </div>
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-                {/* Recent Activity */}
+                {/* Recent Handover Activity */}
                 <Card className="lg:col-span-3">
                     <CardHeader>
-                        <CardTitle>Recent Activity</CardTitle>
-                        <CardDescription>Handovers and new tickets requiring attention.</CardDescription>
+                        <CardTitle>Recent Handover Activity</CardTitle>
+                        <CardDescription>Handovers requiring attention.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        {(!acceptedHandovers || acceptedHandovers.length === 0) && (!declinedHandovers || declinedHandovers.length === 0) && (!openTickets || openTickets.length === 0) && (
-                           <p className="text-sm text-muted-foreground text-center py-4">No recent activity.</p>
+                        {(!acceptedHandovers || acceptedHandovers.length === 0) && (!declinedHandovers || declinedHandovers.length === 0) && (
+                           <p className="text-sm text-muted-foreground text-center py-4">No recent handover activity.</p>
                         )}
-                        {[...(acceptedHandovers || []), ...(declinedHandovers || []), ...(openTickets || [])]
-                          .sort((a,b) => new Date( ('createdAt' in b ? b.createdAt : (b as ProjectHandover).requestedAt)).getTime() - new Date( ('createdAt' in a ? a.createdAt : (a as ProjectHandover).requestedAt)).getTime())
+                        {[...(acceptedHandovers || []), ...(declinedHandovers || [])]
+                          .sort((a,b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime())
                           .slice(0, 5)
                           .map(item => (
                             <div key={item.id} className="flex items-center gap-4">
-                                { 'status' in item && item.status === 'accepted' && <div className="p-2 bg-green-100 dark:bg-green-900/50 rounded-full"><CheckCheck className="h-4 w-4 text-green-500"/></div>}
-                                { 'status' in item && item.status === 'declined' && <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-full"><AlertCircleIcon className="h-4 w-4 text-destructive"/></div>}
-                                { 'status' in item && (item.status === 'Open' || item.status === 'In Progress') && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-blue-500"/></div>}
+                                { item.status === 'accepted' && <div className="p-2 bg-green-100 dark:bg-green-900/50 rounded-full"><CheckCheck className="h-4 w-4 text-green-500"/></div>}
+                                { item.status === 'declined' && <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-full"><AlertCircleIcon className="h-4 w-4 text-destructive"/></div>}
                                 <div className="flex-1">
                                     <p className="text-sm font-medium">
-                                        {('projectName' in item && 'representativeName' in item) ? 
-                                            `Handover ${item.status} for ${item.projectName}` :
-                                            `New Ticket: ${item.title}`
-                                        }
+                                        Handover {item.status} for {item.projectName}
                                     </p>
                                     <p className="text-xs text-muted-foreground">
-                                        {('representativeName' in item) ?
-                                            `By ${item.representativeName}` :
-                                            `From ${clients?.find(c => c.id === item.clientId)?.name || item.clientName}`
-                                        }
+                                        By {item.representativeName}
                                         {' | '}
-                                        {formatDistanceToNow(new Date('createdAt' in item ? item.createdAt : (item as ProjectHandover).requestedAt), { addSuffix: true })}
+                                        {formatDistanceToNow(new Date(item.requestedAt), { addSuffix: true })}
                                     </p>
                                 </div>
                                 <Button asChild variant="secondary" size="sm">
-                                    <Link href={('projectName' in item && 'representativeName' in item) ? `/projects/${item.projectId}` : `/tickets/${item.id}`}>View</Link>
+                                    <Link href={`/projects/${item.projectId}`}>View</Link>
                                 </Button>
                             </div>
                         ))}
@@ -437,6 +437,52 @@ export default function DashboardPage() {
                 <CardFooter className="p-2 border-t">
                     <Button variant="ghost" size="sm" asChild className="w-full">
                         <Link href="/projects">View All Projects</Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+
+            {/* All Tickets Table */}
+            <Card>
+                <CardHeader>
+                    <CardTitle>Tickets</CardTitle>
+                     <CardDescription>An overview of the most recently updated support tickets.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Title</TableHead>
+                                <TableHead>Client</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead>Priority</TableHead>
+                                <TableHead>Last Updated</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {tickets && tickets.length > 0 ? tickets
+                                .sort((a,b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+                                .slice(0, 5) // Show latest 5
+                                .map(ticket => {
+                                return (
+                                <TableRow key={ticket.id} className="cursor-pointer" onClick={() => router.push(`/tickets/${ticket.id}`)}>
+                                    <TableCell className="font-medium">{ticket.title}</TableCell>
+                                    <TableCell>{clients?.find(c => c.id === ticket.clientId)?.name || ticket.clientName}</TableCell>
+                                    <TableCell>
+                                        <Badge className={cn(statusColors[ticket.status])}>{ticket.status}</Badge> 
+                                    </TableCell>
+                                    <TableCell>{ticket.priority}</TableCell>
+                                    <TableCell>{formatDistanceToNow(new Date(ticket.updatedAt), { addSuffix: true })}</TableCell>
+                                </TableRow>
+                                )
+                            }) : (
+                                <TableRow><TableCell colSpan={5} className="text-center h-24">No tickets found.</TableCell></TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+                <CardFooter className="p-2 border-t">
+                    <Button variant="ghost" size="sm" asChild className="w-full">
+                        <Link href="/tickets">View All Tickets</Link>
                     </Button>
                 </CardFooter>
             </Card>
