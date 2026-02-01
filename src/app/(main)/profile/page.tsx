@@ -1,0 +1,214 @@
+'use client';
+
+import { useEffect, useState, ChangeEvent } from 'react';
+import { useAuth } from '@/firebase/auth/auth-provider';
+import { useFirestore } from '@/firebase';
+import { doc, updateDoc } from 'firebase/firestore';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
+import { Separator } from '@/components/ui/separator';
+
+export default function ProfilePage() {
+  const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
+  const [photoURL, setPhotoURL] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+
+  useEffect(() => {
+    if (profile) {
+      setFirstName(profile.firstName || '');
+      setLastName(profile.lastName || '');
+      setPhotoURL(profile.photoURL || '');
+      setPhoneNumber(profile.phoneNumber || '');
+    }
+  }, [profile]);
+
+  const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 250 * 1024) { // 250KB limit
+        toast({
+          variant: 'destructive',
+          title: 'Image too large',
+          description: 'Please upload an image smaller than 250KB.',
+        });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setPhotoURL(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSaveChanges = async () => {
+    if (!firestore || !profile) return;
+    setIsSaving(true);
+    const userDocRef = doc(firestore, 'users', profile.uid);
+    try {
+      const displayName = `${firstName} ${lastName}`.trim();
+      const dataToUpdate = {
+        firstName,
+        lastName,
+        displayName,
+        photoURL,
+        phoneNumber,
+      };
+      await updateDoc(userDocRef, dataToUpdate);
+
+      // Update profile in auth context
+      const updatedProfile = { ...profile, ...dataToUpdate };
+      setProfile(updatedProfile);
+
+      toast({
+        title: 'Profile Updated',
+        description: 'Your details have been successfully saved.',
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Update Failed',
+        description: error.message,
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!profile) return;
+    const auth = getAuth();
+    try {
+      await sendPasswordResetEmail(auth, profile.email);
+      toast({
+        title: 'Password Reset Email Sent',
+        description: `An email has been sent to ${profile.email} with instructions to reset your password.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Failed to Send Reset Email',
+        description: error.message,
+      });
+    }
+  };
+
+  if (isAuthLoading) {
+    return (
+        <div>
+            <Skeleton className="h-8 w-36 mb-6" />
+            <Card>
+            <CardHeader>
+                <Skeleton className="h-7 w-48" />
+                <Skeleton className="h-4 w-64 mt-2" />
+            </CardHeader>
+            <CardContent className="space-y-6 pt-6">
+                <Skeleton className="h-24 w-24 rounded-full mx-auto" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+                <Skeleton className="h-10 w-full" />
+            </CardContent>
+            </Card>
+        </div>
+    );
+  }
+
+  if (!profile) {
+    return <div>User not found.</div>;
+  }
+  
+  return (
+    <div>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/dashboard">
+                <ArrowLeft />
+                Back to Dashboard
+            </Link>
+        </Button>
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
+                <CardDescription>
+                    Update your personal details.
+                </CardDescription>
+            </CardHeader>
+            <CardContent className="pt-6">
+                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
+                        <Avatar className="h-32 w-32">
+                            <AvatarImage src={photoURL || undefined} alt={profile.displayName || ''} />
+                            <AvatarFallback className="text-4xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                        <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                            Upload Photo
+                        </Button>
+                        <input 
+                            id="photo-upload"
+                            type="file"
+                            accept="image/png, image/jpeg, image/gif"
+                            className="hidden"
+                            onChange={handlePhotoUpload}
+                        />
+                        <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
+                    </div>
+                    <div className="md:col-span-2 grid grid-cols-2 gap-6">
+                        <div className="grid gap-2">
+                            <Label htmlFor="firstName">First name</Label>
+                            <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="lastName">Last name</Label>
+                            <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2 col-span-2">
+                            <Label htmlFor="email">Email</Label>
+                            <Input id="email" type="email" value={profile.email} disabled />
+                        </div>
+                        <div className="grid gap-2 col-span-2">
+                            <Label htmlFor="phoneNumber">Phone Number</Label>
+                            <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
+                        </div>
+                    </div>
+                </div>
+                
+                <Separator className="my-8" />
+
+                <div className="space-y-6">
+                    <h3 className="text-lg font-medium">Security</h3>
+                    <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
+                        <div>
+                            <p className="font-medium">Reset Password</p>
+                            <p className="text-sm text-muted-foreground">Send an email to yourself to reset your password.</p>
+                        </div>
+                        <Button variant="outline" type="button" onClick={handlePasswordReset}>
+                            Send Reset Email
+                        </Button>
+                    </div>
+                </div>
+
+            </CardContent>
+            <CardFooter>
+                 <Button onClick={handleSaveChanges} disabled={isSaving}>
+                    {isSaving ? 'Saving...' : 'Save Changes'}
+                </Button>
+            </CardFooter>
+        </Card>
+    </div>
+  );
+}
