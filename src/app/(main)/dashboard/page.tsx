@@ -201,7 +201,7 @@ export default function DashboardPage() {
             key: `ppm-${visit.id}`, sortDate: new Date(visit.scheduledDate), type: 'PPM Visit', title: `For ${visit.clientName}`, context: 'AMC', link: `/amc/${visit.amcId}`, icon: <Wrench className="h-4 w-4 text-muted-foreground" />
         }));
         (allSiteVisits?.filter(v => v.status === 'planned' && new Date(`${v.date}T${v.time}`) >= today) || []).slice(0,3).forEach(visit => items.push({
-            key: `sv-${visit.id}`, sortDate: new Date(`${visit.date}T${visit.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
+            key: `sv-${visit.id}`, sortDate: new Date(`${v.date}T${v.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
         }));
     }
     
@@ -248,7 +248,7 @@ export default function DashboardPage() {
             <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
 
             {/* Stat Cards */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
@@ -279,6 +279,16 @@ export default function DashboardPage() {
                     <CardContent>
                         <div className={`text-2xl font-bold ${overdueTasks > 0 ? 'text-destructive' : ''}`}>{overdueTasks}</div>
                         <Link href="/reports" className="text-xs text-muted-foreground hover:underline">View report</Link>
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
+                        <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                    </CardHeader>
+                    <CardContent>
+                        <div className="text-2xl font-bold">{openTickets.length}</div>
+                        <Link href ="/tickets" className="text-xs text-muted-foreground hover:underline">Manage tickets</Link>
                     </CardContent>
                 </Card>
                 <Card>
@@ -495,49 +505,47 @@ export default function DashboardPage() {
             </section>
             )}
 
-            {profile?.role === 'client' && projects && projects.length > 0 && (
-                <section>
-                    <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
-                    <Card>
-                        <CardContent className="p-0">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Project</TableHead>
-                                        <TableHead>Category</TableHead>
-                                        <TableHead className="w-[200px]">Progress</TableHead>
+            <section>
+                <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
+                <Card>
+                    <CardContent className="p-0">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Project</TableHead>
+                                    <TableHead>Category</TableHead>
+                                    <TableHead className="w-[200px]">Progress</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {projects.map(project => {
+                                    const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                                    const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                                    const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                                    const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+                                    return (
+                                    <TableRow key={project.id} className="cursor-pointer" onClick={() => router.push(`/projects/${project.id}`)}>
+                                        <TableCell className="font-medium">{project.name}</TableCell>
+                                        <TableCell>{project.category}</TableCell>
+                                        <TableCell>
+                                            <div className="flex items-center gap-2">
+                                                <Progress value={completionPercentage} className="h-2"/>
+                                                <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
+                                            </div>
+                                        </TableCell>
                                     </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {projects.map(project => {
-                                        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                                        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                                        const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
-                                        return (
-                                        <TableRow key={project.id} className="cursor-pointer" onClick={() => router.push(`/projects/${project.id}`)}>
-                                            <TableCell className="font-medium">{project.name}</TableCell>
-                                            <TableCell>{project.category}</TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <Progress value={completionPercentage} className="h-2"/>
-                                                    <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                        )
-                                    })}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                         <CardFooter className="p-2 border-t">
-                            <Button asChild variant="ghost" size="sm" className="w-full">
-                                <Link href="/projects">View all projects <ArrowRight className="ml-1 h-4 w-4" /></Link>
-                            </Button>
-                        </CardFooter>
-                    </Card>
-                </section>
-            )}
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                     <CardFooter className="p-2 border-t">
+                        <Button asChild variant="ghost" size="sm" className="w-full">
+                            <Link href="/projects">View all projects <ArrowRight className="ml-1 h-4 w-4" /></Link>
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </section>
 
             <section>
                 <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
