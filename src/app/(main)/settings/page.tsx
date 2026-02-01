@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ChevronRight, Wifi, UserCheck, Bot } from 'lucide-react';
+import { ChevronRight, Wifi, UserCheck } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -92,7 +92,7 @@ export default function SettingsPage() {
         
         <div>
           <h2 className="text-2xl font-headline font-semibold mb-4">Troubleshooting</h2>
-           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+           <div className="grid gap-6 md:grid-cols-2">
             <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
@@ -120,21 +120,6 @@ export default function SettingsPage() {
             </CardHeader>
             <CardContent>
                 <Button onClick={() => handleRunDiagnostics('Permissions')}>Check Permissions</Button>
-            </CardContent>
-            </Card>
-
-            <Card>
-            <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                <Bot />
-                AI & Automation
-                </CardTitle>
-                <CardDescription>
-                If AI features are not working, you can check the status of the AI services.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Button onClick={() => handleRunDiagnostics('AI Service')}>Check AI Status</Button>
             </CardContent>
             </Card>
         </div>
