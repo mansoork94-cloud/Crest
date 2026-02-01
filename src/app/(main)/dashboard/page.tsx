@@ -499,20 +499,39 @@ export default function DashboardPage() {
                 <section>
                     <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
                     <Card>
-                        <CardContent className="p-4">
-                             <div className="space-y-2">
-                                {projects.map(project => (
-                                    <Link key={project.id} href={`/projects/${project.id}`} className="block group">
-                                        <div className="p-3 rounded-md border hover:bg-muted/50 transition-colors flex items-center justify-between">
-                                            <span className="font-semibold">{project.name}</span>
-                                            <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:translate-x-1 transition-transform" />
-                                        </div>
-                                    </Link>
-                                ))}
-                            </div>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Project</TableHead>
+                                        <TableHead>Category</TableHead>
+                                        <TableHead className="w-[200px]">Progress</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {projects.map(project => {
+                                        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                                        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                                        const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+                                        return (
+                                        <TableRow key={project.id} className="cursor-pointer" onClick={() => router.push(`/projects/${project.id}`)}>
+                                            <TableCell className="font-medium">{project.name}</TableCell>
+                                            <TableCell>{project.category}</TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                    <Progress value={completionPercentage} className="h-2"/>
+                                                    <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                        )
+                                    })}
+                                </TableBody>
+                            </Table>
                         </CardContent>
-                        <CardFooter className="p-4 border-t">
-                            <Button asChild variant="link" className="p-0 h-auto">
+                         <CardFooter className="p-2 border-t">
+                            <Button asChild variant="ghost" size="sm" className="w-full">
                                 <Link href="/projects">View all projects <ArrowRight className="ml-1 h-4 w-4" /></Link>
                             </Button>
                         </CardFooter>
