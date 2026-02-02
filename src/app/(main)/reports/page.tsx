@@ -101,29 +101,6 @@ export default function ReportsPage() {
         <div className="space-y-8">
             <Card>
                 <CardHeader>
-                    <CardTitle>Overall Progress</CardTitle>
-                    <CardDescription>A high-level overview of all your projects.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center">
-                        <div>
-                            <p className="text-4xl font-bold">{totalTasks}</p>
-                            <p className="text-muted-foreground">Total Tasks</p>
-                        </div>
-                        <div>
-                            <p className="text-4xl font-bold">{totalCompletedTasks}</p>
-                            <p className="text-muted-foreground">Completed Tasks</p>
-                        </div>
-                        <div>
-                            <p className="text-4xl font-bold">{totalHoursLogged.toFixed(2)}</p>
-                            <p className="text-muted-foreground">Total Hours Logged</p>
-                        </div>
-                    </div>
-                </CardContent>
-            </Card>
-
-            <Card>
-                <CardHeader>
                     <CardTitle>Project Summary</CardTitle>
                     <CardDescription>A breakdown of progress for each project.</CardDescription>
                 </CardHeader>
