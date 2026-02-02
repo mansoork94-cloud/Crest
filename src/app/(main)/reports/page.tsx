@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useEffect } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { useProjects } from '@/context/projects-context';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -9,14 +9,27 @@ import { format } from 'date-fns';
 import Link from 'next/link';
 import { Progress } from '@/components/ui/progress';
 import { AlertTriangle } from 'lucide-react';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import type { Project } from '@/lib/types';
+import type { Project, Client } from '@/lib/types';
+import { collection } from 'firebase/firestore';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
+import { Label } from '@/components/ui/label';
 
 export default function ReportsPage() {
     const { projects, isLoading: isProjectsLoading } = useProjects();
     const { profile, isLoading: isAuthLoading } = useAuth();
     const router = useRouter();
+    const firestore = useFirestore();
+
+    const [selectedClients, setSelectedClients] = useState<string[]>([]);
+    const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+    
+    const clientsCollectionRef = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'clients');
+    }, [firestore]);
+    const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollectionRef);
 
     useEffect(() => {
         if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
@@ -24,12 +37,28 @@ export default function ReportsPage() {
         }
     }, [profile, isAuthLoading, router]);
 
-    const isLoading = isProjectsLoading || isAuthLoading;
+    const isLoading = isProjectsLoading || isAuthLoading || isClientsLoading;
     const isAllowed = profile?.role === 'admin' || profile?.role === 'manager';
     
-    const allTasks = useMemo(() => {
-        return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
+    const clientOptions: OptionType[] = useMemo(() => (clients || []).map(c => ({ value: c.id, label: c.name })), [clients]);
+    
+    const categoryOptions: OptionType[] = useMemo(() => {
+        if (!projects) return [];
+        const categories = [...new Set(projects.map(p => p.category).filter(Boolean))];
+        return categories.map(c => ({ value: c, label: c }));
     }, [projects]);
+
+    const filteredProjects = useMemo(() => {
+        return projects.filter(project => {
+            const clientMatch = selectedClients.length === 0 || selectedClients.includes(project.clientId);
+            const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(project.category);
+            return clientMatch && categoryMatch;
+        });
+    }, [projects, selectedClients, selectedCategories]);
+
+    const allTasks = useMemo(() => {
+        return filteredProjects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
+    }, [filteredProjects]);
     
     const overdueTasks = useMemo(() => {
         const now = new Date();
@@ -37,8 +66,8 @@ export default function ReportsPage() {
     }, [allTasks]);
 
     const projectsByCategory = useMemo(() => {
-      if (!projects) return {};
-      return projects.reduce((acc, project) => {
+      if (!filteredProjects) return {};
+      return filteredProjects.reduce((acc, project) => {
           const category = project.category || 'Uncategorized';
           if (!acc[category]) {
               acc[category] = [];
@@ -46,7 +75,7 @@ export default function ReportsPage() {
           acc[category].push(project);
           return acc;
       }, {} as Record<string, Project[]>);
-    }, [projects]);
+    }, [filteredProjects]);
 
 
     if (isLoading || !isAllowed) {
@@ -85,6 +114,36 @@ export default function ReportsPage() {
     return (
         <div>
         <h1 className="text-3xl font-headline font-bold mb-6">Reports</h1>
+
+        <Card className="mb-8">
+            <CardHeader>
+                <CardTitle>Report Filters</CardTitle>
+                <CardDescription>Filter the reports by client and category.</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col md:flex-row gap-4">
+                <div className="grid gap-2 w-full">
+                    <Label>Clients</Label>
+                    <MultiSelect
+                        options={clientOptions}
+                        selected={selectedClients}
+                        onChange={setSelectedClients}
+                        placeholder="All Clients"
+                        className="w-full"
+                        disabled={isClientsLoading}
+                    />
+                </div>
+                <div className="grid gap-2 w-full">
+                    <Label>Categories</Label>
+                        <MultiSelect
+                        options={categoryOptions}
+                        selected={selectedCategories}
+                        onChange={setSelectedCategories}
+                        placeholder="All Categories"
+                        className="w-full"
+                    />
+                </div>
+            </CardContent>
+        </Card>
         
         <div className="space-y-8">
             <Card>
@@ -141,7 +200,7 @@ export default function ReportsPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center h-24">No projects to report.</TableCell>
+                                    <TableCell colSpan={5} className="text-center h-24">No projects match the current filters.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
