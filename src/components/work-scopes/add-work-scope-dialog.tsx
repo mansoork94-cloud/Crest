@@ -135,23 +135,28 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
                                   <CommandEmpty>No scope name found.</CommandEmpty>
                                   <CommandGroup>
                                       {allWorkScopeNames.map(scopeName => (
-                                          <div key={scopeName} className="flex items-center pr-2">
-                                              <CommandItem
-                                                  value={scopeName}
-                                                  onSelect={() => {
-                                                      setName(scopeName)
-                                                      setOpenPopover(false)
-                                                  }}
-                                                  className="flex-1"
-                                              >
-                                                  <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
-                                                  {scopeName}
-                                              </CommandItem>
+                                          <CommandItem
+                                              key={scopeName}
+                                              value={scopeName}
+                                              onSelect={() => {
+                                                  setName(scopeName)
+                                                  setOpenPopover(false)
+                                              }}
+                                              className="flex items-center justify-between"
+                                          >
+                                            <div className="flex items-center">
+                                              <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
+                                              {scopeName}
+                                            </div>
                                               <Button
                                                   variant="ghost"
                                                   size="icon"
                                                   type="button"
-                                                  className="h-6 w-6"
+                                                  className="h-6 w-6 shrink-0"
+                                                  onMouseDown={(e) => {
+                                                      e.preventDefault();
+                                                      e.stopPropagation();
+                                                  }}
                                                   onClick={(e) => {
                                                       e.stopPropagation();
                                                       setScopeToEdit({ oldName: scopeName, newName: scopeName });
@@ -160,7 +165,7 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
                                               >
                                                   <Edit className="h-3 w-3" />
                                               </Button>
-                                          </div>
+                                          </CommandItem>
                                       ))}
                                   </CommandGroup>
                               </CommandList>

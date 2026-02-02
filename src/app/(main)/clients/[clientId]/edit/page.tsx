@@ -273,31 +273,36 @@ export default function EditClientPage() {
                                                         <CommandEmpty>No company found.</CommandEmpty>
                                                         <CommandGroup>
                                                             {companyNames.map(name => (
-                                                                <div key={name} className="flex items-center pr-2">
-                                                                    <CommandItem
-                                                                        value={name}
-                                                                        onSelect={() => {
-                                                                            form.setValue("companyName", name)
-                                                                            setOpenCompanyNamePopover(false)
-                                                                        }}
-                                                                        className="flex-1"
-                                                                    >
-                                                                        <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
-                                                                        {name}
-                                                                    </CommandItem>
-                                                                    <Button
-                                                                        variant="ghost"
-                                                                        size="icon"
-                                                                        type="button"
-                                                                        className="h-6 w-6"
-                                                                        onClick={(e) => {
-                                                                            e.stopPropagation();
-                                                                            setCompanyToEdit({ oldName: name, newName: name });
-                                                                        }}
-                                                                    >
-                                                                        <Edit className="h-3 w-3" />
-                                                                    </Button>
+                                                              <CommandItem
+                                                                key={name}
+                                                                value={name}
+                                                                onSelect={() => {
+                                                                  form.setValue("companyName", name);
+                                                                  setOpenCompanyNamePopover(false);
+                                                                }}
+                                                                className="flex items-center justify-between"
+                                                              >
+                                                                <div className="flex items-center">
+                                                                  <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                  {name}
                                                                 </div>
+                                                                <Button
+                                                                  variant="ghost"
+                                                                  size="icon"
+                                                                  type="button"
+                                                                  className="h-6 w-6 shrink-0"
+                                                                  onMouseDown={(e) => {
+                                                                      e.preventDefault();
+                                                                      e.stopPropagation();
+                                                                  }}
+                                                                  onClick={(e) => {
+                                                                    e.stopPropagation();
+                                                                    setCompanyToEdit({ oldName: name, newName: name });
+                                                                  }}
+                                                                >
+                                                                  <Edit className="h-3 w-3" />
+                                                                </Button>
+                                                              </CommandItem>
                                                             ))}
                                                         </CommandGroup>
                                                     </CommandList>
