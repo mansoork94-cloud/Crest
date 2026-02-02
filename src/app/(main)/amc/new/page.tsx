@@ -182,7 +182,7 @@ export default function NewAmcPage() {
                                 <FormItem>
                                     <FormLabel>AMC Name</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="e.g. Yearly Maintenance Contract" {...field} />
+                                        <Input {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>

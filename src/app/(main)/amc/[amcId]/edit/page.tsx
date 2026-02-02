@@ -224,7 +224,7 @@ export default function EditAmcPage() {
                                 <FormItem>
                                     <FormLabel>AMC Name</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="e.g. Yearly Maintenance Contract" {...field} />
+                                        <Input {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
