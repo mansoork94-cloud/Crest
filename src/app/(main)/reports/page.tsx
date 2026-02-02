@@ -15,6 +15,7 @@ import type { Project, Client } from '@/lib/types';
 import { collection } from 'firebase/firestore';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Label } from '@/components/ui/label';
+import { Input } from '@/components/ui/input';
 
 export default function ReportsPage() {
     const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -24,6 +25,8 @@ export default function ReportsPage() {
 
     const [selectedClients, setSelectedClients] = useState<string[]>([]);
     const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+    const [startDate, setStartDate] = useState<string>('');
+    const [endDate, setEndDate] = useState<string>('');
     
     const clientsCollectionRef = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -52,9 +55,28 @@ export default function ReportsPage() {
         return projects.filter(project => {
             const clientMatch = selectedClients.length === 0 || selectedClients.includes(project.clientId);
             const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(project.category);
-            return clientMatch && categoryMatch;
+            
+            if (!clientMatch || !categoryMatch) return false;
+
+            if (startDate && endDate) {
+                const start = new Date(startDate);
+                const end = new Date(endDate);
+                end.setDate(end.getDate() + 1); // Make it exclusive of the next day's start
+
+                const hasTaskInRange = (project.workScopes || []).some(ws => 
+                    (ws.tasks || []).some(task => {
+                        const dueDate = new Date(task.dueDate);
+                        return dueDate >= start && dueDate < end;
+                    })
+                );
+                if (!hasTaskInRange) {
+                    return false;
+                }
+            }
+            
+            return true;
         });
-    }, [projects, selectedClients, selectedCategories]);
+    }, [projects, selectedClients, selectedCategories, startDate, endDate]);
 
     const allTasks = useMemo(() => {
         return filteredProjects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
@@ -118,10 +140,10 @@ export default function ReportsPage() {
         <Card className="mb-8">
             <CardHeader>
                 <CardTitle>Report Filters</CardTitle>
-                <CardDescription>Filter the reports by client and category.</CardDescription>
+                <CardDescription>Filter the reports by client, category, and date range.</CardDescription>
             </CardHeader>
-            <CardContent className="flex flex-col md:flex-row gap-4">
-                <div className="grid gap-2 w-full">
+            <CardContent className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="grid gap-2">
                     <Label>Clients</Label>
                     <MultiSelect
                         options={clientOptions}
@@ -132,7 +154,7 @@ export default function ReportsPage() {
                         disabled={isClientsLoading}
                     />
                 </div>
-                <div className="grid gap-2 w-full">
+                <div className="grid gap-2">
                     <Label>Categories</Label>
                         <MultiSelect
                         options={categoryOptions}
@@ -140,6 +162,26 @@ export default function ReportsPage() {
                         onChange={setSelectedCategories}
                         placeholder="All Categories"
                         className="w-full"
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="start-date">Start Date</Label>
+                    <Input
+                        id="start-date"
+                        type="date"
+                        value={startDate}
+                        onChange={(e) => setStartDate(e.target.value)}
+                    />
+                </div>
+                <div className="grid gap-2">
+                    <Label htmlFor="end-date">End Date</Label>
+                    <Input
+                        id="end-date"
+                        type="date"
+                        value={endDate}
+                        onChange={(e) => setEndDate(e.target.value)}
+                        min={startDate}
+                        disabled={!startDate}
                     />
                 </div>
             </CardContent>
