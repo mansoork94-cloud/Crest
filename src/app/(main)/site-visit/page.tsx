@@ -197,7 +197,6 @@ export default function SiteVisitPage() {
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Notes</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -245,12 +244,11 @@ export default function SiteVisitPage() {
                             {visit.status}
                           </Badge>
                         </TableCell>
-                        <TableCell>{visit.notes || 'N/A'}</TableCell>
                       </TableRow>
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 8 : 7} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site visits have been created yet.'}
                       </TableCell>
                     </TableRow>
