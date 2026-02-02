@@ -225,7 +225,7 @@ export default function DashboardPage() {
             key: `ppm-${visit.id}`, sortDate: new Date(visit.scheduledDate), type: 'PPM Visit', title: `For ${visit.clientName}`, context: 'AMC', link: `/amc/${visit.amcId}`, icon: <Wrench className="h-4 w-4 text-muted-foreground" />
         }));
         (allSiteVisits?.filter(v => v.status === 'planned' && new Date(`${v.date}T${v.time}`) >= today) || []).slice(0,3).forEach(visit => items.push({
-            key: `sv-${visit.id}`, sortDate: new Date(`${v.date}T${v.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
+            key: `sv-${visit.id}`, sortDate: new Date(`${visit.date}T${visit.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
         }));
     }
     
