@@ -23,8 +23,8 @@ export default function ReportsPage() {
     const router = useRouter();
     const firestore = useFirestore();
 
-    const [selectedClient, setSelectedClient] = useState<string>('');
-    const [selectedCategory, setSelectedCategory] = useState<string>('');
+    const [selectedClient, setSelectedClient] = useState<string>('all');
+    const [selectedCategory, setSelectedCategory] = useState<string>('all');
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
     
@@ -51,8 +51,8 @@ export default function ReportsPage() {
 
     const filteredProjects = useMemo(() => {
         return projects.filter(project => {
-            const clientMatch = !selectedClient || project.clientId === selectedClient;
-            const categoryMatch = !selectedCategory || project.category === selectedCategory;
+            const clientMatch = selectedClient === 'all' || project.clientId === selectedClient;
+            const categoryMatch = selectedCategory === 'all' || project.category === selectedCategory;
             
             if (!clientMatch || !categoryMatch) return false;
 
@@ -148,7 +148,7 @@ export default function ReportsPage() {
                             <SelectValue placeholder="All Clients" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">All Clients</SelectItem>
+                            <SelectItem value="all">All Clients</SelectItem>
                             {clients?.map(client => (
                                 <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
                             ))}
@@ -162,7 +162,7 @@ export default function ReportsPage() {
                             <SelectValue placeholder="All Categories" />
                         </SelectTrigger>
                         <SelectContent>
-                            <SelectItem value="">All Categories</SelectItem>
+                            <SelectItem value="all">All Categories</SelectItem>
                             {categoryOptions.map(option => (
                                 <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
                             ))}
