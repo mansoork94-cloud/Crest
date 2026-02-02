@@ -250,10 +250,6 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                                     size="icon"
                                                     type="button"
                                                     className="h-6 w-6 shrink-0"
-                                                    onMouseDown={(e) => {
-                                                      e.preventDefault();
-                                                      e.stopPropagation();
-                                                    }}
                                                     onClick={(e) => {
                                                       e.stopPropagation();
                                                       setCompanyToEdit({ oldName: name, newName: name });
