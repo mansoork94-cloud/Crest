@@ -22,7 +22,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteVisitStatus, UserProfile, SiteVisitMember } from '@/lib/types';
@@ -42,6 +42,8 @@ const siteVisitSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['planned', 'completed', 'cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
@@ -95,6 +97,8 @@ export default function NewSiteVisitPage() {
       notes: '',
       status: 'planned',
       memberUids: profile ? [profile.uid] : [],
+      latitude: undefined,
+      longitude: undefined,
     },
   });
 
@@ -118,6 +122,38 @@ export default function NewSiteVisitPage() {
             label: user.displayName || user.email,
         }));
   }, [allUsers]);
+
+  const handlePinLocation = () => {
+    if (!navigator.geolocation) {
+        toast({
+            variant: 'destructive',
+            title: 'Geolocation not supported',
+            description: 'Your browser does not support geolocation.',
+        });
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const { latitude, longitude } = position.coords;
+            form.setValue('latitude', latitude);
+            form.setValue('longitude', longitude);
+            toast({
+                title: 'Location Pinned',
+                description: 'Your current location has been attached to the site visit.',
+            });
+        },
+        (error) => {
+            toast({
+                variant: 'destructive',
+                title: 'Location Error',
+                description: `Could not get location: ${error.message}. Please check your browser permissions.`,
+            });
+        }
+    );
+  };
+
+  const latitude = form.watch('latitude');
+  const longitude = form.watch('longitude');
 
   function onSubmit(values: z.infer<typeof siteVisitSchema>) {
     if (!firestore || !allUsers || !profile) return;
@@ -157,6 +193,8 @@ export default function NewSiteVisitPage() {
       status: values.status,
       members: members,
       memberUids: values.memberUids,
+      latitude: values.latitude,
+      longitude: values.longitude,
     };
     
     addDocumentNonBlocking(siteVisitsCollectionRef, newSiteVisitData);
@@ -434,6 +472,20 @@ export default function NewSiteVisitPage() {
                                     </FormItem>
                                     )}
                                 />
+                            </div>
+                            <div className="md:col-span-2">
+                                <FormLabel>Location</FormLabel>
+                                <div className="flex items-center gap-4 mt-2">
+                                    <Button variant="outline" type="button" onClick={handlePinLocation}>
+                                        <MapPin className="mr-2 h-4 w-4" />
+                                        Pin Current Location
+                                    </Button>
+                                    {latitude && longitude && (
+                                        <div className="text-sm text-muted-foreground">
+                                            Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}
+                                        </div>
+                                    )}
+                                </div>
                             </div>
                         </div>
                         <div className="flex justify-end pt-4">

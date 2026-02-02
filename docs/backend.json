@@ -397,7 +397,9 @@
           "type": "array",
           "description": "A flat list of UIDs of site visit members, for querying.",
           "items": { "type": "string" }
-        }
+        },
+        "latitude": { "type": "number", "description": "Latitude of the site visit location." },
+        "longitude": { "type": "number", "description": "Longitude of the site visit location." }
       },
       "required": ["title", "date", "time", "createdAt", "status", "members", "memberUids"]
     },

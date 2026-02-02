@@ -2,6 +2,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -204,6 +205,8 @@ export type SiteVisit = {
   status: SiteVisitStatus;
   members: SiteVisitMember[];
   memberUids: string[];
+  latitude?: number;
+  longitude?: number;
 };
 
 export type HandoverStatus = 'pending' | 'accepted' | 'declined' | 'acknowledged';

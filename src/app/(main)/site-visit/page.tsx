@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -196,6 +196,7 @@ export default function SiteVisitPage() {
                     <TableHead>Members</TableHead>
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
+                    <TableHead>Location</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -239,6 +240,22 @@ export default function SiteVisitPage() {
                         </TableCell>
                         <TableCell>{visit.date ? format(new Date(visit.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                         <TableCell>{visit.time || 'N/A'}</TableCell>
+                        <TableCell>
+                            {visit.latitude && visit.longitude ? (
+                                <a
+                                    href={`https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-1 text-primary hover:underline"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <MapPin className="h-4 w-4" />
+                                    View Map
+                                </a>
+                            ) : (
+                                'N/A'
+                            )}
+                        </TableCell>
                          <TableCell>
                           <Badge variant={visit.status === 'completed' ? 'default' : 'secondary'} className="capitalize">
                             {visit.status}
@@ -248,7 +265,7 @@ export default function SiteVisitPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 8 : 7} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site visits have been created yet.'}
                       </TableCell>
                     </TableRow>

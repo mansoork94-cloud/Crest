@@ -23,7 +23,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteVisit, SiteVisitStatus } from '@/lib/types';
@@ -42,6 +42,8 @@ const siteVisitSchema = z.object({
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
   status: z.enum(['planned', 'completed', 'cancelled']),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
@@ -106,6 +108,8 @@ export default function EditSiteVisitPage() {
       time: '',
       notes: '',
       status: 'planned',
+      latitude: undefined,
+      longitude: undefined,
     },
   });
   
@@ -126,6 +130,8 @@ export default function EditSiteVisitPage() {
         time: siteVisit.time,
         notes: siteVisit.notes || '',
         status: siteVisit.status || 'planned',
+        latitude: siteVisit.latitude,
+        longitude: siteVisit.longitude,
       });
     }
   }, [siteVisit, form]);
@@ -141,6 +147,37 @@ export default function EditSiteVisitPage() {
     }
   }, [selectedClientId, clientProjects, form]);
 
+  const handlePinLocation = () => {
+    if (!navigator.geolocation) {
+        toast({
+            variant: 'destructive',
+            title: 'Geolocation not supported',
+            description: 'Your browser does not support geolocation.',
+        });
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const { latitude, longitude } = position.coords;
+            form.setValue('latitude', latitude);
+            form.setValue('longitude', longitude);
+            toast({
+                title: 'Location Pinned',
+                description: 'Your current location has been attached to the site visit.',
+            });
+        },
+        (error) => {
+            toast({
+                variant: 'destructive',
+                title: 'Location Error',
+                description: `Could not get location: ${error.message}. Please check your browser permissions.`,
+            });
+        }
+    );
+  };
+
+  const latitude = form.watch('latitude');
+  const longitude = form.watch('longitude');
 
   function onSubmit(values: z.infer<typeof siteVisitSchema>) {
     if (!firestore || !siteVisit || !canEditDetails) return;
@@ -160,6 +197,8 @@ export default function EditSiteVisitPage() {
         time: values.time,
         notes: values.notes,
         status: values.status,
+        latitude: values.latitude,
+        longitude: values.longitude,
     };
     
     updateDocumentNonBlocking(siteVisitDocRef, updatedSiteVisitData);
@@ -418,6 +457,26 @@ export default function EditSiteVisitPage() {
                                     </FormItem>
                                     )}
                                 />
+                                </div>
+                                <div className="md:col-span-2">
+                                  <FormLabel>Location</FormLabel>
+                                  <div className="flex items-center gap-4 mt-2">
+                                      <Button variant="outline" type="button" onClick={handlePinLocation}>
+                                          <MapPin className="mr-2 h-4 w-4" />
+                                          Pin Current Location
+                                      </Button>
+                                      {latitude && longitude && (
+                                          <div className="text-sm text-muted-foreground flex items-center gap-2">
+                                              <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                              <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => {
+                                                  form.setValue('latitude', undefined);
+                                                  form.setValue('longitude', undefined);
+                                              }}>
+                                                  <X className="h-4 w-4"/>
+                                              </Button>
+                                          </div>
+                                      )}
+                                  </div>
                                 </div>
                             </div>
                             <div className="flex justify-end pt-4">
