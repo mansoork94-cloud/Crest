@@ -99,25 +99,27 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
             />
         </div>
         )}
-        <div className="grid gap-2">
-        <Label htmlFor="members">Members</Label>
-            <MultiSelect
-            options={staffOptions}
-            selected={selectedMemberIds}
-            onChange={setSelectedMemberIds}
-            placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-            className="w-full"
-            disabled={isUsersLoading}
-        />
-        </div>
-        <div className="grid gap-2">
-        <Label htmlFor="reportUrl">Report URL</Label>
-        <Input 
-            id="reportUrl"
-            type="url"
-            value={formData.reportUrl || ''}
-            onChange={(e) => setFormData(prev => ({...prev, reportUrl: e.target.value}))}
-        />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid gap-2">
+                <Label htmlFor="members">Members</Label>
+                <MultiSelect
+                    options={staffOptions}
+                    selected={selectedMemberIds}
+                    onChange={setSelectedMemberIds}
+                    placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                    className="w-full"
+                    disabled={isUsersLoading}
+                />
+            </div>
+            <div className="grid gap-2">
+                <Label htmlFor="reportUrl">Report URL</Label>
+                <Input 
+                    id="reportUrl"
+                    type="url"
+                    value={formData.reportUrl || ''}
+                    onChange={(e) => setFormData(prev => ({...prev, reportUrl: e.target.value}))}
+                />
+            </div>
         </div>
         <div className="grid gap-2">
         <Label htmlFor="notes">Notes</Label>
