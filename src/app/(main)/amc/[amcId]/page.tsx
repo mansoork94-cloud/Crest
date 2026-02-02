@@ -68,7 +68,7 @@ export default function AmcDetailsPage() {
                 <CardHeader>
                     <div className="flex justify-between items-start">
                         <div>
-                            <CardTitle className="font-headline text-2xl">AMC Details</CardTitle>
+                            <CardTitle className="font-headline text-2xl">{amc.name}</CardTitle>
                             <CardDescription>
                                 Details for the contract with {amc.clientName}.
                             </CardDescription>

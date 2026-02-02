@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -258,6 +259,7 @@
       "description": "Represents an Annual Maintenance Contract.",
       "properties": {
         "id": { "type": "string", "description": "Unique identifier for the AMC." },
+        "name": { "type": "string", "description": "The name of the AMC." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
         "amcType": {
@@ -287,7 +289,7 @@
             "items": { "$ref": "#/backend/entities/PPMVisit" }
         }
       },
-      "required": ["id", "clientId", "clientName", "amcType", "startDate", "endDate", "contractValue", "status", "ppmFrequency"]
+      "required": ["id", "name", "clientId", "clientName", "amcType", "startDate", "endDate", "contractValue", "status", "ppmFrequency"]
     },
     "PPMVisit": {
         "title": "PPM Visit",

@@ -3,6 +3,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -140,6 +141,7 @@ export type PPMVisit = {
 
 export type AMC = {
   id: string;
+  name: string;
   clientId: string;
   clientName: string;
   amcType: AMCType;

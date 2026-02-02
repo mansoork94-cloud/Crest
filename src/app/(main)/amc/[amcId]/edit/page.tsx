@@ -33,6 +33,7 @@ import { cn } from '@/lib/utils';
 import { generatePpmSchedules } from '@/lib/amc-utils';
 
 const amcSchema = z.object({
+  name: z.string().min(1, { message: 'Please enter an AMC name.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
   mccId: z.string().optional(),
@@ -82,6 +83,7 @@ export default function EditAmcPage() {
   const form = useForm<z.infer<typeof amcSchema>>({
     resolver: zodResolver(amcSchema),
     defaultValues: {
+      name: '',
       clientId: '',
       amcType: undefined,
       startDate: '',
@@ -100,6 +102,7 @@ export default function EditAmcPage() {
   useEffect(() => {
     if (amc) {
       form.reset({
+        name: amc.name,
         clientId: amc.clientId || '',
         amcType: amc.amcType,
         mccId: amc.mccId || '',
@@ -213,6 +216,19 @@ export default function EditAmcPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                         <FormField
+                            control={form.control}
+                            name="name"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>AMC Name</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="e.g. Yearly Maintenance Contract" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <FormField
                             control={form.control}
                             name="clientId"

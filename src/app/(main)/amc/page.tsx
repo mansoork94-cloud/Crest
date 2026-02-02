@@ -131,6 +131,7 @@ export default function AmcPage() {
                       aria-label="Select all AMCs"
                     />
                   </TableHead>
+                  <TableHead>AMC Name</TableHead>
                   <TableHead>Client</TableHead>
                   <TableHead>AMC Type</TableHead>
                   <TableHead>MCC ID</TableHead>
@@ -158,6 +159,7 @@ export default function AmcPage() {
                           aria-label={`Select AMC for ${amc.clientName}`}
                         />
                       </TableCell>
+                      <TableCell className="font-medium">{amc.name}</TableCell>
                       <TableCell className="font-medium">{amc.clientName}</TableCell>
                       <TableCell>{amc.amcType}</TableCell>
                       <TableCell>{amc.mccId || 'N/A'}</TableCell>
@@ -175,7 +177,7 @@ export default function AmcPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={10} className="text-center">
+                    <TableCell colSpan={11} className="text-center">
                       No AMCs found.
                     </TableCell>
                   </TableRow>
