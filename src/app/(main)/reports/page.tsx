@@ -1,9 +1,9 @@
 'use client';
 
+import React, { useMemo, useEffect } from 'react';
 import { useProjects } from '@/context/projects-context';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMemo, useEffect } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import Link from 'next/link';
@@ -11,6 +11,7 @@ import { Progress } from '@/components/ui/progress';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
+import type { Project } from '@/lib/types';
 
 export default function ReportsPage() {
     const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -35,30 +36,17 @@ export default function ReportsPage() {
         return allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done');
     }, [allTasks]);
 
-    const projectSummaryData = useMemo(() => {
-      return projects.map(project => {
-          const tasks = project.workScopes?.flatMap(ws => ws.tasks) || [];
-          const totalTasks = tasks.length;
-          const completedTasks = tasks.filter(t => t.status === 'Done').length;
-          const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-          const overdueCount = tasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length;
-          const totalHours = (project.groupWorkLogs || []).reduce((acc, log) => acc + log.hours, 0);
-
-          return {
-              id: project.id,
-              name: project.name,
-              clientName: project.clientName,
-              totalTasks,
-              completionPercentage,
-              overdueCount,
-              totalHours,
-          };
-      });
-  }, [projects]);
-    
-    const totalTasks = allTasks.length;
-    const totalCompletedTasks = allTasks.filter(t => t.status === 'Done').length;
-    const totalHoursLogged = projects.reduce((acc, p) => acc + (p.groupWorkLogs || []).reduce((sum, log) => sum + log.hours, 0), 0);
+    const projectsByCategory = useMemo(() => {
+      if (!projects) return {};
+      return projects.reduce((acc, project) => {
+          const category = project.category || 'Uncategorized';
+          if (!acc[category]) {
+              acc[category] = [];
+          }
+          acc[category].push(project);
+          return acc;
+      }, {} as Record<string, Project[]>);
+    }, [projects]);
 
 
     if (isLoading || !isAllowed) {
@@ -102,7 +90,7 @@ export default function ReportsPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Project Summary</CardTitle>
-                    <CardDescription>A breakdown of progress for each project.</CardDescription>
+                    <CardDescription>A breakdown of progress for each project, grouped by category.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -116,22 +104,46 @@ export default function ReportsPage() {
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {projectSummaryData.map((project) => (
-                                <TableRow key={project.id}>
-                                    <TableCell className="font-medium">
-                                        <Link href={`/projects/${project.id}`} className="hover:underline">{project.name}</Link>
-                                    </TableCell>
-                                    <TableCell>{project.clientName}</TableCell>
-                                    <TableCell>
-                                        <div className="flex items-center gap-2">
-                                            <Progress value={project.completionPercentage} className="h-2 w-24" />
-                                            <span>{project.completionPercentage.toFixed(0)}%</span>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell>{project.totalHours.toFixed(2)}</TableCell>
-                                    <TableCell className="text-right">{project.overdueCount}</TableCell>
+                            {Object.entries(projectsByCategory).length > 0 ? (
+                                Object.entries(projectsByCategory).map(([category, categoryProjects]) => (
+                                    <React.Fragment key={category}>
+                                        <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                            <TableCell colSpan={5} className="font-semibold">
+                                                {category}
+                                            </TableCell>
+                                        </TableRow>
+                                        {categoryProjects.map(project => {
+                                            const tasks = project.workScopes?.flatMap(ws => ws.tasks) || [];
+                                            const totalTasks = tasks.length;
+                                            const completedTasks = tasks.filter(t => t.status === 'Done').length;
+                                            const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+                                            const overdueCount = tasks.filter(t => new Date(t.dueDate) < new Date() && t.status !== 'Done').length;
+                                            const totalHours = (project.groupWorkLogs || []).reduce((acc, log) => acc + log.hours, 0);
+
+                                            return (
+                                                <TableRow key={project.id}>
+                                                    <TableCell className="font-medium">
+                                                        <Link href={`/projects/${project.id}`} className="hover:underline">{project.name}</Link>
+                                                    </TableCell>
+                                                    <TableCell>{project.clientName}</TableCell>
+                                                    <TableCell>
+                                                        <div className="flex items-center gap-2">
+                                                            <Progress value={completionPercentage} className="h-2 w-24" />
+                                                            <span>{completionPercentage.toFixed(0)}%</span>
+                                                        </div>
+                                                    </TableCell>
+                                                    <TableCell>{totalHours.toFixed(2)}</TableCell>
+                                                    <TableCell className="text-right">{overdueCount}</TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </React.Fragment>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="text-center h-24">No projects to report.</TableCell>
                                 </TableRow>
-                            ))}
+                            )}
                         </TableBody>
                     </Table>
                 </CardContent>
