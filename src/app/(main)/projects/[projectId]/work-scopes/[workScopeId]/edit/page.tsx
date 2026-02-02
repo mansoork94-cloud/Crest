@@ -32,6 +32,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogContent as DialogContentComponent,
+  DialogHeader as DialogHeaderComponent,
+  DialogTitle as DialogTitleComponent,
+  DialogDescription as DialogDescriptionComponent,
+  DialogFooter as DialogFooterComponent,
+  DialogClose,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 
 
 export default function EditWorkScopePage() {
@@ -199,22 +209,24 @@ export default function EditWorkScopePage() {
                                     </Command>
                                 </PopoverContent>
                             </Popover>
-                            <AlertDialog open={showAddScopeNameDialog} onOpenChange={setShowAddScopeNameDialog}>
-                                <AlertDialogTrigger asChild>
+                            <Dialog open={showAddScopeNameDialog} onOpenChange={setShowAddScopeNameDialog}>
+                                <DialogTrigger asChild>
                                     <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Add New Scope Name</AlertDialogTitle>
-                                        <AlertDialogDescription>Enter the name for a new reusable work scope.</AlertDialogDescription>
-                                    </AlertDialogHeader>
+                                </DialogTrigger>
+                                <DialogContentComponent>
+                                    <DialogHeaderComponent>
+                                        <DialogTitleComponent>Add New Scope Name</DialogTitleComponent>
+                                        <DialogDescriptionComponent>Enter the name for a new reusable work scope.</DialogDescriptionComponent>
+                                    </DialogHeaderComponent>
                                     <Input value={newScopeName} onChange={(e) => setNewScopeName(e.target.value)} placeholder="New Scope Name" />
-                                    <AlertDialogFooter>
-                                        <AlertDialogCancel onClick={() => setNewScopeName('')}>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction onClick={handleAddNewScopeName}>Add</AlertDialogAction>
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
+                                    <DialogFooterComponent>
+                                        <DialogClose asChild>
+                                            <Button variant="outline" onClick={() => setNewScopeName('')}>Cancel</Button>
+                                        </DialogClose>
+                                        <Button onClick={handleAddNewScopeName}>Add</Button>
+                                    </DialogFooterComponent>
+                                </DialogContentComponent>
+                            </Dialog>
                         </div>
                       </div>
                       <div className="grid gap-2">

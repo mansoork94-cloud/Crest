@@ -10,6 +10,7 @@ import {
   DialogFooter,
   DialogClose,
   DialogDescription,
+  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -26,11 +27,10 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
+  AlertDialogDescription as AlertDialogDescriptionComponent,
   AlertDialogFooter,
   AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
+  AlertDialogTitle as AlertDialogTitleComponent,
 } from '@/components/ui/alert-dialog';
 
 interface AddWorkScopeDialogProps {
@@ -167,22 +167,24 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
                           </Command>
                       </PopoverContent>
                   </Popover>
-                  <AlertDialog open={showAddScopeNameDialog} onOpenChange={setShowAddScopeNameDialog}>
-                      <AlertDialogTrigger asChild>
+                  <Dialog open={showAddScopeNameDialog} onOpenChange={setShowAddScopeNameDialog}>
+                      <DialogTrigger asChild>
                           <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
-                      </AlertDialogTrigger>
-                      <AlertDialogContent>
-                          <AlertDialogHeader>
-                              <AlertDialogTitle>Add New Scope Name</AlertDialogTitle>
-                              <AlertDialogDescription>Enter the name for a new reusable work scope.</AlertDialogDescription>
-                          </AlertDialogHeader>
+                      </DialogTrigger>
+                      <DialogContent>
+                          <DialogHeader>
+                              <DialogTitle>Add New Scope Name</DialogTitle>
+                              <DialogDescription>Enter the name for a new reusable work scope.</DialogDescription>
+                          </DialogHeader>
                           <Input value={newScopeName} onChange={(e) => setNewScopeName(e.target.value)} placeholder="New Scope Name" />
-                          <AlertDialogFooter>
-                              <AlertDialogCancel onClick={() => setNewScopeName('')}>Cancel</AlertDialogCancel>
-                              <AlertDialogAction onClick={handleAddNewScopeName}>Add</AlertDialogAction>
-                          </AlertDialogFooter>
-                      </AlertDialogContent>
-                  </AlertDialog>
+                          <DialogFooter>
+                               <DialogClose asChild>
+                                <Button variant="outline" onClick={() => setNewScopeName('')}>Cancel</Button>
+                               </DialogClose>
+                              <Button onClick={handleAddNewScopeName}>Add</Button>
+                          </DialogFooter>
+                      </DialogContent>
+                  </Dialog>
               </div>
             </div>
             <div className="grid gap-2">
@@ -202,10 +204,10 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
       <AlertDialog open={!!scopeToEdit} onOpenChange={(isOpen) => !isOpen && setScopeToEdit(null)}>
           <AlertDialogContent>
               <AlertDialogHeader>
-                  <AlertDialogTitle>Edit Scope Name</AlertDialogTitle>
-                  <AlertDialogDescription>
+                  <AlertDialogTitleComponent>Edit Scope Name</AlertDialogTitleComponent>
+                  <AlertDialogDescriptionComponent>
                       This will update the work scope name for all projects that use it.
-                  </AlertDialogDescription>
+                  </AlertDialogDescriptionComponent>
               </AlertDialogHeader>
               <Input
                   value={scopeToEdit?.newName || ''}
