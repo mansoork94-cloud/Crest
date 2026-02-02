@@ -11,7 +11,7 @@ import { Progress } from '@/components/ui/progress';
 import { AlertTriangle } from 'lucide-react';
 import { useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import type { Project, Client } from '@/lib/types';
+import type { Project, Client, UserProfile } from '@/lib/types';
 import { collection } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -25,6 +25,7 @@ export default function ReportsPage() {
 
     const [selectedClient, setSelectedClient] = useState<string>('all');
     const [selectedCategory, setSelectedCategory] = useState<string>('all');
+    const [selectedUser, setSelectedUser] = useState<string>('all');
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
     
@@ -34,13 +35,19 @@ export default function ReportsPage() {
     }, [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollectionRef);
 
+    const usersCollectionRef = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'users');
+    }, [firestore]);
+    const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollectionRef);
+
     useEffect(() => {
         if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
             router.push('/dashboard');
         }
     }, [profile, isAuthLoading, router]);
 
-    const isLoading = isProjectsLoading || isAuthLoading || isClientsLoading;
+    const isLoading = isProjectsLoading || isAuthLoading || isClientsLoading || isUsersLoading;
     const isAllowed = profile?.role === 'admin' || profile?.role === 'manager';
     
     const categoryOptions: {label: string, value: string}[] = useMemo(() => {
@@ -53,8 +60,9 @@ export default function ReportsPage() {
         return projects.filter(project => {
             const clientMatch = selectedClient === 'all' || project.clientId === selectedClient;
             const categoryMatch = selectedCategory === 'all' || project.category === selectedCategory;
+            const userMatch = selectedUser === 'all' || (project.memberUids && project.memberUids.includes(selectedUser));
             
-            if (!clientMatch || !categoryMatch) return false;
+            if (!clientMatch || !categoryMatch || !userMatch) return false;
 
             if (startDate && endDate) {
                 const start = new Date(startDate);
@@ -74,7 +82,7 @@ export default function ReportsPage() {
             
             return true;
         });
-    }, [projects, selectedClient, selectedCategory, startDate, endDate]);
+    }, [projects, selectedClient, selectedCategory, selectedUser, startDate, endDate]);
 
     const allTasks = useMemo(() => {
         return filteredProjects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
@@ -138,9 +146,9 @@ export default function ReportsPage() {
         <Card className="mb-8">
             <CardHeader>
                 <CardTitle>Report Filters</CardTitle>
-                <CardDescription>Filter the reports by client, category, and date range.</CardDescription>
+                <CardDescription>Filter the reports by client, user, category, and date range.</CardDescription>
             </CardHeader>
-            <CardContent className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <CardContent className="grid md:grid-cols-2 lg:grid-cols-5 gap-4">
                 <div className="grid gap-2">
                     <Label>Client</Label>
                     <Select value={selectedClient} onValueChange={setSelectedClient} disabled={isClientsLoading}>
@@ -151,6 +159,20 @@ export default function ReportsPage() {
                             <SelectItem value="all">All Clients</SelectItem>
                             {clients?.map(client => (
                                 <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </div>
+                <div className="grid gap-2">
+                    <Label>User</Label>
+                    <Select value={selectedUser} onValueChange={setSelectedUser} disabled={isUsersLoading}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="All Users" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="all">All Users</SelectItem>
+                            {users?.map(user => (
+                                <SelectItem key={user.id} value={user.id}>{user.displayName || user.email}</SelectItem>
                             ))}
                         </SelectContent>
                     </Select>
