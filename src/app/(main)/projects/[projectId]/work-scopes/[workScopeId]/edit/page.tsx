@@ -184,17 +184,14 @@ export default function EditWorkScopePage() {
                                                             setName(scopeName)
                                                             setOpenPopover(false)
                                                         }}
-                                                        className="flex items-center justify-between"
                                                     >
-                                                        <div className="flex items-center">
-                                                          <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
-                                                          {scopeName}
-                                                        </div>
+                                                        <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
+                                                        <span>{scopeName}</span>
                                                         <Button
                                                             variant="ghost"
                                                             size="icon"
                                                             type="button"
-                                                            className="h-6 w-6 shrink-0"
+                                                            className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6"
                                                             onMouseDown={(e) => {
                                                               e.preventDefault();
                                                               e.stopPropagation();
