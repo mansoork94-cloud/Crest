@@ -13,9 +13,9 @@ import { useAuth, useFirestore, useCollection, useMemoFirebase } from '@/firebas
 import { useRouter } from 'next/navigation';
 import type { Project, Client } from '@/lib/types';
 import { collection } from 'firebase/firestore';
-import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function ReportsPage() {
     const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -23,8 +23,8 @@ export default function ReportsPage() {
     const router = useRouter();
     const firestore = useFirestore();
 
-    const [selectedClients, setSelectedClients] = useState<string[]>([]);
-    const [selectedCategories, setSelectedCategories] = useState<string[]>([]);
+    const [selectedClient, setSelectedClient] = useState<string>('');
+    const [selectedCategory, setSelectedCategory] = useState<string>('');
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
     
@@ -43,9 +43,7 @@ export default function ReportsPage() {
     const isLoading = isProjectsLoading || isAuthLoading || isClientsLoading;
     const isAllowed = profile?.role === 'admin' || profile?.role === 'manager';
     
-    const clientOptions: OptionType[] = useMemo(() => (clients || []).map(c => ({ value: c.id, label: c.name })), [clients]);
-    
-    const categoryOptions: OptionType[] = useMemo(() => {
+    const categoryOptions: {label: string, value: string}[] = useMemo(() => {
         if (!projects) return [];
         const categories = [...new Set(projects.map(p => p.category).filter(Boolean))];
         return categories.map(c => ({ value: c, label: c }));
@@ -53,8 +51,8 @@ export default function ReportsPage() {
 
     const filteredProjects = useMemo(() => {
         return projects.filter(project => {
-            const clientMatch = selectedClients.length === 0 || selectedClients.includes(project.clientId);
-            const categoryMatch = selectedCategories.length === 0 || selectedCategories.includes(project.category);
+            const clientMatch = !selectedClient || project.clientId === selectedClient;
+            const categoryMatch = !selectedCategory || project.category === selectedCategory;
             
             if (!clientMatch || !categoryMatch) return false;
 
@@ -76,7 +74,7 @@ export default function ReportsPage() {
             
             return true;
         });
-    }, [projects, selectedClients, selectedCategories, startDate, endDate]);
+    }, [projects, selectedClient, selectedCategory, startDate, endDate]);
 
     const allTasks = useMemo(() => {
         return filteredProjects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
@@ -144,25 +142,32 @@ export default function ReportsPage() {
             </CardHeader>
             <CardContent className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="grid gap-2">
-                    <Label>Clients</Label>
-                    <MultiSelect
-                        options={clientOptions}
-                        selected={selectedClients}
-                        onChange={setSelectedClients}
-                        placeholder="All Clients"
-                        className="w-full"
-                        disabled={isClientsLoading}
-                    />
+                    <Label>Client</Label>
+                    <Select value={selectedClient} onValueChange={setSelectedClient} disabled={isClientsLoading}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="All Clients" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="">All Clients</SelectItem>
+                            {clients?.map(client => (
+                                <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
                 <div className="grid gap-2">
-                    <Label>Categories</Label>
-                        <MultiSelect
-                        options={categoryOptions}
-                        selected={selectedCategories}
-                        onChange={setSelectedCategories}
-                        placeholder="All Categories"
-                        className="w-full"
-                    />
+                    <Label>Category</Label>
+                    <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                        <SelectTrigger>
+                            <SelectValue placeholder="All Categories" />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem value="">All Categories</SelectItem>
+                            {categoryOptions.map(option => (
+                                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
                 </div>
                 <div className="grid gap-2">
                     <Label htmlFor="start-date">Start Date</Label>
