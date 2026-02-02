@@ -14,13 +14,13 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import { useEffect, useState, useMemo } from 'react';
 import type { Client } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Edit } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -62,6 +62,7 @@ export default function EditClientPage() {
   const [openCompanyNamePopover, setOpenCompanyNamePopover] = useState(false);
   const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [companyToEdit, setCompanyToEdit] = useState<{oldName: string; newName: string} | null>(null);
 
   useEffect(() => {
     if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
@@ -122,6 +123,44 @@ export default function EditClientPage() {
       setNewCompanyName('');
     }
   }
+
+  const handleUpdateCompanyName = async () => {
+    if (!firestore || !companyToEdit || !allClients) return;
+    if (companyToEdit.newName.trim().length < 2) {
+        toast({
+            variant: 'destructive',
+            title: 'Invalid Name',
+            description: 'Company name must be at least 2 characters.',
+        });
+        return;
+    }
+
+    const batch = writeBatch(firestore);
+    const clientsToUpdate = allClients.filter(c => c.companyName === companyToEdit.oldName);
+
+    clientsToUpdate.forEach(client => {
+        const clientRef = doc(firestore, 'clients', client.id);
+        batch.update(clientRef, { companyName: companyToEdit.newName });
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Company Name Updated',
+            description: `"${companyToEdit.oldName}" has been renamed to "${companyToEdit.newName}".`,
+        });
+        if (form.getValues('companyName') === companyToEdit.oldName) {
+            form.setValue('companyName', companyToEdit.newName);
+        }
+        setCompanyToEdit(null);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Update Failed',
+            description: error.message,
+        });
+    }
+  };
 
   function onSubmit(values: z.infer<typeof clientSchema>) {
     if (!firestore || !client) return;
@@ -234,17 +273,31 @@ export default function EditClientPage() {
                                                         <CommandEmpty>No company found.</CommandEmpty>
                                                         <CommandGroup>
                                                             {companyNames.map(name => (
-                                                                <CommandItem
-                                                                    value={name}
-                                                                    key={name}
-                                                                    onSelect={() => {
-                                                                        form.setValue("companyName", name)
-                                                                        setOpenCompanyNamePopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {name}
-                                                                </CommandItem>
+                                                                <div key={name} className="flex items-center pr-2">
+                                                                    <CommandItem
+                                                                        value={name}
+                                                                        onSelect={() => {
+                                                                            form.setValue("companyName", name)
+                                                                            setOpenCompanyNamePopover(false)
+                                                                        }}
+                                                                        className="flex-1"
+                                                                    >
+                                                                        <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                        {name}
+                                                                    </CommandItem>
+                                                                    <Button
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        type="button"
+                                                                        className="h-6 w-6"
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            setCompanyToEdit({ oldName: name, newName: name });
+                                                                        }}
+                                                                    >
+                                                                        <Edit className="h-3 w-3" />
+                                                                    </Button>
+                                                                </div>
                                                             ))}
                                                         </CommandGroup>
                                                     </CommandList>
@@ -390,6 +443,25 @@ export default function EditClientPage() {
                 </Form>
             </CardContent>
         </Card>
+        <AlertDialog open={!!companyToEdit} onOpenChange={(isOpen) => !isOpen && setCompanyToEdit(null)}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Edit Company Name</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will update the company name for all clients associated with it.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <Input
+                    value={companyToEdit?.newName || ''}
+                    onChange={(e) => companyToEdit && setCompanyToEdit({ ...companyToEdit, newName: e.target.value })}
+                    placeholder="New Company Name"
+                />
+                <AlertDialogFooter>
+                    <AlertDialogCancel onClick={() => setCompanyToEdit(null)}>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleUpdateCompanyName}>Save</AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }
