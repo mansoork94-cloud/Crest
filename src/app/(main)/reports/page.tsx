@@ -221,7 +221,7 @@ export default function ReportsPage() {
         <div className="space-y-8">
             <Card>
                 <CardHeader>
-                    <CardTitle>Project Summary</CardTitle>
+                    <CardTitle>Summary</CardTitle>
                     <CardDescription>A breakdown of progress for each project, grouped by category.</CardDescription>
                 </CardHeader>
                 <CardContent>
