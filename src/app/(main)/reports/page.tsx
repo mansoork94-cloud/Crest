@@ -148,68 +148,72 @@ export default function ReportsPage() {
                 <CardTitle>Report Filters</CardTitle>
                 <CardDescription>Filter the reports by client, user, category, and date range.</CardDescription>
             </CardHeader>
-            <CardContent className="grid md:grid-cols-2 lg:grid-cols-5 gap-4">
-                <div className="grid gap-2">
-                    <Label>Client</Label>
-                    <Select value={selectedClient} onValueChange={setSelectedClient} disabled={isClientsLoading}>
-                        <SelectTrigger>
-                            <SelectValue placeholder="All Clients" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">All Clients</SelectItem>
-                            {clients?.map(client => (
-                                <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
+            <CardContent className="space-y-4">
+                <div className="grid md:grid-cols-3 gap-4">
+                    <div className="grid gap-2">
+                        <Label>Client</Label>
+                        <Select value={selectedClient} onValueChange={setSelectedClient} disabled={isClientsLoading}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="All Clients" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Clients</SelectItem>
+                                {clients?.map(client => (
+                                    <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label>User</Label>
+                        <Select value={selectedUser} onValueChange={setSelectedUser} disabled={isUsersLoading}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="All Users" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Users</SelectItem>
+                                {users?.map(user => (
+                                    <SelectItem key={user.id} value={user.id}>{user.displayName || user.email}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <Label>Category</Label>
+                        <Select value={selectedCategory} onValueChange={setSelectedCategory}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="All Categories" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="all">All Categories</SelectItem>
+                                {categoryOptions.map(option => (
+                                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
-                <div className="grid gap-2">
-                    <Label>User</Label>
-                    <Select value={selectedUser} onValueChange={setSelectedUser} disabled={isUsersLoading}>
-                        <SelectTrigger>
-                            <SelectValue placeholder="All Users" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">All Users</SelectItem>
-                            {users?.map(user => (
-                                <SelectItem key={user.id} value={user.id}>{user.displayName || user.email}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2">
-                    <Label>Category</Label>
-                    <Select value={selectedCategory} onValueChange={setSelectedCategory}>
-                        <SelectTrigger>
-                            <SelectValue placeholder="All Categories" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="all">All Categories</SelectItem>
-                            {categoryOptions.map(option => (
-                                <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="start-date">Start Date</Label>
-                    <Input
-                        id="start-date"
-                        type="date"
-                        value={startDate}
-                        onChange={(e) => setStartDate(e.target.value)}
-                    />
-                </div>
-                <div className="grid gap-2">
-                    <Label htmlFor="end-date">End Date</Label>
-                    <Input
-                        id="end-date"
-                        type="date"
-                        value={endDate}
-                        onChange={(e) => setEndDate(e.target.value)}
-                        min={startDate}
-                        disabled={!startDate}
-                    />
+                <div className="grid md:grid-cols-3 gap-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="start-date">Start Date</Label>
+                        <Input
+                            id="start-date"
+                            type="date"
+                            value={startDate}
+                            onChange={(e) => setStartDate(e.target.value)}
+                        />
+                    </div>
+                    <div className="grid gap-2">
+                        <Label htmlFor="end-date">End Date</Label>
+                        <Input
+                            id="end-date"
+                            type="date"
+                            value={endDate}
+                            onChange={(e) => setEndDate(e.target.value)}
+                            min={startDate}
+                            disabled={!startDate}
+                        />
+                    </div>
                 </div>
             </CardContent>
         </Card>
