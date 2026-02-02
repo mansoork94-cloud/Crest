@@ -21,14 +21,26 @@ import {
   DialogFooter,
   DialogClose,
 } from '@/components/ui/dialog';
-import { useFirestore, addDocumentNonBlocking } from '@/firebase';
+import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Check, ChevronsUpDown } from 'lucide-react';
+import { Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import type { Client } from '@/lib/types';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -52,6 +64,20 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
   const firestore = useFirestore();
   const { toast } = useToast();
   const [openEmiratesPopover, setOpenEmiratesPopover] = useState(false);
+  const [openCompanyNamePopover, setOpenCompanyNamePopover] = useState(false);
+  const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
+  const [newCompanyName, setNewCompanyName] = useState('');
+
+  const clientsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'clients');
+  }, [firestore]);
+  const { data: clients } = useCollection<Client>(clientsCollection);
+
+  const companyNames = useMemo(() => {
+    if (!clients) return [];
+    return [...new Set(clients.map(c => c.companyName).filter(Boolean))];
+  }, [clients]);
 
   const form = useForm<z.infer<typeof clientSchema>>({
     resolver: zodResolver(clientSchema),
@@ -97,6 +123,14 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
     onOpenChange(false);
   }
 
+  const handleAddNewCompany = () => {
+    if (newCompanyName.trim()) {
+      form.setValue('companyName', newCompanyName.trim());
+      setShowAddCompanyDialog(false);
+      setNewCompanyName('');
+    }
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -131,15 +165,67 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                 </FormItem>
                 )}
             />
-            <FormField
+             <FormField
                 control={form.control}
                 name="companyName"
                 render={({ field }) => (
                 <FormItem>
                     <FormLabel>Company Name</FormLabel>
-                    <FormControl>
-                    <Input placeholder="Acme Inc." {...field} />
-                    </FormControl>
+                    <div className="flex items-center gap-2">
+                        <Popover open={openCompanyNamePopover} onOpenChange={setOpenCompanyNamePopover}>
+                            <PopoverTrigger asChild>
+                                <FormControl>
+                                    <Button
+                                        variant="outline"
+                                        role="combobox"
+                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                    >
+                                        {field.value || "Select a company"}
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                <Command>
+                                    <CommandInput placeholder="Search company..." />
+                                    <CommandList>
+                                        <CommandEmpty>No company found.</CommandEmpty>
+                                        <CommandGroup>
+                                            {companyNames.map(name => (
+                                                <CommandItem
+                                                    value={name}
+                                                    key={name}
+                                                    onSelect={() => {
+                                                        form.setValue("companyName", name)
+                                                        setOpenCompanyNamePopover(false)
+                                                    }}
+                                                >
+                                                    <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                    {name}
+                                                </CommandItem>
+                                            ))}
+                                        </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
+                        <AlertDialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Add New Company</AlertDialogTitle>
+                                    <AlertDialogDescription>Enter the name of the new company.</AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel onClick={() => setNewCompanyName('')}>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction onClick={handleAddNewCompany}>Add</AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </div>
                     <FormMessage />
                 </FormItem>
                 )}
