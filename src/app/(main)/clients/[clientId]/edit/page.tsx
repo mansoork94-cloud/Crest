@@ -27,16 +27,15 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog';
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+  DialogClose
+} from '@/components/ui/dialog';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -227,7 +226,7 @@ export default function EditClientPage() {
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                                 <Command>
                                                     <CommandInput placeholder="Search company..." />
                                                     <CommandList>
@@ -251,22 +250,24 @@ export default function EditClientPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <AlertDialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
-                                            <AlertDialogTrigger asChild>
+                                        <Dialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
+                                            <DialogTrigger asChild>
                                                 <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                     <AlertDialogTitle>Add New Company</AlertDialogTitle>
-                                                     <AlertDialogDescription>Enter the name of the new company.</AlertDialogDescription>
-                                                </AlertDialogHeader>
+                                            </DialogTrigger>
+                                            <DialogContent>
+                                                <DialogHeader>
+                                                     <DialogTitle>Add New Company</DialogTitle>
+                                                     <DialogDescription>Enter the name of the new company.</DialogDescription>
+                                                </DialogHeader>
                                                  <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
-                                                 <AlertDialogFooter>
-                                                     <AlertDialogCancel onClick={() => setNewCompanyName('')}>Cancel</AlertDialogCancel>
-                                                     <AlertDialogAction onClick={handleAddNewCompany}>Add</AlertDialogAction>
-                                                 </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
+                                                 <DialogFooter>
+                                                    <DialogClose asChild>
+                                                        <Button variant="outline" onClick={() => setNewCompanyName('')}>Cancel</Button>
+                                                    </DialogClose>
+                                                     <Button onClick={handleAddNewCompany}>Add</Button>
+                                                 </DialogFooter>
+                                            </DialogContent>
+                                        </Dialog>
                                     </div>
                                     <FormMessage />
                                 </FormItem>
@@ -332,7 +333,7 @@ export default function EditClientPage() {
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                             <Command>
                                                 <CommandInput placeholder="Search emirate..." />
                                                 <CommandList>

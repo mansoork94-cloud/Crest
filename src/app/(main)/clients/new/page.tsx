@@ -24,15 +24,15 @@ import { Check, ChevronsUpDown, PlusCircle, ArrowLeft } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Client } from '@/lib/types';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-} from '@/components/ui/alert-dialog';
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+  DialogClose
+} from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import Link from 'next/link';
 
@@ -179,7 +179,7 @@ export default function NewClientPage() {
                                                                 key={name}
                                                                 value={name}
                                                                 onSelect={(currentValue) => {
-                                                                    form.setValue("companyName", currentValue === field.value ? "" : currentValue)
+                                                                    form.setValue("companyName", currentValue)
                                                                     setOpenCompanyNamePopover(false)
                                                                 }}
                                                                 >
@@ -192,22 +192,24 @@ export default function NewClientPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <AlertDialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
-                                            <AlertDialogTrigger asChild>
+                                        <Dialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
+                                            <DialogTrigger asChild>
                                                 <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
-                                            </AlertDialogTrigger>
-                                            <AlertDialogContent>
-                                                <AlertDialogHeader>
-                                                    <AlertDialogTitle>Add New Company</AlertDialogTitle>
-                                                    <AlertDialogDescription>Enter the name of the new company.</AlertDialogDescription>
-                                                </AlertDialogHeader>
+                                            </DialogTrigger>
+                                            <DialogContent>
+                                                <DialogHeader>
+                                                    <DialogTitle>Add New Company</DialogTitle>
+                                                    <DialogDescription>Enter the name of the new company.</DialogDescription>
+                                                </DialogHeader>
                                                 <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
-                                                <AlertDialogFooter>
-                                                    <AlertDialogCancel onClick={() => setNewCompanyName('')}>Cancel</AlertDialogCancel>
-                                                    <AlertDialogAction onClick={handleAddNewCompany}>Add</AlertDialogAction>
-                                                </AlertDialogFooter>
-                                            </AlertDialogContent>
-                                        </AlertDialog>
+                                                <DialogFooter>
+                                                    <DialogClose asChild>
+                                                        <Button variant="outline" onClick={() => setNewCompanyName('')}>Cancel</Button>
+                                                    </DialogClose>
+                                                    <Button onClick={handleAddNewCompany}>Add</Button>
+                                                </DialogFooter>
+                                            </DialogContent>
+                                        </Dialog>
                                     </div>
                                     <FormMessage />
                                 </FormItem>
