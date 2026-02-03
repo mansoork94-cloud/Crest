@@ -30,10 +30,13 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
   AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -218,6 +221,7 @@ export default function EditClientPage() {
                                                         variant="outline"
                                                         role="combobox"
                                                         className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        onClick={() => setOpenCompanyNamePopover(!openCompanyNamePopover)}
                                                     >
                                                         {field.value || "Select a company"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -252,17 +256,17 @@ export default function EditClientPage() {
                                             <AlertDialogTrigger asChild>
                                                 <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
                                             </AlertDialogTrigger>
-                                            <DialogContent>
-                                                <DialogHeader>
-                                                     <DialogTitle>Add New Company</DialogTitle>
-                                                     <DialogDescription>Enter the name of the new company.</DialogDescription>
-                                                </DialogHeader>
+                                            <AlertDialogContent>
+                                                <AlertDialogHeader>
+                                                     <AlertDialogTitle>Add New Company</AlertDialogTitle>
+                                                     <AlertDialogDescription>Enter the name of the new company.</AlertDialogDescription>
+                                                </AlertDialogHeader>
                                                  <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
                                                  <AlertDialogFooter>
                                                      <AlertDialogCancel onClick={() => setNewCompanyName('')}>Cancel</AlertDialogCancel>
                                                      <AlertDialogAction onClick={handleAddNewCompany}>Add</AlertDialogAction>
                                                  </AlertDialogFooter>
-                                            </DialogContent>
+                                            </AlertDialogContent>
                                         </AlertDialog>
                                     </div>
                                     <FormMessage />
