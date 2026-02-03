@@ -291,10 +291,10 @@ export default function NewSiteVisitPage() {
                                                         <CommandGroup>
                                                             {clients?.map(client => (
                                                                 <CommandItem
-                                                                    value={client.id}
+                                                                    value={client.name}
                                                                     key={client.id}
-                                                                    onSelect={(currentValue) => {
-                                                                        form.setValue("clientId", currentValue === field.value ? "" : currentValue)
+                                                                    onSelect={() => {
+                                                                        form.setValue("clientId", client.id === field.value ? "" : client.id)
                                                                         setOpenClientPopover(false)
                                                                     }}
                                                                 >
@@ -356,10 +356,10 @@ export default function NewSiteVisitPage() {
                                                         <CommandGroup>
                                                             {clientProjects.map(project => (
                                                                 <CommandItem
-                                                                    value={project.id}
+                                                                    value={project.name}
                                                                     key={project.id}
-                                                                    onSelect={(currentValue) => {
-                                                                        form.setValue("projectId", currentValue === field.value ? "" : currentValue)
+                                                                    onSelect={() => {
+                                                                        form.setValue("projectId", project.id === field.value ? "" : project.id)
                                                                         setOpenProjectPopover(false)
                                                                     }}
                                                                 >

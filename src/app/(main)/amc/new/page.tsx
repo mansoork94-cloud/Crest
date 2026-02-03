@@ -217,10 +217,10 @@ export default function NewAmcPage() {
                                                         <CommandGroup>
                                                             {clients?.map(client => (
                                                                 <CommandItem
-                                                                    value={client.id}
+                                                                    value={client.name}
                                                                     key={client.id}
-                                                                    onSelect={(currentValue) => {
-                                                                        form.setValue("clientId", currentValue === field.value ? "" : currentValue)
+                                                                    onSelect={() => {
+                                                                        form.setValue("clientId", client.id === field.value ? "" : client.id)
                                                                         setOpenClientPopover(false)
                                                                     }}
                                                                 >
