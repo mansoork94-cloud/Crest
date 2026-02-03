@@ -184,18 +184,17 @@ export default function EditWorkScopePage() {
                                                             setName(scopeName)
                                                             setOpenPopover(false)
                                                         }}
+                                                        className="flex items-center justify-between"
                                                     >
-                                                        <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
-                                                        <span>{scopeName}</span>
+                                                        <div className="flex items-center">
+                                                          <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
+                                                          <span>{scopeName}</span>
+                                                        </div>
                                                         <Button
                                                             variant="ghost"
                                                             size="icon"
                                                             type="button"
-                                                            className="absolute right-1 top-1/2 -translate-y-1/2 h-6 w-6"
-                                                            onMouseDown={(e) => {
-                                                              e.preventDefault();
-                                                              e.stopPropagation();
-                                                            }}
+                                                            className="h-6 w-6 shrink-0"
                                                             onClick={(e) => {
                                                                 e.stopPropagation();
                                                                 setScopeToEdit({ oldName: scopeName, newName: scopeName });
