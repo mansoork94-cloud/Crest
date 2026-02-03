@@ -25,7 +25,6 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, AMCType, AMCStatus, AMC, AMCEntityStatus } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import AddClientDialog from '@/components/clients/add-client-dialog';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -64,7 +63,6 @@ export default function EditAmcPage() {
   const params = useParams<{ amcId: string }>();
   const amcId = params.amcId;
   const { toast } = useToast();
-  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openEntityStatusPopover, setOpenEntityStatusPopover] = useState(false);
 
@@ -252,7 +250,7 @@ export default function EditAmcPage() {
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                                 <Command>
                                                     <CommandInput placeholder="Search clients..." />
                                                     <CommandList>
@@ -283,9 +281,10 @@ export default function EditAmcPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                         <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
-                                            <PlusCircle className="h-4 w-4" />
-                                            <span className="sr-only">Add new client</span>
+                                         <Button variant="outline" size="icon" type="button" asChild>
+                                            <Link href="/clients/new">
+                                              <PlusCircle className="h-4 w-4" />
+                                            </Link>
                                         </Button>
                                     </div>
                                     <FormMessage />
@@ -440,7 +439,7 @@ export default function EditAmcPage() {
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                                 <Command>
                                                     <CommandList>
                                                         <CommandEmpty>No status found.</CommandEmpty>
@@ -499,10 +498,6 @@ export default function EditAmcPage() {
                 </Form>
             </CardContent>
         </Card>
-        <AddClientDialog 
-          open={showAddClientDialog} 
-          onOpenChange={setShowAddClientDialog}
-        />
     </>
   );
 }

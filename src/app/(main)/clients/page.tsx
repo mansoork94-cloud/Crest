@@ -9,7 +9,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown } from 'lucide-react';
-import AddClientDialog from '@/components/clients/add-client-dialog';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,7 +31,6 @@ export default function ClientsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
-  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [selectedClientIds, setSelectedClientIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -190,9 +188,11 @@ export default function ClientsPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Clients</h1>
-        <Button onClick={() => setShowAddClientDialog(true)}>
+        <Button asChild>
+          <Link href="/clients/new">
             <PlusCircle />
             Add New Client
+          </Link>
         </Button>
       </div>
 
@@ -295,11 +295,6 @@ export default function ClientsPage() {
         </CardContent>
       </Card>
       
-      <AddClientDialog 
-          open={showAddClientDialog} 
-          onOpenChange={setShowAddClientDialog}
-      />
-
       <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
         <AlertDialogContent>
           <AlertDialogHeader>

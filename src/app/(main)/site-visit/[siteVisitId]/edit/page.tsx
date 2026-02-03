@@ -11,7 +11,6 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -27,7 +26,6 @@ import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteVisit, SiteVisitStatus } from '@/lib/types';
-import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -56,7 +54,6 @@ export default function EditSiteVisitPage() {
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
-  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
 
@@ -295,7 +292,7 @@ export default function EditSiteVisitPage() {
                                                         </Button>
                                                     </FormControl>
                                                 </PopoverTrigger>
-                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                                     <Command>
                                                         <CommandInput placeholder="Search clients..." />
                                                         <CommandList>
@@ -327,9 +324,10 @@ export default function EditSiteVisitPage() {
                                                 </PopoverContent>
                                             </Popover>
                                             {isManagerOrAdmin && (
-                                                <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
-                                                    <PlusCircle className="h-4 w-4" />
-                                                    <span className="sr-only">Add new client</span>
+                                                <Button variant="outline" size="icon" asChild type="button">
+                                                    <Link href="/clients/new">
+                                                        <PlusCircle className="h-4 w-4" />
+                                                    </Link>
                                                 </Button>
                                             )}
                                         </div>
@@ -359,7 +357,7 @@ export default function EditSiteVisitPage() {
                                                         </Button>
                                                     </FormControl>
                                                 </PopoverTrigger>
-                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                                     <Command>
                                                         <CommandInput placeholder="Search projects..." />
                                                         <CommandList>
@@ -491,10 +489,6 @@ export default function EditSiteVisitPage() {
             
             {isManagerOrAdmin && <SiteVisitMembers siteVisit={siteVisit} />}
         </div>
-        <AddClientDialog 
-          open={showAddClientDialog} 
-          onOpenChange={setShowAddClientDialog}
-        />
     </>
   );
 }

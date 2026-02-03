@@ -19,8 +19,8 @@ import type { Client } from '@/lib/types';
 import { collection } from 'firebase/firestore';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { PlusCircle } from 'lucide-react';
-import AddClientDialog from '../clients/add-client-dialog';
 import { useAuth } from '@/firebase/auth/auth-provider';
+import Link from 'next/link';
 
 interface AddProjectDialogProps {
   open: boolean;
@@ -35,7 +35,6 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
-  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -111,9 +110,10 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
                     )}
                   </SelectContent>
                 </Select>
-                <Button variant="outline" size="icon" onClick={() => setShowAddClientDialog(true)}>
-                  <PlusCircle className="h-4 w-4" />
-                  <span className="sr-only">Add new client</span>
+                <Button variant="outline" size="icon" asChild type="button">
+                  <Link href="/clients/new">
+                    <PlusCircle className="h-4 w-4" />
+                  </Link>
                 </Button>
               </div>
             </div>
@@ -126,10 +126,6 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      <AddClientDialog 
-        open={showAddClientDialog} 
-        onOpenChange={setShowAddClientDialog}
-      />
     </>
   );
 }

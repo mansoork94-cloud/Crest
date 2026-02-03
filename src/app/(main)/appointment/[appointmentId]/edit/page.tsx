@@ -26,7 +26,6 @@ import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Appointment, AppointmentStatus } from '@/lib/types';
-import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -61,7 +60,6 @@ export default function EditAppointmentPage() {
   const appointmentId = params.appointmentId;
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
-  const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
@@ -279,7 +277,7 @@ export default function EditAppointmentPage() {
                                                         </Button>
                                                     </FormControl>
                                                 </PopoverTrigger>
-                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                                     <Command>
                                                         <CommandInput placeholder="Search clients..." />
                                                         <CommandList>
@@ -311,9 +309,10 @@ export default function EditAppointmentPage() {
                                                 </PopoverContent>
                                             </Popover>
                                             {isManagerOrAdmin && (
-                                                <Button variant="outline" size="icon" type="button" onClick={() => setShowAddClientDialog(true)}>
-                                                    <PlusCircle className="h-4 w-4" />
-                                                    <span className="sr-only">Add new client</span>
+                                                <Button variant="outline" size="icon" asChild type="button">
+                                                    <Link href="/clients/new">
+                                                        <PlusCircle className="h-4 w-4" />
+                                                    </Link>
                                                 </Button>
                                             )}
                                         </div>
@@ -343,7 +342,7 @@ export default function EditAppointmentPage() {
                                                         </Button>
                                                     </FormControl>
                                                 </PopoverTrigger>
-                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                                     <Command>
                                                         <CommandInput placeholder="Search projects..." />
                                                         <CommandList>
@@ -426,7 +425,7 @@ export default function EditAppointmentPage() {
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                                 <Command>
                                                     <CommandList>
                                                         <CommandEmpty>No status found.</CommandEmpty>
@@ -490,6 +489,7 @@ export default function EditAppointmentPage() {
                                             />
                                     </>
                                 )}
+                                <div className="md:col-span-2">
                                 <FormField
                                     control={form.control}
                                     name="notes"
@@ -503,6 +503,7 @@ export default function EditAppointmentPage() {
                                     </FormItem>
                                     )}
                                 />
+                                </div>
                             </div>
                             <div className="flex justify-end pt-4">
                                 <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -516,10 +517,6 @@ export default function EditAppointmentPage() {
 
             {isManagerOrAdmin && <AppointmentMembers appointment={appointment} />}
         </div>
-        <AddClientDialog 
-          open={showAddClientDialog} 
-          onOpenChange={setShowAddClientDialog}
-        />
     </>
   );
 }

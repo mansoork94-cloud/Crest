@@ -39,7 +39,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogDescription,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
@@ -187,7 +186,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                       </Button>
                                   </FormControl>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
+                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                                   <Command>
                                       <CommandInput placeholder="Search company..." />
                                       <CommandList>
@@ -198,8 +197,8 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                                   key={name}
                                                   value={name}
                                                   onSelect={(currentValue) => {
-                                                    field.onChange(currentValue === field.value ? "" : currentValue)
-                                                    setOpenCompanyNamePopover(false);
+                                                    form.setValue("companyName", currentValue === field.value ? "" : currentValue)
+                                                    setOpenCompanyNamePopover(false)
                                                   }}
                                                 >
                                                   <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
@@ -292,7 +291,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                   </Button>
                               </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
                               <Command>
                                   <CommandInput placeholder="Search emirate..." />
                                   <CommandList>
