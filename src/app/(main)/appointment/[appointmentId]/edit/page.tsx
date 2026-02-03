@@ -277,7 +277,7 @@ export default function EditAppointmentPage() {
                                                         </Button>
                                                     </FormControl>
                                                 </PopoverTrigger>
-                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                     <Command>
                                                         <CommandInput placeholder="Search clients..." />
                                                         <CommandList>
@@ -342,7 +342,7 @@ export default function EditAppointmentPage() {
                                                         </Button>
                                                     </FormControl>
                                                 </PopoverTrigger>
-                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                     <Command>
                                                         <CommandInput placeholder="Search projects..." />
                                                         <CommandList>
@@ -425,7 +425,7 @@ export default function EditAppointmentPage() {
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onOpenAutoFocus={(e) => e.preventDefault()}>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                 <Command>
                                                     <CommandList>
                                                         <CommandEmpty>No status found.</CommandEmpty>
