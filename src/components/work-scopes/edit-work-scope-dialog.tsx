@@ -170,7 +170,7 @@ export default function EditWorkScopePage() {
                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                     </Button>
                                 </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                                     <Command>
                                         <CommandInput placeholder="Search scope name..." />
                                         <CommandList>
@@ -180,29 +180,13 @@ export default function EditWorkScopePage() {
                                                     <CommandItem
                                                         key={scopeName}
                                                         value={scopeName}
-                                                        onSelect={() => {
-                                                            setName(scopeName)
+                                                        onSelect={(currentValue) => {
+                                                            setName(currentValue === name ? '' : currentValue)
                                                             setOpenPopover(false)
                                                         }}
-                                                        className="flex items-center justify-between"
                                                     >
-                                                        <div className="flex items-center">
-                                                          <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
-                                                          <span>{scopeName}</span>
-                                                        </div>
-                                                        <Button
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            type="button"
-                                                            className="h-6 w-6 shrink-0"
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setScopeToEdit({ oldName: scopeName, newName: scopeName });
-                                                                setOpenPopover(false);
-                                                            }}
-                                                        >
-                                                            <Edit className="h-3 w-3" />
-                                                        </Button>
+                                                        <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
+                                                        <span>{scopeName}</span>
                                                     </CommandItem>
                                                 ))}
                                             </CommandGroup>

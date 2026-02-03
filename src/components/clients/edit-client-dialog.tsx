@@ -35,7 +35,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
 const clientSchema = z.object({
@@ -266,7 +265,7 @@ export default function EditClientPage() {
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                                                 <Command>
                                                     <CommandInput placeholder="Search company..." />
                                                     <CommandList>
@@ -276,28 +275,13 @@ export default function EditClientPage() {
                                                               <CommandItem
                                                                 key={name}
                                                                 value={name}
-                                                                onSelect={() => {
-                                                                  form.setValue("companyName", name);
+                                                                onSelect={(currentValue) => {
+                                                                  field.onChange(currentValue === field.value ? "" : currentValue)
                                                                   setOpenCompanyNamePopover(false);
                                                                 }}
-                                                                className="flex items-center justify-between"
                                                               >
-                                                                <div className="flex items-center">
-                                                                  <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
-                                                                  {name}
-                                                                </div>
-                                                                <Button
-                                                                  variant="ghost"
-                                                                  size="icon"
-                                                                  type="button"
-                                                                  className="h-6 w-6 shrink-0"
-                                                                  onClick={(e) => {
-                                                                    e.stopPropagation();
-                                                                    setCompanyToEdit({ oldName: name, newName: name });
-                                                                  }}
-                                                                >
-                                                                  <Edit className="h-3 w-3" />
-                                                                </Button>
+                                                                <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                {name}
                                                               </CommandItem>
                                                             ))}
                                                         </CommandGroup>
@@ -386,7 +370,7 @@ export default function EditClientPage() {
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                                             <Command>
                                                 <CommandInput placeholder="Search emirate..." />
                                                 <CommandList>
@@ -466,4 +450,3 @@ export default function EditClientPage() {
     </div>
   );
 }
-    

@@ -97,7 +97,7 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
                               <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                           </Button>
                       </PopoverTrigger>
-                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                      <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                           <Command>
                               <CommandInput placeholder="Search scope name..." />
                               <CommandList>
@@ -108,7 +108,7 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
                                               key={scopeName}
                                               value={scopeName}
                                               onSelect={(currentValue) => {
-                                                  setName(currentValue)
+                                                  setName(currentValue === name ? '' : currentValue)
                                                   setOpenPopover(false)
                                               }}
                                           >

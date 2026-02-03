@@ -187,7 +187,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                       </Button>
                                   </FormControl>
                               </PopoverTrigger>
-                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                                   <Command>
                                       <CommandInput placeholder="Search company..." />
                                       <CommandList>
@@ -198,7 +198,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                                   key={name}
                                                   value={name}
                                                   onSelect={(currentValue) => {
-                                                    form.setValue("companyName", currentValue);
+                                                    field.onChange(currentValue === field.value ? "" : currentValue)
                                                     setOpenCompanyNamePopover(false);
                                                   }}
                                                 >
@@ -292,7 +292,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                   </Button>
                               </FormControl>
                           </PopoverTrigger>
-                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                               <Command>
                                   <CommandInput placeholder="Search emirate..." />
                                   <CommandList>
