@@ -20,6 +20,7 @@ import {
   DialogTitle,
   DialogFooter,
   DialogClose,
+  DialogDescription
 } from '@/components/ui/dialog';
 import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
@@ -35,10 +36,10 @@ import {
   AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogDescription,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 
@@ -180,7 +181,6 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                           variant="outline"
                                           role="combobox"
                                           className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                          onClick={() => setOpenCompanyNamePopover(!openCompanyNamePopover)}
                                       >
                                           {field.value || "Select a company"}
                                           <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -197,8 +197,8 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                                 <CommandItem
                                                   key={name}
                                                   value={name}
-                                                  onSelect={() => {
-                                                    form.setValue("companyName", name);
+                                                  onSelect={(currentValue) => {
+                                                    form.setValue("companyName", currentValue);
                                                     setOpenCompanyNamePopover(false);
                                                   }}
                                                 >

@@ -20,7 +20,7 @@ import type { Client } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Edit } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -221,7 +221,6 @@ export default function EditClientPage() {
                                                         variant="outline"
                                                         role="combobox"
                                                         className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                        onClick={() => setOpenCompanyNamePopover(!openCompanyNamePopover)}
                                                     >
                                                         {field.value || "Select a company"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -238,8 +237,8 @@ export default function EditClientPage() {
                                                                 <CommandItem
                                                                     key={name}
                                                                     value={name}
-                                                                    onSelect={() => {
-                                                                        form.setValue("companyName", name);
+                                                                    onSelect={(currentValue) => {
+                                                                        form.setValue("companyName", currentValue);
                                                                         setOpenCompanyNamePopover(false);
                                                                     }}
                                                                 >

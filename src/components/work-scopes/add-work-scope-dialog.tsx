@@ -26,7 +26,10 @@ import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
+  AlertDialogContent,
   AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 
 interface AddWorkScopeDialogProps {
@@ -104,8 +107,8 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
                                           <CommandItem
                                               key={scopeName}
                                               value={scopeName}
-                                              onSelect={() => {
-                                                  setName(scopeName)
+                                              onSelect={(currentValue) => {
+                                                  setName(currentValue)
                                                   setOpenPopover(false)
                                               }}
                                           >
