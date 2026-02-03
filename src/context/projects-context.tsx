@@ -3,6 +3,8 @@ import {
   createContext,
   useContext,
   ReactNode,
+  useState,
+  useEffect,
 } from 'react';
 import type { Project, UserProfile } from '@/lib/types';
 import {
@@ -28,6 +30,8 @@ const ProjectsContext = createContext<ProjectsContextType | undefined>(undefined
 export function ProjectsProvider({ children }: { children: ReactNode }) {
   const firestore = useFirestore();
   const { user, profile } = useAuth();
+  
+  const [localProjects, setLocalProjects] = useState<Project[]>([]);
 
   // Fetch all users to find managers
   const usersCollection = useMemoFirebase(() => {
@@ -46,9 +50,16 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
     return query(collection(firestore, 'projects'), where('memberUids', 'array-contains', user.uid));
   }, [firestore, user, profile]);
 
-  const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsQuery, {
+  const { data: remoteProjects, isLoading: isProjectsLoading } = useCollection<Project>(projectsQuery, {
       listen: true,
   });
+
+  // When remote data arrives, sync it to local state.
+  useEffect(() => {
+      if (remoteProjects) {
+          setLocalProjects(remoteProjects);
+      }
+  }, [remoteProjects]);
 
   const addProject = (projectData: { name: string, description: string, category: string, clientId: string, clientName: string }) => {
     if (!firestore || !user || !profile) return;
@@ -69,11 +80,10 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
             role: 'editor' as const
         }));
 
-    // Combine creator and managers, ensuring creator is owner and no duplicates
     const members = [creatorAsOwner, ...managers];
     const uniqueMembers = Array.from(new Map(members.map(m => [m.uid, m])).values());
 
-    const newProject: Omit<Project, 'id'> = {
+    const newProjectData: Omit<Project, 'id'> = {
       name: projectData.name,
       description: projectData.description,
       category: projectData.category,
@@ -85,11 +95,17 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       updatedAt: new Date().toISOString(),
     };
     
-    addDocumentNonBlocking(collection(firestore, 'projects'), newProject);
+    addDocumentNonBlocking(collection(firestore, 'projects'), newProjectData);
   };
   
   const updateProject = (updatedProject: Project) => {
     if (!firestore) return;
+    
+    // Optimistically update local state
+    setLocalProjects(prevProjects => 
+        prevProjects.map(p => p.id === updatedProject.id ? updatedProject : p)
+    );
+
     const projectRef = doc(firestore, 'projects', updatedProject.id);
     const { id, ...dataToUpdate } = updatedProject;
     
@@ -106,12 +122,16 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
   
   const deleteProject = (projectId: string) => {
     if (!firestore) return;
+
+    // Optimistically update local state
+    setLocalProjects(prevProjects => prevProjects.filter(p => p.id !== projectId));
+
     const projectRef = doc(firestore, 'projects', projectId);
     deleteDocumentNonBlocking(projectRef);
   };
 
   const contextValue = {
-    projects: projects || [],
+    projects: localProjects,
     isLoading: isProjectsLoading || !user || isUsersLoading,
     addProject,
     updateProject,
