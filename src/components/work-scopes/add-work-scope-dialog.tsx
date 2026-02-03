@@ -20,17 +20,13 @@ import { useProjects } from '@/context/projects-context';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Check, ChevronsUpDown, PlusCircle, Edit } from 'lucide-react';
+import { Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription as AlertDialogDescriptionComponent,
   AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle as AlertDialogTitleComponent,
 } from '@/components/ui/alert-dialog';
 
 interface AddWorkScopeDialogProps {
@@ -42,13 +38,11 @@ interface AddWorkScopeDialogProps {
 export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope }: AddWorkScopeDialogProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
-  const { projects, updateProject } = useProjects();
-  const { toast } = useToast();
+  const { projects } = useProjects();
 
   const [openPopover, setOpenPopover] = useState(false);
   const [showAddScopeNameDialog, setShowAddScopeNameDialog] = useState(false);
   const [newScopeName, setNewScopeName] = useState('');
-  const [scopeToEdit, setScopeToEdit] = useState<{oldName: string; newName: string} | null>(null);
 
   const allWorkScopeNames = useMemo(() => {
       if (!projects) return [];
@@ -76,34 +70,6 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
         setShowAddScopeNameDialog(false);
         setNewScopeName('');
       }
-  };
-
-  const handleUpdateScopeName = () => {
-      if (!scopeToEdit || scopeToEdit.newName.trim().length < 2) {
-          toast({ variant: 'destructive', title: 'Invalid Name' });
-          return;
-      }
-      
-      projects.forEach(project => {
-          let projectWasModified = false;
-          const newWorkScopes = project.workScopes.map(ws => {
-              if (ws.name === scopeToEdit.oldName) {
-                  projectWasModified = true;
-                  return { ...ws, name: scopeToEdit.newName.trim() };
-              }
-              return ws;
-          });
-
-          if (projectWasModified) {
-              updateProject({ ...project, workScopes: newWorkScopes });
-          }
-      });
-      
-      toast({ title: 'Work Scope Name Updated' });
-      if (name === scopeToEdit.oldName) {
-        setName(scopeToEdit.newName.trim());
-      }
-      setScopeToEdit(null);
   };
 
   return (
@@ -142,25 +108,9 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
                                                   setName(scopeName)
                                                   setOpenPopover(false)
                                               }}
-                                              className="flex items-center justify-between"
                                           >
-                                            <div className="flex items-center">
-                                                <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
-                                                <span>{scopeName}</span>
-                                            </div>
-                                            <Button
-                                                variant="ghost"
-                                                size="icon"
-                                                type="button"
-                                                className="h-6 w-6 shrink-0"
-                                                onClick={(e) => {
-                                                    e.stopPropagation();
-                                                    setScopeToEdit({ oldName: scopeName, newName: scopeName });
-                                                    setOpenPopover(false);
-                                                }}
-                                            >
-                                                <Edit className="h-3 w-3" />
-                                            </Button>
+                                            <Check className={cn("mr-2 h-4 w-4", scopeName === name ? "opacity-100" : "opacity-0")} />
+                                            <span>{scopeName}</span>
                                           </CommandItem>
                                       ))}
                                   </CommandGroup>
@@ -201,26 +151,6 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <AlertDialog open={!!scopeToEdit} onOpenChange={(isOpen) => !isOpen && setScopeToEdit(null)}>
-          <AlertDialogContent>
-              <AlertDialogHeader>
-                  <AlertDialogTitleComponent>Edit Scope Name</AlertDialogTitleComponent>
-                  <AlertDialogDescriptionComponent>
-                      This will update the work scope name for all projects that use it.
-                  </AlertDialogDescriptionComponent>
-              </AlertDialogHeader>
-              <Input
-                  value={scopeToEdit?.newName || ''}
-                  onChange={(e) => scopeToEdit && setScopeToEdit({ ...scopeToEdit, newName: e.target.value })}
-                  placeholder="New Scope Name"
-              />
-              <AlertDialogFooter>
-                  <AlertDialogCancel onClick={() => setScopeToEdit(null)}>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleUpdateScopeName}>Save</AlertDialogAction>
-              </AlertDialogFooter>
-          </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }
