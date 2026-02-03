@@ -87,8 +87,8 @@ export default function AppSidebar() {
                   </SidebarMenuItem>
                 )}
 
-                {/* Projects - All except User */}
-                {!isUser && (
+                {/* Projects - Admin, Manager, Staff, Client */}
+                {(isAdmin || isManager || isStaff || isClient) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton 
                             asChild

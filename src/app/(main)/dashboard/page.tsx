@@ -169,24 +169,27 @@ export default function DashboardPage() {
 
     // User-specific schedule for non-admins
     if (profile && !isManagerOrAdmin) {
-        projects.forEach(project => {
-            project.workScopes?.forEach(ws => {
-                (ws.tasks || []).forEach(task => {
-                    const dueDate = new Date(task.dueDate);
-                    if (dueDate >= today && task.status !== 'Done') {
-                        items.push({
-                            key: `task-${task.id}`,
-                            date: dueDate,
-                            type: 'Task',
-                            title: task.name,
-                            context: project.name,
-                            link: `/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`,
-                            sortDate: dueDate,
-                        });
-                    }
+        // Only show project tasks to staff, not to 'user' or 'client' roles
+        if (profile.role === 'staff') {
+            projects.forEach(project => {
+                project.workScopes?.forEach(ws => {
+                    (ws.tasks || []).forEach(task => {
+                        const dueDate = new Date(task.dueDate);
+                        if (dueDate >= today && task.status !== 'Done') {
+                            items.push({
+                                key: `task-${task.id}`,
+                                date: dueDate,
+                                type: 'Task',
+                                title: task.name,
+                                context: project.name,
+                                link: `/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`,
+                                sortDate: dueDate,
+                            });
+                        }
+                    });
                 });
             });
-        });
+        }
         const userAppointments = appointments?.filter(appt => appt.memberUids?.includes(profile.uid));
         (userAppointments || []).forEach(appt => {
             const apptDateTime = new Date(`${appt.date}T${appt.time}`);
@@ -598,86 +601,90 @@ export default function DashboardPage() {
               </section>
             )}
 
-            <section>
-                <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
-                <Card>
-                    <CardContent className="p-0">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Project</TableHead>
-                                    <TableHead>Category</TableHead>
-                                    <TableHead className="w-[200px]">Progress</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {projects.map(project => {
-                                    const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                                    const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                                    const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                                    const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
-                                    return (
-                                    <TableRow key={project.id} className="cursor-pointer" onClick={() => router.push(`/projects/${project.id}`)}>
-                                        <TableCell className="font-medium">{project.name}</TableCell>
-                                        <TableCell>{project.category}</TableCell>
-                                        <TableCell>
-                                            <div className="flex items-center gap-2">
-                                                <Progress value={completionPercentage} className="h-2"/>
-                                                <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
-                                            </div>
-                                        </TableCell>
-                                    </TableRow>
-                                    )
-                                })}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                     <CardFooter className="p-2 border-t">
-                        <Button asChild variant="ghost" size="sm" className="w-full">
-                            <Link href="/projects">View all projects <ArrowRight className="ml-1 h-4 w-4" /></Link>
-                        </Button>
-                    </CardFooter>
-                </Card>
-            </section>
-
-            <section>
-                <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
-                <div className={`grid gap-4 md:grid-cols-2 ${profile?.role !== 'client' ? 'lg:grid-cols-3' : ''}`}>
-                  {profile?.role !== 'client' && 
+            {profile?.role !== 'user' && (
+                <section>
+                    <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
                     <Card>
-                      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
-                        <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                      </CardHeader>
-                      <CardContent>
-                        <div className="text-2xl font-bold">{projects?.length || 0}</div>
-                        <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View all your projects</Link>
-                      </CardContent>
+                        <CardContent className="p-0">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Project</TableHead>
+                                        <TableHead>Category</TableHead>
+                                        <TableHead className="w-[200px]">Progress</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {projects.map(project => {
+                                        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                                        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                                        const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+                                        return (
+                                        <TableRow key={project.id} className="cursor-pointer" onClick={() => router.push(`/projects/${project.id}`)}>
+                                            <TableCell className="font-medium">{project.name}</TableCell>
+                                            <TableCell>{project.category}</TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                    <Progress value={completionPercentage} className="h-2"/>
+                                                    <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
+                                                </div>
+                                            </TableCell>
+                                        </TableRow>
+                                        )
+                                    })}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                        <CardFooter className="p-2 border-t">
+                            <Button asChild variant="ghost" size="sm" className="w-full">
+                                <Link href="/projects">View all projects <ArrowRight className="ml-1 h-4 w-4" /></Link>
+                            </Button>
+                        </CardFooter>
                     </Card>
-                  }
-                   <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
-                      <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
-                      <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
-                      <Progress value={completionPercentage} className="mt-2 h-2" />
-                    </CardContent>
-                  </Card>
-                  <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                      <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
-                      <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                      <div className="text-2xl font-bold">{overdueTasks}</div>
-                      <p className="text-xs text-muted-foreground">tasks are past their due date</p>
-                    </CardContent>
-                  </Card>
-                </div>
-            </section>
+                </section>
+            )}
+            
+            {profile?.role !== 'user' && (
+                <section>
+                    <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
+                    <div className={`grid gap-4 md:grid-cols-2 ${profile?.role !== 'client' ? 'lg:grid-cols-3' : ''}`}>
+                      {profile?.role === 'staff' && 
+                        <Card>
+                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
+                            <FolderKanban className="h-4 w-4 text-muted-foreground" />
+                          </CardHeader>
+                          <CardContent>
+                            <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                            <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View all your projects</Link>
+                          </CardContent>
+                        </Card>
+                      }
+                      <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                          <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
+                          <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
+                          <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
+                          <Progress value={completionPercentage} className="mt-2 h-2" />
+                        </CardContent>
+                      </Card>
+                      <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                          <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
+                          <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                          <div className="text-2xl font-bold">{overdueTasks}</div>
+                          <p className="text-xs text-muted-foreground">tasks are past their due date</p>
+                        </CardContent>
+                      </Card>
+                    </div>
+                </section>
+            )}
         </div>
     </div>
   );
