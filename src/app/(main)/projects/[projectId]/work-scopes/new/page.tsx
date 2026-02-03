@@ -10,9 +10,8 @@ import type { WorkScope } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { cn } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -23,19 +22,7 @@ import {
   DialogClose,
   DialogTrigger,
 } from '@/components/ui/dialog';
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from '@/components/ui/popover';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 export default function NewWorkScopePage() {
@@ -52,7 +39,6 @@ export default function NewWorkScopePage() {
   
   const [showAddScopeNameDialog, setShowAddScopeNameDialog] = useState(false);
   const [newScopeName, setNewScopeName] = useState('');
-  const [openPopover, setOpenPopover] = useState(false);
 
   const allWorkScopeNames = useMemo(() => {
     if (!projects) return [];
@@ -104,49 +90,18 @@ export default function NewWorkScopePage() {
                     <div className="grid gap-2">
                       <Label htmlFor="ws-name">Work Scope Name</Label>
                       <div className="flex items-center gap-2">
-                            <Popover open={openPopover} onOpenChange={setOpenPopover}>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        role="combobox"
-                                        aria-expanded={openPopover}
-                                        className={cn("w-full justify-between", !name && "text-muted-foreground")}
-                                    >
-                                        {name
-                                            ? allWorkScopeNames.find(scopeName => scopeName === name)
-                                            : "Select scope name..."}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                    <Command>
-                                        <CommandInput placeholder="Search scope names..." />
-                                        <CommandList>
-                                            <CommandEmpty>No scope name found.</CommandEmpty>
-                                            <CommandGroup>
-                                                {allWorkScopeNames.map(scopeName => (
-                                                <CommandItem
-                                                    key={scopeName}
-                                                    value={scopeName}
-                                                    onSelect={(currentValue) => {
-                                                        setName(currentValue === name ? "" : currentValue)
-                                                        setOpenPopover(false)
-                                                    }}
-                                                >
-                                                    <Check
-                                                        className={cn(
-                                                            "mr-2 h-4 w-4",
-                                                            name === scopeName ? "opacity-100" : "opacity-0"
-                                                        )}
-                                                    />
-                                                    {scopeName}
-                                                </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
+                            <Select value={name} onValueChange={setName}>
+                                <SelectTrigger id="ws-name">
+                                    <SelectValue placeholder="Select a scope name" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {allWorkScopeNames.map(scopeName => (
+                                    <SelectItem key={scopeName} value={scopeName}>
+                                        {scopeName}
+                                    </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
 
                           <Dialog open={showAddScopeNameDialog} onOpenChange={setShowAddScopeNameDialog}>
                               <DialogTrigger asChild>
