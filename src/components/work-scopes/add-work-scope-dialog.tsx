@@ -17,20 +17,10 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { WorkScope } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
-import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 
 interface AddWorkScopeDialogProps {
   open: boolean;
@@ -52,6 +42,7 @@ export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope 
       const names = projects.flatMap(p => p.workScopes?.map(ws => ws.name) || []);
       return [...new Set(names)];
   }, [projects]);
+
 
   useEffect(() => {
     if (!open) {
