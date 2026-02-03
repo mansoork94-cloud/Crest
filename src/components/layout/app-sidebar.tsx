@@ -19,6 +19,12 @@ export default function AppSidebar() {
   const pathname = usePathname();
   const { profile } = useAuth();
   
+  const isAdmin = profile?.role === 'admin';
+  const isManager = profile?.role === 'manager';
+  const isStaff = profile?.role === 'staff';
+  const isUser = profile?.role === 'user';
+  const isClient = profile?.role === 'client';
+
   return (
     <Sidebar>
       <SidebarHeader>
@@ -35,6 +41,7 @@ export default function AppSidebar() {
         <SidebarGroup>
             <SidebarGroupLabel>Menu</SidebarGroupLabel>
             <SidebarMenu>
+                {/* Dashboard - All users */}
                 <SidebarMenuItem>
                     <SidebarMenuButton 
                         asChild
@@ -48,7 +55,8 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
 
-                {profile && (profile.role === 'admin' || profile.role === 'manager') && (
+                {/* Clients - Admin, Manager */}
+                {(isAdmin || isManager) && (
                   <SidebarMenuItem>
                       <SidebarMenuButton
                           asChild
@@ -63,7 +71,8 @@ export default function AppSidebar() {
                   </SidebarMenuItem>
                 )}
 
-                {profile && profile.role !== 'client' && (
+                {/* Schedule - Admin, Manager, Staff */}
+                {(isAdmin || isManager || isStaff) && (
                   <SidebarMenuItem>
                       <SidebarMenuButton
                           asChild
@@ -78,20 +87,24 @@ export default function AppSidebar() {
                   </SidebarMenuItem>
                 )}
 
-                <SidebarMenuItem>
-                    <SidebarMenuButton 
-                        asChild
-                        isActive={pathname.startsWith('/projects')}
-                        tooltip="Projects"
-                    >
-                        <Link href="/projects">
-                            <FolderKanban />
-                            <span>Projects</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
+                {/* Projects - All except User */}
+                {!isUser && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton 
+                            asChild
+                            isActive={pathname.startsWith('/projects')}
+                            tooltip="Projects"
+                        >
+                            <Link href="/projects">
+                                <FolderKanban />
+                                <span>Projects</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
 
-                {profile && profile.role === 'client' && (
+                {/* Tickets - Client, Admin, Manager, Staff */}
+                {(isClient || isAdmin || isManager || isStaff) && (
                   <SidebarMenuItem>
                       <SidebarMenuButton 
                           asChild
@@ -105,9 +118,9 @@ export default function AppSidebar() {
                       </SidebarMenuButton>
                   </SidebarMenuItem>
                 )}
-
-                {profile && profile.role !== 'client' && (
-                  <>
+                
+                {/* AMC - Admin, Manager, Staff */}
+                {(isAdmin || isManager || isStaff) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
@@ -120,6 +133,10 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
+                )}
+
+                {/* Appointment - All except Client */}
+                {!isClient && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
@@ -132,6 +149,10 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
+                )}
+
+                {/* Site Visit - Admin, Manager, Staff */}
+                {(isAdmin || isManager || isStaff) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
@@ -144,18 +165,10 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                     <SidebarMenuItem>
-                        <SidebarMenuButton 
-                            asChild
-                            isActive={pathname.startsWith('/tickets')}
-                            tooltip="Support Tickets"
-                        >
-                            <Link href="/tickets">
-                                <LifeBuoy />
-                                <span>Tickets</span>
-                            </Link>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
+                )}
+
+                {/* Purchase Request - Admin, Manager, Staff */}
+                {(isAdmin || isManager || isStaff) && (
                      <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
@@ -168,34 +181,42 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                    {profile && (profile.role === 'admin' || profile.role === 'manager') && (
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={pathname.startsWith('/reports')}
-                                tooltip="Reports"
-                            >
-                                <Link href="/reports">
-                                    <FileText />
-                                    <span>Reports</span>
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    )}
-                    {profile?.role === 'admin' && (
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={pathname.startsWith('/users')}
-                                tooltip="Users"
-                            >
-                                <Link href="/users">
-                                    <Users />
-                                    <span>Users</span>
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    )}
+                )}
+
+                {/* Reports - Admin, Manager */}
+                {(isAdmin || isManager) && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/reports')}
+                            tooltip="Reports"
+                        >
+                            <Link href="/reports">
+                                <FileText />
+                                <span>Reports</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+
+                {/* Users - Admin */}
+                {isAdmin && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/users')}
+                            tooltip="Users"
+                        >
+                            <Link href="/users">
+                                <Users />
+                                <span>Users</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+                
+                {/* Attendance - All except Client */}
+                {!isClient && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
@@ -208,21 +229,22 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                    {profile && (profile.role === 'admin' || profile.role === 'manager') && (
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={pathname.startsWith('/settings')}
-                                tooltip="Settings"
-                            >
-                                <Link href="/settings">
-                                    <Settings />
-                                    <span>Settings</span>
-                                </Link>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    )}
-                  </>
+                )}
+
+                {/* Settings - Admin, Manager */}
+                {(isAdmin || isManager) && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/settings')}
+                            tooltip="Settings"
+                        >
+                            <Link href="/settings">
+                                <Settings />
+                                <span>Settings</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
                 )}
             </SidebarMenu>
         </SidebarGroup>
