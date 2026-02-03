@@ -1,12 +1,12 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlusCircle, Trash2 } from "lucide-react";
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, writeBatch } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
 import type { AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -30,15 +30,25 @@ export default function AmcPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [selectedAmcIds, setSelectedAmcIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
   const amcCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'amcs');
-  }, [firestore]);
+    if (!firestore || !profile) return null;
 
-  const { data: amcs, isLoading } = useCollection<AMC>(amcCollection);
+    const baseQuery = collection(firestore, 'amcs');
+
+    if (profile.role === 'admin' || profile.role === 'manager') {
+        return baseQuery;
+    }
+
+    return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
+  }, [firestore, profile]);
+
+  const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcCollection);
+
+  const isLoading = isAmcsLoading || isAuthLoading;
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedAmcIds.length === 0) return;

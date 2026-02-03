@@ -287,6 +287,11 @@
             "type": "array",
             "description": "List of PPM visits for this AMC.",
             "items": { "$ref": "#/backend/entities/PPMVisit" }
+        },
+        "memberUids": {
+            "type": "array",
+            "description": "A flat list of UIDs of members assigned to any PPM visit in this AMC.",
+            "items": { "type": "string" }
         }
       },
       "required": ["id", "name", "clientId", "clientName", "amcType", "startDate", "endDate", "contractValue", "status", "ppmFrequency"]

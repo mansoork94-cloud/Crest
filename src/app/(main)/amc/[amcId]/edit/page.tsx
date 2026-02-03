@@ -146,10 +146,14 @@ export default function EditAmcPage() {
         ppmVisits = [...existingCompletedVisits, ...newScheduledVisits];
     }
     
+    const allMemberUids = ppmVisits.flatMap(v => v.members?.map(m => m.uid) || []);
+    const memberUids = [...new Set(allMemberUids)];
+
     const updatedAmcData = {
       ...values,
       clientName: selectedClient.name,
       ppmVisits,
+      memberUids,
     };
     
     updateDocumentNonBlocking(amcDocRef, updatedAmcData);

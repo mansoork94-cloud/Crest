@@ -112,6 +112,7 @@ export default function NewAmcPage() {
       status: 'active',
       createdAt: new Date().toISOString(),
       ppmVisits: ppmVisits,
+      memberUids: [],
     };
     
     addDocumentNonBlocking(amcCollectionRef, newAmcData);

@@ -30,7 +30,11 @@ export default function AmcDetailsPage() {
         
         const updatedVisits = (amc.ppmVisits || []).map(v => v.id === updatedVisit.id ? updatedVisit : v);
         const amcDocRef = doc(firestore, 'amcs', amc.id);
-        updateDocumentNonBlocking(amcDocRef, { ppmVisits: updatedVisits });
+
+        const allMemberUids = updatedVisits.flatMap(v => v.members?.map(m => m.uid) || []);
+        const memberUids = [...new Set(allMemberUids)];
+
+        updateDocumentNonBlocking(amcDocRef, { ppmVisits: updatedVisits, memberUids });
         setEditingVisit(null);
     }
 
