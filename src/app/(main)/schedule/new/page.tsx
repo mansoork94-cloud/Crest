@@ -40,12 +40,10 @@ export default function CreateSchedulePage() {
     isLoading: isDataLoading,
     activeProjects,
     scheduledVisitsForDate,
-    scheduledAppointmentsForDate,
     scheduledSiteVisitsForDate,
     scheduledTicketsForDate,
     scheduledTroubleshootingsForDate,
     amcs,
-    appointments,
     siteVisits,
     troubleshootings,
   } = useScheduleReportData(date);
@@ -86,12 +84,11 @@ export default function CreateSchedulePage() {
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
-    (scheduledAppointmentsForDate.length > 0 ? 'appointments' : undefined),
     (scheduledSiteVisitsForDate.length > 0 ? 'site-visits' : undefined),
     (projectsWithTasksOnDate.length > 0 ? 'project-tasks' : undefined),
     (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, projectsWithTasksOnDate, scheduledTicketsForDate, scheduledTroubleshootingsForDate]);
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledSiteVisitsForDate, projectsWithTasksOnDate, scheduledTicketsForDate, scheduledTroubleshootingsForDate]);
 
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -139,40 +136,6 @@ export default function CreateSchedulePage() {
     }
   };
 
-  const handleAppointmentDateChange = (appointmentId: string, newDate: string) => {
-    if (!firestore) return;
-    const appointmentRef = doc(firestore, 'appointments', appointmentId);
-    updateDocumentNonBlocking(appointmentRef, { date: newDate });
-    toast({
-        title: "Appointment Rescheduled",
-        description: `The appointment has been moved to ${newDate}.`,
-    });
-  };
-
-  const handleAppointmentMembersChange = (appointmentId: string, newMemberIds: string[]) => {
-    if (!firestore || !allUsers || !appointments) return;
-    
-    const appointment = appointments.find(a => a.id === appointmentId);
-    if (!appointment) return;
-    
-    const appointmentRef = doc(firestore, 'appointments', appointmentId);
-    
-    const newMembers = newMemberIds.map(uid => {
-      const user = allUsers.find(u => u.uid === uid);
-      const existingMember = appointment.members.find(m => m.uid === uid);
-      return {
-        uid,
-        displayName: user?.displayName || user?.email || '',
-        role: existingMember?.role || 'viewer'
-      }
-    });
-
-    updateDocumentNonBlocking(appointmentRef, { members: newMembers, memberUids: newMemberIds });
-    toast({
-        title: "Appointment Members Updated",
-    });
-  };
-
   const handleSiteVisitDateChange = (visitId: string, newDate: string) => {
       if (!firestore) return;
       const siteVisitRef = doc(firestore, 'site-visits', visitId);
@@ -189,7 +152,7 @@ export default function CreateSchedulePage() {
       const siteVisit = siteVisits.find(sv => sv.id === visitId);
       if (!siteVisit) return;
       
-      const siteVisitRef = doc(firestore, 'site-visits', visitId);
+      const siteVisitRef = doc(firestore, 'site-visits', siteVisit.id);
 
       const newMembers = newMemberIds.map(uid => {
         const user = allUsers.find(u => u.uid === uid);
@@ -412,64 +375,6 @@ export default function CreateSchedulePage() {
                           </Table>
                       ) : (
                           <p className="text-muted-foreground text-center py-8">No PPM visits scheduled for this date.</p>
-                      )}
-                  </AccordionContent>
-                </AccordionItem>
-              </Card>
-
-              <Card>
-                <AccordionItem value="appointments" className="border-b-0">
-                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
-                     <div className="flex items-center gap-3">
-                      <CalendarPlus className="h-5 w-5 text-muted-foreground"/>
-                      <span>Appointments</span>
-                      <Badge variant="secondary">{scheduledAppointmentsForDate.length}</Badge>
-                    </div>
-                  </AccordionTrigger>
-                  <AccordionContent className="px-6 pb-6 pt-0">
-                      {scheduledAppointmentsForDate.length > 0 ? (
-                          <Table>
-                              <TableHeader>
-                                  <TableRow>
-                                      <TableHead>Client Name</TableHead>
-                                      <TableHead>Title</TableHead>
-                                      <TableHead>Members</TableHead>
-                                      <TableHead>Date</TableHead>
-                                  </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                              {scheduledAppointmentsForDate.map(appointment => (
-                                  <TableRow key={appointment.id}>
-                                      <TableCell>{appointment.clientName || 'N/A'}</TableCell>
-                                      <TableCell className="font-medium">
-                                          <Link href={`/appointment/${appointment.id}/edit`} className="hover:underline">
-                                              {appointment.title}
-                                          </Link>
-                                      </TableCell>
-                                      <TableCell>
-                                          <MultiSelect
-                                              options={userOptions}
-                                              selected={appointment.members?.map(m => m.uid) || []}
-                                              onChange={(newMemberIds) => handleAppointmentMembersChange(appointment.id, newMemberIds)}
-                                              placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-                                              className="w-full"
-                                              disabled={isUsersLoading}
-                                          />
-                                      </TableCell>
-                                      <TableCell>
-                                          <Input
-                                              type="date"
-                                              value={appointment.date}
-                                              onChange={(e) => handleAppointmentDateChange(appointment.id, e.target.value)}
-                                              className="w-fit"
-                                          />
-                                      </TableCell>
-                                  </TableRow>
-                              ))}
-                              </TableBody>
-                          </Table>
-                      ) : (
-                          <p className="text-muted-foreground text-center py-8">No appointments scheduled for this date.</p>
                       )}
                   </AccordionContent>
                 </AccordionItem>
