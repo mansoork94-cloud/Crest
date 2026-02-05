@@ -224,6 +224,34 @@ export default function EditAmcPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                         <FormField
+                            control={form.control}
+                            name="amcType"
+                            render={({ field }) => (
+                            <FormItem className="space-y-3">
+                                <FormLabel>AMC Type</FormLabel>
+                                <FormControl>
+                                    <RadioGroup
+                                        onValueChange={field.onChange}
+                                        value={field.value}
+                                        className="flex items-center space-x-4 pt-2"
+                                    >
+                                        {amcTypes.map(type => (
+                                            <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                <FormControl>
+                                                    <RadioGroupItem value={type} />
+                                                </FormControl>
+                                                <FormLabel className="font-normal">
+                                                    {type}
+                                                </FormLabel>
+                                            </FormItem>
+                                        ))}
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
@@ -238,37 +266,6 @@ export default function EditAmcPage() {
                                 </FormItem>
                                 )}
                             />
-                            <FormField
-                                control={form.control}
-                                name="amcType"
-                                render={({ field }) => (
-                                <FormItem className="space-y-3">
-                                    <FormLabel>AMC Type</FormLabel>
-                                    <FormControl>
-                                        <RadioGroup
-                                            onValueChange={field.onChange}
-                                            value={field.value}
-                                            className="flex items-center space-x-4 pt-2"
-                                        >
-                                            {amcTypes.map(type => (
-                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
-                                                    <FormControl>
-                                                        <RadioGroupItem value={type} />
-                                                    </FormControl>
-                                                    <FormLabel className="font-normal">
-                                                        {type}
-                                                    </FormLabel>
-                                                </FormItem>
-                                            ))}
-                                        </RadioGroup>
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
                                 name="clientId"
@@ -332,8 +329,11 @@ export default function EditAmcPage() {
                                 </FormItem>
                                 )}
                             />
-                            {amcType === 'ADMCC' && (
-                                <FormField
+                        </div>
+
+                        {amcType === 'ADMCC' && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                 <FormField
                                     control={form.control}
                                     name="mccId"
                                     render={({ field }) => (
@@ -345,12 +345,7 @@ export default function EditAmcPage() {
                                         <FormMessage />
                                     </FormItem>
                                     )}
-                            />
-                            )}
-                        </div>
-
-                        {amcType === 'ADMCC' && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                />
                                 <FormField
                                     control={form.control}
                                     name="totalCamera"
@@ -373,6 +368,61 @@ export default function EditAmcPage() {
                                         <FormControl>
                                             <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
                                         </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                 <FormField
+                                    control={form.control}
+                                    name="entityStatus"
+                                    render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Entity Status</FormLabel>
+                                        <Popover open={openEntityStatusPopover} onOpenChange={setOpenEntityStatusPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value
+                                                            ? entityStatusOptions.find(option => option.value === field.value)?.label
+                                                            : "Select entity status"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandList>
+                                                        <CommandEmpty>No status found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {entityStatusOptions.map(option => (
+                                                                <CommandItem
+                                                                    value={option.label}
+                                                                    key={option.value}
+                                                                    onSelect={() => {
+                                                                        form.setValue("entityStatus", option.value === field.value ? undefined : option.value)
+                                                                        setOpenEntityStatusPopover(false)
+                                                                    }}
+                                                                >
+                                                                    <Check
+                                                                        className={cn(
+                                                                            "mr-2 h-4 w-4",
+                                                                            option.value === field.value
+                                                                                ? "opacity-100"
+                                                                                : "opacity-0"
+                                                                        )}
+                                                                    />
+                                                                    {option.label}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -459,63 +509,6 @@ export default function EditAmcPage() {
                                 </FormItem>
                                 )}
                             />
-                            {amcType === 'ADMCC' && (
-                                <FormField
-                                    control={form.control}
-                                    name="entityStatus"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Entity Status</FormLabel>
-                                        <Popover open={openEntityStatusPopover} onOpenChange={setOpenEntityStatusPopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    >
-                                                        {field.value
-                                                            ? entityStatusOptions.find(option => option.value === field.value)?.label
-                                                            : "Select entity status"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandList>
-                                                        <CommandEmpty>No status found.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {entityStatusOptions.map(option => (
-                                                                <CommandItem
-                                                                    value={option.label}
-                                                                    key={option.value}
-                                                                    onSelect={() => {
-                                                                        form.setValue("entityStatus", option.value === field.value ? undefined : option.value)
-                                                                        setOpenEntityStatusPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            option.value === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {option.label}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
                         </div>
                         <FormField
                             control={form.control}
