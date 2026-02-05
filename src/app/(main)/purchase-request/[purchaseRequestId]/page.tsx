@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Send } from 'lucide-react';
+import { ArrowLeft, Send, Edit } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -51,6 +51,14 @@ export default function PurchaseRequestDetailsPage() {
     const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
     const canManageRequest = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+
+    const canEditRequest = useMemo(() => {
+        if (!profile || !request) return false;
+        const isManagerOrAdmin = profile.role === 'admin' || profile.role === 'manager';
+        const isOwner = profile.uid === request.requestedByUid;
+        // Allow editing only if pending
+        return (isManagerOrAdmin || isOwner) && request.status === 'Pending';
+    }, [profile, request]);
 
     const handleAddComment = () => {
         if (!newComment.trim() || !requestRef || !profile) return;
@@ -122,6 +130,13 @@ export default function PurchaseRequestDetailsPage() {
                                         Requested by {request.requestedByName} about {formatDistanceToNow(new Date(request.createdAt), { addSuffix: true })}
                                     </CardDescription>
                                 </div>
+                                {canEditRequest && (
+                                    <Button asChild>
+                                        <Link href={`/purchase-request/${purchaseRequestId}/edit`}>
+                                            <Edit className="mr-2 h-4 w-4" /> Edit
+                                        </Link>
+                                    </Button>
+                                )}
                             </div>
                         </CardHeader>
                         <CardContent>
