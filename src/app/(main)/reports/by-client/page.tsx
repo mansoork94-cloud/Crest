@@ -53,45 +53,70 @@ export default function ReportByClientPage() {
             return []; // Invalid date string
         }
 
-        const clientsToReport = selectedClientId
-            ? clients.filter(c => c.id === selectedClientId)
-            : clients;
+        const dailyClientActivity = new Map<string, { date: string; clientId: string; clientName: string; projectsCount: number; amcsCount: number; appointmentsCount: number; ticketsCount: number }>();
+
+        const getKey = (date: Date | string, clientId: string) => {
+            const dateStr = typeof date === 'string' ? date.split('T')[0] : format(date, 'yyyy-MM-dd');
+            return `${dateStr}:${clientId}`;
+        };
+
+        const getOrCreateEntry = (date: Date | string, clientId: string) => {
+            const key = getKey(date, clientId);
+            if (!dailyClientActivity.has(key)) {
+                const client = clients.find(c => c.id === clientId);
+                if (client) {
+                    const dateStr = typeof date === 'string' ? date.split('T')[0] : format(date, 'yyyy-MM-dd');
+                    dailyClientActivity.set(key, {
+                        date: dateStr,
+                        clientId: client.id,
+                        clientName: client.name,
+                        projectsCount: 0,
+                        amcsCount: 0,
+                        appointmentsCount: 0,
+                        ticketsCount: 0
+                    });
+                }
+            }
+            return dailyClientActivity.get(key);
+        };
         
-        const report = clientsToReport.map(client => {
-            const projectsInRange = projects?.filter(p =>
-                p.clientId === client.id &&
-                p.updatedAt &&
-                isWithinInterval(new Date(p.updatedAt), range)
-            ) || [];
+        const clientsToConsider = selectedClientId ? clients.filter(c => c.id === selectedClientId) : clients;
+        const clientIdsToConsider = new Set(clientsToConsider.map(c => c.id));
 
-            const amcsInRange = amcs?.filter(a =>
-                a.clientId === client.id &&
-                a.createdAt &&
-                isWithinInterval(new Date(a.createdAt), range)
-            ) || [];
-
-            const appointmentsInRange = appointments?.filter(a =>
-                a.clientId === client.id &&
-                isWithinInterval(new Date(a.date), range)
-            ) || [];
-
-            const ticketsInRange = tickets?.filter(t =>
-                t.clientId === client.id &&
-                t.createdAt &&
-                isWithinInterval(new Date(t.createdAt), range)
-            ) || [];
-
-            return {
-                clientName: client.name,
-                clientId: client.id,
-                projectsCount: projectsInRange.length,
-                amcsCount: amcsInRange.length,
-                appointmentsCount: appointmentsInRange.length,
-                ticketsCount: ticketsInRange.length,
-            };
+        projects?.forEach(project => {
+            if (project.clientId && clientIdsToConsider.has(project.clientId) && project.updatedAt && isWithinInterval(new Date(project.updatedAt), range)) {
+                const entry = getOrCreateEntry(project.updatedAt, project.clientId);
+                if (entry) entry.projectsCount++;
+            }
         });
 
-        return report.filter(d => d.projectsCount > 0 || d.amcsCount > 0 || d.appointmentsCount > 0 || d.ticketsCount > 0);
+        amcs?.forEach(amc => {
+            if (amc.clientId && clientIdsToConsider.has(amc.clientId) && amc.createdAt && isWithinInterval(new Date(amc.createdAt), range)) {
+                const entry = getOrCreateEntry(amc.createdAt, amc.clientId);
+                if (entry) entry.amcsCount++;
+            }
+        });
+
+        appointments?.forEach(appt => {
+            if (appt.clientId && clientIdsToConsider.has(appt.clientId) && isWithinInterval(new Date(appt.date), range)) {
+                const entry = getOrCreateEntry(appt.date, appt.clientId);
+                if (entry) entry.appointmentsCount++;
+            }
+        });
+        
+        tickets?.forEach(ticket => {
+            if (ticket.clientId && clientIdsToConsider.has(ticket.clientId) && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), range)) {
+                const entry = getOrCreateEntry(ticket.createdAt, ticket.clientId);
+                if (entry) entry.ticketsCount++;
+            }
+        });
+
+
+        return Array.from(dailyClientActivity.values()).sort((a, b) => {
+            const dateComp = b.date.localeCompare(a.date);
+            if (dateComp !== 0) return dateComp;
+            return a.clientName.localeCompare(b.clientName);
+        });
 
     }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId]);
 
@@ -111,6 +136,14 @@ export default function ReportByClientPage() {
                 <CardContent>
                     <div className="flex flex-col md:flex-row items-end gap-4 mb-6">
                         <div className="grid gap-2">
+                            <Label htmlFor="start-date">Start Date</Label>
+                            <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="end-date">End Date</Label>
+                            <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
                             <Label htmlFor="client-select">Client</Label>
                             <Select value={selectedClientId || 'all'} onValueChange={(value) => setSelectedClientId(value === 'all' ? '' : value)}>
                                 <SelectTrigger id="client-select" className="w-[200px]">
@@ -123,14 +156,6 @@ export default function ReportByClientPage() {
                                     ))}
                                 </SelectContent>
                             </Select>
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="start-date">Start Date</Label>
-                            <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="end-date">End Date</Label>
-                            <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
                         </div>
                     </div>
 
@@ -145,6 +170,7 @@ export default function ReportByClientPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead>Date</TableHead>
                                         <TableHead>Client Name</TableHead>
                                         <TableHead className="text-center">Projects Updated</TableHead>
                                         <TableHead className="text-center">AMCs Created</TableHead>
@@ -154,7 +180,8 @@ export default function ReportByClientPage() {
                                 </TableHeader>
                                 <TableBody>
                                     {clientReportData.length > 0 ? clientReportData.map(data => (
-                                        <TableRow key={data.clientId}>
+                                        <TableRow key={`${data.date}-${data.clientId}`}>
+                                            <TableCell className="font-medium">{format(new Date(data.date), 'PPP')}</TableCell>
                                             <TableCell className="font-medium">{data.clientName}</TableCell>
                                             <TableCell className="text-center">{data.projectsCount > 0 ? data.projectsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : ''}</TableCell>
@@ -163,7 +190,7 @@ export default function ReportByClientPage() {
                                         </TableRow>
                                     )) : (
                                         <TableRow>
-                                            <TableCell colSpan={5} className="text-center h-24">No activity found for the selected period.</TableCell>
+                                            <TableCell colSpan={6} className="text-center h-24">No activity found for the selected period.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
