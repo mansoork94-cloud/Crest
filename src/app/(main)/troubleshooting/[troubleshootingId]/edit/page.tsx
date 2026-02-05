@@ -86,7 +86,7 @@ export default function EditTroubleshootingPage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.role === 'staff' || user.role === 'admin' || user.role === 'manager');
+    return allUsers.filter(user => user.role === 'staff');
   }, [allUsers]);
 
   const currentUserTroubleshootingRole = useMemo(() => {
