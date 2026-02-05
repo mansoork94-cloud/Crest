@@ -35,7 +35,8 @@ const troubleshootingSchema = z.object({
   clientId: z.string().optional(),
   projectId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
-  time: z.string().min(1, { message: 'Please select a time.' }),
+  timeIn: z.string().min(1, { message: 'Please select a time in.' }),
+  timeOut: z.string().min(1, { message: 'Please select a time out.' }),
   notes: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
@@ -94,7 +95,8 @@ export default function NewTroubleshootingPage() {
       clientId: '',
       projectId: '',
       date: '',
-      time: '',
+      timeIn: '',
+      timeOut: '',
       notes: '',
       status: 'Pending',
       memberUids: profile ? [profile.uid] : [],
@@ -159,7 +161,8 @@ export default function NewTroubleshootingPage() {
       projectId: values.projectId || '',
       projectName: selectedProject?.name || '',
       date: values.date,
-      time: values.time,
+      timeIn: values.timeIn,
+      timeOut: values.timeOut,
       notes: values.notes,
       createdAt: new Date().toISOString(),
       status: values.status,
@@ -372,10 +375,23 @@ export default function NewTroubleshootingPage() {
                             />
                              <FormField
                                 control={form.control}
-                                name="time"
+                                name="timeIn"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Time</FormLabel>
+                                    <FormLabel>Time In</FormLabel>
+                                    <FormControl>
+                                        <Input type="time" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="timeOut"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Time Out</FormLabel>
                                     <FormControl>
                                         <Input type="time" {...field} />
                                     </FormControl>

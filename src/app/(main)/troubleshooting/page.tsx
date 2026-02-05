@@ -210,7 +210,8 @@ export default function TroubleshootingPage() {
                     <TableHead>Client</TableHead>
                     <TableHead>Project</TableHead>
                     {canManageGlobal && <TableHead>Members</TableHead>}
-                    <TableHead>Date & Time</TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Time</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -254,7 +255,8 @@ export default function TroubleshootingPage() {
                             </div>
                           </TableCell>
                         )}
-                        <TableCell>{troubleshooting.date ? `${format(new Date(troubleshooting.date), 'MMM dd, yyyy')}, ${troubleshooting.time}` : 'N/A'}</TableCell>
+                        <TableCell>{troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                        <TableCell>{troubleshooting.timeIn} - {troubleshooting.timeOut}</TableCell>
                          <TableCell>
                           <Badge variant={getBadgeVariant(troubleshooting.status)} className="capitalize">
                             {troubleshooting.status}
@@ -264,7 +266,7 @@ export default function TroubleshootingPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 7 : 5} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 8 : 7} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No troubleshooting sessions have been created yet.'}
                       </TableCell>
                     </TableRow>

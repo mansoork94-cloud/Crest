@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "UserProfile": {
@@ -603,7 +602,8 @@
         "id": { "type": "string", "description": "Unique identifier for the troubleshooting session." },
         "title": { "type": "string", "description": "Title of the troubleshooting session." },
         "date": { "type": "string", "format": "date", "description": "Date of the session." },
-        "time": { "type": "string", "format": "time", "description": "Time of the session." },
+        "timeIn": { "type": "string", "format": "time", "description": "Time in of the session." },
+        "timeOut": { "type": "string", "format": "time", "description": "Time out of the session." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
         "projectId": { "type": "string", "description": "The ID of the associated project." },
@@ -628,7 +628,7 @@
           "items": { "type": "string" }
         }
       },
-      "required": ["title", "date", "time", "createdAt", "status", "members", "memberUids"]
+      "required": ["title", "date", "timeIn", "timeOut", "createdAt", "status", "members", "memberUids"]
     },
     "TroubleshootingMember": {
       "title": "Troubleshooting Member",
