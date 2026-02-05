@@ -47,12 +47,12 @@ export default function TroubleshootingPage() {
 
   const canManageGlobal = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'staff';
   }, [profile]);
   
   const canCreateTroubleshooting = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff', 'user'].includes(profile.role);
+    return ['admin', 'manager', 'staff'].includes(profile.role);
   }, [profile]);
   
   const visibleTroubleshootings = useMemo(() => {

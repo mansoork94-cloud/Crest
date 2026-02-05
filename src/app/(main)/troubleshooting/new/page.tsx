@@ -72,7 +72,7 @@ export default function NewTroubleshootingPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff', 'user'].includes(profile.role);
+    return ['admin', 'manager', 'staff'].includes(profile.role);
   }, [profile]);
   
   useEffect(() => {
@@ -485,22 +485,22 @@ export default function NewTroubleshootingPage() {
                                                                         option.value === field.value
                                                                             ? "opacity-100"
                                                                             : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {option.label}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                                                                    )}
+                                                                />
+                                                                {option.label}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                         </div>
-                        {isManagerOrAdmin && (
+                        {canCreate && (
                             <FormField
                                 control={form.control}
                                 name="memberUids"
