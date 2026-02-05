@@ -50,7 +50,7 @@ export default function ReportByStaffPage() {
 
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
-        return allUsers.filter(u => ['admin', 'manager', 'staff'].includes(u.role));
+        return allUsers.filter(u => ['manager', 'staff'].includes(u.role));
     }, [allUsers]);
 
     const staffReportData = useMemo(() => {
