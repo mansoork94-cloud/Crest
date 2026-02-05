@@ -7,6 +7,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -84,6 +85,7 @@ export type Project = {
   name:string;
   description: string;
   category: string;
+  startDate?: string;
   workScopes: WorkScope[];
   clientId: string;
   clientName: string;

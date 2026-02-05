@@ -156,6 +156,7 @@ export default function ProjectsPage() {
             <TableHead>Category</TableHead>
             {isManagerOrAdmin && <TableHead>Client</TableHead>}
             <TableHead>Created At</TableHead>
+            <TableHead>Start Date</TableHead>
             <TableHead>Work Scopes</TableHead>
             <TableHead>Number of Tasks</TableHead>
             <TableHead>Progress</TableHead>
@@ -191,6 +192,7 @@ export default function ProjectsPage() {
                         <TableCell>{project.category}</TableCell>
                         {isManagerOrAdmin && <TableCell>{project.clientName || 'N/A'}</TableCell>}
                         <TableCell>{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                        <TableCell>{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                         <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
                             {project.workScopes && project.workScopes.length > 0 
                             ? project.workScopes.map(ws => ws.name).join(', ') 
@@ -209,7 +211,7 @@ export default function ProjectsPage() {
                 );
             }) : (
               <TableRow>
-                <TableCell colSpan={isManagerOrAdmin ? 8 : 6} className="h-24 text-center">
+                <TableCell colSpan={isManagerOrAdmin ? 9 : 7} className="h-24 text-center">
                   No projects found.
                 </TableCell>
               </TableRow>

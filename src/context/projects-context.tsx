@@ -20,7 +20,7 @@ import { useAuth } from '@/firebase/auth/auth-provider';
 interface ProjectsContextType {
   projects: Project[];
   isLoading: boolean;
-  addProject: (projectData: { name: string, description: string, category: string, clientId: string, clientName: string }) => void;
+  addProject: (projectData: { name: string, description: string, category: string, startDate?: string, clientId: string, clientName: string }) => void;
   updateProject: (updatedProject: Project) => void;
   deleteProject: (projectId: string) => void;
 }
@@ -61,7 +61,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       }
   }, [remoteProjects]);
 
-  const addProject = (projectData: { name: string, description: string, category: string, clientId: string, clientName: string }) => {
+  const addProject = (projectData: { name: string, description: string, category: string, startDate?: string, clientId: string, clientName: string }) => {
     if (!firestore || !user || !profile) return;
     
     const creatorAsOwner = {
@@ -87,6 +87,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       name: projectData.name,
       description: projectData.description,
       category: projectData.category,
+      startDate: projectData.startDate,
       workScopes: [],
       clientId: projectData.clientId,
       clientName: projectData.clientName,

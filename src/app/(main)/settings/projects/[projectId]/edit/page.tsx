@@ -29,6 +29,7 @@ export default function EditProjectPage() {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
+  const [startDate, setStartDate] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   
@@ -51,6 +52,7 @@ export default function EditProjectPage() {
       setName(project.name);
       setDescription(project.description);
       setCategory(project.category);
+      setStartDate(project.startDate || '');
       setSelectedClientId(project.clientId);
     }
   }, [project]);
@@ -65,6 +67,7 @@ export default function EditProjectPage() {
         name, 
         description, 
         category,
+        startDate,
         clientId: selectedClient.id,
         clientName: selectedClient.name,
       });
@@ -109,6 +112,10 @@ export default function EditProjectPage() {
                     <Label htmlFor="project-category-edit">Project Category</Label>
                     <Input id="project-category-edit" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Web Development" />
                 </div>
+            </div>
+             <div className="grid gap-2">
+                <Label htmlFor="project-start-date-edit">Start Date</Label>
+                <Input id="project-start-date-edit" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="project-description-edit">Description</Label>

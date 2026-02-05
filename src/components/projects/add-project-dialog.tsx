@@ -34,6 +34,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('');
+  const [startDate, setStartDate] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
 
   const clientsCollection = useMemoFirebase(() => {
@@ -47,6 +48,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
       setName('');
       setDescription('');
       setCategory('');
+      setStartDate('');
       setSelectedClientId('');
     }
   }, [open]);
@@ -60,6 +62,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
         name,
         description,
         category,
+        startDate,
         clientId: selectedClient.id,
         clientName: selectedClient.name,
       };
@@ -77,13 +80,19 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
             <DialogTitle className="font-headline text-2xl">Create New Project</DialogTitle>
           </DialogHeader>
           <div className="grid gap-6 py-6">
-            <div className="grid gap-2">
-              <Label htmlFor="project-name">Project Name</Label>
-              <Input id="project-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid gap-2">
+                <Label htmlFor="project-name">Project Name</Label>
+                <Input id="project-name" value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Marketing Campaign" />
+                </div>
+                <div className="grid gap-2">
+                <Label htmlFor="project-category">Project Category</Label>
+                <Input id="project-category" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Web Development" />
+                </div>
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="project-category">Project Category</Label>
-              <Input id="project-category" value={category} onChange={e => setCategory(e.target.value)} placeholder="e.g. Web Development" />
+                <Label htmlFor="project-start-date">Start Date</Label>
+                <Input id="project-start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
             </div>
             <div className="grid gap-2">
               <Label htmlFor="project-description">Description</Label>
