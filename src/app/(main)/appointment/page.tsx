@@ -206,7 +206,6 @@ export default function AppointmentPage() {
                     )}
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
-                    <TableHead>Project</TableHead>
                     {canManageGlobal && <TableHead>Members</TableHead>}
                     <TableHead>Date & Time</TableHead>
                     <TableHead>Rescheduled To</TableHead>
@@ -236,7 +235,6 @@ export default function AppointmentPage() {
                         )}
                         <TableCell className="font-medium">{appointment.title}</TableCell>
                         <TableCell>{appointment.clientName || 'N/A'}</TableCell>
-                        <TableCell>{appointment.projectName || 'N/A'}</TableCell>
                         {canManageGlobal && (
                           <TableCell>
                             <div className="flex items-center -space-x-2">
@@ -269,7 +267,7 @@ export default function AppointmentPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 8 : 6} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 7 : 5} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>
