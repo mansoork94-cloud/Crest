@@ -73,33 +73,6 @@ export default function ReportByStaffPage() {
         const report = staffToConsider.map(staff => {
             const userProjects = projects.filter(p => p.memberUids?.includes(staff.uid));
 
-            let activeProjectsCount = 0;
-            let accomplishedProjectsCount = 0;
-
-            userProjects.forEach(project => {
-                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                let isAccomplishedByProgress = false;
-                
-                if (allTasks.length > 0) {
-                    const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                    if (totalProjectQuantity > 0) {
-                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                        const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
-                        if (completionPercentage >= 100) isAccomplishedByProgress = true;
-                    } else {
-                        if (allTasks.every(t => t.status === 'Done')) isAccomplishedByProgress = true;
-                    }
-                }
-                
-                const handoverAccepted = allHandovers?.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
-
-                if (isAccomplishedByProgress && handoverAccepted) {
-                    accomplishedProjectsCount++;
-                } else {
-                    activeProjectsCount++;
-                }
-            });
-
             const appointmentsCount = appointments.filter(appt => appt.memberUids?.includes(staff.uid) && appt.date && isWithinInterval(new Date(appt.date), range)).length;
             const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), range)).length;
             const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), range)).length;
@@ -122,8 +95,6 @@ export default function ReportByStaffPage() {
                 staffId: staff.uid,
                 staffName: staff.displayName || staff.email,
                 totalProjects: userProjects.length,
-                activeProjectsCount,
-                accomplishedProjectsCount,
                 appointmentsCount,
                 siteVisitsCount,
                 ticketsAssignedCount,
@@ -189,8 +160,6 @@ export default function ReportByStaffPage() {
                                         <TableHead>Staff Name</TableHead>
                                         <TableHead className="text-center">Hours Logged</TableHead>
                                         <TableHead className="text-center">Total Projects</TableHead>
-                                        <TableHead className="text-center">Active Projects</TableHead>
-                                        <TableHead className="text-center">Accomplished Projects</TableHead>
                                         <TableHead className="text-center">Appointments</TableHead>
                                         <TableHead className="text-center">Site Visits</TableHead>
                                         <TableHead className="text-center">Tickets Assigned</TableHead>
@@ -207,8 +176,6 @@ export default function ReportByStaffPage() {
                                             </TableCell>
                                             <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
                                             <TableCell className="text-center">{data.totalProjects > 0 ? data.totalProjects : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.activeProjectsCount > 0 ? data.activeProjectsCount : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.accomplishedProjectsCount > 0 ? data.accomplishedProjectsCount : '-'}</TableCell>
                                             <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
                                             <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
                                             <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
@@ -216,7 +183,7 @@ export default function ReportByStaffPage() {
                                         </TableRow>
                                     )) : (
                                         <TableRow>
-                                            <TableCell colSpan={9} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
+                                            <TableCell colSpan={7} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
