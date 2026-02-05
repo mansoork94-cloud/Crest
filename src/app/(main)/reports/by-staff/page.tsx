@@ -104,6 +104,19 @@ export default function ReportByStaffPage() {
             const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), range)).length;
             const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), range)).length;
             const purchaseRequestsCount = purchaseRequests.filter(pr => pr.requestedByUid === staff.uid && pr.createdAt && isWithinInterval(new Date(pr.createdAt), range)).length;
+            
+            let hoursLogged = 0;
+            userProjects.forEach(p => {
+                (p.groupWorkLogs || []).forEach(log => {
+                    if (isWithinInterval(new Date(log.date), range)) {
+                        const isUserInLog = log.users.some(u => u.uid === staff.uid);
+                        if (isUserInLog) {
+                            const userCount = log.users.length || 1;
+                            hoursLogged += (log.hours / userCount);
+                        }
+                    }
+                });
+            });
 
             return {
                 staffId: staff.uid,
@@ -115,6 +128,7 @@ export default function ReportByStaffPage() {
                 siteVisitsCount,
                 ticketsAssignedCount,
                 purchaseRequestsCount,
+                hoursLogged,
             };
         });
 
@@ -173,6 +187,7 @@ export default function ReportByStaffPage() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Staff Name</TableHead>
+                                        <TableHead className="text-center">Hours Logged</TableHead>
                                         <TableHead className="text-center">Total Projects</TableHead>
                                         <TableHead className="text-center">Active Projects</TableHead>
                                         <TableHead className="text-center">Accomplished Projects</TableHead>
@@ -186,6 +201,7 @@ export default function ReportByStaffPage() {
                                     {staffReportData.length > 0 ? staffReportData.map(data => (
                                         <TableRow key={data.staffId}>
                                             <TableCell className="font-medium">{data.staffName}</TableCell>
+                                            <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
                                             <TableCell className="text-center">{data.totalProjects > 0 ? data.totalProjects : '-'}</TableCell>
                                             <TableCell className="text-center">{data.activeProjectsCount > 0 ? data.activeProjectsCount : '-'}</TableCell>
                                             <TableCell className="text-center">{data.accomplishedProjectsCount > 0 ? data.accomplishedProjectsCount : '-'}</TableCell>
@@ -196,7 +212,7 @@ export default function ReportByStaffPage() {
                                         </TableRow>
                                     )) : (
                                         <TableRow>
-                                            <TableCell colSpan={8} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
+                                            <TableCell colSpan={9} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
