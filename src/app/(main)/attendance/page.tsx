@@ -29,6 +29,7 @@ export default function AttendancePage() {
     const { toast } = useToast();
     const [now, setNow] = useState(new Date());
     const [isClearing, setIsClearing] = useState(false);
+    const [canCheckOut, setCanCheckOut] = useState(false);
 
     // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -53,6 +54,16 @@ export default function AttendancePage() {
         const timer = setInterval(() => setNow(new Date()), 1000); // update every second
         return () => clearInterval(timer);
     }, []);
+
+    useEffect(() => {
+        if (isCheckedIn && latestAttendance) {
+            const checkInTime = new Date(latestAttendance.checkInTime);
+            const oneHourLater = new Date(checkInTime.getTime() + 60 * 60 * 1000);
+            setCanCheckOut(new Date() >= oneHourLater);
+        } else {
+            setCanCheckOut(false);
+        }
+    }, [isCheckedIn, latestAttendance, now]);
 
     const handleCheckIn = () => {
         if (!firestore || !profile) return;
@@ -90,6 +101,17 @@ export default function AttendancePage() {
 
     const handleCheckOut = () => {
         if (!firestore || !latestAttendance) return;
+
+        if (!canCheckOut) {
+            const checkInTime = new Date(latestAttendance.checkInTime);
+            const oneHourLater = new Date(checkInTime.getTime() + 60 * 60 * 1000);
+            toast({
+                variant: 'destructive',
+                title: 'Check-out Not Allowed',
+                description: `You can check out after ${format(oneHourLater, 'p')}.`,
+            });
+            return;
+        }
 
         if (!navigator.geolocation) {
             toast({
@@ -309,7 +331,12 @@ export default function AttendancePage() {
                     {isCheckedIn ? (
                     <div className="text-center">
                         <p>Checked in at {format(new Date(latestAttendance.checkInTime), 'p')}.</p>
-                        <Button onClick={handleCheckOut} className="mt-4" size="lg">Check Out</Button>
+                        <Button onClick={handleCheckOut} className="mt-4" size="lg" disabled={!canCheckOut}>Check Out</Button>
+                        {!canCheckOut && (
+                            <p className="text-sm text-muted-foreground mt-2">
+                                You can check out after {format(new Date(new Date(latestAttendance.checkInTime).getTime() + 60 * 60 * 1000), 'p')}.
+                            </p>
+                        )}
                     </div>
                     ) : (
                     <div className="text-center">
