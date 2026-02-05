@@ -116,15 +116,15 @@ export default function ReportByClientPage() {
                     <Separator />
 
                     {isLoading && selectedClientId && (
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
+                        <div className="space-y-8 mt-6">
                             <Skeleton className="h-48 w-full" />
                             <Skeleton className="h-48 w-full" />
                         </div>
                     )}
                     
                     {selectedClientId && !isLoading && selectedClientData && (
-                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
-                            <div>
+                        <div className="space-y-8 mt-6">
+                            <section>
                                 <h3 className="text-lg font-semibold mb-2">Projects Updated ({selectedClientData.projects.length})</h3>
                                 <div className="rounded-md border">
                                     <Table>
@@ -146,12 +146,15 @@ export default function ReportByClientPage() {
                                                         </TableCell>
                                                     </TableRow>
                                                 )
-                                            }) : <TableRow><TableCell colSpan={2} className="text-center h-24">No projects updated.</TableCell></TableRow>}
+                                            }) : <TableRow><TableCell colSpan={2} className="text-center h-24">No projects updated in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </div>
-                            </div>
-                            <div>
+                            </section>
+                            
+                            <Separator />
+
+                            <section>
                                 <h3 className="text-lg font-semibold mb-2">AMCs Created ({selectedClientData.amcs.length})</h3>
                                 <div className="rounded-md border">
                                     <Table>
@@ -163,12 +166,15 @@ export default function ReportByClientPage() {
                                                     <TableCell><Badge variant={amc.status === 'active' ? 'default' : 'secondary'}>{amc.status}</Badge></TableCell>
                                                     <TableCell>{format(new Date(amc.endDate), 'PPP')}</TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No AMCs created.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No AMCs created in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </div>
-                            </div>
-                            <div>
+                            </section>
+
+                            <Separator />
+                            
+                            <section>
                                 <h3 className="text-lg font-semibold mb-2">Appointments ({selectedClientData.appointments.length})</h3>
                                 <div className="rounded-md border">
                                     <Table>
@@ -179,12 +185,15 @@ export default function ReportByClientPage() {
                                                     <TableCell>{appt.title}</TableCell>
                                                     <TableCell>{format(new Date(appt.date), 'PPP')}, {appt.time}</TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={2} className="text-center h-24">No appointments.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={2} className="text-center h-24">No appointments in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </div>
-                            </div>
-                             <div>
+                            </section>
+                            
+                            <Separator />
+
+                             <section>
                                 <h3 className="text-lg font-semibold mb-2">Tickets Created ({selectedClientData.tickets.length})</h3>
                                 <div className="rounded-md border">
                                     <Table>
@@ -196,11 +205,11 @@ export default function ReportByClientPage() {
                                                     <TableCell>{ticket.priority}</TableCell>
                                                     <TableCell><Badge className={statusColors[ticket.status]}>{ticket.status}</Badge></TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No tickets created.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No tickets created in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </div>
-                            </div>
+                            </section>
                         </div>
                     )}
                 </CardContent>
