@@ -13,13 +13,18 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
-import { format } from 'date-fns';
+import { format, subDays, isWithinInterval } from 'date-fns';
 import { useRouter } from 'next/navigation';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 export default function ReportByClientPage() {
     const firestore = useFirestore();
     const router = useRouter();
     const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
+    const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
+    const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+
 
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
@@ -39,16 +44,18 @@ export default function ReportByClientPage() {
     const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading;
 
     const selectedClientData = useMemo(() => {
-        if (!selectedClientId || isLoading) return null;
+        if (!selectedClientId || isLoading || !startDate || !endDate) return null;
 
-        const clientProjects = projects?.filter(p => p.clientId === selectedClientId) || [];
-        const clientAmcs = amcs?.filter(a => a.clientId === selectedClientId) || [];
+        const range = { start: new Date(startDate), end: new Date(endDate) };
+
+        const clientProjects = projects?.filter(p => p.clientId === selectedClientId && p.updatedAt && isWithinInterval(new Date(p.updatedAt), range)) || [];
         
-        const today = new Date();
-        const clientAppointments = appointments?.filter(a => a.clientId === selectedClientId && new Date(a.date) >= today)
+        const clientAmcs = amcs?.filter(a => a.clientId === selectedClientId && isWithinInterval(new Date(a.createdAt), range)) || [];
+        
+        const clientAppointments = appointments?.filter(a => a.clientId === selectedClientId && isWithinInterval(new Date(a.date), range))
             .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()) || [];
 
-        const clientTickets = tickets?.filter(t => t.clientId === selectedClientId && t.status !== 'Closed' && t.status !== 'Resolved') || [];
+        const clientTickets = tickets?.filter(t => t.clientId === selectedClientId && isWithinInterval(new Date(t.createdAt), range)) || [];
 
         return {
             projects: clientProjects,
@@ -56,7 +63,7 @@ export default function ReportByClientPage() {
             appointments: clientAppointments,
             tickets: clientTickets
         };
-    }, [selectedClientId, projects, amcs, appointments, tickets, isLoading]);
+    }, [selectedClientId, projects, amcs, appointments, tickets, isLoading, startDate, endDate]);
     
     const statusColors: Record<Ticket['status'], string> = {
         Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -76,22 +83,33 @@ export default function ReportByClientPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Report by Client</CardTitle>
-                    <CardDescription>Select a client to view their associated projects, AMCs, and other activities.</CardDescription>
+                    <CardDescription>Select a client and date range to generate a report on their activities.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="max-w-sm mb-6">
-                        <Select onValueChange={setSelectedClientId} disabled={isLoading}>
-                            <SelectTrigger>
-                                <SelectValue placeholder={isLoading ? "Loading clients..." : "Select a client"} />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {clients?.map(client => (
-                                    <SelectItem key={client.id} value={client.id}>
-                                        {client.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                        <div className="grid gap-2">
+                            <Label>Client</Label>
+                            <Select onValueChange={setSelectedClientId} disabled={isLoading}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder={isLoading ? "Loading clients..." : "Select a client"} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {clients?.map(client => (
+                                        <SelectItem key={client.id} value={client.id}>
+                                            {client.name}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="start-date">Start Date</Label>
+                            <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
+                        </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="end-date">End Date</Label>
+                            <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
+                        </div>
                     </div>
 
                     {isLoading && selectedClientId && (
@@ -105,10 +123,10 @@ export default function ReportByClientPage() {
                         <div className="space-y-6">
                             {/* Projects */}
                             <Card>
-                                <CardHeader><CardTitle>Projects ({selectedClientData.projects.length})</CardTitle></CardHeader>
+                                <CardHeader><CardTitle>Projects Updated ({selectedClientData.projects.length})</CardTitle></CardHeader>
                                 <CardContent>
                                     <Table>
-                                        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Category</TableHead><TableHead>Progress</TableHead></TableRow></TableHeader>
+                                        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Category</TableHead><TableHead>Progress</TableHead><TableHead>Last Updated</TableHead></TableRow></TableHeader>
                                         <TableBody>
                                             {selectedClientData.projects.length > 0 ? selectedClientData.projects.map(p => {
                                                 const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
@@ -125,9 +143,10 @@ export default function ReportByClientPage() {
                                                                 <span>{progress.toFixed(0)}%</span>
                                                             </div>
                                                         </TableCell>
+                                                        <TableCell>{p.updatedAt ? format(new Date(p.updatedAt), 'PPP') : 'N/A'}</TableCell>
                                                     </TableRow>
                                                 )
-                                            }) : <TableRow><TableCell colSpan={3} className="text-center">No projects found for this client.</TableCell></TableRow>}
+                                            }) : <TableRow><TableCell colSpan={4} className="text-center">No projects updated in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </CardContent>
@@ -135,7 +154,7 @@ export default function ReportByClientPage() {
 
                             {/* AMCs */}
                             <Card>
-                                <CardHeader><CardTitle>AMCs ({selectedClientData.amcs.length})</CardTitle></CardHeader>
+                                <CardHeader><CardTitle>AMCs Created ({selectedClientData.amcs.length})</CardTitle></CardHeader>
                                 <CardContent>
                                      <Table>
                                         <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Type</TableHead><TableHead>Status</TableHead><TableHead>End Date</TableHead></TableRow></TableHeader>
@@ -147,7 +166,7 @@ export default function ReportByClientPage() {
                                                     <TableCell><Badge variant={amc.status === 'active' ? 'default' : 'secondary'}>{amc.status}</Badge></TableCell>
                                                     <TableCell>{format(new Date(amc.endDate), 'PPP')}</TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={4} className="text-center">No AMCs found for this client.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={4} className="text-center">No AMCs created in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </CardContent>
@@ -155,7 +174,7 @@ export default function ReportByClientPage() {
 
                             {/* Appointments */}
                              <Card>
-                                <CardHeader><CardTitle>Upcoming Appointments ({selectedClientData.appointments.length})</CardTitle></CardHeader>
+                                <CardHeader><CardTitle>Appointments ({selectedClientData.appointments.length})</CardTitle></CardHeader>
                                 <CardContent>
                                      <Table>
                                         <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Date</TableHead><TableHead>Time</TableHead></TableRow></TableHeader>
@@ -166,7 +185,7 @@ export default function ReportByClientPage() {
                                                     <TableCell>{format(new Date(appt.date), 'PPP')}</TableCell>
                                                     <TableCell>{appt.time}</TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={3} className="text-center">No upcoming appointments for this client.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={3} className="text-center">No appointments in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </CardContent>
@@ -174,7 +193,7 @@ export default function ReportByClientPage() {
 
                             {/* Tickets */}
                             <Card>
-                                <CardHeader><CardTitle>Open Tickets ({selectedClientData.tickets.length})</CardTitle></CardHeader>
+                                <CardHeader><CardTitle>Tickets Created ({selectedClientData.tickets.length})</CardTitle></CardHeader>
                                 <CardContent>
                                      <Table>
                                         <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Priority</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
@@ -185,7 +204,7 @@ export default function ReportByClientPage() {
                                                     <TableCell>{ticket.priority}</TableCell>
                                                     <TableCell><Badge className={statusColors[ticket.status]}>{ticket.status}</Badge></TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={3} className="text-center">No open tickets for this client.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={3} className="text-center">No tickets created in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
                                 </CardContent>
