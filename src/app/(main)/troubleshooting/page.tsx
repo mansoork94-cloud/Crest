@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -216,7 +216,6 @@ export default function TroubleshootingPage() {
                     )}
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
-                    <TableHead>Project</TableHead>
                     <TableHead>Assigned To</TableHead>
                     {canManageGlobal && <TableHead>Members</TableHead>}
                     <TableHead>Date</TableHead>
@@ -249,7 +248,6 @@ export default function TroubleshootingPage() {
                         )}
                         <TableCell className="font-medium">{troubleshooting.title}</TableCell>
                         <TableCell>{troubleshooting.clientName || 'N/A'}</TableCell>
-                        <TableCell>{troubleshooting.projectName || 'N/A'}</TableCell>
                         <TableCell>{troubleshooting.assistanceName || 'N/A'}</TableCell>
                         {canManageGlobal && (
                           <TableCell>
@@ -279,7 +277,7 @@ export default function TroubleshootingPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 10 : 9} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No troubleshooting sessions have been created yet.'}
                       </TableCell>
                     </TableRow>
