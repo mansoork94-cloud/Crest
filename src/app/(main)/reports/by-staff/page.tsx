@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserProfile, Project, AMC, Appointment, Ticket, ProjectHandover, SiteVisit, PurchaseRequest, TimeAttendance, Troubleshooting } from '@/lib/types';
+import type { UserProfile, Project, AMC, Appointment, Ticket, ProjectHandover, SiteVisit, PurchaseRequest, TimeAttendance, Troubleshooting, TicketStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 export default function ReportByStaffPage() {
     const firestore = useFirestore();
@@ -242,6 +243,27 @@ export default function ReportByStaffPage() {
 
     }, [tickets, isLoading, dateRange, selectedStaffId, staffUsers]);
 
+    const getTroubleshootingBadgeVariant = (status: Troubleshooting['status']) => {
+        switch (status) {
+            case 'Resolved':
+                return 'default';
+            case 'Pending':
+                return 'destructive';
+            case 'In Progress':
+                return 'outline';
+            case 'Cancelled':
+                return 'destructive';
+            default:
+                return 'secondary';
+        }
+    };
+    
+    const statusColors: Record<TicketStatus, string> = {
+        Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+        'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+        Resolved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+        Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+    };
 
     const renderContent = () => {
         if (isLoading) {
@@ -422,7 +444,7 @@ export default function ReportByStaffPage() {
                                         </TableCell>
                                         <TableCell>{ticket.clientName}</TableCell>
                                         <TableCell>{ticket.priority}</TableCell>
-                                        <TableCell><Badge>{ticket.status}</Badge></TableCell>
+                                        <TableCell><Badge className={cn(statusColors[ticket.status])}>{ticket.status}</Badge></TableCell>
                                         <TableCell>{format(new Date(ticket.createdAt), 'PPP')}</TableCell>
                                     </TableRow>
                                 )) : (
@@ -457,7 +479,11 @@ export default function ReportByStaffPage() {
                                         <TableCell>{ts.clientName || 'N/A'}</TableCell>
                                         <TableCell>{format(new Date(ts.date), 'PPP')}</TableCell>
                                         <TableCell>{ts.supportType || 'N/A'}</TableCell>
-                                        <TableCell>{ts.status}</TableCell>
+                                        <TableCell>
+                                            <Badge variant={getTroubleshootingBadgeVariant(ts.status)} className="capitalize">
+                                                {ts.status}
+                                            </Badge>
+                                        </TableCell>
                                         <TableCell>{ts.staffMembers}</TableCell>
                                     </TableRow>
                                 )) : (
