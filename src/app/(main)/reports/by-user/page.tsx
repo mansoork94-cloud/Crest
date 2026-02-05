@@ -151,7 +151,7 @@ export default function ReportByUserPage() {
                                     <TableRow>
                                         <TableHead>User Name</TableHead>
                                         <TableHead>Role</TableHead>
-                                        <TableHead className="text-center">Hours Logged</TableHead>
+                                        <TableHead className="text-center">Hours</TableHead>
                                         <TableHead className="text-center">Total Projects</TableHead>
                                         <TableHead className="text-center">Appointments</TableHead>
                                         <TableHead className="text-center">Site Visits</TableHead>

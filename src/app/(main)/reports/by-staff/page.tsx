@@ -158,7 +158,7 @@ export default function ReportByStaffPage() {
                                 <TableHeader>
                                     <TableRow>
                                         <TableHead>Staff Name</TableHead>
-                                        <TableHead className="text-center">Hours Logged</TableHead>
+                                        <TableHead className="text-center">Hours</TableHead>
                                         <TableHead className="text-center">Total Projects</TableHead>
                                         <TableHead className="text-center">Appointments</TableHead>
                                         <TableHead className="text-center">Site Visits</TableHead>
