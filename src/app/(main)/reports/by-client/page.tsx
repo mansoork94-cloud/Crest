@@ -175,12 +175,12 @@ export default function ReportByClientPage() {
                                     {clientReportData.length > 0 ? clientReportData.map(data => (
                                         <TableRow key={data.clientId}>
                                             <TableCell className="font-medium">{data.clientName}</TableCell>
-                                            <TableCell className="text-center">{data.totalProjects > 0 ? data.totalProjects : 'NO'}</TableCell>
-                                            <TableCell className="text-center">{data.activeProjectsCount > 0 ? data.activeProjectsCount : 'NO'}</TableCell>
-                                            <TableCell className="text-center">{data.accomplishedProjectsCount > 0 ? data.accomplishedProjectsCount : 'NO'}</TableCell>
-                                            <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : 'NO'}</TableCell>
-                                            <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : 'NO'}</TableCell>
-                                            <TableCell className="text-center">{data.ticketsCount > 0 ? data.ticketsCount : 'NO'}</TableCell>
+                                            <TableCell className="text-center">{data.totalProjects > 0 ? data.totalProjects : '-'}</TableCell>
+                                            <TableCell className="text-center">{data.activeProjectsCount > 0 ? data.activeProjectsCount : '-'}</TableCell>
+                                            <TableCell className="text-center">{data.accomplishedProjectsCount > 0 ? data.accomplishedProjectsCount : '-'}</TableCell>
+                                            <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : '-'}</TableCell>
+                                            <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
+                                            <TableCell className="text-center">{data.ticketsCount > 0 ? data.ticketsCount : '-'}</TableCell>
                                         </TableRow>
                                     )) : (
                                         <TableRow>
