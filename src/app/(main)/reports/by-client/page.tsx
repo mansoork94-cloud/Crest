@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { Client, Project, AMC, Appointment, Ticket } from '@/lib/types';
+import type { Client, Project, AMC, Appointment, Ticket, ProjectHandover } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -35,11 +35,14 @@ export default function ReportByClientPage() {
 
     const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
     const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
+
+    const handoversCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
+    const { data: allHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
     
-    const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading;
+    const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading || isHandoversLoading;
 
     const clientReportData = useMemo(() => {
-        if (isLoading || !startDate || !endDate || !clients || !projects) return [];
+        if (isLoading || !startDate || !endDate || !clients || !projects || !allHandovers) return [];
 
         let range;
         try {
@@ -53,7 +56,7 @@ export default function ReportByClientPage() {
             return []; // Invalid date string
         }
 
-        const dailyClientActivity = new Map<string, { date: string; clientId: string; clientName: string; totalProjectsCount: number; amcsCount: number; appointmentsCount: number; ticketsCount: number }>();
+        const dailyClientActivity = new Map<string, { date: string; clientId: string; clientName: string; activeProjectsCount: number; accomplishedProjectsCount: number; amcsCount: number; appointmentsCount: number; ticketsCount: number }>();
 
         const getKey = (date: Date | string, clientId: string) => {
             const dateStr = typeof date === 'string' ? date.split('T')[0] : format(date, 'yyyy-MM-dd');
@@ -66,12 +69,46 @@ export default function ReportByClientPage() {
                 const client = clients.find(c => c.id === clientId);
                 if (client) {
                     const dateStr = typeof date === 'string' ? date.split('T')[0] : format(date, 'yyyy-MM-dd');
-                    const totalProjectsForClient = projects?.filter(p => p.clientId === clientId).length || 0;
+                    const clientProjects = projects?.filter(p => p.clientId === clientId) || [];
+
+                    let activeProjectsCount = 0;
+                    let accomplishedProjectsCount = 0;
+
+                    clientProjects.forEach(project => {
+                      const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                      let isAccomplishedByProgress = false;
+                      
+                      if (allTasks.length > 0) {
+                        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                        
+                        if (totalProjectQuantity > 0) {
+                          const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                          const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
+                          if (completionPercentage >= 100) {
+                              isAccomplishedByProgress = true;
+                          }
+                        } else {
+                          if (allTasks.every(t => t.status === 'Done')) {
+                              isAccomplishedByProgress = true;
+                          }
+                        }
+                      }
+                      
+                      const handoverAccepted = allHandovers?.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
+
+                      if (isAccomplishedByProgress && handoverAccepted) {
+                        accomplishedProjectsCount++;
+                      } else {
+                        activeProjectsCount++;
+                      }
+                    });
+                    
                     dailyClientActivity.set(key, {
                         date: dateStr,
                         clientId: client.id,
                         clientName: client.name,
-                        totalProjectsCount: totalProjectsForClient,
+                        activeProjectsCount,
+                        accomplishedProjectsCount,
                         amcsCount: 0,
                         appointmentsCount: 0,
                         ticketsCount: 0
@@ -119,7 +156,7 @@ export default function ReportByClientPage() {
             return a.clientName.localeCompare(b.clientName);
         });
 
-    }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId]);
+    }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId, allHandovers]);
 
     return (
         <div>
@@ -173,7 +210,8 @@ export default function ReportByClientPage() {
                                     <TableRow>
                                         <TableHead>Date</TableHead>
                                         <TableHead>Client Name</TableHead>
-                                        <TableHead className="text-center">Number of Projects</TableHead>
+                                        <TableHead className="text-center">Active Projects</TableHead>
+                                        <TableHead className="text-center">Accomplished Projects</TableHead>
                                         <TableHead className="text-center">AMCs Created</TableHead>
                                         <TableHead className="text-center">Appointments</TableHead>
                                         <TableHead className="text-center">Tickets Created</TableHead>
@@ -184,14 +222,15 @@ export default function ReportByClientPage() {
                                         <TableRow key={`${data.date}-${data.clientId}`}>
                                             <TableCell className="font-medium">{format(new Date(data.date), 'PPP')}</TableCell>
                                             <TableCell className="font-medium">{data.clientName}</TableCell>
-                                            <TableCell className="text-center">{data.totalProjectsCount > 0 ? data.totalProjectsCount : ''}</TableCell>
+                                            <TableCell className="text-center">{data.activeProjectsCount > 0 ? data.activeProjectsCount : ''}</TableCell>
+                                            <TableCell className="text-center">{data.accomplishedProjectsCount > 0 ? data.accomplishedProjectsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.ticketsCount > 0 ? data.ticketsCount : ''}</TableCell>
                                         </TableRow>
                                     )) : (
                                         <TableRow>
-                                            <TableCell colSpan={6} className="text-center h-24">No activity found for the selected period.</TableCell>
+                                            <TableCell colSpan={7} className="text-center h-24">No activity found for the selected period.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
