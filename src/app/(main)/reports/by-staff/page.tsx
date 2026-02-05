@@ -7,19 +7,21 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserProfile, Project, AMC, Appointment, Ticket, ProjectHandover, SiteVisit, PurchaseRequest } from '@/lib/types';
+import type { UserProfile, Project, AMC, Appointment, Ticket, ProjectHandover, SiteVisit, PurchaseRequest, TimeAttendance } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Progress } from '@/components/ui/progress';
 
 export default function ReportByStaffPage() {
     const firestore = useFirestore();
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedStaffId, setSelectedStaffId] = useState<string>('');
+    const [reportType, setReportType] = useState('summary');
 
     // Fetch all necessary data
     const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -27,9 +29,6 @@ export default function ReportByStaffPage() {
 
     const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
     const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsCollection);
-
-    const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
-    const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
     const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
     const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
@@ -43,45 +42,46 @@ export default function ReportByStaffPage() {
     const purchaseRequestsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'purchase-requests') : null), [firestore]);
     const { data: purchaseRequests, isLoading: isPurchaseRequestsLoading } = useCollection<PurchaseRequest>(purchaseRequestsCollection);
 
-    const handoversCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
-    const { data: allHandovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
+    const timeAttendanceCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'timeAttendance') : null), [firestore]);
+    const { data: allAttendances, isLoading: isAttendanceLoading } = useCollection<TimeAttendance>(timeAttendanceCollection);
     
-    const isLoading = isUsersLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isHandoversLoading;
+    const isLoading = isUsersLoading || isProjectsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isAttendanceLoading;
 
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
         return allUsers.filter(u => ['manager', 'staff', 'user'].includes(u.role));
     }, [allUsers]);
 
-    const staffReportData = useMemo(() => {
-        if (isLoading || !startDate || !endDate || !staffUsers || !projects || !amcs || !appointments || !tickets || !siteVisits || !purchaseRequests || !allHandovers) return [];
-
-        let range;
+    const dateRange = useMemo(() => {
         try {
             const start = new Date(startDate);
             const end = new Date(endDate);
-            if (start > end) return [];
+            if (start > end) return null;
             start.setHours(0, 0, 0, 0);
             end.setHours(23, 59, 59, 999);
-            range = { start, end };
+            return { start, end };
         } catch (e) {
-            return []; // Invalid date string
+            return null; // Invalid date string
         }
+    }, [startDate, endDate]);
+
+    const staffReportData = useMemo(() => {
+        if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !purchaseRequests) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
 
         const report = staffToConsider.map(staff => {
             const userProjects = projects.filter(p => p.memberUids?.includes(staff.uid));
 
-            const appointmentsCount = appointments.filter(appt => appt.memberUids?.includes(staff.uid) && appt.date && isWithinInterval(new Date(appt.date), range)).length;
-            const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), range)).length;
-            const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), range)).length;
-            const purchaseRequestsCount = purchaseRequests.filter(pr => pr.requestedByUid === staff.uid && pr.createdAt && isWithinInterval(new Date(pr.createdAt), range)).length;
+            const appointmentsCount = appointments.filter(appt => appt.memberUids?.includes(staff.uid) && appt.date && isWithinInterval(new Date(appt.date), dateRange)).length;
+            const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), dateRange)).length;
+            const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), dateRange)).length;
+            const purchaseRequestsCount = purchaseRequests.filter(pr => pr.requestedByUid === staff.uid && pr.createdAt && isWithinInterval(new Date(pr.createdAt), dateRange)).length;
             
             let hoursLogged = 0;
             userProjects.forEach(p => {
                 (p.groupWorkLogs || []).forEach(log => {
-                    if (isWithinInterval(new Date(log.date), range)) {
+                    if (isWithinInterval(new Date(log.date), dateRange)) {
                         const isUserInLog = log.users.some(u => u.uid === staff.uid);
                         if (isUserInLog) {
                             const userCount = log.users.length || 1;
@@ -94,7 +94,6 @@ export default function ReportByStaffPage() {
             return {
                 staffId: staff.uid,
                 staffName: staff.displayName || staff.email,
-                totalProjects: userProjects.length,
                 appointmentsCount,
                 siteVisitsCount,
                 ticketsAssignedCount,
@@ -105,7 +104,178 @@ export default function ReportByStaffPage() {
 
         return report.sort((a, b) => a.staffName.localeCompare(b.staffName));
 
-    }, [staffUsers, projects, appointments, siteVisits, tickets, purchaseRequests, allHandovers, isLoading, startDate, endDate, selectedStaffId]);
+    }, [staffUsers, projects, appointments, siteVisits, tickets, purchaseRequests, isLoading, dateRange, selectedStaffId]);
+    
+    const attendanceReportData = useMemo(() => {
+        if (isLoading || !allAttendances || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = staffToConsider.map(u => u.uid);
+
+        return allAttendances
+            .filter(att => staffIdsToConsider.includes(att.userId) && isWithinInterval(new Date(att.date), dateRange))
+            .map(att => {
+                const user = staffUsers.find(u => u.uid === att.userId);
+                let duration = '-';
+                if (att.checkInTime && att.checkOutTime) {
+                    const checkIn = new Date(att.checkInTime);
+                    const checkOut = new Date(att.checkOutTime);
+                    const diffMs = checkOut.getTime() - checkIn.getTime();
+                    const hours = Math.floor(diffMs / 3600000);
+                    const minutes = Math.floor((diffMs % 3600000) / 60000);
+                    duration = `${hours}h ${minutes}m`;
+                }
+                return {
+                    ...att,
+                    userName: user?.displayName || user?.email || 'Unknown',
+                    duration
+                };
+            })
+            .sort((a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
+    }, [allAttendances, isLoading, dateRange, selectedStaffId, staffUsers]);
+
+    const projectsReportData = useMemo(() => {
+        if (isLoading || !projects || !staffUsers) return [];
+    
+        const staffIdsToConsider = selectedStaffId 
+            ? new Set([selectedStaffId])
+            : new Set(staffUsers.map(u => u.uid));
+        
+        return projects.filter(p => p.memberUids?.some(uid => staffIdsToConsider.has(uid)));
+    
+    }, [projects, isLoading, selectedStaffId, staffUsers]);
+
+
+    const renderContent = () => {
+        if (isLoading) {
+             return (
+                <div className="space-y-2 pt-4">
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                    <Skeleton className="h-10 w-full" />
+                </div>
+            );
+        }
+
+        switch(reportType) {
+            case 'attendance':
+                return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Staff Name</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Check-in</TableHead>
+                                    <TableHead>Check-out</TableHead>
+                                    <TableHead>Duration</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {attendanceReportData.length > 0 ? attendanceReportData.map(att => (
+                                    <TableRow key={att.id}>
+                                        <TableCell>{att.userName}</TableCell>
+                                        <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
+                                        <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
+                                        <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
+                                        <TableCell>{att.duration}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-center h-24">No attendance records found for this period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+            case 'projects':
+                 return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Project</TableHead>
+                                    <TableHead>Client</TableHead>
+                                    <TableHead>Members</TableHead>
+                                    <TableHead>Progress</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {projectsReportData.length > 0 ? projectsReportData.map(project => {
+                                    const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                                    const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                                    const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                                    const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+                                    const projectStaffMembers = project.members?.filter(m => {
+                                        if (selectedStaffId) return m.uid === selectedStaffId;
+                                        return staffUsers.some(su => su.uid === m.uid);
+                                    });
+                                    
+                                    return (
+                                        <TableRow key={project.id}>
+                                            <TableCell>
+                                                <Link href={`/projects/${project.id}`} className="hover:underline text-primary">{project.name}</Link>
+                                            </TableCell>
+                                            <TableCell>{project.clientName}</TableCell>
+                                            <TableCell>{projectStaffMembers.map(m => m.displayName).join(', ')}</TableCell>
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                <Progress value={completionPercentage} className="h-2 w-24" />
+                                                <span>{completionPercentage.toFixed(0)}%</span>
+                                            </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                }) : (
+                                     <TableRow>
+                                        <TableCell colSpan={4} className="text-center h-24">No projects found for the selected staff.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+            case 'summary':
+            default:
+                return (
+                     <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Staff Name</TableHead>
+                                    <TableHead className="text-center">Hours</TableHead>
+                                    <TableHead className="text-center">Appointments</TableHead>
+                                    <TableHead className="text-center">Site Visits</TableHead>
+                                    <TableHead className="text-center">Tickets Assigned</TableHead>
+                                    <TableHead className="text-center">Purchase Requests</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {staffReportData.length > 0 ? staffReportData.map(data => (
+                                    <TableRow key={data.staffId}>
+                                        <TableCell className="font-medium">
+                                            <Link href={`/reports/by-staff/${data.staffId}?startDate=${startDate}&endDate=${endDate}`} className="hover:underline">
+                                                {data.staffName}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.purchaseRequestsCount > 0 ? data.purchaseRequestsCount : '-'}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+        }
+    };
 
     return (
         <div>
@@ -144,52 +314,22 @@ export default function ReportByStaffPage() {
                                 </SelectContent>
                             </Select>
                         </div>
+                        <div className="grid gap-2">
+                            <Label htmlFor="report-type">Report Type</Label>
+                            <Select value={reportType} onValueChange={setReportType}>
+                                <SelectTrigger id="report-type" className="w-[200px]">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="summary">Summary</SelectItem>
+                                    <SelectItem value="attendance">Attendance</SelectItem>
+                                    <SelectItem value="projects">Projects</SelectItem>
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
 
-                    {isLoading ? (
-                        <div className="space-y-2">
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                            <Skeleton className="h-10 w-full" />
-                        </div>
-                    ) : (
-                        <div className="rounded-md border">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Staff Name</TableHead>
-                                        <TableHead className="text-center">Hours</TableHead>
-                                        <TableHead className="text-center">Total Projects</TableHead>
-                                        <TableHead className="text-center">Appointments</TableHead>
-                                        <TableHead className="text-center">Site Visits</TableHead>
-                                        <TableHead className="text-center">Tickets Assigned</TableHead>
-                                        <TableHead className="text-center">Purchase Requests</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {staffReportData.length > 0 ? staffReportData.map(data => (
-                                        <TableRow key={data.staffId}>
-                                            <TableCell className="font-medium">
-                                                <Link href={`/reports/by-staff/${data.staffId}?startDate=${startDate}&endDate=${endDate}`} className="hover:underline">
-                                                    {data.staffName}
-                                                </Link>
-                                            </TableCell>
-                                            <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.totalProjects > 0 ? data.totalProjects : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.purchaseRequestsCount > 0 ? data.purchaseRequestsCount : '-'}</TableCell>
-                                        </TableRow>
-                                    )) : (
-                                        <TableRow>
-                                            <TableCell colSpan={7} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    )}
+                    {renderContent()}
                 </CardContent>
             </Card>
         </div>
