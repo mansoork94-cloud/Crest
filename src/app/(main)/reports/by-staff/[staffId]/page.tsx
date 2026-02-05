@@ -50,42 +50,107 @@ export default function StaffMemberReportPage() {
             const start = new Date(startDate);
             const end = new Date(endDate);
             if (start > end) return null;
-            start.setHours(0, 0, 0, 0);
-            end.setHours(23, 59, 59, 999);
+            start.setUTCHours(0, 0, 0, 0);
+            end.setUTCHours(23, 59, 59, 999);
             range = { start, end };
         } catch (e) {
             return null; // Invalid date string
         }
 
+        const activities: {
+            date: Date;
+            type: string;
+            title: string;
+            details: string;
+            link?: string;
+        }[] = [];
+
+        // Logged work from projects
         const userProjects = (projects || []).filter(p => p.memberUids?.includes(staffId));
-        
-        const userAppointments = (appointments || []).filter(appt => appt.memberUids?.includes(staffId) && appt.date && isWithinInterval(new Date(appt.date), range));
-        
-        const userSiteVisits = (siteVisits || []).filter(visit => visit.memberUids?.includes(staffId) && visit.date && isWithinInterval(new Date(visit.date), range));
-
-        const userAssignedTickets = (tickets || []).filter(ticket => ticket.assignedToUid === staffId && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), range));
-        
-        const userPurchaseRequests = (purchaseRequests || []).filter(pr => pr.requestedByUid === staffId && pr.createdAt && isWithinInterval(new Date(pr.createdAt), range));
-
         let hoursLogged = 0;
         userProjects.forEach(p => {
             (p.groupWorkLogs || []).forEach(log => {
-                if (isWithinInterval(new Date(log.date), range)) {
+                const logDate = new Date(log.date);
+                logDate.setUTCHours(12,0,0,0);
+                if (isWithinInterval(logDate, range)) {
                     const isUserInLog = log.users.some(u => u.uid === staffId);
                     if (isUserInLog) {
                         const userCount = log.users.length || 1;
                         hoursLogged += (log.hours / userCount);
+                        activities.push({
+                            date: logDate,
+                            type: 'Project Work',
+                            title: `Logged ${log.hours.toFixed(2)} hours`,
+                            details: p.name,
+                            link: `/projects/${p.id}`
+                        });
                     }
                 }
             });
         });
+        
+        // Appointments
+        (appointments || []).forEach(item => {
+            const itemDate = new Date(item.date);
+            itemDate.setUTCHours(12,0,0,0);
+            if (item.memberUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
+                activities.push({
+                    date: itemDate,
+                    type: 'Appointment',
+                    title: item.title,
+                    details: item.clientName || 'N/A',
+                    link: `/appointment/${item.id}/edit`
+                });
+            }
+        });
+        
+        // Site Visits
+        (siteVisits || []).forEach(item => {
+            const itemDate = new Date(item.date);
+            itemDate.setUTCHours(12,0,0,0);
+            if (item.memberUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
+                activities.push({
+                    date: itemDate,
+                    type: 'Site Visit',
+                    title: item.title,
+                    details: item.clientName || 'N/A',
+                    link: `/site-visit/${item.id}/edit`
+                });
+            }
+        });
+
+        // Assigned Tickets
+        (tickets || []).forEach(item => {
+            const itemDate = new Date(item.createdAt);
+            if (item.assignedToUid === staffId && isWithinInterval(itemDate, range)) {
+                activities.push({
+                    date: itemDate,
+                    type: 'Ticket Assigned',
+                    title: item.title,
+                    details: item.clientName,
+                    link: `/tickets/${item.id}`
+                });
+            }
+        });
+        
+        // Purchase Requests
+        (purchaseRequests || []).forEach(item => {
+            const itemDate = new Date(item.createdAt);
+            if (item.requestedByUid === staffId && isWithinInterval(itemDate, range)) {
+                activities.push({
+                    date: itemDate,
+                    type: 'Purchase Request',
+                    title: item.title,
+                    details: item.projectName || 'N/A',
+                    link: `/purchase-request/${item.id}`
+                });
+            }
+        });
+        
+        const sortedActivities = activities.sort((a, b) => b.date.getTime() - a.date.getTime());
 
         return {
-            projects: userProjects,
-            appointments: userAppointments,
-            siteVisits: userSiteVisits,
-            tickets: userAssignedTickets,
-            purchaseRequests: userPurchaseRequests,
+            activities: sortedActivities,
             hoursLogged: hoursLogged,
         };
 
@@ -126,149 +191,44 @@ export default function StaffMemberReportPage() {
                 </CardContent>
             </Card>
 
-            <div className="space-y-6">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Projects</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {reportData?.projects && reportData.projects.length > 0 ? (
-                             <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Project</TableHead>
-                                        <TableHead>Client</TableHead>
-                                        <TableHead>Category</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {reportData.projects.map(project => (
-                                    <TableRow key={project.id}>
-                                        <TableCell>{project.name}</TableCell>
-                                        <TableCell>{project.clientName}</TableCell>
-                                        <TableCell>{project.category}</TableCell>
-                                    </TableRow>
-                                ))}
-                                </TableBody>
-                            </Table>
-                        ) : <p className="text-muted-foreground">No projects in this period.</p>}
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Appointments</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {reportData?.appointments && reportData.appointments.length > 0 ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Client</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {reportData.appointments.map(item => (
-                                    <TableRow key={item.id}>
-                                        <TableCell>{item.date ? format(new Date(item.date), 'PPP') : ''}</TableCell>
-                                        <TableCell>{item.title}</TableCell>
-                                        <TableCell>{item.clientName || 'N/A'}</TableCell>
-                                    </TableRow>
-                                ))}
-                                </TableBody>
-                            </Table>
-                        ) : <p className="text-muted-foreground">No appointments in this period.</p>}
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Site Visits</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {reportData?.siteVisits && reportData.siteVisits.length > 0 ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Client</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {reportData.siteVisits.map(item => (
-                                    <TableRow key={item.id}>
-                                        <TableCell>{item.date ? format(new Date(item.date), 'PPP') : ''}</TableCell>
-                                        <TableCell>{item.title}</TableCell>
-                                        <TableCell>{item.clientName || 'N/A'}</TableCell>
-                                    </TableRow>
-                                ))}
-                                </TableBody>
-                            </Table>
-                        ) : <p className="text-muted-foreground">No site visits in this period.</p>}
-                    </CardContent>
-                </Card>
-                
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Assigned Tickets</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {reportData?.tickets && reportData.tickets.length > 0 ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Created</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Client</TableHead>
-                                        <TableHead>Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {reportData.tickets.map(item => (
-                                    <TableRow key={item.id}>
-                                        <TableCell>{item.createdAt ? format(new Date(item.createdAt), 'PPP') : ''}</TableCell>
-                                        <TableCell>{item.title}</TableCell>
-                                        <TableCell>{item.clientName}</TableCell>
-                                        <TableCell>{item.status}</TableCell>
-                                    </TableRow>
-                                ))}
-                                </TableBody>
-                            </Table>
-                        ) : <p className="text-muted-foreground">No tickets assigned in this period.</p>}
-                    </CardContent>
-                </Card>
-                
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Purchase Requests</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                        {reportData?.purchaseRequests && reportData.purchaseRequests.length > 0 ? (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Created</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Status</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                {reportData.purchaseRequests.map(item => (
-                                    <TableRow key={item.id}>
-                                        <TableCell>{item.createdAt ? format(new Date(item.createdAt), 'PPP') : ''}</TableCell>
-                                        <TableCell>{item.title}</TableCell>
-                                        <TableCell>{item.status}</TableCell>
-                                    </TableRow>
-                                ))}
-                                </TableBody>
-                            </Table>
-                        ) : <p className="text-muted-foreground">No purchase requests made in this period.</p>}
-                    </CardContent>
-                </Card>
-            </div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Activity Log</CardTitle>
+                    <CardDescription>A log of all activities for this user in the selected period.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    {reportData?.activities && reportData.activities.length > 0 ? (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Type</TableHead>
+                                    <TableHead>Title</TableHead>
+                                    <TableHead>Details</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                            {reportData.activities.map((item, index) => (
+                                <TableRow key={index}>
+                                    <TableCell>{format(item.date, 'PPP')}</TableCell>
+                                    <TableCell>{item.type}</TableCell>
+                                    <TableCell>
+                                        {item.link ? (
+                                            <Link href={item.link} className="hover:underline text-primary">
+                                                {item.title}
+                                            </Link>
+                                        ) : (
+                                            item.title
+                                        )}
+                                    </TableCell>
+                                    <TableCell>{item.details}</TableCell>
+                                </TableRow>
+                            ))}
+                            </TableBody>
+                        </Table>
+                    ) : <p className="text-muted-foreground text-center py-8">No activity found for this user in the selected period.</p>}
+                </CardContent>
+            </Card>
         </div>
     );
 }
