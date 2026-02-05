@@ -77,12 +77,12 @@ export default function ReportByClientPage() {
                     <div className="flex flex-col md:flex-row items-end gap-4 mb-6">
                         <div className="grid gap-2">
                             <Label htmlFor="client-select">Client</Label>
-                            <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                            <Select value={selectedClientId} onValueChange={(value) => setSelectedClientId(value === 'all' ? '' : value)}>
                                 <SelectTrigger id="client-select" className="w-[200px]">
                                     <SelectValue placeholder="All Clients" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="">All Clients</SelectItem>
+                                    <SelectItem value="all">All Clients</SelectItem>
                                     {clients?.map(client => (
                                         <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
                                     ))}
