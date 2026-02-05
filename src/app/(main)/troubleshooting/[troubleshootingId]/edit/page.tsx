@@ -364,45 +364,7 @@ export default function EditTroubleshootingPage() {
                                         )}
                                     />
                                 )}
-                               <FormField
-                                    control={form.control}
-                                    name="date"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Date</FormLabel>
-                                        <FormControl>
-                                            <Input type="date" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                 <FormField
-                                    control={form.control}
-                                    name="timeIn"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time In</FormLabel>
-                                        <FormControl>
-                                            <Input type="time" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                 <FormField
-                                    control={form.control}
-                                    name="timeOut"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time Out</FormLabel>
-                                        <FormControl>
-                                            <Input type="time" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                               
                                 <FormField
                                     control={form.control}
                                     name="status"
@@ -458,22 +420,61 @@ export default function EditTroubleshootingPage() {
                                     </FormItem>
                                     )}
                                 />
-                                <div className="md:col-span-2">
-                                <FormField
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                 <FormField
                                     control={form.control}
-                                    name="notes"
+                                    name="date"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Notes (Optional)</FormLabel>
+                                        <FormLabel>Date</FormLabel>
                                         <FormControl>
-                                            <Textarea placeholder="Enter any notes for the session..." {...field} value={field.value ?? ''} />
+                                            <Input type="date" {...field} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
                                 />
-                                </div>
+                                 <FormField
+                                    control={form.control}
+                                    name="timeIn"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time In</FormLabel>
+                                        <FormControl>
+                                            <Input type="time" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                 <FormField
+                                    control={form.control}
+                                    name="timeOut"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time Out</FormLabel>
+                                        <FormControl>
+                                            <Input type="time" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                             </div>
+                            <FormField
+                                control={form.control}
+                                name="notes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Notes (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Enter any notes for the session..." {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <div className="flex justify-end pt-4">
                                 <Button type="submit" disabled={form.formState.isSubmitting}>
                                     {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
