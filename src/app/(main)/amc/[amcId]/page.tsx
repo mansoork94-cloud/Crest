@@ -89,6 +89,8 @@ export default function AmcDetailsPage() {
                         <div><span className="font-semibold">Client: </span>{amc.clientName}</div>
                         <div><span className="font-semibold">AMC Type: </span>{amc.amcType}</div>
                         {amc.amcType === 'ADMCC' && <div><span className="font-semibold">MCC ID: </span>{amc.mccId}</div>}
+                        {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Total Cameras: </span>{amc.totalCamera ?? 'N/A'}</div>}
+                        {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Total NVRs: </span>{amc.totalNVR ?? 'N/A'}</div>}
                         <div><span className="font-semibold">Start Date: </span>{amc.startDate ? format(new Date(amc.startDate), 'MMM dd, yyyy') : 'N/A'}</div>
                         <div><span className="font-semibold">End Date: </span>{amc.endDate ? format(new Date(amc.endDate), 'MMM dd, yyyy') : 'N/A'}</div>
                         <div><span className="font-semibold">Contract Value: </span>{(amc.contractValue || 0).toLocaleString()}</div>

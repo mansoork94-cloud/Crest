@@ -36,6 +36,8 @@ const amcSchema = z.object({
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
   mccId: z.string().optional(),
+  totalCamera: z.coerce.number().optional(),
+  totalNVR: z.coerce.number().optional(),
   startDate: z.string().min(1, { message: 'Please select a start date.' }),
   endDate: z.string().min(1, { message: 'Please select an end date.' }),
   contractValue: z.coerce.number().min(0, { message: 'Contract value must be a positive number.' }),
@@ -89,6 +91,8 @@ export default function EditAmcPage() {
       contractValue: 0,
       details: '',
       mccId: '',
+      totalCamera: 0,
+      totalNVR: 0,
       status: 'active',
       entityStatus: undefined,
       ppmFrequency: 0,
@@ -104,6 +108,8 @@ export default function EditAmcPage() {
         clientId: amc.clientId || '',
         amcType: amc.amcType,
         mccId: amc.mccId || '',
+        totalCamera: amc.totalCamera || 0,
+        totalNVR: amc.totalNVR || 0,
         startDate: amc.startDate,
         endDate: amc.endDate,
         contractValue: amc.contractValue,
@@ -341,6 +347,37 @@ export default function EditAmcPage() {
                             />
                             )}
                         </div>
+
+                        {amcType === 'ADMCC' && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="totalCamera"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Total Cameras</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="totalNVR"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Total NVRs</FormLabel>
+                                        <FormControl>
+                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                        )}
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                            <FormField

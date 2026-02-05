@@ -5,6 +5,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -147,6 +148,8 @@ export type AMC = {
   clientName: string;
   amcType: AMCType;
   mccId?: string | null;
+  totalCamera?: number | null;
+  totalNVR?: number | null;
   startDate: string;
   endDate: string;
   contractValue: number;
