@@ -30,6 +30,7 @@ export default function AttendancePage() {
     const [now, setNow] = useState(new Date());
     const [isClearing, setIsClearing] = useState(false);
     const [canCheckOut, setCanCheckOut] = useState(false);
+    const [realtimeView, setRealtimeView] = useState(false);
 
     // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -185,14 +186,20 @@ export default function AttendancePage() {
 
     const enrichedAttendances = useMemo(() => {
         if (!allAttendances || !users) return [];
-        return allAttendances.map(att => {
+        let attendancesToDisplay = allAttendances;
+        
+        if (realtimeView) {
+            attendancesToDisplay = allAttendances.filter(att => att.date === todayStr);
+        }
+
+        return attendancesToDisplay.map(att => {
             const user = users.find(u => u.uid === att.userId);
             return {
                 ...att,
                 userName: user?.displayName || user?.email || 'Unknown User',
             };
         }).sort((a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
-    }, [allAttendances, users]);
+    }, [allAttendances, users, realtimeView, todayStr]);
     
     const mySortedAttendances = useMemo(() => {
         if (!myAttendances) return [];
@@ -214,13 +221,19 @@ export default function AttendancePage() {
     if (profile?.role === 'admin' || profile?.role === 'manager') {
         return (
             <div>
-                <h1 className="text-3xl font-headline font-bold mb-6">Attendance</h1>
+                <div className="flex justify-between items-center mb-6">
+                    <h1 className="text-3xl font-headline font-bold">Attendance</h1>
+                    <Button onClick={() => setRealtimeView(!realtimeView)} variant={realtimeView ? "default" : "outline"}>
+                        <Clock4 className="mr-2 h-4 w-4" />
+                        {realtimeView ? "Show All Records" : "Real-time Monitoring"}
+                    </Button>
+                </div>
                 <Card>
                     <CardHeader>
                          <div className="flex justify-between items-center">
                             <div>
                                 <CardTitle>Attendance Records</CardTitle>
-                                <CardDescription>A log of all user check-ins and check-outs.</CardDescription>
+                                <CardDescription>{realtimeView ? `Showing records for today, ${format(new Date(), 'PPP')}` : 'A log of all user check-ins and check-outs.'}</CardDescription>
                             </div>
                             <AlertDialog>
                                 <AlertDialogTrigger asChild>
