@@ -32,7 +32,7 @@ const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
   manager: <UserCog className="h-4 w-4 text-blue-500" />,
   staff: <Briefcase className="h-4 w-4 text-green-500" />,
-  user: <UserIcon className="h-4 w-4 text-gray-500" />,
+  sales: <UserIcon className="h-4 w-4 text-gray-500" />,
   client: <Building className="h-4 w-4 text-purple-500" />,
   unassigned: <UserIcon className="h-4 w-4 text-gray-500" />,
 };

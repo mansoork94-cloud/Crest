@@ -13,9 +13,10 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
-export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
+export type UserRole = 'admin' | 'manager' | 'staff' | 'sales' | 'client';
 export type UserStatus = 'active' | 'disabled';
 export type ProjectRole = 'owner' | 'editor' | 'viewer';
 export type UserGender = 'Male' | 'Female' | 'Other' | 'Prefer not to say';

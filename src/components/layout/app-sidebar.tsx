@@ -22,7 +22,7 @@ export default function AppSidebar() {
   const isAdmin = profile?.role === 'admin';
   const isManager = profile?.role === 'manager';
   const isStaff = profile?.role === 'staff';
-  const isUser = profile?.role === 'user';
+  const isSales = profile?.role === 'sales';
   const isClient = profile?.role === 'client';
 
   return (

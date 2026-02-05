@@ -47,7 +47,7 @@ export default function TicketsPage() {
     if (profile.role === 'client') {
       return query(baseQuery, where('clientId', '==', profile.clientId));
     }
-    if (profile.role === 'staff' || profile.role === 'user') {
+    if (profile.role === 'staff' || profile.role === 'sales') {
         return query(baseQuery, where('assignedToUid', '==', profile.uid));
     }
     return baseQuery;

@@ -64,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                       displayName: displayName,
                       photoURL: user.photoURL,
                       phoneNumber: user.phoneNumber || undefined,
-                      role: user.email === 'admin@crest.app' ? 'admin' : 'user',
+                      role: user.email === 'admin@crest.app' ? 'admin' : 'sales',
                       status: 'active',
                   };
                   await setDoc(profileRef, newProfile);

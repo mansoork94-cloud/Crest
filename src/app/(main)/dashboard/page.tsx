@@ -169,7 +169,7 @@ export default function DashboardPage() {
 
     // User-specific schedule for non-admins
     if (profile && !isManagerOrAdmin) {
-        // Only show project tasks to staff, not to 'user' or 'client' roles
+        // Only show project tasks to staff, not to 'sales' or 'client' roles
         if (profile.role === 'staff') {
             projects.forEach(project => {
                 project.workScopes?.forEach(ws => {
@@ -601,7 +601,7 @@ export default function DashboardPage() {
               </section>
             )}
 
-            {profile?.role !== 'user' && (
+            {profile?.role !== 'sales' && (
                 <section>
                     <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
                     <Card>
@@ -645,7 +645,7 @@ export default function DashboardPage() {
                 </section>
             )}
             
-            {profile?.role !== 'user' && (
+            {profile?.role !== 'sales' && (
                 <section>
                     <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
                     <div className={`grid gap-4 md:grid-cols-2 ${profile?.role !== 'client' ? 'lg:grid-cols-3' : ''}`}>

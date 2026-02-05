@@ -52,7 +52,7 @@ export default function AppointmentPage() {
   
   const canCreateAppointment = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff', 'user'].includes(profile.role);
+    return ['admin', 'manager', 'staff', 'sales'].includes(profile.role);
   }, [profile]);
   
   const visibleAppointments = useMemo(() => {

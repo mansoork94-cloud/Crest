@@ -22,7 +22,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 
-const roles: UserRole[] = ['admin', 'manager', 'staff', 'user', 'client'];
+const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract'];
@@ -60,7 +60,7 @@ export default function EditUserPage() {
   const [gender, setGender] = useState<UserGender | ''>('');
   const [jobType, setJobType] = useState<UserJobType | ''>('');
   const [joinDate, setJoinDate] = useState('');
-  const [role, setRole] = useState<UserRole>('user');
+  const [role, setRole] = useState<UserRole>('sales');
   const [status, setStatus] = useState<UserStatus>('active');
   const [clientId, setClientId] = useState('');
   const [projectIds, setProjectIds] = useState<string[]>([]);
