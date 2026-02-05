@@ -43,13 +43,13 @@ export default function ReportByStaffPage() {
     const { data: purchaseRequests, isLoading: isPurchaseRequestsLoading } = useCollection<PurchaseRequest>(purchaseRequestsCollection);
 
     const timeAttendanceCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'timeAttendance') : null), [firestore]);
-    const { data: allAttendances, isLoading: isAttendanceLoading } = useCollection<TimeAttendance>(timeAttendanceCollection);
+    const { data: allAttendances, isLoading: isAttendanceLoading } = useCollection<TimeAttendance>(allAttendancesCollection);
     
     const isLoading = isUsersLoading || isProjectsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isAttendanceLoading;
 
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
-        return allUsers.filter(u => ['manager', 'staff', 'user'].includes(u.role));
+        return allUsers.filter(u => ['manager', 'staff', 'sales'].includes(u.role));
     }, [allUsers]);
 
     const dateRange = useMemo(() => {
