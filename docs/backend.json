@@ -630,7 +630,7 @@
           "items": { "type": "string" }
         }
       },
-      "required": ["title", "date", "timeIn", "timeOut", "createdAt", "status", "members", "memberUids"]
+      "required": ["title", "date", "timeIn", "createdAt", "status", "members", "memberUids"]
     },
     "TroubleshootingMember": {
       "title": "Troubleshooting Member",

@@ -260,7 +260,7 @@ export default function TroubleshootingPage() {
                           </TableCell>
                         )}
                         <TableCell>{troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                        <TableCell>{troubleshooting.timeIn} - {troubleshooting.timeOut}</TableCell>
+                        <TableCell>{troubleshooting.timeIn}{troubleshooting.timeOut ? ` - ${troubleshooting.timeOut}` : ''}</TableCell>
                          <TableCell>
                           <Badge variant={getBadgeVariant(troubleshooting.status)} className="capitalize">
                             {troubleshooting.status}

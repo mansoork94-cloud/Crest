@@ -37,11 +37,19 @@ const troubleshootingSchema = z.object({
   projectId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   timeIn: z.string().min(1, { message: 'Please select a time in.' }),
-  timeOut: z.string().min(1, { message: 'Please select a time out.' }),
+  timeOut: z.string(),
   notes: z.string().optional(),
   assistanceUid: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
+}).refine(data => {
+    if (data.status !== 'Pending') {
+        return data.timeOut && data.timeOut.length > 0;
+    }
+    return true;
+}, {
+    message: 'Time out is required for statuses other than Pending.',
+    path: ['timeOut'],
 });
 
 
@@ -477,20 +485,20 @@ export default function NewTroubleshootingPage() {
                                                                         option.value === field.value
                                                                             ? "opacity-100"
                                                                             : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {option.label}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                                                                        )}
+                                                                    />
+                                                                    {option.label}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                         </div>
                         {isManagerOrAdmin && (
                             <FormField

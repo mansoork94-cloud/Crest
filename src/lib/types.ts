@@ -11,6 +11,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -340,7 +341,7 @@ export type Troubleshooting = {
   projectName?: string;
   date: string;
   timeIn: string;
-  timeOut: string;
+  timeOut?: string;
   notes?: string;
   createdAt: string;
   status: TroubleshootingStatus;

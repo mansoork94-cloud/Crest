@@ -37,10 +37,18 @@ const troubleshootingSchema = z.object({
   projectId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   timeIn: z.string().min(1, { message: 'Please select a time in.' }),
-  timeOut: z.string().min(1, { message: 'Please select a time out.' }),
+  timeOut: z.string(),
   assistanceUid: z.string().optional(),
   notes: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
+}).refine(data => {
+    if (data.status !== 'Pending') {
+        return data.timeOut && data.timeOut.length > 0;
+    }
+    return true;
+}, {
+    message: 'Time out is required for statuses other than Pending.',
+    path: ['timeOut'],
 });
 
 const troubleshootingStatuses: TroubleshootingStatus[] = ['Pending', 'In Progress', 'Resolved', 'Cancelled'];
@@ -140,7 +148,7 @@ export default function EditTroubleshootingPage() {
         projectId: troubleshooting.projectId,
         date: troubleshooting.date,
         timeIn: troubleshooting.timeIn,
-        timeOut: troubleshooting.timeOut,
+        timeOut: troubleshooting.timeOut || '',
         notes: troubleshooting.notes || '',
         assistanceUid: troubleshooting.assistanceUid || '',
         status: troubleshooting.status || 'Pending',
