@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -212,7 +211,6 @@ export default function AppointmentPage() {
                     <TableHead>Date & Time</TableHead>
                     <TableHead>Rescheduled To</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Notes</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -267,12 +265,11 @@ export default function AppointmentPage() {
                             {appointment.status}
                           </Badge>
                         </TableCell>
-                        <TableCell>{appointment.notes || 'N/A'}</TableCell>
                       </TableRow>
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 9 : 7} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 8 : 6} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>
