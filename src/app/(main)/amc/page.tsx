@@ -3,14 +3,13 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, Search } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
 import type { AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from "next/navigation";
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,6 +24,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
 
 export default function AmcPage() {
   const firestore = useFirestore();
@@ -33,6 +33,7 @@ export default function AmcPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [selectedAmcIds, setSelectedAmcIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const amcCollection = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
@@ -47,6 +48,25 @@ export default function AmcPage() {
   }, [firestore, profile]);
 
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcCollection);
+  
+  const filteredAmcs = useMemo(() => {
+    if (!amcs) return [];
+    if (!searchTerm) return amcs;
+
+    const lowercasedFilter = searchTerm.toLowerCase();
+
+    return amcs.filter(amc => {
+      const name = amc.name?.toLowerCase() || '';
+      const clientName = amc.clientName?.toLowerCase() || '';
+      const amcType = amc.amcType?.toLowerCase() || '';
+      const mccId = amc.mccId?.toLowerCase() || '';
+      
+      return name.includes(lowercasedFilter) ||
+             clientName.includes(lowercasedFilter) ||
+             amcType.includes(lowercasedFilter) ||
+             mccId.includes(lowercasedFilter);
+    });
+  }, [amcs, searchTerm]);
 
   const isLoading = isAmcsLoading || isAuthLoading;
 
@@ -78,7 +98,7 @@ export default function AmcPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedAmcIds(amcs?.map(c => c.id) || []);
+      setSelectedAmcIds(filteredAmcs?.map(c => c.id) || []);
     } else {
       setSelectedAmcIds([]);
     }
@@ -91,8 +111,8 @@ export default function AmcPage() {
   };
 
   const numSelected = selectedAmcIds.length;
-  const allSelected = amcs && amcs.length > 0 && numSelected === amcs.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (amcs?.length || 0);
+  const allSelected = filteredAmcs && filteredAmcs.length > 0 && numSelected === filteredAmcs.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (filteredAmcs?.length || 0);
 
   return (
     <div>
@@ -131,69 +151,74 @@ export default function AmcPage() {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="w-[50px] px-4">
-                    <Checkbox
-                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                      onCheckedChange={handleSelectAll}
-                      aria-label="Select all AMCs"
-                    />
-                  </TableHead>
-                  <TableHead>AMC Name</TableHead>
-                  <TableHead>Client</TableHead>
-                  <TableHead>AMC Type</TableHead>
-                  <TableHead>MCC ID</TableHead>
-                  <TableHead>Start Date</TableHead>
-                  <TableHead>End Date</TableHead>
-                  <TableHead>Contract Value</TableHead>
-                  <TableHead>PPM Frequency</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Entity Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {amcs && amcs.length > 0 ? (
-                  amcs.map(amc => (
-                    <TableRow 
-                      key={amc.id} 
-                      data-state={selectedAmcIds.includes(amc.id) ? "selected" : ""}
-                      onClick={() => router.push(`/amc/${amc.id}`)} 
-                      className="cursor-pointer"
-                    >
-                      <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={selectedAmcIds.includes(amc.id)}
-                          onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
-                          aria-label={`Select AMC for ${amc.clientName}`}
-                        />
-                      </TableCell>
-                      <TableCell className="font-medium">{amc.name}</TableCell>
-                      <TableCell className="font-medium">{amc.clientName}</TableCell>
-                      <TableCell>{amc.amcType}</TableCell>
-                      <TableCell>{amc.mccId || 'N/A'}</TableCell>
-                      <TableCell>{amc.startDate ? format(new Date(amc.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                      <TableCell>{amc.endDate ? format(new Date(amc.endDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                      <TableCell>{(amc.contractValue || 0).toLocaleString()}</TableCell>
-                      <TableCell>{amc.ppmFrequency}</TableCell>
-                      <TableCell>
-                        <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
-                          {amc.status}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>{amc.entityStatus || 'N/A'}</TableCell>
-                    </TableRow>
-                  ))
-                ) : (
+            <>
+              <div className="flex items-center py-4">
+                  <div className="relative w-full max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                          placeholder="Search by name, client, type, or MCC ID..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-8"
+                      />
+                  </div>
+              </div>
+              <Table>
+                <TableHeader>
                   <TableRow>
-                    <TableCell colSpan={11} className="text-center">
-                      No AMCs found.
-                    </TableCell>
+                    <TableHead className="w-[50px] px-4">
+                      <Checkbox
+                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                        onCheckedChange={handleSelectAll}
+                        aria-label="Select all AMCs"
+                      />
+                    </TableHead>
+                    <TableHead>AMC Name</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>AMC Type</TableHead>
+                    <TableHead>MCC ID</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Entity Status</TableHead>
                   </TableRow>
-                )}
-              </TableBody>
-            </Table>
+                </TableHeader>
+                <TableBody>
+                  {filteredAmcs && filteredAmcs.length > 0 ? (
+                    filteredAmcs.map(amc => (
+                      <TableRow 
+                        key={amc.id} 
+                        data-state={selectedAmcIds.includes(amc.id) ? "selected" : ""}
+                        onClick={() => router.push(`/amc/${amc.id}`)} 
+                        className="cursor-pointer"
+                      >
+                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                            checked={selectedAmcIds.includes(amc.id)}
+                            onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
+                            aria-label={`Select AMC for ${amc.clientName}`}
+                          />
+                        </TableCell>
+                        <TableCell className="font-medium">{amc.name}</TableCell>
+                        <TableCell className="font-medium">{amc.clientName}</TableCell>
+                        <TableCell>{amc.amcType}</TableCell>
+                        <TableCell>{amc.mccId || 'N/A'}</TableCell>
+                        <TableCell>
+                          <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                            {amc.status}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>{amc.entityStatus || 'N/A'}</TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center">
+                        No AMCs found.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </>
           )}
         </CardContent>
       </Card>
