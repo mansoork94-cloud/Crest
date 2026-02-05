@@ -11,7 +11,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, UserCheck } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -149,6 +149,22 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
+                )}
+
+                {/* Assistance - Admin, Manager */}
+                {(isAdmin || isManager) && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton
+                          asChild
+                          isActive={pathname.startsWith('/assistance')}
+                          tooltip="Assistance"
+                      >
+                          <Link href="/assistance">
+                              <UserCheck />
+                              <span>Assistance</span>
+                          </Link>
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
                 )}
 
                 {/* Appointment - All except Client */}
