@@ -75,11 +75,13 @@ export default function TroubleshootingPage() {
       const projectName = troubleshooting.projectName?.toLowerCase() || '';
       const members = troubleshooting.members?.map(m => m.displayName?.toLowerCase() || '').join(' ') || '';
       const assistanceName = troubleshooting.assistanceName?.toLowerCase() || '';
+      const supportType = troubleshooting.supportType?.toLowerCase() || '';
       
       return title.includes(lowercasedFilter) ||
              clientName.includes(lowercasedFilter) ||
              projectName.includes(lowercasedFilter) ||
              assistanceName.includes(lowercasedFilter) ||
+             supportType.includes(lowercasedFilter) ||
              members.includes(lowercasedFilter);
     });
   }, [visibleTroubleshootings, searchTerm]);
@@ -189,7 +191,7 @@ export default function TroubleshootingPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by title, client, project, or member..."
+                          placeholder="Search by title, client, member..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -215,6 +217,7 @@ export default function TroubleshootingPage() {
                     {canManageGlobal && <TableHead>Members</TableHead>}
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
+                    <TableHead>Support Type</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -261,6 +264,7 @@ export default function TroubleshootingPage() {
                         )}
                         <TableCell>{troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                         <TableCell>{troubleshooting.timeIn}{troubleshooting.timeOut ? ` - ${troubleshooting.timeOut}` : ''}</TableCell>
+                        <TableCell>{troubleshooting.supportType || 'N/A'}</TableCell>
                          <TableCell>
                           <Badge variant={getBadgeVariant(troubleshooting.status)} className="capitalize">
                             {troubleshooting.status}
@@ -270,7 +274,7 @@ export default function TroubleshootingPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 10 : 9} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No troubleshooting sessions have been created yet.'}
                       </TableCell>
                     </TableRow>

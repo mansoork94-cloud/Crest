@@ -610,6 +610,11 @@
         "projectName": { "type": "string", "description": "The name of the associated project." },
         "assistanceUid": { "type": "string", "description": "The UID of the staff member assigned for assistance." },
         "assistanceName": { "type": "string", "description": "The name of the staff member assigned for assistance." },
+        "supportType": {
+          "type": "string",
+          "enum": ["Online", "Onsite"],
+          "description": "The type of support provided."
+        },
         "notes": { "type": "string", "description": "Notes for the session." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the session was created."},
         "status": {

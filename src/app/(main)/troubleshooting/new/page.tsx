@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, TroubleshootingStatus, UserProfile, TroubleshootingMember } from '@/lib/types';
+import type { Client, TroubleshootingStatus, UserProfile, TroubleshootingMember, TroubleshootingSupportType } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -39,6 +39,7 @@ const troubleshootingSchema = z.object({
   timeOut: z.string(),
   notes: z.string().optional(),
   assistanceUid: z.string().optional(),
+  supportType: z.enum(['Online', 'Onsite']).optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
 }).refine(data => {
@@ -53,6 +54,7 @@ const troubleshootingSchema = z.object({
 
 
 const troubleshootingStatuses: TroubleshootingStatus[] = ['Pending', 'In Progress', 'Resolved', 'Cancelled'];
+const supportTypeOptions: {value: TroubleshootingSupportType, label: string}[] = [{value: 'Online', label: 'Online'}, {value: 'Onsite', label: 'Onsite'}];
 
 export default function NewTroubleshootingPage() {
   const firestore = useFirestore();
@@ -64,6 +66,7 @@ export default function NewTroubleshootingPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openAssistancePopover, setOpenAssistancePopover] = useState(false);
+  const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -110,6 +113,7 @@ export default function NewTroubleshootingPage() {
       notes: '',
       assistanceUid: '',
       status: 'Pending',
+      supportType: undefined,
       memberUids: profile ? [profile.uid] : [],
     },
   });
@@ -184,6 +188,7 @@ export default function NewTroubleshootingPage() {
       assistanceUid: values.assistanceUid || '',
       assistanceName: assistanceUser?.displayName || assistanceUser?.email || '',
       createdAt: new Date().toISOString(),
+      supportType: values.supportType,
       status: values.status,
       members: members,
       memberUids: values.memberUids,
@@ -421,7 +426,7 @@ export default function NewTroubleshootingPage() {
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="assistanceUid"
@@ -468,6 +473,60 @@ export default function NewTroubleshootingPage() {
                                                                     )}
                                                                 />
                                                                 {user.displayName || user.email}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="supportType"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Support Type</FormLabel>
+                                    <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value
+                                                        ? supportTypeOptions.find(option => option.value === field.value)?.label
+                                                        : "Select a support type"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandList>
+                                                    <CommandGroup>
+                                                        {supportTypeOptions.map(option => (
+                                                            <CommandItem
+                                                                value={option.label}
+                                                                key={option.value}
+                                                                onSelect={() => {
+                                                                    form.setValue("supportType", option.value)
+                                                                    setOpenSupportTypePopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        option.value === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {option.label}
                                                             </CommandItem>
                                                         ))}
                                                     </CommandGroup>
