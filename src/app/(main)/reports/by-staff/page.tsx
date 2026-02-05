@@ -200,7 +200,11 @@ export default function ReportByStaffPage() {
                                 <TableBody>
                                     {staffReportData.length > 0 ? staffReportData.map(data => (
                                         <TableRow key={data.staffId}>
-                                            <TableCell className="font-medium">{data.staffName}</TableCell>
+                                            <TableCell className="font-medium">
+                                                <Link href={`/reports/by-staff/${data.staffId}?startDate=${startDate}&endDate=${endDate}`} className="hover:underline">
+                                                    {data.staffName}
+                                                </Link>
+                                            </TableCell>
                                             <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
                                             <TableCell className="text-center">{data.totalProjects > 0 ? data.totalProjects : '-'}</TableCell>
                                             <TableCell className="text-center">{data.activeProjectsCount > 0 ? data.activeProjectsCount : '-'}</TableCell>
