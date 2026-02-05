@@ -53,7 +53,7 @@ export default function ReportByClientPage() {
             return []; // Invalid date string
         }
 
-        const dailyClientActivity = new Map<string, { date: string; clientId: string; clientName: string; projectsUpdatedCount: number; totalProjectsCount: number; amcsCount: number; appointmentsCount: number; ticketsCount: number }>();
+        const dailyClientActivity = new Map<string, { date: string; clientId: string; clientName: string; totalProjectsCount: number; amcsCount: number; appointmentsCount: number; ticketsCount: number }>();
 
         const getKey = (date: Date | string, clientId: string) => {
             const dateStr = typeof date === 'string' ? date.split('T')[0] : format(date, 'yyyy-MM-dd');
@@ -71,7 +71,6 @@ export default function ReportByClientPage() {
                         date: dateStr,
                         clientId: client.id,
                         clientName: client.name,
-                        projectsUpdatedCount: 0,
                         totalProjectsCount: totalProjectsForClient,
                         amcsCount: 0,
                         appointmentsCount: 0,
@@ -84,13 +83,6 @@ export default function ReportByClientPage() {
         
         const clientsToConsider = selectedClientId ? clients.filter(c => c.id === selectedClientId) : clients;
         const clientIdsToConsider = new Set(clientsToConsider.map(c => c.id));
-
-        projects?.forEach(project => {
-            if (project.clientId && clientIdsToConsider.has(project.clientId) && project.updatedAt && isWithinInterval(new Date(project.updatedAt), range)) {
-                const entry = getOrCreateEntry(project.updatedAt, project.clientId);
-                if (entry) entry.projectsUpdatedCount++;
-            }
-        });
 
         amcs?.forEach(amc => {
             if (amc.clientId && clientIdsToConsider.has(amc.clientId) && amc.createdAt && isWithinInterval(new Date(amc.createdAt), range)) {
@@ -116,7 +108,6 @@ export default function ReportByClientPage() {
         const allEntries = Array.from(dailyClientActivity.values());
 
         const filteredEntries = allEntries.filter(entry => 
-            entry.projectsUpdatedCount > 0 ||
             entry.amcsCount > 0 ||
             entry.appointmentsCount > 0 ||
             entry.ticketsCount > 0
@@ -182,7 +173,6 @@ export default function ReportByClientPage() {
                                     <TableRow>
                                         <TableHead>Date</TableHead>
                                         <TableHead>Client Name</TableHead>
-                                        <TableHead className="text-center">Projects Updated</TableHead>
                                         <TableHead className="text-center">Number of Projects</TableHead>
                                         <TableHead className="text-center">AMCs Created</TableHead>
                                         <TableHead className="text-center">Appointments</TableHead>
@@ -194,7 +184,6 @@ export default function ReportByClientPage() {
                                         <TableRow key={`${data.date}-${data.clientId}`}>
                                             <TableCell className="font-medium">{format(new Date(data.date), 'PPP')}</TableCell>
                                             <TableCell className="font-medium">{data.clientName}</TableCell>
-                                            <TableCell className="text-center">{data.projectsUpdatedCount > 0 ? data.projectsUpdatedCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.totalProjectsCount > 0 ? data.totalProjectsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : ''}</TableCell>
@@ -202,7 +191,7 @@ export default function ReportByClientPage() {
                                         </TableRow>
                                     )) : (
                                         <TableRow>
-                                            <TableCell colSpan={7} className="text-center h-24">No activity found for the selected period.</TableCell>
+                                            <TableCell colSpan={6} className="text-center h-24">No activity found for the selected period.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
