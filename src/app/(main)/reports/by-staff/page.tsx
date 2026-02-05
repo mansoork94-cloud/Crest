@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserProfile, Project, AMC, Appointment, Ticket, ProjectHandover, SiteVisit, PurchaseRequest, TimeAttendance } from '@/lib/types';
+import type { UserProfile, Project, AMC, Appointment, Ticket, ProjectHandover, SiteVisit, PurchaseRequest, TimeAttendance, Troubleshooting } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -44,8 +44,11 @@ export default function ReportByStaffPage() {
 
     const timeAttendanceCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'timeAttendance') : null), [firestore]);
     const { data: allAttendances, isLoading: isAttendanceLoading } = useCollection<TimeAttendance>(timeAttendanceCollection);
+
+    const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
+    const { data: troubleshootings, isLoading: isTroubleshootingsLoading } = useCollection<Troubleshooting>(troubleshootingsCollection);
     
-    const isLoading = isUsersLoading || isProjectsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isAttendanceLoading;
+    const isLoading = isUsersLoading || isProjectsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isAttendanceLoading || isTroubleshootingsLoading;
 
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
@@ -66,7 +69,7 @@ export default function ReportByStaffPage() {
     }, [startDate, endDate]);
 
     const staffReportData = useMemo(() => {
-        if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !purchaseRequests) return [];
+        if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !purchaseRequests || !troubleshootings) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
 
@@ -77,6 +80,7 @@ export default function ReportByStaffPage() {
             const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), dateRange)).length;
             const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), dateRange)).length;
             const purchaseRequestsCount = purchaseRequests.filter(pr => pr.requestedByUid === staff.uid && pr.createdAt && isWithinInterval(new Date(pr.createdAt), dateRange)).length;
+            const troubleshootingCount = troubleshootings.filter(ts => ts.memberUids?.includes(staff.uid) && isWithinInterval(new Date(ts.date), dateRange)).length;
             
             let hoursLogged = 0;
             userProjects.forEach(p => {
@@ -99,12 +103,13 @@ export default function ReportByStaffPage() {
                 ticketsAssignedCount,
                 purchaseRequestsCount,
                 hoursLogged,
+                troubleshootingCount,
             };
         });
 
         return report.sort((a, b) => a.staffName.localeCompare(b.staffName));
 
-    }, [staffUsers, projects, appointments, siteVisits, tickets, purchaseRequests, isLoading, dateRange, selectedStaffId]);
+    }, [staffUsers, projects, appointments, siteVisits, tickets, purchaseRequests, troubleshootings, isLoading, dateRange, selectedStaffId]);
     
     const attendanceReportData = useMemo(() => {
         if (isLoading || !allAttendances || !dateRange || !staffUsers) return [];
@@ -169,6 +174,31 @@ export default function ReportByStaffPage() {
             .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
 
     }, [appointments, isLoading, dateRange, selectedStaffId, staffUsers]);
+    
+    const troubleshootingReportData = useMemo(() => {
+        if (isLoading || !troubleshootings || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        return troubleshootings
+            .filter(ts => 
+                ts.memberUids?.some(uid => staffIdsToConsider.has(uid)) &&
+                isWithinInterval(new Date(ts.date), dateRange)
+            )
+            .map(ts => {
+                const members = ts.members
+                    .filter(m => staffIdsToConsider.has(m.uid))
+                    .map(m => m.displayName)
+                    .join(', ');
+                return {
+                    ...ts,
+                    staffMembers: members
+                };
+            })
+            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    }, [troubleshootings, isLoading, dateRange, selectedStaffId, staffUsers]);
 
 
     const renderContent = () => {
@@ -294,6 +324,41 @@ export default function ReportByStaffPage() {
                         </Table>
                     </div>
                 );
+            case 'troubleshooting':
+                return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Title</TableHead>
+                                    <TableHead>Client</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Support Type</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Members</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {troubleshootingReportData.length > 0 ? troubleshootingReportData.map(ts => (
+                                    <TableRow key={ts.id}>
+                                        <TableCell>
+                                            <Link href={`/troubleshooting/${ts.id}/edit`} className="hover:underline text-primary">{ts.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{ts.clientName || 'N/A'}</TableCell>
+                                        <TableCell>{format(new Date(ts.date), 'PPP')}</TableCell>
+                                        <TableCell>{ts.supportType || 'N/A'}</TableCell>
+                                        <TableCell>{ts.status}</TableCell>
+                                        <TableCell>{ts.staffMembers}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="text-center h-24">No troubleshooting sessions found for this period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
             case 'summary':
             default:
                 return (
@@ -307,6 +372,7 @@ export default function ReportByStaffPage() {
                                     <TableHead className="text-center">Site Visits</TableHead>
                                     <TableHead className="text-center">Tickets Assigned</TableHead>
                                     <TableHead className="text-center">Purchase Requests</TableHead>
+                                    <TableHead className="text-center">Troubleshooting</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -322,10 +388,11 @@ export default function ReportByStaffPage() {
                                         <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
                                         <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
                                         <TableCell className="text-center">{data.purchaseRequestsCount > 0 ? data.purchaseRequestsCount : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.troubleshootingCount > 0 ? data.troubleshootingCount : '-'}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
-                                        <TableCell colSpan={6} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
+                                        <TableCell colSpan={7} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
                                     </TableRow>
                                 )}
                             </TableBody>
@@ -383,6 +450,7 @@ export default function ReportByStaffPage() {
                                     <SelectItem value="attendance">Attendance</SelectItem>
                                     <SelectItem value="projects">Projects</SelectItem>
                                     <SelectItem value="appointments">Appointments</SelectItem>
+                                    <SelectItem value="troubleshooting">Troubleshooting</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
