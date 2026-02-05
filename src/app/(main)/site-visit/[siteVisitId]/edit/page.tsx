@@ -260,8 +260,8 @@ export default function EditSiteVisitPage() {
                 </CardHeader>
                 <CardContent>
                     <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-2 pt-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <FormField
                                     control={form.control}
                                     name="title"
@@ -530,3 +530,5 @@ export default function EditSiteVisitPage() {
     </>
   );
 }
+
+    
