@@ -13,11 +13,13 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { format, subDays, isWithinInterval } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function ReportByClientPage() {
     const firestore = useFirestore();
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+    const [selectedClientId, setSelectedClientId] = useState<string>('');
 
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
@@ -40,7 +42,9 @@ export default function ReportByClientPage() {
         if (isLoading || !startDate || !endDate || !clients) return [];
         const range = { start: new Date(startDate), end: new Date(endDate) };
 
-        return clients.map(client => {
+        const clientsToReportOn = selectedClientId ? clients.filter(c => c.id === selectedClientId) : clients;
+
+        return clientsToReportOn.map(client => {
             const clientProjects = projects?.filter(p => p.clientId === client.id && p.updatedAt && isWithinInterval(new Date(p.updatedAt), range)) || [];
             const clientAmcs = amcs?.filter(a => a.clientId === client.id && a.createdAt && isWithinInterval(new Date(a.createdAt), range)) || [];
             const clientAppointments = appointments?.filter(a => a.clientId === client.id && isWithinInterval(new Date(a.date), range)) || [];
@@ -54,7 +58,7 @@ export default function ReportByClientPage() {
                 ticketsCount: clientTickets.length
             };
         }).sort((a, b) => a.client.name.localeCompare(b.client.name));
-    }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate]);
+    }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId]);
 
     return (
         <div>
@@ -70,7 +74,21 @@ export default function ReportByClientPage() {
                     <CardDescription>A summary of client activity within the selected date range.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex flex-col md:flex-row gap-4 mb-6">
+                    <div className="flex flex-col md:flex-row items-end gap-4 mb-6">
+                        <div className="grid gap-2">
+                            <Label htmlFor="client-select">Client</Label>
+                            <Select value={selectedClientId} onValueChange={setSelectedClientId}>
+                                <SelectTrigger id="client-select" className="w-[200px]">
+                                    <SelectValue placeholder="All Clients" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="">All Clients</SelectItem>
+                                    {clients?.map(client => (
+                                        <SelectItem key={client.id} value={client.id}>{client.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                         <div className="grid gap-2">
                             <Label htmlFor="start-date">Start Date</Label>
                             <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
