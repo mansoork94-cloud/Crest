@@ -47,7 +47,7 @@ export default function TroubleshootingPage() {
 
   const canManageGlobal = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'staff';
+    return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
   const canCreateTroubleshooting = useMemo(() => {
@@ -60,7 +60,10 @@ export default function TroubleshootingPage() {
     if (canManageGlobal) {
         return allTroubleshootings;
     }
-    return allTroubleshootings.filter(troubleshooting => troubleshooting.memberUids?.includes(profile.uid));
+    return allTroubleshootings.filter(troubleshooting => 
+        troubleshooting.memberUids?.includes(profile.uid) ||
+        troubleshooting.assistanceUid === profile.uid
+    );
   }, [allTroubleshootings, canManageGlobal, profile]);
 
   const filteredTroubleshootings = useMemo(() => {
@@ -225,7 +228,8 @@ export default function TroubleshootingPage() {
                   {filteredTroubleshootings && filteredTroubleshootings.length > 0 ? (
                     filteredTroubleshootings.map(troubleshooting => {
                       const currentUserTroubleshootingRole = troubleshooting.members.find(m => m.uid === profile?.uid)?.role;
-                      const canEditTroubleshooting = canManageGlobal || currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor';
+                      const isAssignedAssistant = troubleshooting.assistanceUid === profile?.uid;
+                      const canEditTroubleshooting = canManageGlobal || currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor' || isAssignedAssistant;
                       return (
                       <TableRow 
                         key={troubleshooting.id} 

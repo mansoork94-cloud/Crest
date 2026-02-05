@@ -99,16 +99,17 @@ export default function EditTroubleshootingPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
-  const canEditGlobally = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager' || profile.role === 'staff';
-  }, [profile]);
+  const isAssignedAssistant = useMemo(() => {
+      if (!troubleshooting || !profile) return false;
+      return troubleshooting.assistanceUid === profile.uid;
+  }, [troubleshooting, profile]);
   
   const canEditDetails = useMemo(() => {
-    if (canEditGlobally) return true;
+    if (isManagerOrAdmin) return true;
+    if (isAssignedAssistant) return true;
     if (!currentUserTroubleshootingRole) return false;
     return currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor';
-  }, [currentUserTroubleshootingRole, canEditGlobally]);
+  }, [currentUserTroubleshootingRole, isManagerOrAdmin, isAssignedAssistant]);
 
 
   useEffect(() => {
@@ -632,7 +633,7 @@ export default function EditTroubleshootingPage() {
                 </CardContent>
             </Card>
 
-            {canEditGlobally && <TroubleshootingMembers troubleshooting={troubleshooting} />}
+            {isManagerOrAdmin && <TroubleshootingMembers troubleshooting={troubleshooting} />}
         </div>
     </>
   );
