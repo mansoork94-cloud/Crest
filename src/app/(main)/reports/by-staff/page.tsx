@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Progress } from '@/components/ui/progress';
+import { Badge } from '@/components/ui/badge';
 
 export default function ReportByStaffPage() {
     const firestore = useFirestore();
@@ -200,6 +201,47 @@ export default function ReportByStaffPage() {
 
     }, [troubleshootings, isLoading, dateRange, selectedStaffId, staffUsers]);
 
+    const siteVisitsReportData = useMemo(() => {
+        if (isLoading || !siteVisits || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        return siteVisits
+            .filter(visit => 
+                visit.memberUids?.some(uid => staffIdsToConsider.has(uid)) &&
+                isWithinInterval(new Date(visit.date), dateRange)
+            )
+            .map(visit => {
+                const members = visit.members
+                    .filter(m => staffIdsToConsider.has(m.uid))
+                    .map(m => m.displayName)
+                    .join(', ');
+                return {
+                    ...visit,
+                    staffMembers: members
+                };
+            })
+            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    }, [siteVisits, isLoading, dateRange, selectedStaffId, staffUsers]);
+
+    const ticketsReportData = useMemo(() => {
+        if (isLoading || !tickets || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        return tickets
+            .filter(ticket => 
+                ticket.assignedToUid &&
+                staffIdsToConsider.has(ticket.assignedToUid) &&
+                isWithinInterval(new Date(ticket.createdAt), dateRange)
+            )
+            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    }, [tickets, isLoading, dateRange, selectedStaffId, staffUsers]);
+
 
     const renderContent = () => {
         if (isLoading) {
@@ -318,6 +360,74 @@ export default function ReportByStaffPage() {
                                 )) : (
                                     <TableRow>
                                         <TableCell colSpan={5} className="text-center h-24">No appointments found for this period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+            case 'site-visits':
+                return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Title</TableHead>
+                                    <TableHead>Client</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Time</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Members</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {siteVisitsReportData.length > 0 ? siteVisitsReportData.map(visit => (
+                                    <TableRow key={visit.id}>
+                                        <TableCell>
+                                            <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline text-primary">{visit.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{visit.clientName || 'N/A'}</TableCell>
+                                        <TableCell>{format(new Date(visit.date), 'PPP')}</TableCell>
+                                        <TableCell>{visit.time}</TableCell>
+                                        <TableCell><Badge variant={visit.status === 'completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge></TableCell>
+                                        <TableCell>{visit.staffMembers}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={6} className="text-center h-24">No site visits found for this period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+            case 'tickets':
+                return (
+                     <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Title</TableHead>
+                                    <TableHead>Client</TableHead>
+                                    <TableHead>Priority</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Created At</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {ticketsReportData.length > 0 ? ticketsReportData.map(ticket => (
+                                    <TableRow key={ticket.id}>
+                                        <TableCell>
+                                            <Link href={`/tickets/${ticket.id}`} className="hover:underline text-primary">{ticket.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{ticket.clientName}</TableCell>
+                                        <TableCell>{ticket.priority}</TableCell>
+                                        <TableCell><Badge>{ticket.status}</Badge></TableCell>
+                                        <TableCell>{format(new Date(ticket.createdAt), 'PPP')}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-center h-24">No tickets assigned in this period.</TableCell>
                                     </TableRow>
                                 )}
                             </TableBody>
@@ -450,6 +560,8 @@ export default function ReportByStaffPage() {
                                     <SelectItem value="attendance">Attendance</SelectItem>
                                     <SelectItem value="projects">Projects</SelectItem>
                                     <SelectItem value="appointments">Appointments</SelectItem>
+                                    <SelectItem value="site-visits">Site Visits</SelectItem>
+                                    <SelectItem value="tickets">Tickets</SelectItem>
                                     <SelectItem value="troubleshooting">Troubleshooting</SelectItem>
                                 </SelectContent>
                             </Select>
