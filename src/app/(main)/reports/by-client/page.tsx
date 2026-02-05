@@ -116,87 +116,91 @@ export default function ReportByClientPage() {
                     <Separator />
 
                     {isLoading && selectedClientId && (
-                        <div className="space-y-6 pt-6">
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
                             <Skeleton className="h-48 w-full" />
                             <Skeleton className="h-48 w-full" />
                         </div>
                     )}
                     
                     {selectedClientId && !isLoading && selectedClientData && (
-                        <div className="rounded-md border mt-6">
-                            <div className="p-6">
-                                <h2 className="text-xl font-semibold">Projects Updated ({selectedClientData.projects.length})</h2>
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-6">
+                            <div>
+                                <h3 className="text-lg font-semibold mb-2">Projects Updated ({selectedClientData.projects.length})</h3>
+                                <div className="rounded-md border">
+                                    <Table>
+                                        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Progress</TableHead></TableRow></TableHeader>
+                                        <TableBody>
+                                            {selectedClientData.projects.length > 0 ? selectedClientData.projects.map(p => {
+                                                const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
+                                                const totalQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                                                const totalQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                                                const progress = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
+                                                return (
+                                                    <TableRow key={p.id} className="cursor-pointer" onClick={() => router.push(`/projects/${p.id}`)}>
+                                                        <TableCell className="font-medium">{p.name}<br/><span className="text-xs text-muted-foreground">{p.category}</span></TableCell>
+                                                        <TableCell>
+                                                            <div className="flex items-center gap-2">
+                                                                <Progress value={progress} className="h-2 w-16" />
+                                                                <span>{progress.toFixed(0)}%</span>
+                                                            </div>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )
+                                            }) : <TableRow><TableCell colSpan={2} className="text-center h-24">No projects updated.</TableCell></TableRow>}
+                                        </TableBody>
+                                    </Table>
+                                </div>
                             </div>
-                            <Table>
-                                <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Category</TableHead><TableHead>Progress</TableHead><TableHead>Last Updated</TableHead></TableRow></TableHeader>
-                                <TableBody>
-                                    {selectedClientData.projects.length > 0 ? selectedClientData.projects.map(p => {
-                                        const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
-                                        const totalQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                                        const totalQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                                        const progress = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
-                                        return (
-                                            <TableRow key={p.id} className="cursor-pointer" onClick={() => router.push(`/projects/${p.id}`)}>
-                                                <TableCell>{p.name}</TableCell>
-                                                <TableCell>{p.category}</TableCell>
-                                                <TableCell>
-                                                    <div className="flex items-center gap-2">
-                                                        <Progress value={progress} className="h-2 w-24" />
-                                                        <span>{progress.toFixed(0)}%</span>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell>{p.updatedAt ? format(new Date(p.updatedAt), 'PPP') : 'N/A'}</TableCell>
-                                            </TableRow>
-                                        )
-                                    }) : <TableRow><TableCell colSpan={4} className="text-center h-24">No projects updated in this period.</TableCell></TableRow>}
-                                </TableBody>
-                            </Table>
-                            <div className="p-6 mt-4">
-                                <h2 className="text-xl font-semibold">AMCs Created ({selectedClientData.amcs.length})</h2>
+                            <div>
+                                <h3 className="text-lg font-semibold mb-2">AMCs Created ({selectedClientData.amcs.length})</h3>
+                                <div className="rounded-md border">
+                                    <Table>
+                                        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead>End Date</TableHead></TableRow></TableHeader>
+                                        <TableBody>
+                                            {selectedClientData.amcs.length > 0 ? selectedClientData.amcs.map(amc => (
+                                                <TableRow key={amc.id} className="cursor-pointer" onClick={() => router.push(`/amc/${amc.id}`)}>
+                                                    <TableCell>{amc.name}</TableCell>
+                                                    <TableCell><Badge variant={amc.status === 'active' ? 'default' : 'secondary'}>{amc.status}</Badge></TableCell>
+                                                    <TableCell>{format(new Date(amc.endDate), 'PPP')}</TableCell>
+                                                </TableRow>
+                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No AMCs created.</TableCell></TableRow>}
+                                        </TableBody>
+                                    </Table>
+                                </div>
                             </div>
-                            <Table>
-                                <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Type</TableHead><TableHead>Status</TableHead><TableHead>End Date</TableHead></TableRow></TableHeader>
-                                <TableBody>
-                                    {selectedClientData.amcs.length > 0 ? selectedClientData.amcs.map(amc => (
-                                        <TableRow key={amc.id} className="cursor-pointer" onClick={() => router.push(`/amc/${amc.id}`)}>
-                                            <TableCell>{amc.name}</TableCell>
-                                            <TableCell>{amc.amcType}</TableCell>
-                                            <TableCell><Badge variant={amc.status === 'active' ? 'default' : 'secondary'}>{amc.status}</Badge></TableCell>
-                                            <TableCell>{format(new Date(amc.endDate), 'PPP')}</TableCell>
-                                        </TableRow>
-                                    )) : <TableRow><TableCell colSpan={4} className="text-center h-24">No AMCs created in this period.</TableCell></TableRow>}
-                                </TableBody>
-                            </Table>
-                             <div className="p-6 mt-4">
-                                <h2 className="text-xl font-semibold">Appointments ({selectedClientData.appointments.length})</h2>
+                            <div>
+                                <h3 className="text-lg font-semibold mb-2">Appointments ({selectedClientData.appointments.length})</h3>
+                                <div className="rounded-md border">
+                                    <Table>
+                                        <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Date</TableHead></TableRow></TableHeader>
+                                        <TableBody>
+                                            {selectedClientData.appointments.length > 0 ? selectedClientData.appointments.map(appt => (
+                                                <TableRow key={appt.id} className="cursor-pointer" onClick={() => router.push(`/appointment/${appt.id}/edit`)}>
+                                                    <TableCell>{appt.title}</TableCell>
+                                                    <TableCell>{format(new Date(appt.date), 'PPP')}, {appt.time}</TableCell>
+                                                </TableRow>
+                                            )) : <TableRow><TableCell colSpan={2} className="text-center h-24">No appointments.</TableCell></TableRow>}
+                                        </TableBody>
+                                    </Table>
+                                </div>
                             </div>
-                             <Table>
-                                <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Date</TableHead><TableHead>Time</TableHead></TableRow></TableHeader>
-                                <TableBody>
-                                    {selectedClientData.appointments.length > 0 ? selectedClientData.appointments.map(appt => (
-                                        <TableRow key={appt.id} className="cursor-pointer" onClick={() => router.push(`/appointment/${appt.id}/edit`)}>
-                                            <TableCell>{appt.title}</TableCell>
-                                            <TableCell>{format(new Date(appt.date), 'PPP')}</TableCell>
-                                            <TableCell>{appt.time}</TableCell>
-                                        </TableRow>
-                                    )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No appointments in this period.</TableCell></TableRow>}
-                                </TableBody>
-                            </Table>
-                            <div className="p-6 mt-4">
-                                <h2 className="text-xl font-semibold">Tickets Created ({selectedClientData.tickets.length})</h2>
+                             <div>
+                                <h3 className="text-lg font-semibold mb-2">Tickets Created ({selectedClientData.tickets.length})</h3>
+                                <div className="rounded-md border">
+                                    <Table>
+                                        <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Priority</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
+                                        <TableBody>
+                                            {selectedClientData.tickets.length > 0 ? selectedClientData.tickets.map(ticket => (
+                                                <TableRow key={ticket.id} className="cursor-pointer" onClick={() => router.push(`/tickets/${ticket.id}`)}>
+                                                    <TableCell>{ticket.title}</TableCell>
+                                                    <TableCell>{ticket.priority}</TableCell>
+                                                    <TableCell><Badge className={statusColors[ticket.status]}>{ticket.status}</Badge></TableCell>
+                                                </TableRow>
+                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No tickets created.</TableCell></TableRow>}
+                                        </TableBody>
+                                    </Table>
+                                </div>
                             </div>
-                             <Table>
-                                <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Priority</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-                                <TableBody>
-                                    {selectedClientData.tickets.length > 0 ? selectedClientData.tickets.map(ticket => (
-                                        <TableRow key={ticket.id} className="cursor-pointer" onClick={() => router.push(`/tickets/${ticket.id}`)}>
-                                            <TableCell>{ticket.title}</TableCell>
-                                            <TableCell>{ticket.priority}</TableCell>
-                                            <TableCell><Badge className={statusColors[ticket.status]}>{ticket.status}</Badge></TableCell>
-                                        </TableRow>
-                                    )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No tickets created in this period.</TableCell></TableRow>}
-                                </TableBody>
-                            </Table>
                         </div>
                     )}
                 </CardContent>
