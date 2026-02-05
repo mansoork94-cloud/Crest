@@ -8,6 +8,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -319,3 +320,27 @@ export type PurchaseRequestComment = {
   createdAt: string;
 };
     
+export type TroubleshootingStatus = 'Pending' | 'In Progress' | 'Resolved' | 'Cancelled';
+export type TroubleshootingRole = 'owner' | 'editor' | 'viewer';
+
+export type TroubleshootingMember = {
+  uid: string;
+  displayName: string;
+  role: TroubleshootingRole;
+};
+
+export type Troubleshooting = {
+  id: string;
+  title: string;
+  clientId?: string;
+  clientName?: string;
+  projectId?: string;
+  projectName?: string;
+  date: string;
+  time: string;
+  notes?: string;
+  createdAt: string;
+  status: TroubleshootingStatus;
+  members: TroubleshootingMember[];
+  memberUids: string[];
+};

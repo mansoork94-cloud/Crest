@@ -135,6 +135,22 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
+                {/* Troubleshooting - All except Client */}
+                {!isClient && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/troubleshooting')}
+                            tooltip="Troubleshooting"
+                        >
+                            <Link href="/troubleshooting">
+                                <ShieldQuestion />
+                                <span>Troubleshooting</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+
                 {/* Appointment - All except Client */}
                 {!isClient && (
                     <SidebarMenuItem>

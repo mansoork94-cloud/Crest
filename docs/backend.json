@@ -594,6 +594,55 @@
           "createdAt": { "type": "string", "format": "date-time" }
         },
         "required": ["id", "comment", "authorUid", "authorName", "createdAt"]
+    },
+    "Troubleshooting": {
+      "title": "Troubleshooting",
+      "type": "object",
+      "description": "Represents a troubleshooting session in the application.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the troubleshooting session." },
+        "title": { "type": "string", "description": "Title of the troubleshooting session." },
+        "date": { "type": "string", "format": "date", "description": "Date of the session." },
+        "time": { "type": "string", "format": "time", "description": "Time of the session." },
+        "clientId": { "type": "string", "description": "The ID of the associated client." },
+        "clientName": { "type": "string", "description": "The name of the associated client." },
+        "projectId": { "type": "string", "description": "The ID of the associated project." },
+        "projectName": { "type": "string", "description": "The name of the associated project." },
+        "notes": { "type": "string", "description": "Notes for the session." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the session was created."},
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "In Progress", "Resolved", "Cancelled"],
+          "description": "The status of the troubleshooting session."
+        },
+        "members": {
+          "type": "array",
+          "description": "Users who are members of this session.",
+          "items": {
+            "$ref": "#/backend/entities/TroubleshootingMember"
+          }
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "A flat list of UIDs of session members, for querying.",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["title", "date", "time", "createdAt", "status", "members", "memberUids"]
+    },
+    "TroubleshootingMember": {
+      "title": "Troubleshooting Member",
+      "description": "Represents a user's membership in a troubleshooting session.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "displayName": { "type": "string", "description": "The user's full name." },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "editor", "viewer"]
+        }
+      },
+      "required": ["uid", "displayName", "role"]
     }
   },
   "auth": {
@@ -659,6 +708,10 @@
     "/purchase-requests/{purchaseRequestId}/comments/{commentId}": {
       "schema": { "$ref": "#/backend/entities/PurchaseRequestComment" },
       "description": "Sub-collection of comments for a specific purchase request."
+    },
+    "/troubleshooting/{troubleshootingId}": {
+      "schema": { "$ref": "#/backend/entities/Troubleshooting" },
+      "description": "Collection of troubleshooting sessions."
     }
   }
 }
