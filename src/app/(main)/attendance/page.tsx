@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile } from '@/lib/types';
-import { format } from 'date-fns';
+import { format, isWithinInterval } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Clock4, Trash2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -22,6 +22,8 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 
 export default function AttendancePage() {
     const firestore = useFirestore();
@@ -31,6 +33,8 @@ export default function AttendancePage() {
     const [isClearing, setIsClearing] = useState(false);
     const [canCheckOut, setCanCheckOut] = useState(false);
     const [realtimeView, setRealtimeView] = useState(false);
+    const [startDate, setStartDate] = useState<string>('');
+    const [endDate, setEndDate] = useState<string>('');
 
     // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -190,6 +194,26 @@ export default function AttendancePage() {
         
         if (realtimeView) {
             attendancesToDisplay = allAttendances.filter(att => att.date === todayStr);
+        } else if (startDate && endDate) {
+            try {
+                const start = new Date(startDate);
+                const end = new Date(endDate);
+                if (start > end) {
+                    toast({
+                        variant: 'destructive',
+                        title: 'Invalid Date Range',
+                        description: 'Start date cannot be after end date.',
+                    });
+                    return [];
+                }
+                start.setHours(0, 0, 0, 0);
+                end.setHours(23, 59, 59, 999);
+                attendancesToDisplay = allAttendances.filter(att => {
+                    return isWithinInterval(new Date(att.date), { start, end });
+                });
+            } catch (e) {
+                return []; // Invalid date
+            }
         }
 
         return attendancesToDisplay.map(att => {
@@ -199,7 +223,7 @@ export default function AttendancePage() {
                 userName: user?.displayName || user?.email || 'Unknown User',
             };
         }).sort((a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
-    }, [allAttendances, users, realtimeView, todayStr]);
+    }, [allAttendances, users, realtimeView, todayStr, startDate, endDate, toast]);
     
     const mySortedAttendances = useMemo(() => {
         if (!myAttendances) return [];
@@ -223,10 +247,20 @@ export default function AttendancePage() {
             <div>
                 <div className="flex justify-between items-center mb-6">
                     <h1 className="text-3xl font-headline font-bold">Attendance</h1>
-                    <Button onClick={() => setRealtimeView(!realtimeView)} variant={realtimeView ? "default" : "outline"}>
-                        <Clock4 className="mr-2 h-4 w-4" />
-                        {realtimeView ? "Show All Records" : "Real-time Monitoring"}
-                    </Button>
+                    <div className="flex items-center gap-4">
+                        <div className="flex items-center gap-2">
+                            <Label htmlFor="start-date" className="text-sm">From:</Label>
+                            <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-fit" />
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <Label htmlFor="end-date" className="text-sm">To:</Label>
+                            <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-fit" />
+                        </div>
+                        <Button onClick={() => setRealtimeView(!realtimeView)} variant={realtimeView ? "default" : "outline"}>
+                            <Clock4 className="mr-2 h-4 w-4" />
+                            {realtimeView ? "Show All Records" : "Real-time Monitoring"}
+                        </Button>
+                    </div>
                 </div>
                 <Card>
                     <CardHeader>
