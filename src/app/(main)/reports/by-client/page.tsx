@@ -166,7 +166,7 @@ export default function ReportByClientPage() {
                                         <TableHead className="text-center">Total Projects</TableHead>
                                         <TableHead className="text-center">Active Projects</TableHead>
                                         <TableHead className="text-center">Accomplished Projects</TableHead>
-                                        <TableHead className="text-center">AMCs Created</TableHead>
+                                        <TableHead className="text-center">AMC</TableHead>
                                         <TableHead className="text-center">Appointments</TableHead>
                                         <TableHead className="text-center">Tickets Created</TableHead>
                                     </TableRow>
