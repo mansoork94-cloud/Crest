@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useSearchParams } from 'next/navigation';
@@ -193,7 +194,7 @@ export default function StaffMemberReportPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Activity Log</CardTitle>
+                    <CardTitle>Summary</CardTitle>
                     <CardDescription>A log of all activities for this user in the selected period.</CardDescription>
                 </CardHeader>
                 <CardContent>
