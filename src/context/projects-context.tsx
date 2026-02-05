@@ -92,6 +92,7 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       clientName: projectData.clientName,
       members: uniqueMembers,
       memberUids: uniqueMembers.map(m => m.uid),
+      createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
     
