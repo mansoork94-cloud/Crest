@@ -42,7 +42,7 @@ export default function ReportByClientPage() {
     const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading || isHandoversLoading;
 
     const clientReportData = useMemo(() => {
-        if (isLoading || !startDate || !endDate || !clients || !projects || !allHandovers) return [];
+        if (isLoading || !startDate || !endDate || !clients || !projects || !amcs || !appointments || !tickets || !allHandovers) return [];
 
         let range;
         try {
@@ -56,105 +56,59 @@ export default function ReportByClientPage() {
             return []; // Invalid date string
         }
 
-        const dailyClientActivity = new Map<string, { date: string; clientId: string; clientName: string; activeProjectsCount: number; accomplishedProjectsCount: number; amcsCount: number; appointmentsCount: number; ticketsCount: number }>();
-
-        const getKey = (date: Date | string, clientId: string) => {
-            const dateStr = typeof date === 'string' ? date.split('T')[0] : format(date, 'yyyy-MM-dd');
-            return `${dateStr}:${clientId}`;
-        };
-
-        const getOrCreateEntry = (date: Date | string, clientId: string) => {
-            const key = getKey(date, clientId);
-            if (!dailyClientActivity.has(key)) {
-                const client = clients.find(c => c.id === clientId);
-                if (client) {
-                    const dateStr = typeof date === 'string' ? date.split('T')[0] : format(date, 'yyyy-MM-dd');
-                    const clientProjects = projects?.filter(p => p.clientId === clientId) || [];
-
-                    let activeProjectsCount = 0;
-                    let accomplishedProjectsCount = 0;
-
-                    clientProjects.forEach(project => {
-                      const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                      let isAccomplishedByProgress = false;
-                      
-                      if (allTasks.length > 0) {
-                        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                        
-                        if (totalProjectQuantity > 0) {
-                          const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                          const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
-                          if (completionPercentage >= 100) {
-                              isAccomplishedByProgress = true;
-                          }
-                        } else {
-                          if (allTasks.every(t => t.status === 'Done')) {
-                              isAccomplishedByProgress = true;
-                          }
-                        }
-                      }
-                      
-                      const handoverAccepted = allHandovers?.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
-
-                      if (isAccomplishedByProgress && handoverAccepted) {
-                        accomplishedProjectsCount++;
-                      } else {
-                        activeProjectsCount++;
-                      }
-                    });
-                    
-                    dailyClientActivity.set(key, {
-                        date: dateStr,
-                        clientId: client.id,
-                        clientName: client.name,
-                        activeProjectsCount,
-                        accomplishedProjectsCount,
-                        amcsCount: 0,
-                        appointmentsCount: 0,
-                        ticketsCount: 0
-                    });
-                }
-            }
-            return dailyClientActivity.get(key);
-        };
-        
         const clientsToConsider = selectedClientId ? clients.filter(c => c.id === selectedClientId) : clients;
-        const clientIdsToConsider = new Set(clientsToConsider.map(c => c.id));
 
-        amcs?.forEach(amc => {
-            if (amc.clientId && clientIdsToConsider.has(amc.clientId) && amc.createdAt && isWithinInterval(new Date(amc.createdAt), range)) {
-                const entry = getOrCreateEntry(amc.createdAt, amc.clientId);
-                if (entry) entry.amcsCount++;
+        const report = clientsToConsider.map(client => {
+            const clientProjects = projects.filter(p => p.clientId === client.id);
+
+            let activeProjectsCount = 0;
+            let accomplishedProjectsCount = 0;
+
+            clientProjects.forEach(project => {
+                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                let isAccomplishedByProgress = false;
+                
+                if (allTasks.length > 0) {
+                    const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                    if (totalProjectQuantity > 0) {
+                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                        const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
+                        if (completionPercentage >= 100) isAccomplishedByProgress = true;
+                    } else {
+                        if (allTasks.every(t => t.status === 'Done')) isAccomplishedByProgress = true;
+                    }
+                }
+                
+                const handoverAccepted = allHandovers?.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
+
+                if (isAccomplishedByProgress && handoverAccepted) {
+                    accomplishedProjectsCount++;
+                } else {
+                    activeProjectsCount++;
+                }
+            });
+            
+            const amcsCount = amcs.filter(amc => amc.clientId === client.id && amc.createdAt && isWithinInterval(new Date(amc.createdAt), range)).length;
+            const appointmentsCount = appointments.filter(appt => appt.clientId === client.id && appt.date && isWithinInterval(new Date(appt.date), range)).length;
+            const ticketsCount = tickets.filter(ticket => ticket.clientId === client.id && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), range)).length;
+
+            if (!selectedClientId && clientProjects.length === 0 && amcsCount === 0 && appointmentsCount === 0 && ticketsCount === 0) {
+                return null;
             }
-        });
 
-        appointments?.forEach(appt => {
-            if (appt.clientId && clientIdsToConsider.has(appt.clientId) && isWithinInterval(new Date(appt.date), range)) {
-                const entry = getOrCreateEntry(appt.date, appt.clientId);
-                if (entry) entry.appointmentsCount++;
-            }
-        });
-        
-        tickets?.forEach(ticket => {
-            if (ticket.clientId && clientIdsToConsider.has(ticket.clientId) && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), range)) {
-                const entry = getOrCreateEntry(ticket.createdAt, ticket.clientId);
-                if (entry) entry.ticketsCount++;
-            }
-        });
+            return {
+                clientId: client.id,
+                clientName: client.name,
+                totalProjects: clientProjects.length,
+                activeProjectsCount,
+                accomplishedProjectsCount,
+                amcsCount,
+                appointmentsCount,
+                ticketsCount,
+            };
+        }).filter((item): item is NonNullable<typeof item> => item !== null);
 
-        const allEntries = Array.from(dailyClientActivity.values());
-
-        const filteredEntries = allEntries.filter(entry => 
-            entry.amcsCount > 0 ||
-            entry.appointmentsCount > 0 ||
-            entry.ticketsCount > 0
-        );
-
-        return filteredEntries.sort((a, b) => {
-            const dateComp = b.date.localeCompare(a.date);
-            if (dateComp !== 0) return dateComp;
-            return a.clientName.localeCompare(b.clientName);
-        });
+        return report.sort((a, b) => a.clientName.localeCompare(b.clientName));
 
     }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId, allHandovers]);
 
@@ -183,7 +137,7 @@ export default function ReportByClientPage() {
                         </div>
                         <div className="grid gap-2">
                             <Label htmlFor="client-select">Client</Label>
-                            <Select value={selectedClientId || 'all'} onValueChange={(value) => setSelectedClientId(value === 'all' ? '' : value)}>
+                            <Select value={selectedClientId} onValueChange={(value) => setSelectedClientId(value === 'all' ? '' : value)}>
                                 <SelectTrigger id="client-select" className="w-[200px]">
                                     <SelectValue placeholder="All Clients" />
                                 </SelectTrigger>
@@ -208,8 +162,8 @@ export default function ReportByClientPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Date</TableHead>
                                         <TableHead>Client Name</TableHead>
+                                        <TableHead className="text-center">Total Projects</TableHead>
                                         <TableHead className="text-center">Active Projects</TableHead>
                                         <TableHead className="text-center">Accomplished Projects</TableHead>
                                         <TableHead className="text-center">AMCs Created</TableHead>
@@ -219,9 +173,9 @@ export default function ReportByClientPage() {
                                 </TableHeader>
                                 <TableBody>
                                     {clientReportData.length > 0 ? clientReportData.map(data => (
-                                        <TableRow key={`${data.date}-${data.clientId}`}>
-                                            <TableCell className="font-medium">{format(new Date(data.date), 'PPP')}</TableCell>
+                                        <TableRow key={data.clientId}>
                                             <TableCell className="font-medium">{data.clientName}</TableCell>
+                                            <TableCell className="text-center">{data.totalProjects > 0 ? data.totalProjects : ''}</TableCell>
                                             <TableCell className="text-center">{data.activeProjectsCount > 0 ? data.activeProjectsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.accomplishedProjectsCount > 0 ? data.accomplishedProjectsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : ''}</TableCell>
