@@ -17,6 +17,7 @@ import { format, subDays, isWithinInterval } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 
 export default function ReportByClientPage() {
     const firestore = useFirestore();
@@ -50,7 +51,7 @@ export default function ReportByClientPage() {
 
         const clientProjects = projects?.filter(p => p.clientId === selectedClientId && p.updatedAt && isWithinInterval(new Date(p.updatedAt), range)) || [];
         
-        const clientAmcs = amcs?.filter(a => a.clientId === selectedClientId && isWithinInterval(new Date(a.createdAt), range)) || [];
+        const clientAmcs = amcs?.filter(a => a.clientId === selectedClientId && a.createdAt && isWithinInterval(new Date(a.createdAt), range)) || [];
         
         const clientAppointments = appointments?.filter(a => a.clientId === selectedClientId && isWithinInterval(new Date(a.date), range))
             .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()) || [];
@@ -112,19 +113,20 @@ export default function ReportByClientPage() {
                         </div>
                     </div>
 
+                    <Separator />
+
                     {isLoading && selectedClientId && (
-                        <div className="space-y-6">
+                        <div className="space-y-6 pt-6">
                             <Skeleton className="h-48 w-full" />
                             <Skeleton className="h-48 w-full" />
                         </div>
                     )}
                     
                     {selectedClientId && !isLoading && selectedClientData && (
-                        <div className="space-y-6">
-                            {/* Projects */}
-                            <Card>
-                                <CardHeader><CardTitle>Projects Updated ({selectedClientData.projects.length})</CardTitle></CardHeader>
-                                <CardContent>
+                        <div className="space-y-8 pt-6">
+                            <section>
+                                <h2 className="text-xl font-semibold mb-4">Projects Updated ({selectedClientData.projects.length})</h2>
+                                <div className="rounded-md border">
                                     <Table>
                                         <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Category</TableHead><TableHead>Progress</TableHead><TableHead>Last Updated</TableHead></TableRow></TableHeader>
                                         <TableBody>
@@ -146,16 +148,15 @@ export default function ReportByClientPage() {
                                                         <TableCell>{p.updatedAt ? format(new Date(p.updatedAt), 'PPP') : 'N/A'}</TableCell>
                                                     </TableRow>
                                                 )
-                                            }) : <TableRow><TableCell colSpan={4} className="text-center">No projects updated in this period.</TableCell></TableRow>}
+                                            }) : <TableRow><TableCell colSpan={4} className="text-center h-24">No projects updated in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
-                                </CardContent>
-                            </Card>
+                                </div>
+                            </section>
 
-                            {/* AMCs */}
-                            <Card>
-                                <CardHeader><CardTitle>AMCs Created ({selectedClientData.amcs.length})</CardTitle></CardHeader>
-                                <CardContent>
+                            <section>
+                                <h2 className="text-xl font-semibold mb-4">AMCs Created ({selectedClientData.amcs.length})</h2>
+                                <div className="rounded-md border">
                                      <Table>
                                         <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Type</TableHead><TableHead>Status</TableHead><TableHead>End Date</TableHead></TableRow></TableHeader>
                                         <TableBody>
@@ -166,16 +167,15 @@ export default function ReportByClientPage() {
                                                     <TableCell><Badge variant={amc.status === 'active' ? 'default' : 'secondary'}>{amc.status}</Badge></TableCell>
                                                     <TableCell>{format(new Date(amc.endDate), 'PPP')}</TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={4} className="text-center">No AMCs created in this period.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={4} className="text-center h-24">No AMCs created in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
-                                </CardContent>
-                            </Card>
+                                </div>
+                            </section>
 
-                            {/* Appointments */}
-                             <Card>
-                                <CardHeader><CardTitle>Appointments ({selectedClientData.appointments.length})</CardTitle></CardHeader>
-                                <CardContent>
+                             <section>
+                                <h2 className="text-xl font-semibold mb-4">Appointments ({selectedClientData.appointments.length})</h2>
+                                <div className="rounded-md border">
                                      <Table>
                                         <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Date</TableHead><TableHead>Time</TableHead></TableRow></TableHeader>
                                         <TableBody>
@@ -185,16 +185,15 @@ export default function ReportByClientPage() {
                                                     <TableCell>{format(new Date(appt.date), 'PPP')}</TableCell>
                                                     <TableCell>{appt.time}</TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={3} className="text-center">No appointments in this period.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No appointments in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
-                                </CardContent>
-                            </Card>
+                                </div>
+                            </section>
 
-                            {/* Tickets */}
-                            <Card>
-                                <CardHeader><CardTitle>Tickets Created ({selectedClientData.tickets.length})</CardTitle></CardHeader>
-                                <CardContent>
+                            <section>
+                                <h2 className="text-xl font-semibold mb-4">Tickets Created ({selectedClientData.tickets.length})</h2>
+                                <div className="rounded-md border">
                                      <Table>
                                         <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Priority</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
                                         <TableBody>
@@ -204,11 +203,11 @@ export default function ReportByClientPage() {
                                                     <TableCell>{ticket.priority}</TableCell>
                                                     <TableCell><Badge className={statusColors[ticket.status]}>{ticket.status}</Badge></TableCell>
                                                 </TableRow>
-                                            )) : <TableRow><TableCell colSpan={3} className="text-center">No tickets created in this period.</TableCell></TableRow>}
+                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No tickets created in this period.</TableCell></TableRow>}
                                         </TableBody>
                                     </Table>
-                                </CardContent>
-                            </Card>
+                                </div>
+                            </section>
                         </div>
                     )}
                 </CardContent>
