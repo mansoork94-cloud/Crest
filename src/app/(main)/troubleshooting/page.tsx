@@ -47,7 +47,7 @@ export default function TroubleshootingPage() {
 
   const canManageGlobal = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin';
   }, [profile]);
   
   const canCreateTroubleshooting = useMemo(() => {
@@ -57,14 +57,15 @@ export default function TroubleshootingPage() {
   
   const visibleTroubleshootings = useMemo(() => {
     if (!allTroubleshootings || !profile) return [];
-    if (canManageGlobal) {
+    if (profile.role === 'admin') {
         return allTroubleshootings;
     }
-    return allTroubleshootings.filter(troubleshooting => 
-        troubleshooting.memberUids?.includes(profile.uid) ||
-        troubleshooting.assistanceUid === profile.uid
-    );
-  }, [allTroubleshootings, canManageGlobal, profile]);
+    return allTroubleshootings.filter(troubleshooting => {
+        const isCreator = troubleshooting.members?.some(member => member.role === 'owner' && member.uid === profile.uid);
+        const isAssistant = troubleshooting.assistanceUid === profile.uid;
+        return isCreator || isAssistant;
+    });
+  }, [allTroubleshootings, profile]);
 
   const filteredTroubleshootings = useMemo(() => {
     if (!visibleTroubleshootings) return [];
