@@ -10,7 +10,7 @@ import { collection } from 'firebase/firestore';
 import type { Client, Project, AMC, Appointment, Ticket } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, subDays, isSameDay, eachDayOfInterval } from 'date-fns';
+import { format, subDays, isWithinInterval } from 'date-fns';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -38,53 +38,61 @@ export default function ReportByClientPage() {
     
     const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading;
 
-    const dailyReportData = useMemo(() => {
+    const clientReportData = useMemo(() => {
         if (isLoading || !startDate || !endDate || !clients) return [];
-        
+
         let range;
         try {
             const start = new Date(startDate);
             const end = new Date(endDate);
             if (start > end) return [];
-             // Adjust for timezone differences by setting time to midday
-            start.setHours(12, 0, 0, 0);
-            end.setHours(12, 0, 0, 0);
+            start.setHours(0, 0, 0, 0);
+            end.setHours(23, 59, 59, 999);
             range = { start, end };
         } catch (e) {
             return []; // Invalid date string
         }
 
-        const days = eachDayOfInterval(range);
+        const clientsToReport = selectedClientId
+            ? clients.filter(c => c.id === selectedClientId)
+            : clients;
+        
+        const report = clientsToReport.map(client => {
+            const projectsInRange = projects?.filter(p =>
+                p.clientId === client.id &&
+                p.updatedAt &&
+                isWithinInterval(new Date(p.updatedAt), range)
+            ) || [];
 
-        const report = days.map(day => {
-            let projectsForDay, amcsForDay, appointmentsForDay, ticketsForDay;
+            const amcsInRange = amcs?.filter(a =>
+                a.clientId === client.id &&
+                a.createdAt &&
+                isWithinInterval(new Date(a.createdAt), range)
+            ) || [];
 
-            if (selectedClientId) {
-                projectsForDay = projects?.filter(p => p.clientId === selectedClientId && p.updatedAt && isSameDay(new Date(p.updatedAt), day)) || [];
-                amcsForDay = amcs?.filter(a => a.clientId === selectedClientId && a.createdAt && isSameDay(new Date(a.createdAt), day)) || [];
-                appointmentsForDay = appointments?.filter(a => a.clientId === selectedClientId && isSameDay(new Date(a.date), day)) || [];
-                ticketsForDay = tickets?.filter(t => t.clientId === selectedClientId && isSameDay(new Date(t.createdAt), day)) || [];
-            } else {
-                // Aggregate for all clients
-                projectsForDay = projects?.filter(p => p.updatedAt && isSameDay(new Date(p.updatedAt), day)) || [];
-                amcsForDay = amcs?.filter(a => a.createdAt && isSameDay(new Date(a.createdAt), day)) || [];
-                appointmentsForDay = appointments?.filter(a => isSameDay(new Date(a.date), day)) || [];
-                ticketsForDay = tickets?.filter(t => t.createdAt && isSameDay(new Date(t.createdAt), day)) || [];
-            }
-            
+            const appointmentsInRange = appointments?.filter(a =>
+                a.clientId === client.id &&
+                isWithinInterval(new Date(a.date), range)
+            ) || [];
+
+            const ticketsInRange = tickets?.filter(t =>
+                t.clientId === client.id &&
+                t.createdAt &&
+                isWithinInterval(new Date(t.createdAt), range)
+            ) || [];
+
             return {
-                date: day,
-                projectsCount: projectsForDay.length,
-                amcsCount: amcsForDay.length,
-                appointmentsCount: appointmentsForDay.length,
-                ticketsCount: ticketsForDay.length
+                clientName: client.name,
+                clientId: client.id,
+                projectsCount: projectsInRange.length,
+                amcsCount: amcsInRange.length,
+                appointmentsCount: appointmentsInRange.length,
+                ticketsCount: ticketsInRange.length,
             };
         });
-        
-        return report
-            .filter(d => d.projectsCount > 0 || d.amcsCount > 0 || d.appointmentsCount > 0 || d.ticketsCount > 0)
-            .sort((a, b) => b.date.getTime() - a.date.getTime()); // Most recent first
-            
+
+        return report.filter(d => d.projectsCount > 0 || d.amcsCount > 0 || d.appointmentsCount > 0 || d.ticketsCount > 0);
+
     }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId]);
 
     return (
@@ -137,7 +145,7 @@ export default function ReportByClientPage() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>Date</TableHead>
+                                        <TableHead>Client Name</TableHead>
                                         <TableHead className="text-center">Projects Updated</TableHead>
                                         <TableHead className="text-center">AMCs Created</TableHead>
                                         <TableHead className="text-center">Appointments</TableHead>
@@ -145,9 +153,9 @@ export default function ReportByClientPage() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {dailyReportData.length > 0 ? dailyReportData.map(data => (
-                                        <TableRow key={data.date.toISOString()}>
-                                            <TableCell className="font-medium">{format(data.date, 'PPP')}</TableCell>
+                                    {clientReportData.length > 0 ? clientReportData.map(data => (
+                                        <TableRow key={data.clientId}>
+                                            <TableCell className="font-medium">{data.clientName}</TableCell>
                                             <TableCell className="text-center">{data.projectsCount > 0 ? data.projectsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : ''}</TableCell>
                                             <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : ''}</TableCell>
