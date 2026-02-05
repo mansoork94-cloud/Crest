@@ -61,9 +61,9 @@ export default function TroubleshootingPage() {
         return allTroubleshootings;
     }
     return allTroubleshootings.filter(troubleshooting => {
-        const isCreator = troubleshooting.members?.some(member => member.role === 'owner' && member.uid === profile.uid);
+        const isMember = troubleshooting.memberUids?.includes(profile.uid);
         const isAssistant = troubleshooting.assistanceUid === profile.uid;
-        return isCreator || isAssistant;
+        return isMember || isAssistant;
     });
   }, [allTroubleshootings, profile]);
 
