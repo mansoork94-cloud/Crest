@@ -56,7 +56,7 @@ export default function ReportByClientPage() {
 
         const days = eachDayOfInterval(range);
 
-        return days.map(day => {
+        const report = days.map(day => {
             let projectsForDay, amcsForDay, appointmentsForDay, ticketsForDay;
 
             if (selectedClientId) {
@@ -79,7 +79,12 @@ export default function ReportByClientPage() {
                 appointmentsCount: appointmentsForDay.length,
                 ticketsCount: ticketsForDay.length
             };
-        }).sort((a, b) => b.date.getTime() - a.date.getTime()); // Most recent first
+        });
+        
+        return report
+            .filter(d => d.projectsCount > 0 || d.amcsCount > 0 || d.appointmentsCount > 0 || d.ticketsCount > 0)
+            .sort((a, b) => b.date.getTime() - a.date.getTime()); // Most recent first
+            
     }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId]);
 
     return (
@@ -143,10 +148,10 @@ export default function ReportByClientPage() {
                                     {dailyReportData.length > 0 ? dailyReportData.map(data => (
                                         <TableRow key={data.date.toISOString()}>
                                             <TableCell className="font-medium">{format(data.date, 'PPP')}</TableCell>
-                                            <TableCell className="text-center">{data.projectsCount}</TableCell>
-                                            <TableCell className="text-center">{data.amcsCount}</TableCell>
-                                            <TableCell className="text-center">{data.appointmentsCount}</TableCell>
-                                            <TableCell className="text-center">{data.ticketsCount}</TableCell>
+                                            <TableCell className="text-center">{data.projectsCount > 0 ? data.projectsCount : ''}</TableCell>
+                                            <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : ''}</TableCell>
+                                            <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : ''}</TableCell>
+                                            <TableCell className="text-center">{data.ticketsCount > 0 ? data.ticketsCount : ''}</TableCell>
                                         </TableRow>
                                     )) : (
                                         <TableRow>
