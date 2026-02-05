@@ -43,7 +43,7 @@ export default function ReportByStaffPage() {
     const { data: purchaseRequests, isLoading: isPurchaseRequestsLoading } = useCollection<PurchaseRequest>(purchaseRequestsCollection);
 
     const timeAttendanceCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'timeAttendance') : null), [firestore]);
-    const { data: allAttendances, isLoading: isAttendanceLoading } = useCollection<TimeAttendance>(allAttendancesCollection);
+    const { data: allAttendances, isLoading: isAttendanceLoading } = useCollection<TimeAttendance>(timeAttendanceCollection);
     
     const isLoading = isUsersLoading || isProjectsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isAttendanceLoading;
 
