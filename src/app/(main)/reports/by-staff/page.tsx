@@ -145,6 +145,31 @@ export default function ReportByStaffPage() {
     
     }, [projects, isLoading, selectedStaffId, staffUsers]);
 
+    const appointmentsReportData = useMemo(() => {
+        if (isLoading || !appointments || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        return appointments
+            .filter(appt => 
+                appt.memberUids?.some(uid => staffIdsToConsider.has(uid)) &&
+                isWithinInterval(new Date(appt.date), dateRange)
+            )
+            .map(appt => {
+                const members = appt.members
+                    .filter(m => staffIdsToConsider.has(m.uid))
+                    .map(m => m.displayName)
+                    .join(', ');
+                return {
+                    ...appt,
+                    staffMembers: members
+                };
+            })
+            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+
+    }, [appointments, isLoading, dateRange, selectedStaffId, staffUsers]);
+
 
     const renderContent = () => {
         if (isLoading) {
@@ -230,6 +255,39 @@ export default function ReportByStaffPage() {
                                 }) : (
                                      <TableRow>
                                         <TableCell colSpan={4} className="text-center h-24">No projects found for the selected staff.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+            case 'appointments':
+                return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Appointment</TableHead>
+                                    <TableHead>Client</TableHead>
+                                    <TableHead>Date</TableHead>
+                                    <TableHead>Time</TableHead>
+                                    <TableHead>Members</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {appointmentsReportData.length > 0 ? appointmentsReportData.map(appt => (
+                                    <TableRow key={appt.id}>
+                                        <TableCell>
+                                            <Link href={`/appointment/${appt.id}/edit`} className="hover:underline text-primary">{appt.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{appt.clientName || 'N/A'}</TableCell>
+                                        <TableCell>{format(new Date(appt.date), 'PPP')}</TableCell>
+                                        <TableCell>{appt.time}</TableCell>
+                                        <TableCell>{appt.staffMembers}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-center h-24">No appointments found for this period.</TableCell>
                                     </TableRow>
                                 )}
                             </TableBody>
@@ -324,6 +382,7 @@ export default function ReportByStaffPage() {
                                     <SelectItem value="summary">Summary</SelectItem>
                                     <SelectItem value="attendance">Attendance</SelectItem>
                                     <SelectItem value="projects">Projects</SelectItem>
+                                    <SelectItem value="appointments">Appointments</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
