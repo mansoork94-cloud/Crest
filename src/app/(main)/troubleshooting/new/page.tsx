@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -38,6 +39,7 @@ const troubleshootingSchema = z.object({
   timeIn: z.string().min(1, { message: 'Please select a time in.' }),
   timeOut: z.string().min(1, { message: 'Please select a time out.' }),
   notes: z.string().optional(),
+  assistanceUid: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
 });
@@ -98,6 +100,7 @@ export default function NewTroubleshootingPage() {
       timeIn: '',
       timeOut: '',
       notes: '',
+      assistanceUid: '',
       status: 'Pending',
       memberUids: profile ? [profile.uid] : [],
     },
@@ -124,6 +127,11 @@ export default function NewTroubleshootingPage() {
         }));
   }, [allUsers]);
 
+  const staffUsers = useMemo(() => {
+    if (!allUsers) return [];
+    return allUsers.filter(user => user.role === 'staff' || user.role === 'admin' || user.role === 'manager');
+  }, [allUsers]);
+
   const troubleshootingStatusOptions = troubleshootingStatuses.map(status => ({
     value: status,
     label: status.charAt(0).toUpperCase() + status.slice(1)
@@ -134,6 +142,7 @@ export default function NewTroubleshootingPage() {
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
+    const assistanceUser = staffUsers.find(u => u.uid === values.assistanceUid);
     
     const troubleshootingCollectionRef = collection(firestore, 'troubleshooting');
 
@@ -164,6 +173,8 @@ export default function NewTroubleshootingPage() {
       timeIn: values.timeIn,
       timeOut: values.timeOut,
       notes: values.notes,
+      assistanceUid: values.assistanceUid || '',
+      assistanceName: assistanceUser?.displayName || assistanceUser?.email || '',
       createdAt: new Date().toISOString(),
       status: values.status,
       members: members,
@@ -403,6 +414,28 @@ export default function NewTroubleshootingPage() {
                             />
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                             <FormField
+                                control={form.control}
+                                name="assistanceUid"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Assistance (Optional)</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isUsersLoading}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select staff for assistance" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {staffUsers.map(user => (
+                                                <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="status"

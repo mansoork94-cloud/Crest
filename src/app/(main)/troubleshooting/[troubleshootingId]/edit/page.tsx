@@ -24,11 +24,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, Troubleshooting, TroubleshootingStatus } from '@/lib/types';
+import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import TroubleshootingMembers from '@/components/troubleshooting/troubleshooting-members';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -37,6 +38,7 @@ const troubleshootingSchema = z.object({
   date: z.string().min(1, { message: 'Please select a date.' }),
   timeIn: z.string().min(1, { message: 'Please select a time in.' }),
   timeOut: z.string().min(1, { message: 'Please select a time out.' }),
+  assistanceUid: z.string().optional(),
   notes: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
 });
@@ -66,6 +68,14 @@ export default function EditTroubleshootingPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
   const { projects, isLoading: isProjectsLoading } = useProjects();
+
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const staffUsers = useMemo(() => {
+    if (!allUsers) return [];
+    return allUsers.filter(user => user.role === 'staff' || user.role === 'admin' || user.role === 'manager');
+  }, [allUsers]);
 
   const currentUserTroubleshootingRole = useMemo(() => {
     if (!troubleshooting || !profile) return null;
@@ -105,6 +115,7 @@ export default function EditTroubleshootingPage() {
       timeIn: '',
       timeOut: '',
       notes: '',
+      assistanceUid: '',
       status: 'Pending',
     },
   });
@@ -131,6 +142,7 @@ export default function EditTroubleshootingPage() {
         timeIn: troubleshooting.timeIn,
         timeOut: troubleshooting.timeOut,
         notes: troubleshooting.notes || '',
+        assistanceUid: troubleshooting.assistanceUid || '',
         status: troubleshooting.status || 'Pending',
       });
     }
@@ -153,6 +165,7 @@ export default function EditTroubleshootingPage() {
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
+    const assistanceUser = staffUsers.find(u => u.uid === values.assistanceUid);
 
     const troubleshootingDocRef = doc(firestore, 'troubleshooting', troubleshooting.id);
     
@@ -166,6 +179,8 @@ export default function EditTroubleshootingPage() {
         timeIn: values.timeIn,
         timeOut: values.timeOut,
         notes: values.notes,
+        assistanceUid: values.assistanceUid || '',
+        assistanceName: assistanceUser?.displayName || assistanceUser?.email || '',
         status: values.status,
     };
     
@@ -178,7 +193,7 @@ export default function EditTroubleshootingPage() {
     router.push('/troubleshooting');
   }
 
-  const isLoading = isClientsLoading || isTroubleshootingLoading || isAuthLoading || isProjectsLoading;
+  const isLoading = isClientsLoading || isTroubleshootingLoading || isAuthLoading || isProjectsLoading || isUsersLoading;
 
   if (isLoading || !canEditDetails) {
     return (
@@ -406,7 +421,29 @@ export default function EditTroubleshootingPage() {
                                     )}
                                 />
                             </div>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <FormField
+                                    control={form.control}
+                                    name="assistanceUid"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Assistance (Optional)</FormLabel>
+                                        <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Select staff for assistance" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {staffUsers.map(user => (
+                                                    <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                                 <FormField
                                     control={form.control}
                                     name="status"

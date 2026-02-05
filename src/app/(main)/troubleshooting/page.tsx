@@ -74,10 +74,12 @@ export default function TroubleshootingPage() {
       const clientName = troubleshooting.clientName?.toLowerCase() || '';
       const projectName = troubleshooting.projectName?.toLowerCase() || '';
       const members = troubleshooting.members?.map(m => m.displayName?.toLowerCase() || '').join(' ') || '';
+      const assistanceName = troubleshooting.assistanceName?.toLowerCase() || '';
       
       return title.includes(lowercasedFilter) ||
              clientName.includes(lowercasedFilter) ||
              projectName.includes(lowercasedFilter) ||
+             assistanceName.includes(lowercasedFilter) ||
              members.includes(lowercasedFilter);
     });
   }, [visibleTroubleshootings, searchTerm]);
@@ -209,6 +211,7 @@ export default function TroubleshootingPage() {
                     <TableHead>Title</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Project</TableHead>
+                    <TableHead>Assigned To</TableHead>
                     {canManageGlobal && <TableHead>Members</TableHead>}
                     <TableHead>Date</TableHead>
                     <TableHead>Time</TableHead>
@@ -239,6 +242,7 @@ export default function TroubleshootingPage() {
                         <TableCell className="font-medium">{troubleshooting.title}</TableCell>
                         <TableCell>{troubleshooting.clientName || 'N/A'}</TableCell>
                         <TableCell>{troubleshooting.projectName || 'N/A'}</TableCell>
+                        <TableCell>{troubleshooting.assistanceName || 'N/A'}</TableCell>
                         {canManageGlobal && (
                           <TableCell>
                             <div className="flex items-center -space-x-2">
@@ -266,7 +270,7 @@ export default function TroubleshootingPage() {
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 8 : 7} className="text-center h-24">
+                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No troubleshooting sessions have been created yet.'}
                       </TableCell>
                     </TableRow>

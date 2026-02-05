@@ -10,6 +10,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'user' | 'client';
@@ -345,4 +346,6 @@ export type Troubleshooting = {
   status: TroubleshootingStatus;
   members: TroubleshootingMember[];
   memberUids: string[];
+  assistanceUid?: string;
+  assistanceName?: string;
 };
