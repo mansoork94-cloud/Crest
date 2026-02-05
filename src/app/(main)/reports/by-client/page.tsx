@@ -8,24 +8,16 @@ import { ArrowLeft } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Client, Project, AMC, Appointment, Ticket } from '@/lib/types';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Progress } from '@/components/ui/progress';
-import { Badge } from '@/components/ui/badge';
 import { format, subDays, isWithinInterval } from 'date-fns';
-import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 
 export default function ReportByClientPage() {
     const firestore = useFirestore();
-    const router = useRouter();
-    const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
-
 
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
@@ -44,34 +36,25 @@ export default function ReportByClientPage() {
     
     const isLoading = isClientsLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading;
 
-    const selectedClientData = useMemo(() => {
-        if (!selectedClientId || isLoading || !startDate || !endDate) return null;
-
+    const clientReportData = useMemo(() => {
+        if (isLoading || !startDate || !endDate || !clients) return [];
         const range = { start: new Date(startDate), end: new Date(endDate) };
 
-        const clientProjects = projects?.filter(p => p.clientId === selectedClientId && p.updatedAt && isWithinInterval(new Date(p.updatedAt), range)) || [];
-        
-        const clientAmcs = amcs?.filter(a => a.clientId === selectedClientId && a.createdAt && isWithinInterval(new Date(a.createdAt), range)) || [];
-        
-        const clientAppointments = appointments?.filter(a => a.clientId === selectedClientId && isWithinInterval(new Date(a.date), range))
-            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()) || [];
+        return clients.map(client => {
+            const clientProjects = projects?.filter(p => p.clientId === client.id && p.updatedAt && isWithinInterval(new Date(p.updatedAt), range)) || [];
+            const clientAmcs = amcs?.filter(a => a.clientId === client.id && a.createdAt && isWithinInterval(new Date(a.createdAt), range)) || [];
+            const clientAppointments = appointments?.filter(a => a.clientId === client.id && isWithinInterval(new Date(a.date), range)) || [];
+            const clientTickets = tickets?.filter(t => t.clientId === client.id && isWithinInterval(new Date(t.createdAt), range)) || [];
 
-        const clientTickets = tickets?.filter(t => t.clientId === selectedClientId && isWithinInterval(new Date(t.createdAt), range)) || [];
-
-        return {
-            projects: clientProjects,
-            amcs: clientAmcs,
-            appointments: clientAppointments,
-            tickets: clientTickets
-        };
-    }, [selectedClientId, projects, amcs, appointments, tickets, isLoading, startDate, endDate]);
-    
-    const statusColors: Record<Ticket['status'], string> = {
-        Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
-        'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
-        Resolved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
-        Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
-    };
+            return {
+                client,
+                projectsCount: clientProjects.length,
+                amcsCount: clientAmcs.length,
+                appointmentsCount: clientAppointments.length,
+                ticketsCount: clientTickets.length
+            };
+        }).sort((a, b) => a.client.name.localeCompare(b.client.name));
+    }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate]);
 
     return (
         <div>
@@ -84,25 +67,10 @@ export default function ReportByClientPage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Report by Client</CardTitle>
-                    <CardDescription>Select a client and date range to generate a report on their activities.</CardDescription>
+                    <CardDescription>A summary of client activity within the selected date range.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                        <div className="grid gap-2">
-                            <Label>Client</Label>
-                            <Select onValueChange={setSelectedClientId} disabled={isLoading}>
-                                <SelectTrigger>
-                                    <SelectValue placeholder={isLoading ? "Loading clients..." : "Select a client"} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {clients?.map(client => (
-                                        <SelectItem key={client.id} value={client.id}>
-                                            {client.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
+                    <div className="flex flex-col md:flex-row gap-4 mb-6">
                         <div className="grid gap-2">
                             <Label htmlFor="start-date">Start Date</Label>
                             <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
@@ -113,103 +81,40 @@ export default function ReportByClientPage() {
                         </div>
                     </div>
 
-                    <Separator />
-
-                    {isLoading && selectedClientId && (
-                        <div className="space-y-8 mt-6">
-                            <Skeleton className="h-48 w-full" />
-                            <Skeleton className="h-48 w-full" />
+                    {isLoading ? (
+                        <div className="space-y-2">
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
+                            <Skeleton className="h-10 w-full" />
                         </div>
-                    )}
-                    
-                    {selectedClientId && !isLoading && selectedClientData && (
-                        <div className="space-y-8 mt-6">
-                            <section>
-                                <h3 className="text-lg font-semibold mb-2">Projects Updated ({selectedClientData.projects.length})</h3>
-                                <div className="rounded-md border">
-                                    <Table>
-                                        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Progress</TableHead></TableRow></TableHeader>
-                                        <TableBody>
-                                            {selectedClientData.projects.length > 0 ? selectedClientData.projects.map(p => {
-                                                const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
-                                                const totalQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                                                const totalQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                                                const progress = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
-                                                return (
-                                                    <TableRow key={p.id} className="cursor-pointer" onClick={() => router.push(`/projects/${p.id}`)}>
-                                                        <TableCell className="font-medium">{p.name}<br/><span className="text-xs text-muted-foreground">{p.category}</span></TableCell>
-                                                        <TableCell>
-                                                            <div className="flex items-center gap-2">
-                                                                <Progress value={progress} className="h-2 w-16" />
-                                                                <span>{progress.toFixed(0)}%</span>
-                                                            </div>
-                                                        </TableCell>
-                                                    </TableRow>
-                                                )
-                                            }) : <TableRow><TableCell colSpan={2} className="text-center h-24">No projects updated in this period.</TableCell></TableRow>}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </section>
-                            
-                            <Separator />
-
-                            <section>
-                                <h3 className="text-lg font-semibold mb-2">AMCs Created ({selectedClientData.amcs.length})</h3>
-                                <div className="rounded-md border">
-                                    <Table>
-                                        <TableHeader><TableRow><TableHead>Name</TableHead><TableHead>Status</TableHead><TableHead>End Date</TableHead></TableRow></TableHeader>
-                                        <TableBody>
-                                            {selectedClientData.amcs.length > 0 ? selectedClientData.amcs.map(amc => (
-                                                <TableRow key={amc.id} className="cursor-pointer" onClick={() => router.push(`/amc/${amc.id}`)}>
-                                                    <TableCell>{amc.name}</TableCell>
-                                                    <TableCell><Badge variant={amc.status === 'active' ? 'default' : 'secondary'}>{amc.status}</Badge></TableCell>
-                                                    <TableCell>{format(new Date(amc.endDate), 'PPP')}</TableCell>
-                                                </TableRow>
-                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No AMCs created in this period.</TableCell></TableRow>}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </section>
-
-                            <Separator />
-                            
-                            <section>
-                                <h3 className="text-lg font-semibold mb-2">Appointments ({selectedClientData.appointments.length})</h3>
-                                <div className="rounded-md border">
-                                    <Table>
-                                        <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Date</TableHead></TableRow></TableHeader>
-                                        <TableBody>
-                                            {selectedClientData.appointments.length > 0 ? selectedClientData.appointments.map(appt => (
-                                                <TableRow key={appt.id} className="cursor-pointer" onClick={() => router.push(`/appointment/${appt.id}/edit`)}>
-                                                    <TableCell>{appt.title}</TableCell>
-                                                    <TableCell>{format(new Date(appt.date), 'PPP')}, {appt.time}</TableCell>
-                                                </TableRow>
-                                            )) : <TableRow><TableCell colSpan={2} className="text-center h-24">No appointments in this period.</TableCell></TableRow>}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </section>
-                            
-                            <Separator />
-
-                             <section>
-                                <h3 className="text-lg font-semibold mb-2">Tickets Created ({selectedClientData.tickets.length})</h3>
-                                <div className="rounded-md border">
-                                    <Table>
-                                        <TableHeader><TableRow><TableHead>Title</TableHead><TableHead>Priority</TableHead><TableHead>Status</TableHead></TableRow></TableHeader>
-                                        <TableBody>
-                                            {selectedClientData.tickets.length > 0 ? selectedClientData.tickets.map(ticket => (
-                                                <TableRow key={ticket.id} className="cursor-pointer" onClick={() => router.push(`/tickets/${ticket.id}`)}>
-                                                    <TableCell>{ticket.title}</TableCell>
-                                                    <TableCell>{ticket.priority}</TableCell>
-                                                    <TableCell><Badge className={statusColors[ticket.status]}>{ticket.status}</Badge></TableCell>
-                                                </TableRow>
-                                            )) : <TableRow><TableCell colSpan={3} className="text-center h-24">No tickets created in this period.</TableCell></TableRow>}
-                                        </TableBody>
-                                    </Table>
-                                </div>
-                            </section>
+                    ) : (
+                        <div className="rounded-md border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Client Name</TableHead>
+                                        <TableHead className="text-center">Projects Updated</TableHead>
+                                        <TableHead className="text-center">AMCs Created</TableHead>
+                                        <TableHead className="text-center">Appointments</TableHead>
+                                        <TableHead className="text-center">Tickets Created</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {clientReportData.length > 0 ? clientReportData.map(data => (
+                                        <TableRow key={data.client.id}>
+                                            <TableCell className="font-medium">{data.client.name}</TableCell>
+                                            <TableCell className="text-center">{data.projectsCount}</TableCell>
+                                            <TableCell className="text-center">{data.amcsCount}</TableCell>
+                                            <TableCell className="text-center">{data.appointmentsCount}</TableCell>
+                                            <TableCell className="text-center">{data.ticketsCount}</TableCell>
+                                        </TableRow>
+                                    )) : (
+                                        <TableRow>
+                                            <TableCell colSpan={5} className="text-center h-24">No client data found for the selected period.</TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
                         </div>
                     )}
                 </CardContent>
