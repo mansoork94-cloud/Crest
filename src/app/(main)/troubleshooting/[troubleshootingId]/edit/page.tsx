@@ -364,7 +364,49 @@ export default function EditTroubleshootingPage() {
                                         )}
                                     />
                                 )}
-                               
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                 <FormField
+                                    control={form.control}
+                                    name="date"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Date</FormLabel>
+                                        <FormControl>
+                                            <Input type="date" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                 <FormField
+                                    control={form.control}
+                                    name="timeIn"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time In</FormLabel>
+                                        <FormControl>
+                                            <Input type="time" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                 <FormField
+                                    control={form.control}
+                                    name="timeOut"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time Out</FormLabel>
+                                        <FormControl>
+                                            <Input type="time" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <FormField
                                     control={form.control}
                                     name="status"
@@ -416,47 +458,6 @@ export default function EditTroubleshootingPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            </div>
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                 <FormField
-                                    control={form.control}
-                                    name="date"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Date</FormLabel>
-                                        <FormControl>
-                                            <Input type="date" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                 <FormField
-                                    control={form.control}
-                                    name="timeIn"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time In</FormLabel>
-                                        <FormControl>
-                                            <Input type="time" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                 <FormField
-                                    control={form.control}
-                                    name="timeOut"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time Out</FormLabel>
-                                        <FormControl>
-                                            <Input type="time" {...field} />
-                                        </FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
