@@ -29,7 +29,6 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -64,6 +63,7 @@ export default function NewTroubleshootingPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [openAssistancePopover, setOpenAssistancePopover] = useState(false);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -422,24 +422,59 @@ export default function NewTroubleshootingPage() {
                             />
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                             <FormField
+                            <FormField
                                 control={form.control}
                                 name="assistanceUid"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Assistance (Optional)</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isUsersLoading}>
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Select staff for assistance" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {staffUsers.map(user => (
-                                                <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <Popover open={openAssistancePopover} onOpenChange={setOpenAssistancePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    disabled={isUsersLoading}
+                                                >
+                                                    {field.value
+                                                        ? staffUsers.find(user => user.uid === field.value)?.displayName
+                                                        : "Select staff for assistance"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search staff..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No staff found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {staffUsers.map(user => (
+                                                            <CommandItem
+                                                                value={user.displayName || user.email}
+                                                                key={user.uid}
+                                                                onSelect={() => {
+                                                                    form.setValue("assistanceUid", user.uid === field.value ? '' : user.uid)
+                                                                    setOpenAssistancePopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        user.uid === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {user.displayName || user.email}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
