@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList } from 'lucide-react';
+import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember } from '@/lib/types';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
@@ -43,9 +43,11 @@ export default function CreateSchedulePage() {
     scheduledAppointmentsForDate,
     scheduledSiteVisitsForDate,
     scheduledTicketsForDate,
+    scheduledTroubleshootingsForDate,
     amcs,
     appointments,
-    siteVisits
+    siteVisits,
+    troubleshootings,
   } = useScheduleReportData(date);
 
   const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
@@ -88,7 +90,8 @@ export default function CreateSchedulePage() {
     (scheduledSiteVisitsForDate.length > 0 ? 'site-visits' : undefined),
     (projectsWithTasksOnDate.length > 0 ? 'project-tasks' : undefined),
     (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, projectsWithTasksOnDate, scheduledTicketsForDate]);
+    (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, projectsWithTasksOnDate, scheduledTicketsForDate, scheduledTroubleshootingsForDate]);
 
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -228,6 +231,40 @@ export default function CreateSchedulePage() {
       updateDocumentNonBlocking(ticketRef, updateData);
       toast({
           title: "Ticket Reassigned",
+      });
+  };
+
+  const handleTroubleshootingDateChange = (troubleshootingId: string, newDate: string) => {
+    if (!firestore) return;
+    const troubleshootingRef = doc(firestore, 'troubleshooting', troubleshootingId);
+    updateDocumentNonBlocking(troubleshootingRef, { date: newDate });
+    toast({
+        title: "Troubleshooting Session Rescheduled",
+        description: `The session has been moved to ${newDate}.`,
+    });
+  };
+
+  const handleTroubleshootingMembersChange = (troubleshootingId: string, newMemberIds: string[]) => {
+      if (!firestore || !allUsers || !troubleshootings) return;
+
+      const troubleshooting = troubleshootings.find(ts => ts.id === troubleshootingId);
+      if (!troubleshooting) return;
+      
+      const troubleshootingRef = doc(firestore, 'troubleshooting', troubleshooting.id);
+
+      const newMembers: TroubleshootingMember[] = newMemberIds.map(uid => {
+        const user = allUsers.find(u => u.uid === uid);
+        const existingMember = troubleshooting.members.find(m => m.uid === uid);
+        return {
+          uid,
+          displayName: user?.displayName || user?.email || '',
+          role: existingMember?.role || 'viewer'
+        }
+      });
+
+      updateDocumentNonBlocking(troubleshootingRef, { members: newMembers, memberUids: newMemberIds });
+      toast({
+          title: "Troubleshooting Members Updated",
       });
   };
 
@@ -627,6 +664,65 @@ export default function CreateSchedulePage() {
                   </AccordionContent>
                 </AccordionItem>
               </Card>
+
+              <Card>
+                <AccordionItem value="troubleshooting" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                    <div className="flex items-center gap-3">
+                      <ShieldQuestion className="h-5 w-5 text-muted-foreground" />
+                      <span>Troubleshooting</span>
+                      <Badge variant="secondary">{scheduledTroubleshootingsForDate.length}</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                    {scheduledTroubleshootingsForDate.length > 0 ? (
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Client Name</TableHead>
+                            <TableHead>Title</TableHead>
+                            <TableHead>Members</TableHead>
+                            <TableHead>Date</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {scheduledTroubleshootingsForDate.map(session => (
+                            <TableRow key={session.id}>
+                              <TableCell>{session.clientName || 'N/A'}</TableCell>
+                              <TableCell className="font-medium">
+                                <Link href={`/troubleshooting/${session.id}/edit`} className="hover:underline">
+                                  {session.title}
+                                </Link>
+                              </TableCell>
+                              <TableCell>
+                                <MultiSelect
+                                  options={userOptions}
+                                  selected={session.members?.map(m => m.uid) || []}
+                                  onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
+                                  placeholder={isUsersLoading ? 'Loading...' : 'Select members...'}
+                                  className="w-full"
+                                  disabled={isUsersLoading}
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <Input
+                                  type="date"
+                                  value={session.date}
+                                  onChange={(e) => handleTroubleshootingDateChange(session.id, e.target.value)}
+                                  className="w-fit"
+                                />
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    ) : (
+                      <p className="text-muted-foreground text-center py-8">No troubleshooting sessions scheduled for this date.</p>
+                    )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
+
             </Accordion>
         </CardContent>
         <CardFooter className="justify-end space-x-2">
