@@ -73,7 +73,9 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                                 <TableCell>{visit.members?.map(t => t.displayName).join(', ') || 'N/A'}</TableCell>
                                 <TableCell>
                                     {visit.reportId ? (
-                                        <Badge variant="secondary">Report Generated</Badge>
+                                        <Button asChild variant="outline" size="sm">
+                                            <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/${visit.reportId}`}>View Report</Link>
+                                        </Button>
                                     ) : (
                                         <Button asChild variant="outline" size="sm">
                                             <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/new`}>Create Report</Link>

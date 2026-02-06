@@ -113,11 +113,13 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
                         disabled={isUsersLoading}
                     />
                 </div>
-                {!formData.reportId && (
-                    <Button variant="outline" asChild>
-                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>
-                            Create Report
-                        </Link>
+                {formData.reportId ? (
+                    <Button asChild variant="outline">
+                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/${formData.reportId}`}>View Report</Link>
+                    </Button>
+                ) : (
+                    <Button asChild variant="outline">
+                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>Create Report</Link>
                     </Button>
                 )}
             </div>
