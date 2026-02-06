@@ -109,44 +109,44 @@ export default function PpmReportPage() {
       
        <style type="text/css" media="print">
         {`
-            @page { size: auto;  margin: 20mm; }
-            body { -webkit-print-color-adjust: exact; }
+            @page { size: auto;  margin: 10mm; }
+            body { font-size: 10pt; -webkit-print-color-adjust: exact; }
             .no-print { display: none !important; }
             main { overflow: visible !important; }
         `}
         </style>
 
-      <div className="space-y-6">
+      <div className="space-y-4">
         <Card>
-          <CardHeader>
+          <CardHeader className="p-4">
              <div className="flex justify-between items-start">
                 <div className="flex items-center gap-4">
                     {companyProfile?.logoUrl && (
-                         <Avatar className="h-20 w-20">
+                         <Avatar className="h-16 w-16">
                             <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name} />
                             <AvatarFallback>{companyProfile.name.charAt(0)}</AvatarFallback>
                         </Avatar>
                     )}
                     <div>
-                        <CardTitle className="font-headline text-xl">{companyProfile?.name || 'Company Name'}</CardTitle>
-                        <p className="text-sm text-muted-foreground">{companyProfile?.address}</p>
-                        <p className="text-sm text-muted-foreground">
+                        <CardTitle className="font-headline text-lg">{companyProfile?.name || 'Company Name'}</CardTitle>
+                        <p className="text-xs text-muted-foreground">{companyProfile?.address}</p>
+                        <p className="text-xs text-muted-foreground">
                             {companyProfile?.phone && <span>Phone: {companyProfile.phone} | </span>}
                             {companyProfile?.email && <span>Email: {companyProfile.email}</span>}
                         </p>
                     </div>
                 </div>
                 <div className="text-right">
-                    <h2 className="text-lg font-bold font-headline">PPM Service Report</h2>
-                    <p className="text-muted-foreground">Report Date: {format(new Date(report.createdAt), 'PPP')}</p>
+                    <h2 className="text-base font-bold font-headline">PPM Service Report</h2>
+                    <p className="text-xs text-muted-foreground">Report Date: {format(new Date(report.createdAt), 'PPP')}</p>
                 </div>
             </div>
-            <Separator className="my-4" />
-            <CardDescription>
+            <Separator className="my-2" />
+            <CardDescription className="text-xs">
               For {amc?.name || <Skeleton className="h-4 w-32 inline-block" />} ({amc?.clientName || <Skeleton className="h-4 w-24 inline-block" />})
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid md:grid-cols-3 gap-4 text-sm">
+          <CardContent className="grid md:grid-cols-3 gap-2 text-xs p-4 pt-0">
             <div><span className="font-semibold">Visit Date:</span> {visit ? format(new Date(visit.scheduledDate), 'PPP') : 'Loading...'}</div>
             <div><span className="font-semibold">Technicians:</span> {visit ? (visit.members?.map(m => m.displayName).join(', ') || 'N/A') : 'Loading...'}</div>
           </CardContent>
@@ -154,26 +154,26 @@ export default function PpmReportPage() {
 
         {Object.entries(groupedItems).map(([category, items]) => (
           <Card key={category}>
-            <CardHeader>
-              <CardTitle>{category}</CardTitle>
+            <CardHeader className="p-4">
+              <CardTitle className="text-base">{category}</CardTitle>
             </CardHeader>
-            <CardContent>
+            <CardContent className="p-4 pt-0">
               <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead>Item</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Comment</TableHead>
+                        <TableHead className="h-8 p-2 text-xs">Item</TableHead>
+                        <TableHead className="h-8 p-2 text-xs">Status</TableHead>
+                        <TableHead className="h-8 p-2 text-xs">Comment</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                   {items.map(item => (
                     <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.item}</TableCell>
-                      <TableCell>
+                      <TableCell className="font-medium p-2 text-xs">{item.item}</TableCell>
+                      <TableCell className="p-2 text-xs">
                         <Badge className={statusColors[item.status]}>{item.status}</Badge>
                       </TableCell>
-                      <TableCell>{item.comment || '-'}</TableCell>
+                      <TableCell className="p-2 text-xs">{item.comment || '-'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -183,11 +183,11 @@ export default function PpmReportPage() {
         ))}
 
         <Card>
-            <CardHeader>
-                <CardTitle>Summary & Recommendations</CardTitle>
+            <CardHeader className="p-4">
+                <CardTitle className="text-base">Summary & Recommendations</CardTitle>
             </CardHeader>
-            <CardContent>
-                <p className="whitespace-pre-wrap">{report.summary || 'No summary provided.'}</p>
+            <CardContent className="p-4 pt-0">
+                <p className="whitespace-pre-wrap text-sm">{report.summary || 'No summary provided.'}</p>
             </CardContent>
         </Card>
       </div>
