@@ -21,8 +21,7 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   
   const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   if (!VAPID_PUBLIC_KEY) {
-    console.error('VAPID public key is not configured. Please check your environment variables.');
-    throw new Error('Notification feature is not configured.');
+    throw new Error('VAPID keys are not configured. Please generate them and add them to your .env file. You can do this by running `npx web-push generate-vapid-keys` in the terminal.');
   }
 
   const registration = await navigator.serviceWorker.ready;
