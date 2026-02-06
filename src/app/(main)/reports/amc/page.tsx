@@ -1,21 +1,36 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { PPMReport, AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { useRouter } from 'next/navigation';
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
 export default function AmcReportsPage() {
     const firestore = useFirestore();
     const router = useRouter();
+    const { toast } = useToast();
+    const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
+    const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
     const reportsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'ppm-reports') : null), [firestore]);
     const { data: reports, isLoading: isReportsLoading } = useCollection<PPMReport>(reportsCollection);
@@ -48,6 +63,50 @@ export default function AmcReportsPage() {
             .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     }, [reports, amcs]);
 
+    const handleBatchDelete = async () => {
+        if (!firestore || selectedReportIds.length === 0) return;
+
+        const batch = writeBatch(firestore);
+        selectedReportIds.forEach(reportId => {
+            const reportDocRef = doc(firestore, 'ppm-reports', reportId);
+            batch.delete(reportDocRef);
+        });
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'Batch Delete Successful',
+                description: `${selectedReportIds.length} report(s) have been deleted.`
+            });
+            setSelectedReportIds([]);
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Batch Delete Failed',
+                description: error.message,
+            });
+        }
+        setShowBatchDeleteConfirm(false);
+    };
+
+    const handleSelectAll = (checked: boolean | 'indeterminate') => {
+        if (checked === true) {
+            setSelectedReportIds(enrichedReports?.map(r => r.id) || []);
+        } else {
+            setSelectedReportIds([]);
+        }
+    };
+
+    const handleSelect = (reportId: string, checked: boolean) => {
+        setSelectedReportIds(prev =>
+            checked ? [...prev, reportId] : prev.filter(id => id !== reportId)
+        );
+    };
+
+    const numSelected = selectedReportIds.length;
+    const allSelected = enrichedReports && enrichedReports.length > 0 && numSelected === enrichedReports.length;
+    const isIndeterminate = numSelected > 0 && numSelected < (enrichedReports?.length || 0);
+
     if (isLoading) {
         return (
             <div>
@@ -75,6 +134,17 @@ export default function AmcReportsPage() {
                     Back to Reports
                 </Link>
             </Button>
+
+             {numSelected > 0 && (
+                <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+                    <span className="text-sm font-medium pl-2">{numSelected} report{numSelected > 1 ? 's' : ''} selected</span>
+                    <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Selected
+                    </Button>
+                </div>
+            )}
+
             <Card>
                 <CardHeader>
                     <CardTitle>AMC Reports</CardTitle>
@@ -84,6 +154,13 @@ export default function AmcReportsPage() {
                    <Table>
                         <TableHeader>
                             <TableRow>
+                                <TableHead className="w-[50px] px-4">
+                                    <Checkbox
+                                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                                        onCheckedChange={handleSelectAll}
+                                        aria-label="Select all reports"
+                                    />
+                                </TableHead>
                                 <TableHead>Report Date</TableHead>
                                 <TableHead>AMC Name</TableHead>
                                 <TableHead>Client Name</TableHead>
@@ -96,25 +173,49 @@ export default function AmcReportsPage() {
                                 enrichedReports.map(report => (
                                     <TableRow 
                                         key={report.id}
-                                        onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}
+                                        data-state={selectedReportIds.includes(report.id) ? "selected" : ""}
                                         className="cursor-pointer"
                                     >
-                                        <TableCell>{format(new Date(report.createdAt), 'PPP')}</TableCell>
-                                        <TableCell className="font-medium">{report.amcName}</TableCell>
-                                        <TableCell>{report.clientName}</TableCell>
-                                        <TableCell>{format(new Date(report.visitDate), 'PPP')}</TableCell>
-                                        <TableCell>{report.technicians}</TableCell>
+                                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                                            <Checkbox
+                                                checked={selectedReportIds.includes(report.id)}
+                                                onCheckedChange={(checked) => handleSelect(report.id, !!checked)}
+                                                aria-label={`Select report for ${report.amcName}`}
+                                            />
+                                        </TableCell>
+                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{format(new Date(report.createdAt), 'PPP')}</TableCell>
+                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)} className="font-medium">{report.amcName}</TableCell>
+                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.clientName}</TableCell>
+                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{format(new Date(report.visitDate), 'PPP')}</TableCell>
+                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.technicians}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center h-24">No PPM reports found.</TableCell>
+                                    <TableCell colSpan={6} className="text-center h-24">No PPM reports found.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
                    </Table>
                 </CardContent>
             </Card>
+
+             <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+                <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                    This will permanently delete the {numSelected} selected reports. This action cannot be undone.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+                    Delete
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     );
 }
