@@ -199,8 +199,8 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* Reports - Admin, Manager */}
-                {(isAdmin || isManager) && (
+                {/* Reports - Admin */}
+                {isAdmin && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
