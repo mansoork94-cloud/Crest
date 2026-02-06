@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/form';
 import { useFirestore, useDoc, useMemoFirebase, useAuth, setDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import { useEffect } from 'react';
+import { useEffect, type ChangeEvent } from 'react';
 import type { CompanyProfile } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -27,7 +27,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 const companyProfileSchema = z.object({
   name: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
-  logoUrl: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  logoUrl: z.string().optional().or(z.literal('')),
   address: z.string().optional().or(z.literal('')),
   phone: z.string().optional().or(z.literal('')),
   email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
@@ -78,6 +78,27 @@ export default function CompanyProfilePage() {
       });
     }
   }, [companyProfile, form]);
+  
+  const handleLogoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 250 * 1024) { // 250KB limit
+        toast({
+          variant: 'destructive',
+          title: 'Image too large',
+          description: 'Please upload an image smaller than 250KB.',
+        });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          form.setValue('logoUrl', reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   function onSubmit(values: z.infer<typeof companyProfileSchema>) {
     if (!firestore || !companyProfileRef) return;
@@ -137,6 +158,17 @@ export default function CompanyProfilePage() {
                                 <AvatarImage src={logoUrl || undefined} alt={form.getValues('name')} />
                                 <AvatarFallback>{form.getValues('name')?.charAt(0) || 'C'}</AvatarFallback>
                             </Avatar>
+                             <Button variant="outline" type="button" onClick={() => document.getElementById('logo-upload')?.click()}>
+                                Upload Logo
+                            </Button>
+                            <input 
+                                id="logo-upload"
+                                type="file"
+                                accept="image/png, image/jpeg, image/gif"
+                                className="hidden"
+                                onChange={handleLogoUpload}
+                            />
+                            <p className="text-xs text-muted-foreground">Max file size: 250KB.</p>
                         </div>
                         <FormField
                             control={form.control}
@@ -146,19 +178,6 @@ export default function CompanyProfilePage() {
                                 <FormLabel>Company Name</FormLabel>
                                 <FormControl>
                                 <Input placeholder="Your Company LLC" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="logoUrl"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Logo URL</FormLabel>
-                                <FormControl>
-                                <Input placeholder="https://example.com/logo.png" {...field} value={field.value ?? ''} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
