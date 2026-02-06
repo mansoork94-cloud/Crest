@@ -75,7 +75,7 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                                 <TableCell>
                                     {visit.reportId ? (
                                         <Button asChild variant="link" size="sm">
-                                            <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/${visit.reportId}`}>View Report</Link>
+                                            <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/${visit.reportId}`}>Open Report</Link>
                                         </Button>
                                     ) : (
                                         <Button asChild variant="outline" size="sm">

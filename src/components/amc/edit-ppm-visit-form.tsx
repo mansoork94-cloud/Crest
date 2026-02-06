@@ -117,9 +117,14 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
             <div className="grid gap-2">
                 <Label>Report</Label>
                 {formData.reportId ? (
-                    <Button asChild variant="outline" type="button">
-                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/${formData.reportId}/edit`}>Open Report</Link>
-                    </Button>
+                    <div className="flex gap-2">
+                        <Button asChild variant="outline" type="button" className="flex-1">
+                            <Link href={`/amc/${amcId}/ppm/${visit.id}/report/${formData.reportId}`}>Open Report</Link>
+                        </Button>
+                        <Button asChild variant="secondary" type="button">
+                            <Link href={`/amc/${amcId}/ppm/${visit.id}/report/${formData.reportId}/edit`}>Edit</Link>
+                        </Button>
+                    </div>
                 ) : (
                     <Button asChild type="button">
                         <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>Create PPM Report</Link>
