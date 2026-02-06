@@ -1,9 +1,9 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting } from '@/lib/types';
+import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -39,6 +39,9 @@ export function useScheduleReportData(date: string | null) {
 
   const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
   const { data: troubleshootings, isLoading: isTroubleshootingsLoading } = useCollection<Troubleshooting>(troubleshootingsCollection);
+  
+  const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
+  const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date || !allUsers) return [];
@@ -179,10 +182,11 @@ export function useScheduleReportData(date: string | null) {
     }, {} as Record<string, { projectId: string; projectMembers: ProjectMember[]; tasks: any[] }>);
   }, [scheduledTasksForDate, allUsers]);
 
-  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading;
+  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading;
 
   return {
     isLoading,
+    companyProfile,
     activeProjects,
     scheduledVisitsForDate,
     scheduledAppointmentsForDate,
