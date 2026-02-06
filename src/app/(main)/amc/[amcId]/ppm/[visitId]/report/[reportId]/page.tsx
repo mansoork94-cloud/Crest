@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -127,7 +128,7 @@ export default function PpmReportPage() {
                         </Avatar>
                     )}
                     <div>
-                        <CardTitle className="font-headline text-2xl">{companyProfile?.name || 'Company Name'}</CardTitle>
+                        <CardTitle className="font-headline text-lg">{companyProfile?.name || 'Company Name'}</CardTitle>
                         <p className="text-sm text-muted-foreground">{companyProfile?.address}</p>
                         <p className="text-sm text-muted-foreground">
                             {companyProfile?.phone && <span>Phone: {companyProfile.phone} | </span>}
