@@ -143,7 +143,7 @@ export default function PpmReportPage() {
             </div>
             <Separator className="my-2" />
             <CardDescription className="text-xs">
-              For {amc?.name || <Skeleton className="h-4 w-32 inline-block" />} ({amc?.clientName || <Skeleton className="h-4 w-24 inline-block" />})
+              For {amc?.name} ({amc?.clientName})
             </CardDescription>
           </CardHeader>
           <CardContent className="grid md:grid-cols-3 gap-2 text-xs p-4 pt-0">
