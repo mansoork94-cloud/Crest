@@ -1,4 +1,3 @@
-
 'use client';
 import type { AMC, PPMVisit } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
