@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -15,7 +14,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useDoc, useMemoFirebase, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -112,7 +111,7 @@ export default function NewPpmReportPage() {
     };
     
     // Non-blocking write for the report
-    addDocumentNonBlocking(reportsCollectionRef, newReportData);
+    setDocumentNonBlocking(reportDocRef, newReportData, {});
     
     // Update the AMC document with the new report ID in the visit
     const updatedVisits = amc.ppmVisits?.map(v => 
