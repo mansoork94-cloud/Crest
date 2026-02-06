@@ -109,6 +109,7 @@ export default function CompanyProfilePage() {
           title: 'Company Profile Updated',
           description: 'Your company details have been saved.',
         });
+        router.push('/settings');
     } catch (error: any) {
         toast({
             variant: 'destructive',
