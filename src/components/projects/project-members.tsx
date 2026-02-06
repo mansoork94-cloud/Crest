@@ -50,7 +50,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const currentUserProjectRole = members.find(m => m.uid === currentUser?.uid)?.role;
-  const canManageMembers = currentUserProjectRole === 'owner' || currentUser?.role === 'admin';
+  const canManageMembers = currentUserProjectRole === 'owner' || currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
   const potentialNewMembers = allUsers?.filter(user => 
     !members.some(member => member.uid === user.uid) &&

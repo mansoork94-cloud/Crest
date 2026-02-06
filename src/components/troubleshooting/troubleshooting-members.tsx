@@ -48,7 +48,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const currentUserTroubleshootingRole = members.find(m => m.uid === currentUser?.uid)?.role;
-  const canManageMembers = currentUserTroubleshootingRole === 'owner';
+  const canManageMembers = currentUserTroubleshootingRole === 'owner' || currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' &&

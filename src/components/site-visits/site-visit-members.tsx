@@ -49,7 +49,7 @@ export default function SiteVisitMembers({ siteVisit }: SiteVisitMembersProps) {
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const currentUserSiteVisitRole = members.find(m => m.uid === currentUser?.uid)?.role;
-  const canManageMembers = currentUserSiteVisitRole === 'owner';
+  const canManageMembers = currentUserSiteVisitRole === 'owner' || currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' && !members.some(member => member.uid === user.uid)

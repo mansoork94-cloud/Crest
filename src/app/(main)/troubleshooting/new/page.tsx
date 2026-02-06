@@ -594,7 +594,7 @@ export default function NewTroubleshootingPage() {
                                 )}
                             />
                         </div>
-                        {canCreate && (
+                        {isManagerOrAdmin && (
                             <FormField
                                 control={form.control}
                                 name="memberUids"

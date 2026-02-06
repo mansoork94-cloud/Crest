@@ -49,7 +49,7 @@ export default function AppointmentMembers({ appointment }: AppointmentMembersPr
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const currentUserAppointmentRole = members.find(m => m.uid === currentUser?.uid)?.role;
-  const canManageMembers = currentUserAppointmentRole === 'owner';
+  const canManageMembers = currentUserAppointmentRole === 'owner' || currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' &&
