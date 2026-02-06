@@ -32,10 +32,10 @@ export default function PpmReportPage() {
   const reportRef = useMemoFirebase(() => (firestore ? doc(firestore, 'ppm-reports', reportId) : null), [firestore, reportId]);
   const { data: report, isLoading: isReportLoading } = useDoc<PPMReport>(reportRef);
 
-  const amcRef = useMemoFirebase(() => (firestore ? doc(firestore, 'amcs', amcId) : null), [firestore, amcId]);
+  const amcRef = useMemoFirebase(() => (firestore && report?.amcId ? doc(firestore, 'amcs', report.amcId) : null), [firestore, report]);
   const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
 
-  const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === visitId), [amc, visitId]);
+  const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === (report?.visitId || visitId)), [amc, report, visitId]);
 
   const groupedItems = useMemo(() => {
     if (!report?.items) return {};
@@ -53,14 +53,31 @@ export default function PpmReportPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
-  const isLoading = isReportLoading || isAmcLoading;
+  const isLoading = isReportLoading || (report && isAmcLoading);
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
   }
 
-  if (!report || !amc || !visit) {
-    return <div>Report not found.</div>;
+  if (!report) {
+    return (
+        <div>
+            <Button variant="ghost" asChild className="mb-6">
+                <Link href={`/amc/${amcId}`}>
+                    <ArrowLeft />
+                    Back to AMC
+                </Link>
+            </Button>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Report Not Found</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <p>The requested PPM report could not be found.</p>
+                </CardContent>
+            </Card>
+        </div>
+    );
   }
 
   return (
@@ -99,13 +116,13 @@ export default function PpmReportPage() {
           <CardHeader>
             <CardTitle className="font-headline text-3xl">PPM Service Report</CardTitle>
             <CardDescription>
-              For {amc.name} ({amc.clientName})
+              For {amc?.name || <Skeleton className="h-4 w-32 inline-block" />} ({amc?.clientName || <Skeleton className="h-4 w-24 inline-block" />})
             </CardDescription>
           </CardHeader>
           <CardContent className="grid md:grid-cols-3 gap-4 text-sm">
-            <div><span className="font-semibold">Visit Date:</span> {format(new Date(visit.scheduledDate), 'PPP')}</div>
+            <div><span className="font-semibold">Visit Date:</span> {visit ? format(new Date(visit.scheduledDate), 'PPP') : 'Loading...'}</div>
             <div><span className="font-semibold">Report Date:</span> {format(new Date(report.createdAt), 'PPP')}</div>
-            <div><span className="font-semibold">Technicians:</span> {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</div>
+            <div><span className="font-semibold">Technicians:</span> {visit ? (visit.members?.map(m => m.displayName).join(', ') || 'N/A') : 'Loading...'}</div>
           </CardContent>
         </Card>
 
