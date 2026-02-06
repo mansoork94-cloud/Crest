@@ -25,6 +25,7 @@ function ScheduleReportContent() {
         scheduledSiteVisitsForDate,
         scheduledTicketsForDate,
         scheduledTasksByClient,
+        scheduledTroubleshootingsForDate,
     } = useScheduleReportData(date);
 
     if (isLoading) {
@@ -48,7 +49,8 @@ function ScheduleReportContent() {
         scheduledAppointmentsForDate,
         scheduledSiteVisitsForDate,
         scheduledTicketsForDate,
-        Object.keys(scheduledTasksByClient)
+        Object.keys(scheduledTasksByClient),
+        scheduledTroubleshootingsForDate,
     ].some(arr => arr.length > 0);
 
     return (
@@ -186,6 +188,22 @@ function ScheduleReportContent() {
                                         ))}
                                     </ul>
                                 ) : <p className="text-muted-foreground">No tickets scheduled for this date.</p>}
+                            </section>
+                            <Separator className="my-6" />
+                            
+                            <section>
+                                <h2 className="text-xl font-semibold mb-3 border-b pb-2">Troubleshooting</h2>
+                                {scheduledTroubleshootingsForDate.length > 0 ? (
+                                    <ul className="space-y-3">
+                                        {scheduledTroubleshootingsForDate.map(session => (
+                                            <li key={session.id}>
+                                                <p><span className="font-semibold">{session.clientName || 'Internal'}:</span> {session.title}</p>
+                                                <p className="text-sm text-muted-foreground pl-2">Members: {session.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                                                <p className="text-sm text-muted-foreground pl-2">Assistance: {session.assistanceName || 'N/A'}</p>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : <p className="text-muted-foreground">No troubleshooting sessions scheduled.</p>}
                             </section>
                         </>
                         ) : (
