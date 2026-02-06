@@ -40,7 +40,7 @@ export default function AttendancePage() {
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   
     const myAttendanceQuery = useMemoFirebase(() => {
-        if (!firestore || !profile || (profile.role !== 'staff' && profile.role !== 'user')) return null;
+        if (!firestore || !profile || (profile.role !== 'staff' && profile.role !== 'sales' && profile.role !== 'manager')) return null;
         return query(collection(firestore, 'timeAttendance'), where('userId', '==', profile.uid));
     }, [firestore, profile]);
 
@@ -147,9 +147,9 @@ export default function AttendancePage() {
         );
     };
 
-    // --- Logic for admin/manager users ---
+    // --- Logic for admin users ---
     const allAttendanceCollection = useMemoFirebase(() => {
-        if (!firestore || !profile || (profile.role !== 'admin' && profile.role !== 'manager')) return null;
+        if (!firestore || !profile || (profile.role !== 'admin')) return null;
         return collection(firestore, 'timeAttendance');
     }, [firestore, profile]);
     const { data: allAttendances, isLoading: isAllAttendancesLoading } = useCollection<TimeAttendance>(allAttendanceCollection);
@@ -242,7 +242,7 @@ export default function AttendancePage() {
         );
     }
     
-    if (profile?.role === 'admin' || profile?.role === 'manager') {
+    if (profile?.role === 'admin') {
         return (
             <div>
                 <div className="flex justify-between items-center mb-6">
