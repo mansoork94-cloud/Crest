@@ -122,9 +122,20 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
         />
         </div>
       </CardContent>
-      <CardFooter className="justify-end gap-2">
-        <Button variant="outline" onClick={onCancel}>Cancel</Button>
-        <Button onClick={handleSave}>Save Changes</Button>
+      <CardFooter className="flex justify-between items-center">
+        <div>
+          {!formData.reportId && (
+            <Button variant="outline" asChild>
+              <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>
+                Create Report
+              </Link>
+            </Button>
+          )}
+        </div>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={onCancel}>Cancel</Button>
+          <Button onClick={handleSave}>Save Changes</Button>
+        </div>
       </CardFooter>
     </Card>
   );
