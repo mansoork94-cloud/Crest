@@ -683,6 +683,24 @@
         }
       },
       "required": ["uid", "displayName", "role"]
+    },
+    "PushSubscription": {
+      "title": "Push Notification Subscription",
+      "description": "Represents a user's subscription to push notifications for a specific device.",
+      "type": "object",
+      "properties": {
+        "endpoint": { "type": "string", "format": "uri" },
+        "expirationTime": { "type": ["number", "null"] },
+        "keys": {
+          "type": "object",
+          "properties": {
+            "p256dh": { "type": "string" },
+            "auth": { "type": "string" }
+          },
+          "required": ["p256dh", "auth"]
+        }
+      },
+      "required": ["endpoint", "keys"]
     }
   },
   "auth": {
@@ -704,6 +722,10 @@
     "/users/{userId}": {
         "schema": { "$ref": "#/backend/entities/UserProfile" },
         "description": "Collection of user profiles."
+    },
+    "/users/{userId}/pushSubscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/backend/entities/PushSubscription" },
+      "description": "Stores push notification subscriptions for a user. The document ID is a hash or part of the subscription endpoint."
     },
     "/amcs/{amcId}": {
       "schema": { "$ref": "#/backend/entities/AMC" },

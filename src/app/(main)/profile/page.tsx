@@ -10,13 +10,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Bell } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
 import { UserGender } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { isSubscribed, subscribeToPushNotifications } from '@/lib/notification-utils';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -34,6 +35,12 @@ export default function ProfilePage() {
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<UserGender | ''>('');
   const [isSaving, setIsSaving] = useState(false);
+  const [isNotificationEnabled, setIsNotificationEnabled] = useState(false);
+  const [isSubscribing, setIsSubscribing] = useState(false);
+
+  useEffect(() => {
+    isSubscribed().then(setIsNotificationEnabled);
+  }, []);
 
   useEffect(() => {
     if (profile) {
@@ -120,6 +127,27 @@ export default function ProfilePage() {
         title: 'Failed to Send Reset Email',
         description: error.message,
       });
+    }
+  };
+
+  const handleNotificationSubscription = async () => {
+    if (!firestore || !profile) return;
+    setIsSubscribing(true);
+    try {
+        await subscribeToPushNotifications(profile.uid, firestore);
+        setIsNotificationEnabled(true);
+        toast({
+            title: 'Notifications Enabled',
+            description: 'You will now receive updates on this device.',
+        });
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Failed to Enable Notifications',
+            description: error.message,
+        });
+    } finally {
+        setIsSubscribing(false);
     }
   };
 
@@ -230,6 +258,25 @@ export default function ProfilePage() {
                         <Button variant="outline" type="button" onClick={handlePasswordReset}>
                             Send Reset Email
                         </Button>
+                    </div>
+                </div>
+
+                <Separator className="my-8" />
+
+                <div className="space-y-6">
+                    <h3 className="text-lg font-medium">Notifications</h3>
+                    <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
+                        <div>
+                            <p className="font-medium">Push Notifications</p>
+                            <p className="text-sm text-muted-foreground">Enable push notifications to receive updates on this device.</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            {isNotificationEnabled && <span className="text-sm text-muted-foreground">Enabled</span>}
+                            <Button variant="outline" type="button" onClick={handleNotificationSubscription} disabled={isSubscribing || isNotificationEnabled}>
+                                <Bell className="mr-2 h-4 w-4" />
+                                {isSubscribing ? 'Subscribing...' : 'Enable Notifications'}
+                            </Button>
+                        </div>
                     </div>
                 </div>
 
