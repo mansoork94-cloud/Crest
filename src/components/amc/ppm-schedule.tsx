@@ -71,7 +71,9 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                                 <TableCell>{visit.completionDate ? format(new Date(visit.completionDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                                 <TableCell>{visit.members?.map(t => t.displayName).join(', ') || 'N/A'}</TableCell>
                                 <TableCell>
-                                    {visit.reportUrl ? <a href={visit.reportUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">View Report</a> : 'N/A'}
+                                    {visit.reportUrl ? <a href={visit.reportUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">View Report</a> : (
+                                        <Button variant="outline" size="sm" onClick={() => onEditVisit(visit)}>Create Report</Button>
+                                    )}
                                 </TableCell>
                                 <TableCell className="text-right">
                                     <Button variant="ghost" size="icon" onClick={() => onEditVisit(visit)}>

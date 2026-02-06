@@ -112,13 +112,14 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
                 />
             </div>
             <div className="grid gap-2">
-                <Label htmlFor="reportUrl">Report URL</Label>
-                <Input 
-                    id="reportUrl"
-                    type="url"
-                    value={formData.reportUrl || ''}
-                    onChange={(e) => setFormData(prev => ({...prev, reportUrl: e.target.value}))}
-                />
+                <Label>Report</Label>
+                {formData.reportUrl ? (
+                    <Button asChild variant="outline" type="button">
+                        <a href={formData.reportUrl} target="_blank" rel="noopener noreferrer">View Report</a>
+                    </Button>
+                ) : (
+                    <Button type="button">Create PPM Report</Button>
+                )}
             </div>
         </div>
         <div className="grid gap-2">
