@@ -111,6 +111,7 @@ export default function PpmReportPage() {
             @page { size: auto;  margin: 20mm; }
             body { -webkit-print-color-adjust: exact; }
             .no-print { display: none !important; }
+            main { overflow: visible !important; }
         `}
         </style>
 
@@ -126,7 +127,7 @@ export default function PpmReportPage() {
                         </Avatar>
                     )}
                     <div>
-                        <CardTitle className="font-headline text-3xl">{companyProfile?.name || 'Company Name'}</CardTitle>
+                        <CardTitle className="font-headline text-2xl">{companyProfile?.name || 'Company Name'}</CardTitle>
                         <p className="text-sm text-muted-foreground">{companyProfile?.address}</p>
                         <p className="text-sm text-muted-foreground">
                             {companyProfile?.phone && <span>Phone: {companyProfile.phone} | </span>}
