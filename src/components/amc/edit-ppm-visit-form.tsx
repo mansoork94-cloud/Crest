@@ -1,3 +1,4 @@
+
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import type { PPMVisit, PPMVisitStatus, UserProfile, WorkLogUser } from '@/lib/types';
@@ -11,6 +12,8 @@ import { collection } from 'firebase/firestore';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
 import { format } from 'date-fns';
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
 
 interface EditPpmVisitFormProps {
   visit: PPMVisit;
@@ -24,6 +27,7 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
   const [formData, setFormData] = useState<Omit<PPMVisit, 'members'>>(visit);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const firestore = useFirestore();
+  const params = useParams<{ amcId: string }>();
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
@@ -113,12 +117,14 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
             </div>
             <div className="grid gap-2">
                 <Label>Report</Label>
-                {formData.reportUrl ? (
+                {formData.reportId ? (
                     <Button asChild variant="outline" type="button">
-                        <a href={formData.reportUrl} target="_blank" rel="noopener noreferrer">View Report</a>
+                        <Link href={`/amc/${params.amcId}/ppm/${visit.id}/report/${formData.reportId}`}>View Report</Link>
                     </Button>
                 ) : (
-                    <Button type="button">Create PPM Report</Button>
+                    <Button asChild type="button">
+                        <Link href={`/amc/${params.amcId}/ppm/${visit.id}/report/new`}>Create PPM Report</Link>
+                    </Button>
                 )}
             </div>
         </div>

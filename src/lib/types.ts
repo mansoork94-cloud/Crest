@@ -14,6 +14,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'sales' | 'client';
@@ -147,7 +148,7 @@ export type PPMVisit = {
   completionDate?: string;
   status: PPMVisitStatus;
   members?: WorkLogUser[];
-  reportUrl?: string;
+  reportId?: string;
   notes?: string;
 };
 
@@ -170,6 +171,25 @@ export type AMC = {
   ppmFrequency: number;
   ppmVisits?: PPMVisit[];
   memberUids?: string[];
+};
+
+export type InspectionItemStatus = 'OK' | 'Needs Repair' | 'Needs Replacement' | 'N/A';
+
+export type InspectionItem = {
+    id: string;
+    category: string;
+    item: string;
+    status: InspectionItemStatus;
+    comment: string;
+};
+
+export type PPMReport = {
+    id: string;
+    visitId: string;
+    amcId: string;
+    createdAt: string;
+    items: InspectionItem[];
+    summary: string;
 };
 
 export type AppointmentStatus = 'attended' | 'unattended' | 'postponed';
@@ -350,7 +370,6 @@ export type Troubleshooting = {
   status: TroubleshootingStatus;
   members: TroubleshootingMember[];
   memberUids: string[];
-  assistanceUid?: string;
   assistanceName?: string;
   supportType?: TroubleshootingSupportType;
 };

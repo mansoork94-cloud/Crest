@@ -1,3 +1,4 @@
+
 'use client';
 import type { AMC, PPMVisit } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -6,6 +7,7 @@ import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Edit } from 'lucide-react';
+import Link from 'next/link';
 
 interface PpmScheduleProps {
     amc: AMC;
@@ -71,8 +73,14 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                                 <TableCell>{visit.completionDate ? format(new Date(visit.completionDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                                 <TableCell>{visit.members?.map(t => t.displayName).join(', ') || 'N/A'}</TableCell>
                                 <TableCell>
-                                    {visit.reportUrl ? <a href={visit.reportUrl} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">View Report</a> : (
-                                        <Button variant="outline" size="sm" onClick={() => onEditVisit(visit)}>Create Report</Button>
+                                    {visit.reportId ? (
+                                        <Button asChild variant="link" size="sm">
+                                            <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/${visit.reportId}`}>View Report</Link>
+                                        </Button>
+                                    ) : (
+                                        <Button asChild variant="outline" size="sm">
+                                            <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/new`}>Create Report</Link>
+                                        </Button>
                                     )}
                                 </TableCell>
                                 <TableCell className="text-right">

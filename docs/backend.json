@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "UserProfile": {
@@ -318,10 +319,43 @@
                     "required": ["uid", "displayName"]
                 }
             },
-            "reportUrl": { "type": "string", "format": "uri", "description": "URL to the visit report." },
+            "reportId": { "type": "string", "description": "ID of the associated PPM report." },
             "notes": { "type": "string", "description": "Notes from the visit." }
         },
         "required": ["id", "scheduledDate", "status"]
+    },
+    "PPMReport": {
+      "title": "PPM Report",
+      "description": "A report for a Planned Preventive Maintenance visit.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "visitId": { "type": "string" },
+        "amcId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/backend/entities/InspectionItem" }
+        },
+        "summary": { "type": "string", "description": "Overall summary of the visit." }
+      },
+      "required": ["id", "visitId", "amcId", "createdAt", "items"]
+    },
+    "InspectionItem": {
+      "title": "Inspection Item",
+      "description": "A single item in a PPM inspection checklist.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "category": { "type": "string" },
+        "item": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["OK", "Needs Repair", "Needs Replacement", "N/A"]
+        },
+        "comment": { "type": "string" }
+      },
+      "required": ["id", "category", "item", "status"]
     },
     "Appointment": {
       "title": "Appointment",
@@ -608,7 +642,6 @@
         "clientName": { "type": "string", "description": "The name of the associated client." },
         "projectId": { "type": "string", "description": "The ID of the associated project." },
         "projectName": { "type": "string", "description": "The name of the associated project." },
-        "assistanceUid": { "type": "string", "description": "The UID of the staff member assigned for assistance." },
         "assistanceName": { "type": "string", "description": "The name of the staff member assigned for assistance." },
         "supportType": {
           "type": "string",
@@ -675,6 +708,10 @@
     "/amcs/{amcId}": {
       "schema": { "$ref": "#/backend/entities/AMC" },
       "description": "Collection of Annual Maintenance Contracts."
+    },
+    "/ppm-reports/{reportId}": {
+      "schema": { "$ref": "#/backend/entities/PPMReport" },
+      "description": "Collection of PPM reports."
     },
     "/appointments/{appointmentId}": {
       "schema": { "$ref": "#/backend/entities/Appointment" },
