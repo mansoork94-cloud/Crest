@@ -1,7 +1,7 @@
 'use client';
 import { collection, doc } from 'firebase/firestore';
 import { Firestore } from 'firebase/firestore';
-import { addDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { setDocumentNonBlocking } from '@/firebase';
 
 function urlBase64ToUint8Array(base64String: string) {
   const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
@@ -41,12 +41,14 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   const subscriptionsCollection = collection(firestore, 'users', userId, 'pushSubscriptions');
-  // Use a hash of the endpoint as a simple ID
+  // Use a hash of the endpoint as a simple ID to make it idempotent
   const subId = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(subscription.endpoint))
     .then(hash => Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join(''));
 
   const subRef = doc(subscriptionsCollection, subId);
-  await addDocumentNonBlocking(subscriptionsCollection, JSON.parse(JSON.stringify(subscription)));
+  
+  // Use setDoc with merge to create or update the subscription
+  setDocumentNonBlocking(subRef, JSON.parse(JSON.stringify(subscription)), { merge: true });
 
   return subscription;
 }
