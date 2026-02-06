@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { useParams } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
-import type { PPMReport, AMC } from '@/lib/types';
+import type { PPMReport, AMC, CompanyProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,6 +14,7 @@ import { format } from 'date-fns';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
 const statusColors: { [key: string]: string } = {
   'OK': 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
@@ -33,6 +34,9 @@ export default function PpmReportPage() {
 
   const amcRef = useMemoFirebase(() => (firestore ? doc(firestore, 'amcs', amcId) : null), [firestore, amcId]);
   const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
+  
+  const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
+  const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === visitId), [amc, visitId]);
 
@@ -52,7 +56,7 @@ export default function PpmReportPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
-  const isLoading = isReportLoading || isAmcLoading;
+  const isLoading = isReportLoading || isAmcLoading || isCompanyProfileLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
@@ -113,14 +117,35 @@ export default function PpmReportPage() {
       <div className="space-y-6">
         <Card>
           <CardHeader>
-            <CardTitle className="font-headline text-3xl">PPM Service Report</CardTitle>
+             <div className="flex justify-between items-start">
+                <div className="flex items-center gap-4">
+                    {companyProfile?.logoUrl && (
+                         <Avatar className="h-20 w-20">
+                            <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name} />
+                            <AvatarFallback>{companyProfile.name.charAt(0)}</AvatarFallback>
+                        </Avatar>
+                    )}
+                    <div>
+                        <CardTitle className="font-headline text-3xl">{companyProfile?.name || 'Company Name'}</CardTitle>
+                        <p className="text-sm text-muted-foreground">{companyProfile?.address}</p>
+                        <p className="text-sm text-muted-foreground">
+                            {companyProfile?.phone && <span>Phone: {companyProfile.phone} | </span>}
+                            {companyProfile?.email && <span>Email: {companyProfile.email}</span>}
+                        </p>
+                    </div>
+                </div>
+                <div className="text-right">
+                    <h2 className="text-2xl font-bold font-headline">PPM Service Report</h2>
+                    <p className="text-muted-foreground">Report Date: {format(new Date(report.createdAt), 'PPP')}</p>
+                </div>
+            </div>
+            <Separator className="my-4" />
             <CardDescription>
               For {amc?.name || <Skeleton className="h-4 w-32 inline-block" />} ({amc?.clientName || <Skeleton className="h-4 w-24 inline-block" />})
             </CardDescription>
           </CardHeader>
           <CardContent className="grid md:grid-cols-3 gap-4 text-sm">
             <div><span className="font-semibold">Visit Date:</span> {visit ? format(new Date(visit.scheduledDate), 'PPP') : 'Loading...'}</div>
-            <div><span className="font-semibold">Report Date:</span> {format(new Date(report.createdAt), 'PPP')}</div>
             <div><span className="font-semibold">Technicians:</span> {visit ? (visit.members?.map(m => m.displayName).join(', ') || 'N/A') : 'Loading...'}</div>
           </CardContent>
         </Card>
