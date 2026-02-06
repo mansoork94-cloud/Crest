@@ -128,7 +128,7 @@ export default function PpmReportPage() {
                         </Avatar>
                     )}
                     <div>
-                        <CardTitle className="font-headline text-lg">{companyProfile?.name || 'Company Name'}</CardTitle>
+                        <CardTitle className="font-headline text-xl">{companyProfile?.name || 'Company Name'}</CardTitle>
                         <p className="text-sm text-muted-foreground">{companyProfile?.address}</p>
                         <p className="text-sm text-muted-foreground">
                             {companyProfile?.phone && <span>Phone: {companyProfile.phone} | </span>}
@@ -137,7 +137,7 @@ export default function PpmReportPage() {
                     </div>
                 </div>
                 <div className="text-right">
-                    <h2 className="text-2xl font-bold font-headline">PPM Service Report</h2>
+                    <h2 className="text-lg font-bold font-headline">PPM Service Report</h2>
                     <p className="text-muted-foreground">Report Date: {format(new Date(report.createdAt), 'PPP')}</p>
                 </div>
             </div>
