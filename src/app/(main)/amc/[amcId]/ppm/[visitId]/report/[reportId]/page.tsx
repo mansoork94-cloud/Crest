@@ -110,25 +110,25 @@ export default function PpmReportPage() {
        <style type="text/css" media="print">
         {`
             @page { size: auto;  margin: 10mm; }
-            body { font-size: 10pt; -webkit-print-color-adjust: exact; }
+            body { font-size: 9pt; -webkit-print-color-adjust: exact; }
             .no-print { display: none !important; }
             main { overflow: visible !important; }
         `}
         </style>
 
-      <div className="space-y-4">
+      <div className="space-y-2">
         <Card>
-          <CardHeader className="p-4">
+          <CardHeader className="p-2">
              <div className="flex justify-between items-start">
-                <div className="flex items-center gap-4">
+                <div className="flex items-center gap-3">
                     {companyProfile?.logoUrl && (
-                         <Avatar className="h-16 w-16">
+                         <Avatar className="h-12 w-12">
                             <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name} />
                             <AvatarFallback>{companyProfile.name.charAt(0)}</AvatarFallback>
                         </Avatar>
                     )}
                     <div>
-                        <CardTitle className="font-headline text-lg">{companyProfile?.name || 'Company Name'}</CardTitle>
+                        <CardTitle className="font-headline text-base">{companyProfile?.name || 'Company Name'}</CardTitle>
                         <p className="text-xs text-muted-foreground">{companyProfile?.address}</p>
                         <p className="text-xs text-muted-foreground">
                             {companyProfile?.phone && <span>Phone: {companyProfile.phone} | </span>}
@@ -137,16 +137,16 @@ export default function PpmReportPage() {
                     </div>
                 </div>
                 <div className="text-right">
-                    <h2 className="text-base font-bold font-headline">PPM Service Report</h2>
+                    <h2 className="text-sm font-bold font-headline">PPM Service Report</h2>
                     <p className="text-xs text-muted-foreground">Report Date: {format(new Date(report.createdAt), 'PPP')}</p>
                 </div>
             </div>
-            <Separator className="my-2" />
-            <CardDescription className="text-xs">
+            <Separator className="my-1" />
+            <CardDescription className="text-xs pt-1">
               For {amc?.name} ({amc?.clientName})
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid md:grid-cols-3 gap-2 text-xs p-4 pt-0">
+          <CardContent className="grid md:grid-cols-3 gap-1 text-xs p-2 pt-0">
             <div><span className="font-semibold">Visit Date:</span> {visit ? format(new Date(visit.scheduledDate), 'PPP') : 'Loading...'}</div>
             <div><span className="font-semibold">Technicians:</span> {visit ? (visit.members?.map(m => m.displayName).join(', ') || 'N/A') : 'Loading...'}</div>
           </CardContent>
@@ -154,26 +154,26 @@ export default function PpmReportPage() {
 
         {Object.entries(groupedItems).map(([category, items]) => (
           <Card key={category}>
-            <CardHeader className="p-4">
-              <CardTitle className="text-base">{category}</CardTitle>
+            <CardHeader className="p-2">
+              <CardTitle className="text-sm">{category}</CardTitle>
             </CardHeader>
-            <CardContent className="p-4 pt-0">
+            <CardContent className="p-2 pt-0">
               <Table>
                 <TableHeader>
                     <TableRow>
-                        <TableHead className="h-8 p-2 text-xs">Item</TableHead>
-                        <TableHead className="h-8 p-2 text-xs">Status</TableHead>
-                        <TableHead className="h-8 p-2 text-xs">Comment</TableHead>
+                        <TableHead className="h-6 p-1 text-xs">Item</TableHead>
+                        <TableHead className="h-6 p-1 text-xs">Status</TableHead>
+                        <TableHead className="h-6 p-1 text-xs">Comment</TableHead>
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                   {items.map(item => (
                     <TableRow key={item.id}>
-                      <TableCell className="font-medium p-2 text-xs">{item.item}</TableCell>
-                      <TableCell className="p-2 text-xs">
+                      <TableCell className="font-medium p-1 text-xs">{item.item}</TableCell>
+                      <TableCell className="p-1 text-xs">
                         <Badge className={statusColors[item.status]}>{item.status}</Badge>
                       </TableCell>
-                      <TableCell className="p-2 text-xs">{item.comment || '-'}</TableCell>
+                      <TableCell className="p-1 text-xs">{item.comment || '-'}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -183,11 +183,11 @@ export default function PpmReportPage() {
         ))}
 
         <Card>
-            <CardHeader className="p-4">
-                <CardTitle className="text-base">Summary & Recommendations</CardTitle>
+            <CardHeader className="p-2">
+                <CardTitle className="text-sm">Summary & Recommendations</CardTitle>
             </CardHeader>
-            <CardContent className="p-4 pt-0">
-                <p className="whitespace-pre-wrap text-sm">{report.summary || 'No summary provided.'}</p>
+            <CardContent className="p-2 pt-0">
+                <p className="whitespace-pre-wrap text-xs">{report.summary || 'No summary provided.'}</p>
             </CardContent>
         </Card>
       </div>
