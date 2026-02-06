@@ -34,7 +34,7 @@ export default function AmcDetailsPage() {
 
         // If status changed back to 'Scheduled', clear the reportId to allow creating a new report.
         if (originalVisit && originalVisit.status !== 'Scheduled' && updatedVisit.status === 'Scheduled') {
-            updatedVisit.reportId = undefined;
+            delete updatedVisit.reportId;
         }
 
         const updatedVisits = (amc.ppmVisits || []).map(v => v.id === updatedVisit.id ? updatedVisit : v);
