@@ -1,3 +1,4 @@
+
 'use client';
 import { useParams } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
@@ -28,6 +29,14 @@ export default function AmcDetailsPage() {
     const handleUpdateVisit = (updatedVisit: PPMVisit) => {
         if (!firestore || !amc) return;
         
+        // Find the original visit state to compare
+        const originalVisit = amc.ppmVisits?.find(v => v.id === updatedVisit.id);
+
+        // If status changed back to 'Scheduled', clear the reportId to allow creating a new report.
+        if (originalVisit && originalVisit.status !== 'Scheduled' && updatedVisit.status === 'Scheduled') {
+            updatedVisit.reportId = undefined;
+        }
+
         const updatedVisits = (amc.ppmVisits || []).map(v => v.id === updatedVisit.id ? updatedVisit : v);
         const amcDocRef = doc(firestore, 'amcs', amc.id);
 
