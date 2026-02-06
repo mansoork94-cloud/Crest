@@ -1,7 +1,7 @@
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import { Suspense } from 'react';
+import React, { Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Printer } from 'lucide-react';
 import Link from 'next/link';
@@ -44,14 +44,102 @@ function ScheduleReportContent() {
     
     const reportDate = format(new Date(date), 'PPP');
 
-    const hasContent = [
-        scheduledVisitsForDate,
-        scheduledAppointmentsForDate,
-        scheduledSiteVisitsForDate,
-        scheduledTicketsForDate,
-        Object.keys(scheduledTasksByClient),
-        scheduledTroubleshootingsForDate,
-    ].some(arr => arr.length > 0);
+    const sections = [
+        scheduledVisitsForDate.length > 0 && {
+            key: 'ppm',
+            title: 'PPM Visits',
+            content: (
+                <ul className="space-y-3">
+                    {scheduledVisitsForDate.map(visit => (
+                        <li key={visit.id}>
+                            <p><span className="font-semibold">{visit.clientName}:</span> {visit.title}</p>
+                            <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
+        scheduledAppointmentsForDate.length > 0 && {
+            key: 'appointments',
+            title: 'Appointments',
+            content: (
+                <ul className="space-y-3">
+                    {scheduledAppointmentsForDate.map(appt => (
+                        <li key={appt.id}>
+                            <p><span className="font-semibold">{appt.clientName || 'Internal'}:</span> {appt.title}</p>
+                            <p className="text-sm text-muted-foreground pl-2">Members: {appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
+        scheduledSiteVisitsForDate.length > 0 && {
+            key: 'site-visits',
+            title: 'Site Visits',
+            content: (
+                 <ul className="space-y-3">
+                    {scheduledSiteVisitsForDate.map(visit => (
+                        <li key={visit.id}>
+                            <p><span className="font-semibold">{visit.clientName || 'Internal'}:</span> {visit.title}</p>
+                            <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
+        Object.keys(scheduledTasksByClient).length > 0 && {
+            key: 'tasks',
+            title: 'Project Tasks',
+            content: (
+                <ul className="space-y-4">
+                    {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
+                        <li key={clientName}>
+                            <p className="font-semibold">{clientName}</p>
+                            <div className="pl-4 mt-2">
+                                <p className="text-sm font-medium">Members:</p>
+                                <p className="text-sm text-muted-foreground pl-2 mb-2">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                                <p className="text-sm font-medium">Tasks:</p>
+                                <ul className="list-disc list-inside pl-2">
+                                    {data.tasks.map(task => (
+                                        <li key={task.id} className="text-sm">{task.name} <span className="text-xs text-muted-foreground">({task.workScopeName})</span></li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
+        scheduledTicketsForDate.length > 0 && {
+            key: 'tickets',
+            title: 'Tickets',
+            content: (
+                <ul className="space-y-3">
+                    {scheduledTicketsForDate.map(ticket => (
+                        <li key={ticket.id}>
+                            <p><span className="font-semibold">{ticket.clientName}:</span> {ticket.title}</p>
+                            <p className="text-sm text-muted-foreground pl-2">Assigned To: {ticket.assignedToName || 'Unassigned'}</p>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
+        scheduledTroubleshootingsForDate.length > 0 && {
+            key: 'troubleshooting',
+            title: 'Troubleshooting',
+            content: (
+                <ul className="space-y-3">
+                    {scheduledTroubleshootingsForDate.map(session => (
+                        <li key={session.id}>
+                            <p><span className="font-semibold">{session.clientName || 'Internal'}:</span> {session.title}</p>
+                            <p className="text-sm text-muted-foreground pl-2">Members: {session.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                            <p className="text-sm text-muted-foreground pl-2">Assistance: {session.assistanceName || 'N/A'}</p>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
+    ].filter(Boolean) as { key: string; title: string; content: JSX.Element }[];
 
     return (
         <>
@@ -87,7 +175,7 @@ function ScheduleReportContent() {
                                     </Avatar>
                                 )}
                                 <div>
-                                    <h1 className="font-headline text-xl font-bold">{companyProfile?.name || 'Company Name'}</h1>
+                                    <h1 className="font-headline text-lg font-bold">{companyProfile?.name || 'Company Name'}</h1>
                                     <p className="text-sm text-muted-foreground">{companyProfile?.address}</p>
                                     <p className="text-sm text-muted-foreground">
                                         {companyProfile?.phone && <span>Phone: {companyProfile.phone} | </span>}
@@ -96,7 +184,7 @@ function ScheduleReportContent() {
                                 </div>
                             </div>
                             <div className="text-right">
-                                <h2 className="text-lg font-bold font-headline">Daily Schedule Report</h2>
+                                <h2 className="text-md font-bold font-headline">Daily Schedule Report</h2>
                                 <p className="text-muted-foreground">Report Date: {reportDate}</p>
                             </div>
                         </div>
@@ -104,108 +192,17 @@ function ScheduleReportContent() {
                 </Card>
 
                 <Card className="print:shadow-none print:border-none">
-                    <CardContent className={cn("p-6 print:p-0 space-y-6", !hasContent && "text-center py-12")}>
-                        {hasContent ? (
-                        <>
-                            <section>
-                                <h2 className="text-xl font-semibold mb-3 border-b pb-2">PPM Visits</h2>
-                                {scheduledVisitsForDate.length > 0 ? (
-                                    <ul className="space-y-3">
-                                        {scheduledVisitsForDate.map(visit => (
-                                            <li key={visit.id}>
-                                                <p><span className="font-semibold">{visit.clientName}:</span> {visit.title}</p>
-                                                <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : <p className="text-muted-foreground">No PPM visits scheduled.</p>}
-                            </section>
-                            <Separator className="my-6" />
-
-                            <section>
-                                <h2 className="text-xl font-semibold mb-3 border-b pb-2">Appointments</h2>
-                                {scheduledAppointmentsForDate.length > 0 ? (
-                                    <ul className="space-y-3">
-                                        {scheduledAppointmentsForDate.map(appt => (
-                                            <li key={appt.id}>
-                                                <p><span className="font-semibold">{appt.clientName || 'Internal'}:</span> {appt.title}</p>
-                                                <p className="text-sm text-muted-foreground pl-2">Members: {appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : <p className="text-muted-foreground">No appointments scheduled.</p>}
-                            </section>
-                            <Separator className="my-6" />
-
-                            <section>
-                                <h2 className="text-xl font-semibold mb-3 border-b pb-2">Site Visits</h2>
-                                {scheduledSiteVisitsForDate.length > 0 ? (
-                                    <ul className="space-y-3">
-                                        {scheduledSiteVisitsForDate.map(visit => (
-                                            <li key={visit.id}>
-                                                <p><span className="font-semibold">{visit.clientName || 'Internal'}:</span> {visit.title}</p>
-                                                <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : <p className="text-muted-foreground">No site visits scheduled.</p>}
-                            </section>
-                            <Separator className="my-6" />
-
-                            <section>
-                                <h2 className="text-xl font-semibold mb-3 border-b pb-2">Project Tasks</h2>
-                                {Object.keys(scheduledTasksByClient).length > 0 ? (
-                                    <ul className="space-y-4">
-                                        {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
-                                            <li key={clientName}>
-                                                <p className="font-semibold">{clientName}</p>
-                                                <div className="pl-4 mt-2">
-                                                    <p className="text-sm font-medium">Members:</p>
-                                                    <p className="text-sm text-muted-foreground pl-2 mb-2">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                                    <p className="text-sm font-medium">Tasks:</p>
-                                                    <ul className="list-disc list-inside pl-2">
-                                                        {data.tasks.map(task => (
-                                                            <li key={task.id} className="text-sm">{task.name} <span className="text-xs text-muted-foreground">({task.workScopeName})</span></li>
-                                                        ))}
-                                                    </ul>
-                                                </div>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : <p className="text-muted-foreground">No tasks due for this date.</p>}
-                            </section>
-                            <Separator className="my-6" />
-
-                            <section>
-                                <h2 className="text-xl font-semibold mb-3 border-b pb-2">Tickets</h2>
-                                {scheduledTicketsForDate.length > 0 ? (
-                                    <ul className="space-y-3">
-                                        {scheduledTicketsForDate.map(ticket => (
-                                            <li key={ticket.id}>
-                                                <p><span className="font-semibold">{ticket.clientName}:</span> {ticket.title}</p>
-                                                <p className="text-sm text-muted-foreground pl-2">Assigned To: {ticket.assignedToName || 'Unassigned'}</p>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : <p className="text-muted-foreground">No tickets scheduled for this date.</p>}
-                            </section>
-                            <Separator className="my-6" />
-                            
-                            <section>
-                                <h2 className="text-xl font-semibold mb-3 border-b pb-2">Troubleshooting</h2>
-                                {scheduledTroubleshootingsForDate.length > 0 ? (
-                                    <ul className="space-y-3">
-                                        {scheduledTroubleshootingsForDate.map(session => (
-                                            <li key={session.id}>
-                                                <p><span className="font-semibold">{session.clientName || 'Internal'}:</span> {session.title}</p>
-                                                <p className="text-sm text-muted-foreground pl-2">Members: {session.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                                <p className="text-sm text-muted-foreground pl-2">Assistance: {session.assistanceName || 'N/A'}</p>
-                                            </li>
-                                        ))}
-                                    </ul>
-                                ) : <p className="text-muted-foreground">No troubleshooting sessions scheduled.</p>}
-                            </section>
-                        </>
+                    <CardContent className={cn("p-6 print:p-0", sections.length === 0 && "text-center py-12")}>
+                        {sections.length > 0 ? (
+                             sections.map((section, index) => (
+                                <React.Fragment key={section.key}>
+                                    <section>
+                                        <h2 className="text-xl font-semibold mb-3 border-b pb-2">{section.title}</h2>
+                                        {section.content}
+                                    </section>
+                                    {index < sections.length - 1 && <Separator className="my-6" />}
+                                </React.Fragment>
+                            ))
                         ) : (
                             <p className="text-muted-foreground">No activities scheduled for {reportDate}.</p>
                         )}
