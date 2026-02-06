@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import type { PPMVisit, PPMVisitStatus, UserProfile, WorkLogUser } from '@/lib/types';
@@ -104,14 +103,24 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
         )}
         <div className="grid gap-2">
             <Label htmlFor="members">Members</Label>
-            <MultiSelect
-                options={staffOptions}
-                selected={selectedMemberIds}
-                onChange={setSelectedMemberIds}
-                placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-                className="w-full"
-                disabled={isUsersLoading}
-            />
+            <div className="flex items-end gap-2">
+                <div className="flex-1">
+                    <MultiSelect
+                        options={staffOptions}
+                        selected={selectedMemberIds}
+                        onChange={setSelectedMemberIds}
+                        placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                        disabled={isUsersLoading}
+                    />
+                </div>
+                {!formData.reportId && (
+                    <Button variant="outline" asChild>
+                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>
+                            Create Report
+                        </Link>
+                    </Button>
+                )}
+            </div>
         </div>
         <div className="grid gap-2">
         <Label htmlFor="notes">Notes</Label>
@@ -122,16 +131,7 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
         />
         </div>
       </CardContent>
-      <CardFooter className="flex justify-between items-center">
-        <div>
-          {!formData.reportId && (
-            <Button variant="outline" asChild>
-              <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>
-                Create Report
-              </Link>
-            </Button>
-          )}
-        </div>
+      <CardFooter className="flex justify-end items-center">
         <div className="flex gap-2">
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
           <Button onClick={handleSave}>Save Changes</Button>
