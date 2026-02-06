@@ -14,8 +14,8 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useDoc, useMemoFirebase, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -99,33 +99,43 @@ export default function NewPpmReportPage() {
   async function onSubmit(values: z.infer<typeof ppmReportSchema>) {
     if (!firestore || !amc || !visit) return;
 
-    const reportsCollectionRef = collection(firestore, 'ppm-reports');
-    const reportDocRef = doc(reportsCollectionRef); // Create a new doc ref with a generated ID
+    try {
+        const reportsCollectionRef = collection(firestore, 'ppm-reports');
+        const reportDocRef = doc(reportsCollectionRef);
+        const amcDocRef = doc(firestore, 'amcs', amcId);
 
-    const newReportData = {
-      ...values,
-      id: reportDocRef.id,
-      amcId: amc.id,
-      visitId: visit.id,
-      createdAt: new Date().toISOString(),
-    };
-    
-    // Non-blocking write for the report
-    setDocumentNonBlocking(reportDocRef, newReportData, {});
-    
-    // Update the AMC document with the new report ID in the visit
-    const updatedVisits = amc.ppmVisits?.map(v => 
-      v.id === visitId ? { ...v, reportId: reportDocRef.id, status: 'Completed' as const, completionDate: new Date().toISOString().split('T')[0] } : v
-    );
-    
-    const amcDocRef = doc(firestore, 'amcs', amcId);
-    updateDocumentNonBlocking(amcDocRef, { ppmVisits: updatedVisits });
-    
-    toast({
-      title: 'PPM Report Created',
-      description: `The report has been saved successfully.`,
-    });
-    router.push(`/amc/${amcId}/ppm/${visit.id}/report/${reportDocRef.id}`);
+        const newReportData = {
+            ...values,
+            id: reportDocRef.id,
+            amcId: amc.id,
+            visitId: visit.id,
+            createdAt: new Date().toISOString(),
+        };
+        
+        const updatedVisits = amc.ppmVisits?.map(v => 
+            v.id === visitId ? { ...v, reportId: reportDocRef.id, status: 'Completed' as const, completionDate: new Date().toISOString().split('T')[0] } : v
+        );
+
+        const batch = writeBatch(firestore);
+        batch.set(reportDocRef, newReportData);
+        batch.update(amcDocRef, { ppmVisits: updatedVisits });
+        
+        await batch.commit();
+        
+        toast({
+            title: 'PPM Report Created',
+            description: `The report has been saved successfully.`,
+        });
+        router.push(`/amc/${amcId}/ppm/${visit.id}/report/${reportDocRef.id}`);
+
+    } catch (error: any) {
+        console.error("Error creating PPM report:", error);
+        toast({
+            variant: 'destructive',
+            title: 'Error creating report',
+            description: error.message || 'An unexpected error occurred.',
+        });
+    }
   }
 
   const groupedItems = useMemo(() => {
