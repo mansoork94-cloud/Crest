@@ -125,7 +125,7 @@ export default function NewPpmReportPage() {
       title: 'PPM Report Created',
       description: `The report has been saved successfully.`,
     });
-    router.push(`/amc/${amcId}`);
+    router.push(`/amc/${amcId}/ppm/${visit.id}/report/${reportDocRef.id}`);
   }
 
   const groupedItems = useMemo(() => {
