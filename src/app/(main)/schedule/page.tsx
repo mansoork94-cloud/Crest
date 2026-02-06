@@ -227,7 +227,7 @@ export default function SchedulePage() {
                                         <TableCell>{format(new Date(schedule.createdAt), 'PP p')}</TableCell>
                                         <TableCell className="text-right">
                                             <Button variant="ghost" size="icon" asChild>
-                                                <Link href={`/schedule/report?date=${schedule.date}`} target="_blank" rel="noopener noreferrer">
+                                                <Link href={`/schedule/report?date=${schedule.date}`}>
                                                     <Printer className="h-4 w-4" />
                                                     <span className="sr-only">Generate Report</span>
                                                 </Link>
