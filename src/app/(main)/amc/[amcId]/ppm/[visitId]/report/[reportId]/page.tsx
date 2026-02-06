@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -32,7 +31,7 @@ export default function PpmReportPage() {
   const reportRef = useMemoFirebase(() => (firestore ? doc(firestore, 'ppm-reports', reportId) : null), [firestore, reportId]);
   const { data: report, isLoading: isReportLoading } = useDoc<PPMReport>(reportRef);
 
-  const amcRef = useMemoFirebase(() => (firestore && report?.amcId ? doc(firestore, 'amcs', report.amcId) : null), [firestore, report]);
+  const amcRef = useMemoFirebase(() => (firestore ? doc(firestore, 'amcs', amcId) : null), [firestore, amcId]);
   const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
 
   const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === (report?.visitId || visitId)), [amc, report, visitId]);
@@ -53,7 +52,7 @@ export default function PpmReportPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
-  const isLoading = isReportLoading || (report && isAmcLoading);
+  const isLoading = isReportLoading || isAmcLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
