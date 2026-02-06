@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { sendNotification } from '@/app/notifications/actions';
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -87,6 +88,14 @@ export default function TicketDetailsPage() {
         if (field === 'assignedToUid') {
             const assignedUser = staffUsers?.find(u => u.uid === value);
             updateData.assignedToName = assignedUser?.displayName || assignedUser?.email || '';
+            
+            if (value && ticket) {
+                sendNotification(value, {
+                    title: "New Ticket Assigned",
+                    body: `You have been assigned a new ticket: "${ticket.title}"`,
+                    url: `/tickets/${ticket.id}`
+                });
+            }
         }
 
         updateDocumentNonBlocking(ticketRef, updateData);
