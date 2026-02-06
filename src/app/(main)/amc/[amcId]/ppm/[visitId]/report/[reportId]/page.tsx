@@ -34,7 +34,7 @@ export default function PpmReportPage() {
   const amcRef = useMemoFirebase(() => (firestore ? doc(firestore, 'amcs', amcId) : null), [firestore, amcId]);
   const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
 
-  const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === (report?.visitId || visitId)), [amc, report, visitId]);
+  const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === visitId), [amc, visitId]);
 
   const groupedItems = useMemo(() => {
     if (!report?.items) return {};
