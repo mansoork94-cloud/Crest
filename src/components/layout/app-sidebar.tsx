@@ -26,7 +26,7 @@ export default function AppSidebar() {
   const isClient = profile?.role === 'client';
 
   return (
-    <Sidebar>
+    <Sidebar className="print:hidden">
       <SidebarHeader>
         <div className="flex items-center justify-between">
           <Link href="/" className="flex items-center gap-3">
