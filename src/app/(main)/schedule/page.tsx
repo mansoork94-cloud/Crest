@@ -24,15 +24,15 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
-import ReportDialog from '@/components/schedule/report-dialog';
+import { useRouter } from 'next/navigation';
 
 export default function SchedulePage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const { toast } = useToast();
     const { profile } = useAuth();
     const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
-    const [reportDate, setReportDate] = useState<string | null>(null);
 
     const schedulesCollection = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -226,9 +226,11 @@ export default function SchedulePage() {
                                         </TableCell>
                                         <TableCell>{format(new Date(schedule.createdAt), 'PP p')}</TableCell>
                                         <TableCell className="text-right">
-                                            <Button variant="ghost" size="icon" onClick={() => setReportDate(schedule.date)}>
-                                                <Printer className="h-4 w-4" />
-                                                <span className="sr-only">Generate Report</span>
+                                            <Button variant="ghost" size="icon" asChild>
+                                                <Link href={`/schedule/report?date=${schedule.date}`} target="_blank" rel="noopener noreferrer">
+                                                    <Printer className="h-4 w-4" />
+                                                    <span className="sr-only">Generate Report</span>
+                                                </Link>
                                             </Button>
                                         </TableCell>
                                     </TableRow>
@@ -261,11 +263,6 @@ export default function SchedulePage() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-            <ReportDialog 
-                open={!!reportDate}
-                onOpenChange={(open) => { if (!open) setReportDate(null); }}
-                date={reportDate}
-            />
         </div>
     );
 }
