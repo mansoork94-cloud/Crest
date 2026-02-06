@@ -15,6 +15,7 @@
 
 
 
+
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'sales' | 'client';
@@ -190,6 +191,7 @@ export type PPMReport = {
     createdAt: string;
     items: InspectionItem[];
     summary: string;
+    updatedAt?: string;
 };
 
 export type AppointmentStatus = 'attended' | 'unattended' | 'postponed';

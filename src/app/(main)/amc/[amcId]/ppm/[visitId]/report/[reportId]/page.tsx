@@ -3,14 +3,14 @@
 
 import { useMemo } from 'react';
 import { useParams } from 'next/navigation';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import type { PPMReport, AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Printer, Edit } from 'lucide-react';
 import { format } from 'date-fns';
 import { Separator } from '@/components/ui/separator';
 import { Badge } from '@/components/ui/badge';
@@ -25,8 +25,9 @@ const statusColors: { [key: string]: string } = {
 
 export default function PpmReportPage() {
   const params = useParams<{ amcId: string; visitId: string; reportId: string }>();
-  const { amcId, reportId } = params;
+  const { amcId, visitId, reportId } = params;
   const firestore = useFirestore();
+  const { profile } = useAuth();
 
   const reportRef = useMemoFirebase(() => (firestore ? doc(firestore, 'ppm-reports', reportId) : null), [firestore, reportId]);
   const { data: report, isLoading: isReportLoading } = useDoc<PPMReport>(reportRef);
@@ -34,7 +35,7 @@ export default function PpmReportPage() {
   const amcRef = useMemoFirebase(() => (firestore ? doc(firestore, 'amcs', amcId) : null), [firestore, amcId]);
   const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
 
-  const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === report?.visitId), [amc, report]);
+  const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === visitId), [amc, visitId]);
 
   const groupedItems = useMemo(() => {
     if (!report?.items) return {};
@@ -46,6 +47,11 @@ export default function PpmReportPage() {
       return acc;
     }, {} as Record<string, PPMReport['items']>);
   }, [report]);
+
+  const canEdit = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
 
   const isLoading = isReportLoading || isAmcLoading;
 
@@ -66,9 +72,18 @@ export default function PpmReportPage() {
             Back to AMC
           </Link>
         </Button>
-        <Button onClick={() => window.print()}>
-            <Printer className="mr-2 h-4 w-4" /> Print
-        </Button>
+        <div className="flex items-center gap-2">
+            {canEdit && (
+              <Button asChild>
+                <Link href={`/amc/${amcId}/ppm/${visitId}/report/${reportId}/edit`}>
+                  <Edit className="mr-2 h-4 w-4" /> Edit
+                </Link>
+              </Button>
+            )}
+            <Button onClick={() => window.print()}>
+                <Printer className="mr-2 h-4 w-4" /> Print
+            </Button>
+        </div>
       </div>
       
        <style type="text/css" media="print">

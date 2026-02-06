@@ -107,6 +107,7 @@ export default function AmcDetailsPage() {
             {editingVisit && (
                 <div className="mt-6">
                     <EditPpmVisitForm
+                        amcId={amcId}
                         visit={editingVisit}
                         onSave={handleUpdateVisit}
                         onCancel={() => setEditingVisit(null)}

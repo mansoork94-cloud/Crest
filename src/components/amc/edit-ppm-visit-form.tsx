@@ -13,9 +13,9 @@ import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
 import { format } from 'date-fns';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
 
 interface EditPpmVisitFormProps {
+  amcId: string;
   visit: PPMVisit;
   onSave: (updatedVisit: PPMVisit) => void;
   onCancel: () => void;
@@ -23,11 +23,10 @@ interface EditPpmVisitFormProps {
 
 const visitStatuses: PPMVisitStatus[] = ['Scheduled', 'Completed', 'Missed'];
 
-export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVisitFormProps) {
+export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: EditPpmVisitFormProps) {
   const [formData, setFormData] = useState<Omit<PPMVisit, 'members'>>(visit);
   const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
   const firestore = useFirestore();
-  const params = useParams<{ amcId: string }>();
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
@@ -119,11 +118,11 @@ export default function EditPpmVisitForm({ visit, onSave, onCancel }: EditPpmVis
                 <Label>Report</Label>
                 {formData.reportId ? (
                     <Button asChild variant="outline" type="button">
-                        <Link href={`/amc/${params.amcId}/ppm/${visit.id}/report/${formData.reportId}`}>View Report</Link>
+                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/${formData.reportId}/edit`}>Open Report</Link>
                     </Button>
                 ) : (
                     <Button asChild type="button">
-                        <Link href={`/amc/${params.amcId}/ppm/${visit.id}/report/new`}>Create PPM Report</Link>
+                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>Create PPM Report</Link>
                     </Button>
                 )}
             </div>
