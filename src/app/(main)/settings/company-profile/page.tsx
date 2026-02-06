@@ -13,8 +13,8 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useDoc, useMemoFirebase, useAuth, setDocumentNonBlocking } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
+import { doc, setDoc } from 'firebase/firestore';
 import { useEffect, type ChangeEvent } from 'react';
 import type { CompanyProfile } from '@/lib/types';
 import { useRouter } from 'next/navigation';
@@ -100,16 +100,22 @@ export default function CompanyProfilePage() {
     }
   };
 
-  function onSubmit(values: z.infer<typeof companyProfileSchema>) {
+  async function onSubmit(values: z.infer<typeof companyProfileSchema>) {
     if (!firestore || !companyProfileRef) return;
     
-    // Using set with merge to create the document if it doesn't exist
-    setDocumentNonBlocking(companyProfileRef, values, { merge: true });
-    
-    toast({
-      title: 'Company Profile Updated',
-      description: 'Your company details have been saved.',
-    });
+    try {
+        await setDoc(companyProfileRef, values, { merge: true });
+        toast({
+          title: 'Company Profile Updated',
+          description: 'Your company details have been saved.',
+        });
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Update Failed',
+            description: error.message,
+        });
+    }
   }
   
   const isLoading = isProfileLoading || isAuthLoading;
