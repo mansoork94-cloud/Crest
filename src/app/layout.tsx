@@ -8,6 +8,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 export const metadata: Metadata = {
   title: 'Crest',
   description: 'A project management application focused on daily task tracking and progress updates.',
+  manifest: '/manifest.json',
 };
 
 export default function RootLayout({
