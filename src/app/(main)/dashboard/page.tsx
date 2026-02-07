@@ -66,7 +66,7 @@ export default function DashboardPage() {
     if (!firestore) return null;
     return collection(firestore, 'site-visits');
   }, [firestore]);
-  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(allSiteVisitsCollection);
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
   
   const ticketsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
