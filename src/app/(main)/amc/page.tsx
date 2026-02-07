@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search } from "lucide-react";
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
@@ -34,6 +34,9 @@ export default function AmcPage() {
   const [selectedAmcIds, setSelectedAmcIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  
+  type SortableKey = keyof AMC;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
 
   const amcCollection = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
@@ -67,6 +70,39 @@ export default function AmcPage() {
              mccId.includes(lowercasedFilter);
     });
   }, [amcs, searchTerm]);
+  
+  const sortedAmcs = useMemo(() => {
+    let sortableItems = [...filteredAmcs];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        const aValue = a[sortConfig.key] || '';
+        const bValue = b[sortConfig.key] || '';
+        if (aValue < bValue) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredAmcs, sortConfig]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+  
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) {
+        return null;
+    }
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  }
 
   const isLoading = isAmcsLoading || isAuthLoading;
 
@@ -98,7 +134,7 @@ export default function AmcPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedAmcIds(filteredAmcs?.map(c => c.id) || []);
+      setSelectedAmcIds(sortedAmcs?.map(c => c.id) || []);
     } else {
       setSelectedAmcIds([]);
     }
@@ -111,8 +147,8 @@ export default function AmcPage() {
   };
 
   const numSelected = selectedAmcIds.length;
-  const allSelected = filteredAmcs && filteredAmcs.length > 0 && numSelected === filteredAmcs.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (filteredAmcs?.length || 0);
+  const allSelected = sortedAmcs && sortedAmcs.length > 0 && numSelected === sortedAmcs.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (sortedAmcs?.length || 0);
 
   return (
     <div>
@@ -173,17 +209,17 @@ export default function AmcPage() {
                         aria-label="Select all AMCs"
                       />
                     </TableHead>
-                    <TableHead>AMC Name</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead>AMC Type</TableHead>
-                    <TableHead>MCC ID</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Entity Status</TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('mccId')}>MCC ID {getSortIndicator('mccId')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredAmcs && filteredAmcs.length > 0 ? (
-                    filteredAmcs.map(amc => (
+                  {sortedAmcs && sortedAmcs.length > 0 ? (
+                    sortedAmcs.map(amc => (
                       <TableRow 
                         key={amc.id} 
                         data-state={selectedAmcIds.includes(amc.id) ? "selected" : ""}

@@ -5,9 +5,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { Trash2 } from 'lucide-react';
+import { Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,9 +48,58 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const router = useRouter();
 
+  type SortableKey = keyof Task | 'progress';
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+  
+  const sortedTasks = useMemo(() => {
+    let sortableItems = [...tasks];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        let aValue, bValue;
+        if (sortConfig.key === 'progress') {
+            const quantityA = a.quantity || 0;
+            const quantityDoneA = a.quantityDone || 0;
+            aValue = quantityA > 0 ? (quantityDoneA / quantityA) * 100 : 0;
+            
+            const quantityB = b.quantity || 0;
+            const quantityDoneB = b.quantityDone || 0;
+            bValue = quantityB > 0 ? (quantityDoneB / quantityB) * 100 : 0;
+        } else {
+            aValue = a[sortConfig.key as keyof Task];
+            bValue = b[sortConfig.key as keyof Task];
+        }
+
+        if (aValue === undefined || aValue === null) aValue = '';
+        if (bValue === undefined || bValue === null) bValue = '';
+        
+        if (aValue < bValue) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [tasks, sortConfig]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+  
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) return null;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  }
+
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedTaskIds(tasks.map(t => t.id));
+      setSelectedTaskIds(sortedTasks.map(t => t.id));
     } else {
       setSelectedTaskIds([]);
     }
@@ -63,8 +112,8 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
   };
   
   const numSelected = selectedTaskIds.length;
-  const allSelected = tasks.length > 0 && numSelected === tasks.length;
-  const isIndeterminate = numSelected > 0 && numSelected < tasks.length;
+  const allSelected = sortedTasks.length > 0 && numSelected === sortedTasks.length;
+  const isIndeterminate = numSelected > 0 && numSelected < sortedTasks.length;
 
   return (
     <>
@@ -111,17 +160,17 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
                     />
                 </TableHead>
               )}
-              <TableHead className="w-[35%]">Task</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Priority</TableHead>
-              <TableHead>Progress</TableHead>
-              <TableHead>Due Date</TableHead>
-              <TableHead>Logged Hrs</TableHead>
-              <TableHead className="text-right">Qty</TableHead>
+              <TableHead className="w-[35%]"><Button variant="ghost" onClick={() => requestSort('name')}>Task {getSortIndicator('name')}</Button></TableHead>
+              <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+              <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
+              <TableHead><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>
+              <TableHead><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
+              <TableHead><Button variant="ghost" onClick={() => requestSort('loggedHours')}>Logged Hrs {getSortIndicator('loggedHours')}</Button></TableHead>
+              <TableHead className="text-right"><Button variant="ghost" onClick={() => requestSort('quantity')}>Qty {getSortIndicator('quantity')}</Button></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {tasks.map((task) => {
+            {sortedTasks.map((task) => {
               const quantityPercentage = task.quantity && task.quantity > 0 ? ((task.quantityDone || 0) / task.quantity) * 100 : 0;
               return (
               <TableRow 

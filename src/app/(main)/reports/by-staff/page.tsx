@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { UserProfile, Project, AMC, Appointment, Ticket, ProjectHandover, SiteVisit, PurchaseRequest, TimeAttendance, Troubleshooting, TicketStatus } from '@/lib/types';
@@ -24,6 +24,7 @@ export default function ReportByStaffPage() {
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedStaffId, setSelectedStaffId] = useState<string>('');
     const [reportType, setReportType] = useState('summary');
+    const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>(null);
 
     // Fetch all necessary data
     const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -70,6 +71,30 @@ export default function ReportByStaffPage() {
         }
     }, [startDate, endDate]);
 
+    const requestSort = (key: string) => {
+        let direction: 'ascending' | 'descending' = 'ascending';
+        if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+          direction = 'descending';
+        }
+        setSortConfig({ key, direction });
+    };
+    
+    const getSortIndicator = (key: string) => {
+        if (!sortConfig || sortConfig.key !== key) return null;
+        return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    };
+
+    const sortData = (data: any[]) => {
+        if (!sortConfig) return data;
+        return [...data].sort((a, b) => {
+            const aValue = a[sortConfig.key];
+            const bValue = b[sortConfig.key];
+            if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+            return 0;
+        });
+    };
+
     const staffReportData = useMemo(() => {
         if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !purchaseRequests || !troubleshootings) return [];
 
@@ -109,7 +134,7 @@ export default function ReportByStaffPage() {
             };
         });
 
-        return report.sort((a, b) => a.staffName.localeCompare(b.staffName));
+        return report;
 
     }, [staffUsers, projects, appointments, siteVisits, tickets, purchaseRequests, troubleshootings, isLoading, dateRange, selectedStaffId]);
     
@@ -137,8 +162,7 @@ export default function ReportByStaffPage() {
                     userName: user?.displayName || user?.email || 'Unknown',
                     duration
                 };
-            })
-            .sort((a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
+            });
     }, [allAttendances, isLoading, dateRange, selectedStaffId, staffUsers]);
 
     const projectsReportData = useMemo(() => {
@@ -172,8 +196,7 @@ export default function ReportByStaffPage() {
                     ...appt,
                     staffMembers: members
                 };
-            })
-            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            });
 
     }, [appointments, isLoading, dateRange, selectedStaffId, staffUsers]);
     
@@ -197,8 +220,7 @@ export default function ReportByStaffPage() {
                     ...ts,
                     staffMembers: members
                 };
-            })
-            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            });
 
     }, [troubleshootings, isLoading, dateRange, selectedStaffId, staffUsers]);
 
@@ -222,8 +244,7 @@ export default function ReportByStaffPage() {
                     ...visit,
                     staffMembers: members
                 };
-            })
-            .sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+            });
 
     }, [siteVisits, isLoading, dateRange, selectedStaffId, staffUsers]);
 
@@ -238,8 +259,7 @@ export default function ReportByStaffPage() {
                 ticket.assignedToUid &&
                 staffIdsToConsider.has(ticket.assignedToUid) &&
                 isWithinInterval(new Date(ticket.createdAt), dateRange)
-            )
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+            );
 
     }, [tickets, isLoading, dateRange, selectedStaffId, staffUsers]);
 
@@ -283,15 +303,15 @@ export default function ReportByStaffPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Staff Name</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Check-in</TableHead>
-                                    <TableHead>Check-out</TableHead>
-                                    <TableHead>Duration</TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('userName')}>Staff Name {getSortIndicator('userName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('checkInTime')}>Check-in {getSortIndicator('checkInTime')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('checkOutTime')}>Check-out {getSortIndicator('checkOutTime')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('duration')}>Duration {getSortIndicator('duration')}</Button></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {attendanceReportData.length > 0 ? attendanceReportData.map(att => (
+                                {sortData(attendanceReportData).length > 0 ? sortData(attendanceReportData).map((att: any) => (
                                     <TableRow key={att.id}>
                                         <TableCell>{att.userName}</TableCell>
                                         <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
@@ -314,19 +334,19 @@ export default function ReportByStaffPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Project</TableHead>
-                                    <TableHead>Client</TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>Project {getSortIndicator('name')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
                                     <TableHead>Members</TableHead>
                                     <TableHead>Progress</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {projectsReportData.length > 0 ? projectsReportData.map(project => {
-                                    const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                                    const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                                    const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                                {sortData(projectsReportData).length > 0 ? sortData(projectsReportData).map((project: any) => {
+                                    const allTasks = (project.workScopes || []).flatMap((ws: any) => ws.tasks || []);
+                                    const totalProjectQuantity = allTasks.reduce((acc: number, task: any) => acc + (task.quantity || 0), 0);
+                                    const totalProjectQuantityDone = allTasks.reduce((acc: number, task: any) => acc + (task.quantityDone || 0), 0);
                                     const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
-                                    const projectStaffMembers = project.members?.filter(m => {
+                                    const projectStaffMembers = project.members?.filter((m: any) => {
                                         if (selectedStaffId) return m.uid === selectedStaffId;
                                         return staffUsers.some(su => su.uid === m.uid);
                                     });
@@ -337,7 +357,7 @@ export default function ReportByStaffPage() {
                                                 <Link href={`/projects/${project.id}`} className="hover:underline text-primary">{project.name}</Link>
                                             </TableCell>
                                             <TableCell>{project.clientName}</TableCell>
-                                            <TableCell>{projectStaffMembers.map(m => m.displayName).join(', ')}</TableCell>
+                                            <TableCell>{projectStaffMembers.map((m: any) => m.displayName).join(', ')}</TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
                                                 <Progress value={completionPercentage} className="h-2 w-24" />
@@ -361,15 +381,15 @@ export default function ReportByStaffPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Appointment</TableHead>
-                                    <TableHead>Client</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Time</TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Appointment {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('time')}>Time {getSortIndicator('time')}</Button></TableHead>
                                     <TableHead>Members</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {appointmentsReportData.length > 0 ? appointmentsReportData.map(appt => (
+                                {sortData(appointmentsReportData).length > 0 ? sortData(appointmentsReportData).map((appt: any) => (
                                     <TableRow key={appt.id}>
                                         <TableCell>
                                             <Link href={`/appointment/${appt.id}/edit`} className="hover:underline text-primary">{appt.title}</Link>
@@ -394,16 +414,16 @@ export default function ReportByStaffPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Title</TableHead>
-                                    <TableHead>Client</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Time</TableHead>
-                                    <TableHead>Status</TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('time')}>Time {getSortIndicator('time')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
                                     <TableHead>Members</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {siteVisitsReportData.length > 0 ? siteVisitsReportData.map(visit => (
+                                {sortData(siteVisitsReportData).length > 0 ? sortData(siteVisitsReportData).map((visit: any) => (
                                     <TableRow key={visit.id}>
                                         <TableCell>
                                             <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline text-primary">{visit.title}</Link>
@@ -429,15 +449,15 @@ export default function ReportByStaffPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Title</TableHead>
-                                    <TableHead>Client</TableHead>
-                                    <TableHead>Priority</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Created At</TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {ticketsReportData.length > 0 ? ticketsReportData.map(ticket => (
+                                {sortData(ticketsReportData).length > 0 ? sortData(ticketsReportData).map((ticket: any) => (
                                     <TableRow key={ticket.id}>
                                         <TableCell>
                                             <Link href={`/tickets/${ticket.id}`} className="hover:underline text-primary">{ticket.title}</Link>
@@ -462,16 +482,16 @@ export default function ReportByStaffPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Title</TableHead>
-                                    <TableHead>Client</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Support Type</TableHead>
-                                    <TableHead>Status</TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('supportType')}>Support Type {getSortIndicator('supportType')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
                                     <TableHead>Members</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {troubleshootingReportData.length > 0 ? troubleshootingReportData.map(ts => (
+                                {sortData(troubleshootingReportData).length > 0 ? sortData(troubleshootingReportData).map((ts: any) => (
                                     <TableRow key={ts.id}>
                                         <TableCell>
                                             <Link href={`/troubleshooting/${ts.id}/edit`} className="hover:underline text-primary">{ts.title}</Link>
@@ -502,17 +522,17 @@ export default function ReportByStaffPage() {
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead>Staff Name</TableHead>
-                                    <TableHead className="text-center">Hours</TableHead>
-                                    <TableHead className="text-center">Appointments</TableHead>
-                                    <TableHead className="text-center">Site Visits</TableHead>
-                                    <TableHead className="text-center">Tickets Assigned</TableHead>
-                                    <TableHead className="text-center">Purchase Requests</TableHead>
-                                    <TableHead className="text-center">Troubleshooting</TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('appointmentsCount')}>Appointments {getSortIndicator('appointmentsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('siteVisitsCount')}>Site Visits {getSortIndicator('siteVisitsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('ticketsAssignedCount')}>Tickets Assigned {getSortIndicator('ticketsAssignedCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('purchaseRequestsCount')}>Purchase Requests {getSortIndicator('purchaseRequestsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('troubleshootingCount')}>Troubleshooting {getSortIndicator('troubleshootingCount')}</Button></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {staffReportData.length > 0 ? staffReportData.map(data => (
+                                {sortData(staffReportData).length > 0 ? sortData(staffReportData).map((data: any) => (
                                     <TableRow key={data.staffId}>
                                         <TableCell className="font-medium">
                                             <Link href={`/reports/by-staff/${data.staffId}?startDate=${startDate}&endDate=${endDate}`} className="hover:underline">

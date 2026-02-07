@@ -5,7 +5,7 @@ import type { Project } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, Trash2, ChevronDown, ChevronRight } from 'lucide-react';
+import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -18,7 +18,7 @@ import {
   AlertDialogTitle,
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Checkbox } from '../ui/checkbox';
 import TaskList from '../tasks/task-list';
@@ -37,9 +37,62 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
   const { updateProject } = useProjects();
   const router = useRouter();
 
+  type SortableKey = 'name' | 'description' | 'tasks' | 'progress';
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+
+  const sortedWorkScopes = useMemo(() => {
+    let sortableItems = [...(project.workScopes || [])];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        let aValue, bValue;
+        
+        switch (sortConfig.key) {
+          case 'tasks':
+            aValue = a.tasks.length;
+            bValue = b.tasks.length;
+            break;
+          case 'progress':
+            const totalQuantityA = a.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+            const totalQuantityDoneA = a.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+            aValue = totalQuantityA > 0 ? (totalQuantityDoneA / totalQuantityA) * 100 : 0;
+            
+            const totalQuantityB = b.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+            const totalQuantityDoneB = b.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+            bValue = totalQuantityB > 0 ? (totalQuantityDoneB / totalQuantityB) * 100 : 0;
+            break;
+          default:
+            aValue = a[sortConfig.key];
+            bValue = b[sortConfig.key];
+        }
+
+        if (aValue < bValue) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [project.workScopes, sortConfig]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) return null;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  };
+
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedWorkScopeIds(project.workScopes?.map(ws => ws.id) || []);
+      setSelectedWorkScopeIds(sortedWorkScopes.map(ws => ws.id) || []);
     } else {
       setSelectedWorkScopeIds([]);
     }
@@ -52,8 +105,8 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
   };
   
   const numSelected = selectedWorkScopeIds.length;
-  const allSelected = project.workScopes && project.workScopes.length > 0 && numSelected === project.workScopes.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (project.workScopes?.length || 0);
+  const allSelected = sortedWorkScopes && sortedWorkScopes.length > 0 && numSelected === sortedWorkScopes.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (sortedWorkScopes.length || 0);
 
   const toggleExpand = (workScopeId: string) => {
     setExpandedScopeIds(prev =>
@@ -130,16 +183,16 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                   </TableHead>
                 )}
                 <TableHead className="w-[40px] px-2"></TableHead>
-                <TableHead>No.</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead>Description</TableHead>
-                <TableHead>Tasks</TableHead>
-                <TableHead className="w-[200px]">Progress</TableHead>
+                <TableHead><Button variant="ghost" onClick={() => {}}>No.</Button></TableHead>
+                <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>Name {getSortIndicator('name')}</Button></TableHead>
+                <TableHead><Button variant="ghost" onClick={() => requestSort('description')}>Description {getSortIndicator('description')}</Button></TableHead>
+                <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')}>Tasks {getSortIndicator('tasks')}</Button></TableHead>
+                <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>
                 {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {project.workScopes.map((ws, index) => {
+              {sortedWorkScopes.map((ws, index) => {
                 const totalTasks = ws.tasks.length;
                 const totalQuantity = ws.tasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
                 const totalQuantityDone = ws.tasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
