@@ -287,7 +287,7 @@ export default function DashboardPage() {
             key: `ppm-${visit.id}`, sortDate: new Date(visit.scheduledDate), type: 'PPM Visit', title: `For ${visit.clientName}`, context: 'AMC', link: `/amc/${visit.amcId}`, icon: <Wrench className="h-4 w-4 text-muted-foreground" />
         }));
         (allSiteVisits?.filter(v => v.status === 'planned' && new Date(`${v.date}T${v.time}`) >= today) || []).slice(0,3).forEach(visit => items.push({
-            key: `sv-${visit.id}`, sortDate: new Date(`${visit.date}T${visit.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
+            key: `sv-${visit.id}`, sortDate: new Date(`${v.date}T${v.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
         }));
     }
     
@@ -341,21 +341,33 @@ export default function DashboardPage() {
   };
 
     const onLayoutChange = (layout: Layout[], allLayouts: { [key: string]: Layout[] }) => {
-        if (isAuthLoading || !profile) return;
-        
-        // Prevent saving layout on initial render or when layouts are not ready
-        if (JSON.stringify(profile.dashboardSettings?.layouts) === JSON.stringify(allLayouts)) {
-            return;
+        if (isAuthLoading || !profile || !firestore) return;
+
+        const sanitizedLayouts: { [key: string]: Layout[] } = {};
+        for (const breakpoint in allLayouts) {
+            sanitizedLayouts[breakpoint] = allLayouts[breakpoint].map(({ i, x, y, w, h, static: isStatic }) => ({
+                i,
+                x,
+                y,
+                w,
+                h,
+                static: isStatic || false, // Ensure static is not undefined.
+            }));
         }
 
+        // Prevent saving layout on initial render or when layouts are not ready
+        if (JSON.stringify(profile.dashboardSettings?.layouts) === JSON.stringify(sanitizedLayouts)) {
+            return;
+        }
+        
         const userDocRef = doc(firestore, 'users', profile.uid);
         updateDocumentNonBlocking(userDocRef, {
-            'dashboardSettings.layouts': allLayouts
+            'dashboardSettings.layouts': sanitizedLayouts
         });
         if (setProfile) {
             const newDashboardSettings = {
                 ...(profile.dashboardSettings || {}),
-                layouts: allLayouts,
+                layouts: sanitizedLayouts,
             };
             setProfile({ ...profile, dashboardSettings: newDashboardSettings });
         }
