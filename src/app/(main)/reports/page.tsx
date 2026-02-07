@@ -1,7 +1,7 @@
 'use client';
 
 import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { User, Building, FileText, Wrench, Users as UsersIcon } from 'lucide-react';
+import { User, Building, FileText, Wrench } from 'lucide-react';
 import Link from 'next/link';
 
 const reportTypes = [
@@ -16,12 +16,6 @@ const reportTypes = [
     description: 'Analyze workload and task completion for each staff member.',
     icon: User,
     href: '/reports/by-staff',
-  },
-  {
-    title: 'Report by User',
-    description: 'View a detailed report of all activities for a specific user.',
-    icon: UsersIcon,
-    href: '/reports/by-user',
   },
   {
     title: 'Project Reports',
