@@ -132,6 +132,7 @@ export type UserProfile = {
     clientId?: string | null;
     projectIds?: string[] | null;
     dashboardSettings?: DashboardSettings;
+    lastClearedActivityTimestamp?: string;
 };
 
 export type AMCStatus = 'active' | 'expired' | 'cancelled';

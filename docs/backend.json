@@ -62,6 +62,11 @@
                 "showActiveProjects": { "type": "boolean" },
                 "showAllTickets": { "type": "boolean" }
             }
+        },
+        "lastClearedActivityTimestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Timestamp of when the user last cleared their recent activity feed."
         }
       },
       "required": ["uid", "email", "role", "status"]

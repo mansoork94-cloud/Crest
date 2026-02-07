@@ -1,8 +1,8 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
+import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import HandoverNotification from '@/components/dashboard/handover-notification';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -27,10 +28,11 @@ const statusColors: Record<TicketStatus, string> = {
 };
 
 export default function DashboardPage() {
-  const { profile, isLoading: isAuthLoading } = useAuth();
+  const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
   const router = useRouter();
+  const { toast } = useToast();
   const [now, setNow] = useState(new Date());
 
   useEffect(() => {
@@ -88,54 +90,64 @@ export default function DashboardPage() {
 
   const adminRecentActivities = useMemo(() => {
     const activities: any[] = [];
+    const lastCleared = profile?.lastClearedActivityTimestamp ? new Date(profile.lastClearedActivityTimestamp) : new Date(0);
 
     // Handovers
     (allHandoversData || [])
       .filter(h => h.status === 'accepted' || h.status === 'declined')
       .forEach(handover => {
-        activities.push({
-          id: `handover-${handover.id}`,
-          type: 'Handover',
-          title: `Handover ${handover.status} for ${handover.projectName}`,
-          description: `By ${handover.representativeName}`,
-          timestamp: handover.requestedAt,
-          link: `/projects/${handover.projectId}`,
-          status: handover.status,
-        });
+        const activityDate = new Date(handover.requestedAt);
+         if (activityDate > lastCleared) {
+            activities.push({
+              id: `handover-${handover.id}`,
+              type: 'Handover',
+              title: `Handover ${handover.status} for ${handover.projectName}`,
+              description: `By ${handover.representativeName}`,
+              timestamp: handover.requestedAt,
+              link: `/projects/${handover.projectId}`,
+              status: handover.status,
+            });
+         }
       });
       
     // New Projects
     (projects || [])
         .filter(p => p.createdAt)
         .forEach(project => {
-            activities.push({
-                id: `project-${project.id}`,
-                type: 'Project',
-                title: `New project created: ${project.name}`,
-                description: `Client: ${project.clientName}`,
-                timestamp: project.createdAt!,
-                link: `/projects/${project.id}`,
-            });
+            const activityDate = new Date(project.createdAt!);
+            if (activityDate > lastCleared) {
+                activities.push({
+                    id: `project-${project.id}`,
+                    type: 'Project',
+                    title: `New project created: ${project.name}`,
+                    description: `Client: ${project.clientName}`,
+                    timestamp: project.createdAt!,
+                    link: `/projects/${project.id}`,
+                });
+            }
         });
 
     // New Tickets
     (tickets || [])
         .forEach(ticket => {
-            activities.push({
-                id: `ticket-${ticket.id}`,
-                type: 'Ticket',
-                title: `New ticket: ${ticket.title}`,
-                description: `From ${ticket.clientName}`,
-                timestamp: ticket.createdAt,
-                link: `/tickets/${ticket.id}`,
-            });
+            const activityDate = new Date(ticket.createdAt);
+            if (activityDate > lastCleared) {
+                activities.push({
+                    id: `ticket-${ticket.id}`,
+                    type: 'Ticket',
+                    title: `New ticket: ${ticket.title}`,
+                    description: `From ${ticket.clientName}`,
+                    timestamp: ticket.createdAt,
+                    link: `/tickets/${ticket.id}`,
+                });
+            }
         });
 
     // Sort all activities by timestamp descending
     return activities
       .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
       .slice(0, 7); // Show top 7 recent activities
-  }, [allHandoversData, projects, tickets]);
+  }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp]);
 
   const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading;
 
@@ -305,6 +317,25 @@ export default function DashboardPage() {
       };
       return { ...defaults, ...(profile?.dashboardSettings || {}) };
   }, [profile]);
+  
+  const handleClearActivity = () => {
+    if (!firestore || !profile) return;
+
+    const newTimestamp = new Date().toISOString();
+    const userDocRef = doc(firestore, 'users', profile.uid);
+
+    updateDocumentNonBlocking(userDocRef, { lastClearedActivityTimestamp: newTimestamp });
+    
+    // Optimistically update local profile state to re-filter activities
+    if(setProfile) {
+        setProfile({ ...profile, lastClearedActivityTimestamp: newTimestamp });
+    }
+    
+    toast({
+        title: "Activity Cleared",
+        description: "Your recent activity feed has been cleared."
+    })
+  };
 
 
   if (isLoading) {
@@ -394,8 +425,13 @@ export default function DashboardPage() {
                 {/* Recent Activity */}
                 {dashboardSettings.showRecentActivity && <Card className="lg:col-span-3">
                     <CardHeader>
-                        <CardTitle>Recent Activity</CardTitle>
-                        <CardDescription>An overview of recent events across the system.</CardDescription>
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <CardTitle>Recent Activity</CardTitle>
+                                <CardDescription>An overview of recent events across the system.</CardDescription>
+                            </div>
+                            <Button variant="ghost" size="sm" onClick={handleClearActivity}>Clear</Button>
+                        </div>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         {adminRecentActivities.length === 0 ? (
