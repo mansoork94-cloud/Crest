@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import { useAuth, updateDocumentNonBlocking } from '@/firebase';
+import { useAuth, useFirestore, updateDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import type { DashboardSettings } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
@@ -31,7 +31,7 @@ const dashboardItems: { key: SettingsKeys, label: string, description: string }[
 
 export default function DashboardSettingsPage() {
   const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
-  const { firestore } = useAuth();
+  const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
 
