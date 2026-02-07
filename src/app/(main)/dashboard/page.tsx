@@ -4,10 +4,10 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -21,6 +21,9 @@ import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Responsive, WidthProvider } from 'react-grid-layout';
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -412,6 +415,65 @@ export default function DashboardPage() {
       ]
     };
     
+    type SettingsKeys = keyof Omit<DashboardSettings, 'layouts'>;
+
+    const dashboardItems: { key: SettingsKeys, label: string, description: string }[] = [
+        { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
+        { key: 'showClients', label: 'Clients Card', description: 'Shows a card with the total number of clients.'},
+        { key: 'showOverdueTasks', label: 'Overdue Tasks Card', description: 'Shows a card with the count of overdue tasks.'},
+        { key: 'showOpenTickets', label: 'Open Tickets Card', description: 'Shows a card with the number of open tickets.'},
+        { key: 'showHoursLogged', label: 'Hours Logged Card', description: 'Shows a card with the total hours logged.'},
+        { key: 'showRecentActivity', label: 'Recent Activity', description: 'Shows a feed of recent system activities.'},
+        { key: 'showUpcomingSchedule', label: 'Upcoming Schedule', description: 'Shows a list of upcoming scheduled items.'},
+        { key: 'showActiveProjects', label: 'Active Projects Table', description: 'Shows a table of active projects.'},
+        { key: 'showAllTickets', label: 'Tickets Table', description: 'Shows a table of the most recent tickets.'},
+    ];
+
+    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+    const [settings, setSettings] = useState<DashboardSettings>({});
+    const [isSaving, setIsSaving] = useState(false);
+
+    useEffect(() => {
+        if (profile?.dashboardSettings) {
+            const initialSettings: DashboardSettings = {};
+            for (const item of dashboardItems) {
+                initialSettings[item.key] = profile.dashboardSettings[item.key] ?? true;
+            }
+            setSettings(initialSettings);
+        } else {
+            const defaultSettings: DashboardSettings = {};
+            dashboardItems.forEach(item => defaultSettings[item.key as keyof DashboardSettings] = true);
+            setSettings(defaultSettings);
+        }
+    }, [profile]);
+
+    const handleToggle = (key: SettingsKeys) => {
+        setSettings(prev => ({ ...prev, [key]: !prev[key] }));
+    };
+
+    const handleSaveChanges = () => {
+        if (!firestore || !profile) return;
+        setIsSaving(true);
+        const userDocRef = doc(firestore, 'users', profile.uid);
+
+        const newDashboardSettings = {
+            ...profile.dashboardSettings,
+            ...settings,
+        };
+
+        updateDocumentNonBlocking(userDocRef, { dashboardSettings: newDashboardSettings });
+        if(setProfile) {
+            setProfile({ ...profile, dashboardSettings: newDashboardSettings });
+        }
+        
+        toast({
+            title: 'Settings Saved',
+            description: 'Your dashboard preferences have been updated.',
+        });
+        setIsSaving(false);
+        setIsSettingsOpen(false);
+    };
+
     const dashboardWidgets = [
         { id: 'totalProjects', show: dashboardSettings.showTotalProjects, content: (
             <Card className="h-full">
@@ -660,17 +722,23 @@ export default function DashboardPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex items-center gap-4">
-                {companyProfile?.logoUrl && (
-                    <Avatar className="h-12 w-12 hidden sm:flex">
-                        <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
-                        <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
-                    </Avatar>
-                )}
-                <div>
-                    <h1 className="text-2xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
-                    {companyProfile?.name && <p className="text-muted-foreground">Dashboard</p>}
-                </div>
+            <div className="flex justify-between items-center">
+              <div className="flex items-center gap-4">
+                  {companyProfile?.logoUrl && (
+                      <Avatar className="h-12 w-12 hidden sm:flex">
+                          <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
+                          <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
+                      </Avatar>
+                  )}
+                  <div>
+                      <h1 className="text-2xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                      {companyProfile?.name && <p className="text-muted-foreground">Dashboard</p>}
+                  </div>
+              </div>
+              <Button variant="outline" onClick={() => setIsSettingsOpen(true)}>
+                  <Settings className="mr-2 h-4 w-4" />
+                  Customize
+              </Button>
             </div>
             <ResponsiveGridLayout
                 layouts={layouts || defaultLayouts}
@@ -687,6 +755,38 @@ export default function DashboardPage() {
                     </div>
                 ))}
             </ResponsiveGridLayout>
+
+             <Sheet open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
+                <SheetContent>
+                    <SheetHeader>
+                        <SheetTitle>Customize Dashboard</SheetTitle>
+                        <SheetDescription>
+                            Choose which widgets to display on your dashboard.
+                        </SheetDescription>
+                    </SheetHeader>
+                    <div className="space-y-4 py-4 overflow-y-auto h-[calc(100vh-150px)] pr-4">
+                        {dashboardItems.map(({ key, label, description }) => (
+                            <div key={key} className="flex items-center justify-between rounded-lg border p-4">
+                                <div className="space-y-0.5">
+                                    <Label htmlFor={key as string} className="text-base">{label}</Label>
+                                    <p className="text-sm text-muted-foreground">{description}</p>
+                                </div>
+                                <Switch
+                                    id={key as string}
+                                    checked={settings[key as keyof DashboardSettings]}
+                                    onCheckedChange={() => handleToggle(key as SettingsKeys)}
+                                />
+                            </div>
+                        ))}
+                    </div>
+                    <SheetFooter>
+                        <Button variant="outline" onClick={() => setIsSettingsOpen(false)}>Cancel</Button>
+                        <Button onClick={handleSaveChanges} disabled={isSaving}>
+                            {isSaving ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </SheetFooter>
+                </SheetContent>
+            </Sheet>
         </div>
     );
   }

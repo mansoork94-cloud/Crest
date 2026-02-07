@@ -3,7 +3,7 @@
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ChevronRight, Wifi, UserCheck, LayoutDashboard } from 'lucide-react';
+import { ChevronRight, Wifi, UserCheck } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -88,32 +88,6 @@ export default function SettingsPage() {
           </div>
         </div>
         
-        <Separator />
-
-        <div>
-          <h2 className="text-2xl font-headline font-semibold mb-4">Customization</h2>
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <Card>
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><LayoutDashboard />Dashboard Layout</CardTitle>
-                    <CardDescription>
-                        Customize the widgets and sections displayed on your dashboard.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Tailor your dashboard to your needs.</p>
-                </CardContent>
-                <CardFooter>
-                    <Button asChild>
-                        <Link href="/settings/dashboard">
-                            Customize Dashboard <ChevronRight className="ml-2 h-4 w-4" />
-                        </Link>
-                    </Button>
-                </CardFooter>
-            </Card>
-          </div>
-        </div>
-
         <Separator />
         
         <div>
