@@ -86,13 +86,56 @@ export default function DashboardPage() {
   }, [firestore, isManagerOrAdmin]);
   const { data: allHandoversData, isLoading: isAllHandoversLoading } = useCollection<ProjectHandover>(allHandoversQuery);
 
-  const acceptedHandovers = useMemo(() =>
-    (allHandoversData || []).filter(h => h.status === 'accepted'),
-  [allHandoversData]);
+  const adminRecentActivities = useMemo(() => {
+    const activities: any[] = [];
 
-  const declinedHandovers = useMemo(() =>
-    (allHandoversData || []).filter(h => h.status === 'declined'),
-  [allHandoversData]);
+    // Handovers
+    (allHandoversData || [])
+      .filter(h => h.status === 'accepted' || h.status === 'declined')
+      .forEach(handover => {
+        activities.push({
+          id: `handover-${handover.id}`,
+          type: 'Handover',
+          title: `Handover ${handover.status} for ${handover.projectName}`,
+          description: `By ${handover.representativeName}`,
+          timestamp: handover.requestedAt,
+          link: `/projects/${handover.projectId}`,
+          status: handover.status,
+        });
+      });
+      
+    // New Projects
+    (projects || [])
+        .filter(p => p.createdAt)
+        .forEach(project => {
+            activities.push({
+                id: `project-${project.id}`,
+                type: 'Project',
+                title: `New project created: ${project.name}`,
+                description: `Client: ${project.clientName}`,
+                timestamp: project.createdAt!,
+                link: `/projects/${project.id}`,
+            });
+        });
+
+    // New Tickets
+    (tickets || [])
+        .forEach(ticket => {
+            activities.push({
+                id: `ticket-${ticket.id}`,
+                type: 'Ticket',
+                title: `New ticket: ${ticket.title}`,
+                description: `From ${ticket.clientName}`,
+                timestamp: ticket.createdAt,
+                link: `/tickets/${ticket.id}`,
+            });
+        });
+
+    // Sort all activities by timestamp descending
+    return activities
+      .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
+      .slice(0, 7); // Show top 7 recent activities
+  }, [allHandoversData, projects, tickets]);
 
   const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading;
 
@@ -333,38 +376,39 @@ export default function DashboardPage() {
             </div>
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-                {/* Recent Handover Activity */}
+                {/* Recent Activity */}
                 <Card className="lg:col-span-3">
                     <CardHeader>
-                        <CardTitle>Recent Handover Activity</CardTitle>
-                        <CardDescription>Handovers requiring attention.</CardDescription>
+                        <CardTitle>Recent Activity</CardTitle>
+                        <CardDescription>An overview of recent events across the system.</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        {(!acceptedHandovers || acceptedHandovers.length === 0) && (!declinedHandovers || declinedHandovers.length === 0) && (
-                           <p className="text-sm text-muted-foreground text-center py-4">No recent handover activity.</p>
-                        )}
-                        {[...(acceptedHandovers || []), ...(declinedHandovers || [])]
-                          .sort((a,b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime())
-                          .slice(0, 5)
-                          .map(item => (
+                        {adminRecentActivities.length === 0 ? (
+                           <p className="text-sm text-muted-foreground text-center py-4">No recent activity.</p>
+                        ) : (
+                            adminRecentActivities.map(item => (
                             <div key={item.id} className="flex items-center gap-4">
-                                { item.status === 'accepted' && <div className="p-2 bg-green-100 dark:bg-green-900/50 rounded-full"><CheckCheck className="h-4 w-4 text-green-500"/></div>}
-                                { item.status === 'declined' && <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-full"><AlertCircleIcon className="h-4 w-4 text-destructive"/></div>}
+                                { item.type === 'Handover' && item.status === 'accepted' && <div className="p-2 bg-green-100 dark:bg-green-900/50 rounded-full"><CheckCheck className="h-4 w-4 text-green-500"/></div>}
+                                { item.type === 'Handover' && item.status === 'declined' && <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-full"><AlertCircleIcon className="h-4 w-4 text-destructive"/></div>}
+                                { item.type === 'Project' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
+                                { item.type === 'Ticket' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
+                                
                                 <div className="flex-1">
                                     <p className="text-sm font-medium">
-                                        Handover {item.status} for {item.projectName}
+                                        {item.title}
                                     </p>
                                     <p className="text-xs text-muted-foreground">
-                                        By {item.representativeName}
+                                        {item.description}
                                         {' | '}
-                                        {formatDistanceToNow(new Date(item.requestedAt), { addSuffix: true })}
+                                        {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
                                     </p>
                                 </div>
                                 <Button asChild variant="secondary" size="sm">
-                                    <Link href={`/projects/${item.projectId}`}>View</Link>
+                                    <Link href={item.link}>View</Link>
                                 </Button>
                             </div>
-                        ))}
+                        ))
+                        )}
                     </CardContent>
                 </Card>
 
