@@ -47,6 +47,21 @@
           "type": "array",
           "description": "The IDs of projects this user is associated with, if their role is 'client'.",
           "items": { "type": "string" }
+        },
+        "dashboardSettings": {
+            "type": "object",
+            "description": "User preferences for the dashboard layout.",
+            "properties": {
+                "showTotalProjects": { "type": "boolean" },
+                "showClients": { "type": "boolean" },
+                "showOverdueTasks": { "type": "boolean" },
+                "showOpenTickets": { "type": "boolean" },
+                "showHoursLogged": { "type": "boolean" },
+                "showRecentActivity": { "type": "boolean" },
+                "showUpcomingSchedule": { "type": "boolean" },
+                "showActiveProjects": { "type": "boolean" },
+                "showAllTickets": { "type": "boolean" }
+            }
         }
       },
       "required": ["uid", "email", "role", "status"]

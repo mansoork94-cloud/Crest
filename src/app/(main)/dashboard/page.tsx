@@ -291,6 +291,21 @@ export default function DashboardPage() {
     });
   }, [projects, allHandoversData]);
 
+  const dashboardSettings = useMemo(() => {
+      const defaults = {
+        showTotalProjects: true,
+        showClients: true,
+        showOverdueTasks: true,
+        showOpenTickets: true,
+        showHoursLogged: true,
+        showRecentActivity: true,
+        showUpcomingSchedule: true,
+        showActiveProjects: true,
+        showAllTickets: true,
+      };
+      return { ...defaults, ...(profile?.dashboardSettings || {}) };
+  }, [profile]);
+
 
   if (isLoading) {
     return (
@@ -319,7 +334,7 @@ export default function DashboardPage() {
 
             {/* Stat Cards */}
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
-                <Card>
+                {dashboardSettings.showTotalProjects && <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
                         <FolderKanban className="h-4 w-4 text-muted-foreground" />
@@ -330,8 +345,8 @@ export default function DashboardPage() {
                             {activeProjects.length} active projects
                         </p>
                     </CardContent>
-                </Card>
-                <Card>
+                </Card>}
+                {dashboardSettings.showClients && <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Clients</CardTitle>
                         <Building className="h-4 w-4 text-muted-foreground" />
@@ -340,8 +355,8 @@ export default function DashboardPage() {
                         <div className="text-2xl font-bold">{clients?.length || 0}</div>
                         <Link href="/clients" className="text-xs text-muted-foreground hover:underline">Manage clients</Link>
                     </CardContent>
-                </Card>
-                <Card>
+                </Card>}
+                {dashboardSettings.showOverdueTasks && <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
                         <AlertTriangle className="h-4 w-4 text-muted-foreground" />
@@ -350,8 +365,8 @@ export default function DashboardPage() {
                         <div className={`text-2xl font-bold ${overdueTasks > 0 ? 'text-destructive' : ''}`}>{overdueTasks}</div>
                         <Link href="/reports" className="text-xs text-muted-foreground hover:underline">View report</Link>
                     </CardContent>
-                </Card>
-                 <Card className="lg:col-span-2">
+                </Card>}
+                {dashboardSettings.showOpenTickets && <Card className="lg:col-span-2">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
                         <LifeBuoy className="h-4 w-4 text-muted-foreground" />
@@ -360,8 +375,8 @@ export default function DashboardPage() {
                         <div className="text-2xl font-bold">{openTickets.length}</div>
                         <Link href ="/tickets" className="text-xs text-muted-foreground hover:underline">Manage tickets</Link>
                     </CardContent>
-                </Card>
-                <Card>
+                </Card>}
+                {dashboardSettings.showHoursLogged && <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Hours Logged</CardTitle>
                         <Clock className="h-4 w-4 text-muted-foreground" />
@@ -372,12 +387,12 @@ export default function DashboardPage() {
                             Across all projects
                         </p>
                     </CardContent>
-                </Card>
+                </Card>}
             </div>
 
             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
                 {/* Recent Activity */}
-                <Card className="lg:col-span-3">
+                {dashboardSettings.showRecentActivity && <Card className="lg:col-span-3">
                     <CardHeader>
                         <CardTitle>Recent Activity</CardTitle>
                         <CardDescription>An overview of recent events across the system.</CardDescription>
@@ -410,10 +425,10 @@ export default function DashboardPage() {
                         ))
                         )}
                     </CardContent>
-                </Card>
+                </Card>}
 
                 {/* Upcoming */}
-                <Card className="lg:col-span-2">
+                {dashboardSettings.showUpcomingSchedule && <Card className="lg:col-span-2">
                     <CardHeader>
                         <CardTitle>Upcoming Schedule</CardTitle>
                         <CardDescription>What's next on the agenda.</CardDescription>
@@ -441,11 +456,11 @@ export default function DashboardPage() {
                             <Link href="/schedule">View Full Schedule</Link>
                         </Button>
                     </CardFooter>
-                </Card>
+                </Card>}
             </div>
             
             {/* Active Projects Table */}
-            <Card>
+            {dashboardSettings.showActiveProjects && <Card>
                 <CardHeader>
                     <CardTitle>Active Projects</CardTitle>
                      <CardDescription>A summary of ongoing projects.</CardDescription>
@@ -503,10 +518,10 @@ export default function DashboardPage() {
                         <Link href="/projects">View All Projects</Link>
                     </Button>
                 </CardFooter>
-            </Card>
+            </Card>}
 
             {/* All Tickets Table */}
-            <Card>
+            {dashboardSettings.showAllTickets && <Card>
                 <CardHeader>
                     <CardTitle>Tickets</CardTitle>
                      <CardDescription>An overview of the most recently updated support tickets.</CardDescription>
@@ -549,7 +564,7 @@ export default function DashboardPage() {
                         <Link href="/tickets">View All Tickets</Link>
                     </Button>
                 </CardFooter>
-            </Card>
+            </Card>}
         </div>
     );
   }

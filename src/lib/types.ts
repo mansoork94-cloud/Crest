@@ -1,20 +1,16 @@
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
+export type DashboardSettings = {
+    showTotalProjects?: boolean;
+    showClients?: boolean;
+    showOverdueTasks?: boolean;
+    showOpenTickets?: boolean;
+    showHoursLogged?: boolean;
+    showRecentActivity?: boolean;
+    showUpcomingSchedule?: boolean;
+    showActiveProjects?: boolean;
+    showAllTickets?: boolean;
+};
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
@@ -135,6 +131,7 @@ export type UserProfile = {
     status: UserStatus;
     clientId?: string | null;
     projectIds?: string[] | null;
+    dashboardSettings?: DashboardSettings;
 };
 
 export type AMCStatus = 'active' | 'expired' | 'cancelled';
@@ -373,5 +370,6 @@ export type Troubleshooting = {
   members: TroubleshootingMember[];
   memberUids: string[];
   assistanceName?: string;
+  assistanceUid?: string;
   supportType?: TroubleshootingSupportType;
 };
