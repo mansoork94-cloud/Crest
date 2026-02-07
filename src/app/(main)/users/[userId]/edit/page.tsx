@@ -21,6 +21,7 @@ import { MultiSelect } from '@/components/ui/multi-select';
 import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
+import { sendNotification } from '@/app/notifications/actions';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -155,6 +156,14 @@ export default function EditUserPage() {
         projectIds: role === 'client' && clientId ? projectIds : [],
       };
       await updateDoc(userDocRef, dataToUpdate);
+
+      if (userToEdit.role !== role) {
+        await sendNotification(userToEdit.uid, {
+          title: "Your Role Has Been Updated",
+          body: `An administrator has changed your role to: ${role}.`,
+          url: "/profile",
+        });
+      }
 
       const oldProjectIds = userToEdit.projectIds || [];
       const targetProjectIds = (role === 'client' && clientId) ? projectIds : [];
