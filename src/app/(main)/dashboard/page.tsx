@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon } from 'lucide-react';
@@ -13,7 +12,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import HandoverNotification from '@/components/dashboard/handover-notification';
@@ -73,6 +72,9 @@ export default function DashboardPage() {
     return collection(firestore, 'tickets');
   }, [firestore]);
   const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
+  
+  const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
+  const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
 
   const isManagerOrAdmin = useMemo(() => {
@@ -153,7 +155,7 @@ export default function DashboardPage() {
       .slice(0, 7); // Show top 7 recent activities
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -657,7 +659,18 @@ export default function DashboardPage() {
 
     return (
         <div className="space-y-6">
-            <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
+            <div className="flex items-center gap-4">
+                {companyProfile?.logoUrl && (
+                    <Avatar className="h-12 w-12 hidden sm:flex">
+                        <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
+                        <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
+                    </Avatar>
+                )}
+                <div>
+                    <h1 className="text-3xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                    {companyProfile?.name && <p className="text-muted-foreground">Dashboard</p>}
+                </div>
+            </div>
             <ResponsiveGridLayout
                 layouts={layouts || defaultLayouts}
                 breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
@@ -680,7 +693,18 @@ export default function DashboardPage() {
   // Compact dashboard for User/Staff/Client
   return (
     <div>
-        <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
+        <div className="flex items-center gap-4 mb-6">
+            {companyProfile?.logoUrl && (
+                <Avatar className="h-12 w-12 hidden sm:flex">
+                    <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
+                    <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
+                </Avatar>
+            )}
+            <div>
+                <h1 className="text-3xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                {companyProfile?.name && <p className="text-muted-foreground">Dashboard</p>}
+            </div>
+        </div>
         
         <HandoverNotification handovers={pendingHandovers || []} />
         
