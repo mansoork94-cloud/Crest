@@ -1,4 +1,5 @@
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -371,6 +372,8 @@ export type Troubleshooting = {
   title: string;
   clientId?: string;
   clientName?: string;
+  concernPerson?: string;
+  contactNumber?: string;
   projectId?: string;
   projectName?: string;
   date: string;

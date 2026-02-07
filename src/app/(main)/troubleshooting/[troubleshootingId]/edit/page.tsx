@@ -33,6 +33,8 @@ import TroubleshootingMembers from '@/components/troubleshooting/troubleshooting
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
   clientId: z.string().optional(),
+  concernPerson: z.string().optional(),
+  contactNumber: z.string().optional(),
   projectId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
   timeIn: z.string().min(1, { message: 'Please select a time in.' }),
@@ -128,6 +130,8 @@ export default function EditTroubleshootingPage() {
     defaultValues: {
       title: '',
       clientId: '',
+      concernPerson: '',
+      contactNumber: '',
       projectId: '',
       date: '',
       timeIn: '',
@@ -156,6 +160,8 @@ export default function EditTroubleshootingPage() {
       form.reset({
         title: troubleshooting.title,
         clientId: troubleshooting.clientId,
+        concernPerson: troubleshooting.concernPerson || '',
+        contactNumber: troubleshooting.contactNumber || '',
         projectId: troubleshooting.projectId,
         date: troubleshooting.date,
         timeIn: troubleshooting.timeIn,
@@ -193,6 +199,8 @@ export default function EditTroubleshootingPage() {
         title: values.title,
         clientId: values.clientId || '',
         clientName: selectedClient?.name || '',
+        concernPerson: values.concernPerson || '',
+        contactNumber: values.contactNumber || '',
         projectId: values.projectId || '',
         projectName: selectedProject?.name || '',
         date: values.date,
@@ -338,6 +346,32 @@ export default function EditTroubleshootingPage() {
                                                 </Button>
                                             )}
                                         </div>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="concernPerson"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Concern Person (Optional)</FormLabel>
+                                        <FormControl>
+                                        <Input placeholder="e.g. John Doe" {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="contactNumber"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Contact Number (Optional)</FormLabel>
+                                        <FormControl>
+                                        <Input placeholder="e.g. +971 50 123 4567" {...field} value={field.value ?? ''} />
+                                        </FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}

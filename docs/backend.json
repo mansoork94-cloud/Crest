@@ -682,6 +682,8 @@
         "timeOut": { "type": "string", "format": "time", "description": "Time out of the session." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
+        "concernPerson": { "type": "string", "description": "The person to contact for this troubleshooting session." },
+        "contactNumber": { "type": "string", "description": "The contact number of the concern person." },
         "projectId": { "type": "string", "description": "The ID of the associated project." },
         "projectName": { "type": "string", "description": "The name of the associated project." },
         "assistanceName": { "type": "string", "description": "The name of the staff member assigned for assistance." },
