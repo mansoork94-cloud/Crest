@@ -34,6 +34,20 @@ const statusColors: Record<TicketStatus, string> = {
     Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
 };
 
+type SettingsKeys = keyof Omit<DashboardSettings, 'layouts'>;
+
+const dashboardItems: { key: SettingsKeys; label: string; description: string }[] = [
+    { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
+    { key: 'showClients', label: 'Clients Card', description: 'Shows a card with the total number of clients.'},
+    { key: 'showOverdueTasks', label: 'Overdue Tasks Card', description: 'Shows a card with the count of overdue tasks.'},
+    { key: 'showOpenTickets', label: 'Open Tickets Card', description: 'Shows a card with the number of open tickets.'},
+    { key: 'showHoursLogged', label: 'Hours Logged Card', description: 'Shows a card with the total hours logged.'},
+    { key: 'showRecentActivity', label: 'Recent Activity', description: 'Shows a feed of recent system activities.'},
+    { key: 'showUpcomingSchedule', label: 'Upcoming Schedule', description: 'Shows a list of upcoming scheduled items.'},
+    { key: 'showActiveProjects', label: 'Active Projects Table', description: 'Shows a table of active projects.'},
+    { key: 'showAllTickets', label: 'Tickets Table', description: 'Shows a table of the most recent tickets.'},
+];
+
 export default function DashboardPage() {
   const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -42,10 +56,28 @@ export default function DashboardPage() {
   const { toast } = useToast();
   const [now, setNow] = useState(new Date());
 
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<DashboardSettings>({});
+  const [isSaving, setIsSaving] = useState(false);
+
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000); // update every second
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+      if (profile?.dashboardSettings) {
+          const initialSettings: DashboardSettings = {};
+          for (const item of dashboardItems) {
+              initialSettings[item.key] = profile.dashboardSettings[item.key] ?? true;
+          }
+          setSettings(initialSettings);
+      } else {
+          const defaultSettings: DashboardSettings = {};
+          dashboardItems.forEach(item => defaultSettings[item.key as keyof DashboardSettings] = true);
+          setSettings(defaultSettings);
+      }
+  }, [profile]);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -379,6 +411,32 @@ export default function DashboardPage() {
         }
     };
 
+    const handleToggle = (key: SettingsKeys) => {
+        setSettings(prev => ({ ...prev, [key]: !prev[key] }));
+    };
+
+    const handleSaveChanges = () => {
+        if (!firestore || !profile) return;
+        setIsSaving(true);
+        const userDocRef = doc(firestore, 'users', profile.uid);
+
+        const newDashboardSettings = {
+            ...profile.dashboardSettings,
+            ...settings,
+        };
+
+        updateDocumentNonBlocking(userDocRef, { dashboardSettings: newDashboardSettings });
+        if(setProfile) {
+            setProfile({ ...profile, dashboardSettings: newDashboardSettings });
+        }
+        
+        toast({
+            title: 'Settings Saved',
+            description: 'Your dashboard preferences have been updated.',
+        });
+        setIsSaving(false);
+        setIsSettingsOpen(false);
+    };
 
   if (isLoading) {
     return (
@@ -413,65 +471,6 @@ export default function DashboardPage() {
         { i: 'activeProjects', x: 0, y: 6, w: 6, h: 5 },
         { i: 'allTickets', x: 0, y: 11, w: 6, h: 5 },
       ]
-    };
-    
-    type SettingsKeys = keyof Omit<DashboardSettings, 'layouts'>;
-
-    const dashboardItems: { key: SettingsKeys, label: string, description: string }[] = [
-        { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
-        { key: 'showClients', label: 'Clients Card', description: 'Shows a card with the total number of clients.'},
-        { key: 'showOverdueTasks', label: 'Overdue Tasks Card', description: 'Shows a card with the count of overdue tasks.'},
-        { key: 'showOpenTickets', label: 'Open Tickets Card', description: 'Shows a card with the number of open tickets.'},
-        { key: 'showHoursLogged', label: 'Hours Logged Card', description: 'Shows a card with the total hours logged.'},
-        { key: 'showRecentActivity', label: 'Recent Activity', description: 'Shows a feed of recent system activities.'},
-        { key: 'showUpcomingSchedule', label: 'Upcoming Schedule', description: 'Shows a list of upcoming scheduled items.'},
-        { key: 'showActiveProjects', label: 'Active Projects Table', description: 'Shows a table of active projects.'},
-        { key: 'showAllTickets', label: 'Tickets Table', description: 'Shows a table of the most recent tickets.'},
-    ];
-
-    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-    const [settings, setSettings] = useState<DashboardSettings>({});
-    const [isSaving, setIsSaving] = useState(false);
-
-    useEffect(() => {
-        if (profile?.dashboardSettings) {
-            const initialSettings: DashboardSettings = {};
-            for (const item of dashboardItems) {
-                initialSettings[item.key] = profile.dashboardSettings[item.key] ?? true;
-            }
-            setSettings(initialSettings);
-        } else {
-            const defaultSettings: DashboardSettings = {};
-            dashboardItems.forEach(item => defaultSettings[item.key as keyof DashboardSettings] = true);
-            setSettings(defaultSettings);
-        }
-    }, [profile]);
-
-    const handleToggle = (key: SettingsKeys) => {
-        setSettings(prev => ({ ...prev, [key]: !prev[key] }));
-    };
-
-    const handleSaveChanges = () => {
-        if (!firestore || !profile) return;
-        setIsSaving(true);
-        const userDocRef = doc(firestore, 'users', profile.uid);
-
-        const newDashboardSettings = {
-            ...profile.dashboardSettings,
-            ...settings,
-        };
-
-        updateDocumentNonBlocking(userDocRef, { dashboardSettings: newDashboardSettings });
-        if(setProfile) {
-            setProfile({ ...profile, dashboardSettings: newDashboardSettings });
-        }
-        
-        toast({
-            title: 'Settings Saved',
-            description: 'Your dashboard preferences have been updated.',
-        });
-        setIsSaving(false);
-        setIsSettingsOpen(false);
     };
 
     const dashboardWidgets = [
