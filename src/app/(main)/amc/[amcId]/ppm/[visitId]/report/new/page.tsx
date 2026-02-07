@@ -35,6 +35,7 @@ const inspectionCategories = {
     'Check for physical damage or corrosion',
     'Check camera wiring and connections',
     'Field of view of the cameras are adjusted correctly',
+    'There is no obstacle to the cameras’ field of view',
   ],
   'NVR/DVR': [
     'Check NVR/DVR is recording',
