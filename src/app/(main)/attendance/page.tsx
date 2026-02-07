@@ -53,7 +53,17 @@ export default function AttendancePage() {
         return [...todayAttendance].sort((a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime())[0];
     }, [myAttendances, todayStr]);
 
+    const lastCheckoutRecord = useMemo(() => {
+        if (!myAttendances || myAttendances.length === 0) return null;
+        const recordsWithCheckout = myAttendances.filter(att => att.checkOutTime);
+        if (recordsWithCheckout.length === 0) return null;
+        return recordsWithCheckout.sort((a, b) => new Date(b.checkOutTime!).getTime() - new Date(a.checkOutTime!).getTime())[0];
+    }, [myAttendances]);
+
     const isCheckedIn = latestAttendance && !latestAttendance.checkOutTime;
+
+    const [canCheckIn, setCanCheckIn] = useState(false);
+    const [checkInAvailableTime, setCheckInAvailableTime] = useState<Date | null>(null);
 
     useEffect(() => {
         const timer = setInterval(() => setNow(new Date()), 1000); // update every second
@@ -68,7 +78,22 @@ export default function AttendancePage() {
         } else {
             setCanCheckOut(false);
         }
-    }, [isCheckedIn, latestAttendance, now]);
+
+        if (!isCheckedIn) {
+            if (lastCheckoutRecord && lastCheckoutRecord.checkOutTime) {
+                const lastCheckoutTime = new Date(lastCheckoutRecord.checkOutTime);
+                const fifteenMinutesLater = new Date(lastCheckoutTime.getTime() + 15 * 60 * 1000);
+                setCheckInAvailableTime(fifteenMinutesLater);
+                setCanCheckIn(new Date() >= fifteenMinutesLater);
+            } else {
+                setCanCheckIn(true);
+                setCheckInAvailableTime(null);
+            }
+        } else {
+            setCanCheckIn(false);
+        }
+
+    }, [now, isCheckedIn, lastCheckoutRecord, latestAttendance]);
 
     const handleCheckIn = () => {
         if (!firestore || !profile) return;
@@ -77,6 +102,15 @@ export default function AttendancePage() {
                 variant: 'destructive',
                 title: 'Geolocation not supported',
                 description: 'Your browser does not support geolocation.',
+            });
+            return;
+        }
+
+        if (!canCheckIn) {
+             toast({
+                variant: 'destructive',
+                title: 'Check-in Not Allowed',
+                description: `You can check in again after ${checkInAvailableTime ? format(checkInAvailableTime, 'p') : 'some time'}.`,
             });
             return;
         }
@@ -227,7 +261,7 @@ export default function AttendancePage() {
     
     const mySortedAttendances = useMemo(() => {
         if (!myAttendances) return [];
-        return [...myAttendances].sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        return [...myAttendances].sort((a,b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
     }, [myAttendances]);
 
     if (isLoading) {
@@ -376,21 +410,26 @@ export default function AttendancePage() {
                         {format(now, 'PPP')}
                     </div>
                     {isCheckedIn ? (
-                    <div className="text-center">
-                        <p>Checked in at {format(new Date(latestAttendance.checkInTime), 'p')}.</p>
-                        <Button onClick={handleCheckOut} className="mt-4" size="lg" disabled={!canCheckOut}>Check Out</Button>
-                        {!canCheckOut && (
-                            <p className="text-sm text-muted-foreground mt-2">
-                                You can check out after {format(new Date(new Date(latestAttendance.checkInTime).getTime() + 60 * 60 * 1000), 'p')}.
-                            </p>
-                        )}
-                    </div>
+                        <div className="text-center">
+                            <p>Checked in at {format(new Date(latestAttendance.checkInTime), 'p')}.</p>
+                            <Button onClick={handleCheckOut} className="mt-4" size="lg" disabled={!canCheckOut}>Check Out</Button>
+                            {!canCheckOut && (
+                                <p className="text-sm text-muted-foreground mt-2">
+                                    You can check out after {format(new Date(new Date(latestAttendance.checkInTime).getTime() + 60 * 60 * 1000), 'p')}.
+                                </p>
+                            )}
+                        </div>
                     ) : (
-                    <div className="text-center">
-                        <p>You are currently checked out.</p>
-                        {latestAttendance && latestAttendance.checkOutTime && <p className="text-sm text-muted-foreground">Last check out: {format(new Date(latestAttendance.checkOutTime), 'p')}</p>}
-                        <Button onClick={handleCheckIn} className="mt-4" size="lg">Check In</Button>
-                    </div>
+                        <div className="text-center">
+                            <p>You are currently checked out.</p>
+                            {lastCheckoutRecord && lastCheckoutRecord.checkOutTime && <p className="text-sm text-muted-foreground">Last check out: {format(new Date(lastCheckoutRecord.checkOutTime), 'p')}</p>}
+                            <Button onClick={handleCheckIn} className="mt-4" size="lg" disabled={!canCheckIn}>Check In</Button>
+                            {!canCheckIn && checkInAvailableTime && (
+                                 <p className="text-sm text-muted-foreground mt-2">
+                                    You can check in again after {format(checkInAvailableTime, 'p')}.
+                                </p>
+                            )}
+                        </div>
                     )}
                 </CardContent>
             </Card>
