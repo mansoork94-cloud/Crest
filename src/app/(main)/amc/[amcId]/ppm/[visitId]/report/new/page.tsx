@@ -34,10 +34,12 @@ const inspectionCategories = {
     'Clean camera lens and housing',
     'Check for physical damage or corrosion',
     'Check camera wiring and connections',
+    'The camera lens is clear and clean',
+    'The number of cameras matches the number approved',
     'Field of view of the cameras are adjusted correctly',
     'There is no obstacle to the cameras’ field of view',
   ],
-  'NVR/DVR': [
+  'Storage And Accessibility': [
     'Check NVR/DVR is recording',
     'Check hard disk status',
     'Check time and date settings',
