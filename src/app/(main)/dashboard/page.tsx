@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -661,7 +662,7 @@ export default function DashboardPage() {
         <div className="space-y-6">
             <div className="flex items-center gap-4">
                 {companyProfile?.logoUrl && (
-                    <Avatar className="h-10 w-10 hidden sm:flex">
+                    <Avatar className="h-12 w-12 hidden sm:flex">
                         <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                         <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                     </Avatar>
@@ -695,7 +696,7 @@ export default function DashboardPage() {
     <div>
         <div className="flex items-center gap-4 mb-6">
             {companyProfile?.logoUrl && (
-                <Avatar className="h-10 w-10 hidden sm:flex">
+                <Avatar className="h-12 w-12 hidden sm:flex">
                     <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                     <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                 </Avatar>
