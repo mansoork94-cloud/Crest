@@ -40,7 +40,7 @@ const inspectionCategories = {
     'There is no obstacle to the cameras’ field of view',
   ],
   'Storage And Accessibility': [
-    'Check NVR/DVR is recording',
+    'The recording status is up and running',
     'Check hard disk status',
     'Check time and date settings',
     'Check for physical damage',
