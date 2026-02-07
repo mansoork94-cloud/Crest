@@ -27,6 +27,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 
+const categoryOrder = ['Cameras', 'NVR/DVR', 'System & Software'];
+
 const inspectionItemSchema = z.object({
   id: z.string(),
   category: z.string(),
@@ -126,6 +128,18 @@ export default function EditPpmReportPage() {
     }, {} as Record<string, (typeof fields[0] & { originalIndex: number })[]>);
   }, [fields]);
 
+  const sortedCategories = useMemo(() => {
+      if(!groupedItems) return [];
+      return Object.keys(groupedItems).sort((a, b) => {
+          const indexA = categoryOrder.indexOf(a);
+          const indexB = categoryOrder.indexOf(b);
+          if (indexA === -1 && indexB === -1) return a.localeCompare(b);
+          if (indexA === -1) return 1;
+          if (indexB === -1) return -1;
+          return indexA - indexB;
+      });
+  }, [groupedItems])
+
   const isLoading = isAmcLoading || isReportLoading;
 
   if (isLoading || !canEdit) {
@@ -149,7 +163,7 @@ export default function EditPpmReportPage() {
             </CardHeader>
           </Card>
 
-          {Object.entries(groupedItems).map(([category, items]) => (
+          {sortedCategories.map((category) => (
             <Card key={category}>
               <CardHeader>
                 <CardTitle>{category}</CardTitle>
@@ -157,7 +171,7 @@ export default function EditPpmReportPage() {
               <CardContent>
                 <Table>
                   <TableBody>
-                    {items.map((field) => (
+                    {groupedItems[category].map((field) => (
                       <TableRow key={field.id}>
                         <TableCell className="font-medium w-1/3">{field.item}</TableCell>
                         <TableCell>

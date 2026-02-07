@@ -17,6 +17,8 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
+const categoryOrder = ['Cameras', 'NVR/DVR', 'System & Software'];
+
 const statusColors: { [key: string]: string } = {
   'OK': 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
   'Needs Repair': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
@@ -51,6 +53,18 @@ export default function PpmReportPage() {
       return acc;
     }, {} as Record<string, PPMReport['items']>);
   }, [report]);
+
+  const sortedCategories = useMemo(() => {
+      if(!groupedItems) return [];
+      return Object.keys(groupedItems).sort((a, b) => {
+          const indexA = categoryOrder.indexOf(a);
+          const indexB = categoryOrder.indexOf(b);
+          if (indexA === -1 && indexB === -1) return a.localeCompare(b);
+          if (indexA === -1) return 1;
+          if (indexB === -1) return -1;
+          return indexA - indexB;
+      });
+  }, [groupedItems])
 
   const canEdit = useMemo(() => {
     if (!profile) return false;
@@ -152,7 +166,7 @@ export default function PpmReportPage() {
           </CardContent>
         </Card>
 
-        {Object.entries(groupedItems).map(([category, items]) => (
+        {sortedCategories.map((category) => (
           <Card key={category}>
             <CardHeader className="p-2">
               <CardTitle className="text-sm">{category}</CardTitle>
@@ -167,7 +181,7 @@ export default function PpmReportPage() {
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {items.map(item => (
+                  {groupedItems[category].map(item => (
                     <TableRow key={item.id}>
                       <TableCell className="font-medium p-1 text-xs">{item.item}</TableCell>
                       <TableCell className="p-1 text-xs">

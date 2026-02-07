@@ -28,19 +28,19 @@ import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 
 const inspectionCategories = {
-  'NVR/DVR': [
-    'Check NVR/DVR is recording',
-    'Check hard disk status',
-    'Check time and date settings',
-    'Check for physical damage',
-    'Clean NVR/DVR unit',
-  ],
   'Cameras': [
     'Check camera is online',
     'Check camera view/focus',
     'Clean camera lens and housing',
     'Check for physical damage or corrosion',
     'Check camera wiring and connections',
+  ],
+  'NVR/DVR': [
+    'Check NVR/DVR is recording',
+    'Check hard disk status',
+    'Check time and date settings',
+    'Check for physical damage',
+    'Clean NVR/DVR unit',
   ],
   'System & Software': [
     'Check remote viewing access',
