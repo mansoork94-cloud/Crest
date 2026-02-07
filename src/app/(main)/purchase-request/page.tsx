@@ -1,9 +1,9 @@
 'use client';
 
 import { useState, useMemo } from 'react';
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, Columns } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
@@ -25,6 +25,14 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const statusColors: Record<PurchaseRequestStatus, string> = {
     Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
@@ -42,6 +50,13 @@ export default function PurchaseRequestPage() {
   const [selectedRequestIds, setSelectedRequestIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   
+  const [columnVisibility, setColumnVisibility] = useState({
+    project: true,
+    status: true,
+    requestedBy: true,
+    lastUpdated: true,
+  });
+
   const requestsQuery = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
     const baseQuery = collection(firestore, 'purchase-requests');
@@ -114,6 +129,9 @@ export default function PurchaseRequestPage() {
   const allSelected = sortedRequests && sortedRequests.length > 0 && numSelected === sortedRequests.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedRequests?.length || 0);
 
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = (canManageRequests ? 2 : 1) + visibleColumns.length;
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -153,6 +171,32 @@ export default function PurchaseRequestPage() {
               <Skeleton className="h-10 w-full" />
             </div>
           ) : (
+            <>
+            <div className="flex justify-end py-4">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="ml-auto">
+                        Columns <Columns className="ml-2 h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                          }
+                        >
+                          {key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
             <Table>
               <TableHeader>
                 <TableRow>
@@ -166,10 +210,10 @@ export default function PurchaseRequestPage() {
                     </TableHead>
                   )}
                   <TableHead>Title</TableHead>
-                  <TableHead>Project</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Requested By</TableHead>
-                  <TableHead>Last Updated</TableHead>
+                  {columnVisibility.project && <TableHead>Project</TableHead>}
+                  {columnVisibility.status && <TableHead>Status</TableHead>}
+                  {columnVisibility.requestedBy && <TableHead>Requested By</TableHead>}
+                  {columnVisibility.lastUpdated && <TableHead>Last Updated</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -195,23 +239,26 @@ export default function PurchaseRequestPage() {
                         </TableCell>
                       )}
                       <TableCell className="font-medium">{request.title}</TableCell>
-                      <TableCell>{request.projectName || 'N/A'}</TableCell>
-                      <TableCell>
-                        <Badge className={statusColors[request.status]}>{request.status}</Badge>
-                      </TableCell>
-                      <TableCell>{request.requestedByName}</TableCell>
-                      <TableCell>{formatDistanceToNow(new Date(request.updatedAt), { addSuffix: true })}</TableCell>
+                      {columnVisibility.project && <TableCell>{request.projectName || 'N/A'}</TableCell>}
+                      {columnVisibility.status && 
+                        <TableCell>
+                          <Badge className={statusColors[request.status]}>{request.status}</Badge>
+                        </TableCell>
+                      }
+                      {columnVisibility.requestedBy && <TableCell>{request.requestedByName}</TableCell>}
+                      {columnVisibility.lastUpdated && <TableCell>{formatDistanceToNow(new Date(request.updatedAt), { addSuffix: true })}</TableCell>}
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={canManageRequests ? 6 : 5} className="text-center h-24">
+                    <TableCell colSpan={colSpan} className="text-center h-24">
                       No purchase requests found.
                     </TableCell>
                   </TableRow>
                 )}
               </TableBody>
             </Table>
+            </>
           )}
         </CardContent>
       </Card>

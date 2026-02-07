@@ -8,7 +8,7 @@ import type { Client } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown } from 'lucide-react';
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,6 +25,14 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/input';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function ClientsPage() {
   const firestore = useFirestore();
@@ -38,6 +46,10 @@ export default function ClientsPage() {
   
   type SortableKey = keyof Client | 'representedProjects';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    representedProjects: true,
+  });
 
   useEffect(() => {
     if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
@@ -160,6 +172,9 @@ export default function ClientsPage() {
   const numSelected = selectedClientIds.length;
   const allSelected = sortedClients && sortedClients.length > 0 && numSelected === sortedClients.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedClients?.length || 0);
+
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = 2 + visibleColumns.length;
   
   if (isLoading || !canManage) {
     return (
@@ -222,6 +237,29 @@ export default function ClientsPage() {
                 className="pl-8"
               />
             </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" className="ml-auto">
+                  Columns <Columns className="ml-2 h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           <Table>
             <TableHeader>
@@ -239,12 +277,14 @@ export default function ClientsPage() {
                         {getSortIndicator('name')}
                     </Button>
                 </TableHead>
-                <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('representedProjects')}>
-                        Represented Projects
-                        {getSortIndicator('representedProjects')}
-                    </Button>
-                </TableHead>
+                {columnVisibility.representedProjects && 
+                  <TableHead>
+                      <Button variant="ghost" onClick={() => requestSort('representedProjects')}>
+                          Represented Projects
+                          {getSortIndicator('representedProjects')}
+                      </Button>
+                  </TableHead>
+                }
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -266,26 +306,28 @@ export default function ClientsPage() {
                         />
                       </TableCell>
                       <TableCell className="font-medium">{client.name}</TableCell>
-                      <TableCell onClick={(e) => e.stopPropagation()}>
-                        {clientProjects.length > 0 ? (
-                          clientProjects.map((p, index) => (
-                            <span key={p.id}>
-                              <Link href={`/projects/${p.id}`} className="hover:underline text-primary">
-                                {p.name}
-                              </Link>
-                              {index < clientProjects.length - 1 ? ', ' : ''}
-                            </span>
-                          ))
-                        ) : (
-                          'No projects'
-                        )}
-                      </TableCell>
+                      {columnVisibility.representedProjects && 
+                        <TableCell onClick={(e) => e.stopPropagation()}>
+                          {clientProjects.length > 0 ? (
+                            clientProjects.map((p, index) => (
+                              <span key={p.id}>
+                                <Link href={`/projects/${p.id}`} className="hover:underline text-primary">
+                                  {p.name}
+                                </Link>
+                                {index < clientProjects.length - 1 ? ', ' : ''}
+                              </span>
+                            ))
+                          ) : (
+                            'No projects'
+                          )}
+                        </TableCell>
+                      }
                     </TableRow>
                   );
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center">
+                  <TableCell colSpan={colSpan} className="text-center">
                     {searchTerm ? 'No clients match your search.' : 'No clients found.'}
                   </TableCell>
                 </TableRow>

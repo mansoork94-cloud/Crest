@@ -5,7 +5,7 @@ import type { Project } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Columns } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -24,6 +24,14 @@ import { Checkbox } from '../ui/checkbox';
 import TaskList from '../tasks/task-list';
 import { useProjects } from '@/context/projects-context';
 import { useRouter } from 'next/navigation';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 interface WorkScopeListProps {
   project: Project;
@@ -39,6 +47,12 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
 
   type SortableKey = 'name' | 'description' | 'tasks' | 'progress';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    description: true,
+    tasks: true,
+    progress: true,
+  });
 
   const sortedWorkScopes = useMemo(() => {
     let sortableItems = [...(project.workScopes || [])];
@@ -135,39 +149,67 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
       </div>
     );
   }
+  
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = (canManage ? 3 : 2) + visibleColumns.length;
 
   return (
     <>
-       {canManage && numSelected > 0 && (
-        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{numSelected} work scope{numSelected > 1 ? 's' : ''} selected</span>
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm">
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete Selected
-                    </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            This will permanently delete the {numSelected} selected work scopes and all their tasks. This action cannot be undone.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => {
-                            onDeleteWorkScopes(selectedWorkScopeIds);
-                            setSelectedWorkScopeIds([]);
-                        }}>
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </div>
-      )}
+      <div className="flex items-center justify-end py-4">
+        {canManage && numSelected > 0 && (
+          <div className="flex items-center justify-between bg-muted p-2 rounded-md border w-full">
+              <span className="text-sm font-medium pl-2">{numSelected} work scope{numSelected > 1 ? 's' : ''} selected</span>
+              <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                      <Button variant="destructive" size="sm">
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Delete Selected
+                      </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                      <AlertDialogHeader>
+                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                              This will permanently delete the {numSelected} selected work scopes and all their tasks. This action cannot be undone.
+                          </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => {
+                              onDeleteWorkScopes(selectedWorkScopeIds);
+                              setSelectedWorkScopeIds([]);
+                          }}>
+                              Delete
+                          </AlertDialogAction>
+                      </AlertDialogFooter>
+                  </AlertDialogContent>
+              </AlertDialog>
+          </div>
+        )}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="ml-auto">
+              Columns <Columns className="ml-2 h-4 w-4" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {Object.keys(columnVisibility).map((key) => (
+              <DropdownMenuCheckboxItem
+                key={key}
+                className="capitalize"
+                checked={columnVisibility[key as keyof typeof columnVisibility]}
+                onCheckedChange={(value) =>
+                  setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                }
+              >
+                {key.replace(/([A-Z])/g, ' $1')}
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       <Card>
         <CardContent className="p-0">
           <Table>
@@ -185,9 +227,9 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                 <TableHead className="w-[40px] px-2"></TableHead>
                 <TableHead><Button variant="ghost" onClick={() => {}}>No.</Button></TableHead>
                 <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>Name {getSortIndicator('name')}</Button></TableHead>
-                <TableHead><Button variant="ghost" onClick={() => requestSort('description')}>Description {getSortIndicator('description')}</Button></TableHead>
-                <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')}>Tasks {getSortIndicator('tasks')}</Button></TableHead>
-                <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>
+                {columnVisibility.description && <TableHead><Button variant="ghost" onClick={() => requestSort('description')}>Description {getSortIndicator('description')}</Button></TableHead>}
+                {columnVisibility.tasks && <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')}>Tasks {getSortIndicator('tasks')}</Button></TableHead>}
+                {columnVisibility.progress && <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>}
                 {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
@@ -224,16 +266,20 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                       <TableCell className="font-medium">
                         {ws.name}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                        {ws.description}
-                      </TableCell>
-                      <TableCell>{totalTasks}</TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <Progress value={completionPercentage} className="h-2 w-full" />
-                          <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
-                        </div>
-                      </TableCell>
+                      {columnVisibility.description &&
+                        <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                          {ws.description}
+                        </TableCell>
+                      }
+                      {columnVisibility.tasks && <TableCell>{totalTasks}</TableCell>}
+                      {columnVisibility.progress &&
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Progress value={completionPercentage} className="h-2 w-full" />
+                            <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
+                          </div>
+                        </TableCell>
+                      }
                       {canManage && (
                           <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                               <Button asChild variant="ghost" size="icon" disabled={numSelected > 0}>
@@ -246,7 +292,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                     </TableRow>
                     {isExpanded && (
                        <TableRow>
-                         <TableCell colSpan={canManage ? 8 : 7} className="p-0">
+                         <TableCell colSpan={colSpan} className="p-0">
                            <div className="p-4 bg-muted/50">
                              <h4 className="font-bold mb-4 ml-2">Tasks for {ws.name}</h4>
                              <TaskList

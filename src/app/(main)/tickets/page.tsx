@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, Columns } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
@@ -25,6 +25,14 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -41,6 +49,14 @@ export default function TicketsPage() {
   const [selectedTicketIds, setSelectedTicketIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   
+  const [columnVisibility, setColumnVisibility] = useState({
+    userName: true,
+    project: true,
+    status: true,
+    priority: true,
+    lastUpdated: true,
+  });
+
   const ticketsQuery = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
     const baseQuery = collection(firestore, 'tickets');
@@ -123,6 +139,9 @@ export default function TicketsPage() {
   const allSelected = enrichedTickets && enrichedTickets.length > 0 && numSelected === enrichedTickets.length;
   const isIndeterminate = numSelected > 0 && numSelected < (enrichedTickets?.length || 0);
 
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = (canManageTickets ? 2 : 1) + visibleColumns.length;
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -149,10 +168,37 @@ export default function TicketsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Your Tickets</CardTitle>
-          <CardDescription>
-            {profile?.role === 'client' ? 'Here are all the support tickets you have submitted.' : 'Manage all user-submitted tickets.'}
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Your Tickets</CardTitle>
+              <CardDescription>
+                {profile?.role === 'client' ? 'Here are all the support tickets you have submitted.' : 'Manage all user-submitted tickets.'}
+              </CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  Columns <Columns className="ml-2 h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -176,11 +222,11 @@ export default function TicketsPage() {
                   )}
                   <TableHead>Title</TableHead>
                   <TableHead>Client Name</TableHead>
-                  <TableHead>User Name</TableHead>
-                  <TableHead>Project</TableHead>
-                  <TableHead>Status</TableHead>
-                  <TableHead>Priority</TableHead>
-                  <TableHead>Last Updated</TableHead>
+                  {columnVisibility.userName && <TableHead>User Name</TableHead>}
+                  {columnVisibility.project && <TableHead>Project</TableHead>}
+                  {columnVisibility.status && <TableHead>Status</TableHead>}
+                  {columnVisibility.priority && <TableHead>Priority</TableHead>}
+                  {columnVisibility.lastUpdated && <TableHead>Last Updated</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -207,18 +253,20 @@ export default function TicketsPage() {
                       )}
                       <TableCell className="font-medium">{ticket.title}</TableCell>
                       <TableCell>{ticket.clientData?.name || 'N/A'}</TableCell>
-                      <TableCell>{ticket.submittedByName}</TableCell>
-                      <TableCell>{ticket.projectName || 'N/A'}</TableCell>
-                      <TableCell>
-                        <Badge className={statusColors[ticket.status]}>{ticket.status}</Badge>
-                      </TableCell>
-                      <TableCell>{ticket.priority}</TableCell>
-                      <TableCell>{formatDistanceToNow(new Date(ticket.updatedAt), { addSuffix: true })}</TableCell>
+                      {columnVisibility.userName && <TableCell>{ticket.submittedByName}</TableCell>}
+                      {columnVisibility.project && <TableCell>{ticket.projectName || 'N/A'}</TableCell>}
+                      {columnVisibility.status && 
+                        <TableCell>
+                          <Badge className={statusColors[ticket.status]}>{ticket.status}</Badge>
+                        </TableCell>
+                      }
+                      {columnVisibility.priority && <TableCell>{ticket.priority}</TableCell>}
+                      {columnVisibility.lastUpdated && <TableCell>{formatDistanceToNow(new Date(ticket.updatedAt), { addSuffix: true })}</TableCell>}
                     </TableRow>
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={canManageTickets ? 8 : 7} className="text-center h-24">
+                    <TableCell colSpan={colSpan} className="text-center h-24">
                       No tickets found.
                     </TableCell>
                   </TableRow>

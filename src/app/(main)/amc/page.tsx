@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown } from "lucide-react";
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
@@ -25,6 +25,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function AmcPage() {
   const firestore = useFirestore();
@@ -37,6 +45,13 @@ export default function AmcPage() {
   
   type SortableKey = keyof AMC;
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    amcType: true,
+    mccId: true,
+    status: true,
+    entityStatus: false,
+  });
 
   const amcCollection = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
@@ -149,6 +164,9 @@ export default function AmcPage() {
   const numSelected = selectedAmcIds.length;
   const allSelected = sortedAmcs && sortedAmcs.length > 0 && numSelected === sortedAmcs.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedAmcs?.length || 0);
+  
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = 3 + visibleColumns.length;
 
   return (
     <div>
@@ -198,6 +216,29 @@ export default function AmcPage() {
                           className="pl-8"
                       />
                   </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="ml-auto">
+                        Columns <Columns className="ml-2 h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                          }
+                        >
+                          {key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               </div>
               <Table>
                 <TableHeader>
@@ -211,10 +252,10 @@ export default function AmcPage() {
                     </TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('mccId')}>MCC ID {getSortIndicator('mccId')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>
+                    {columnVisibility.amcType && <TableHead><Button variant="ghost" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
+                    {columnVisibility.mccId && <TableHead><Button variant="ghost" onClick={() => requestSort('mccId')}>MCC ID {getSortIndicator('mccId')}</Button></TableHead>}
+                    {columnVisibility.status && <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+                    {columnVisibility.entityStatus && <TableHead><Button variant="ghost" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -235,19 +276,21 @@ export default function AmcPage() {
                         </TableCell>
                         <TableCell className="font-medium">{amc.name}</TableCell>
                         <TableCell className="font-medium">{amc.clientName}</TableCell>
-                        <TableCell>{amc.amcType}</TableCell>
-                        <TableCell>{amc.mccId || 'N/A'}</TableCell>
-                        <TableCell>
-                          <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
-                            {amc.status}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>{amc.entityStatus || 'N/A'}</TableCell>
+                        {columnVisibility.amcType && <TableCell>{amc.amcType}</TableCell>}
+                        {columnVisibility.mccId && <TableCell>{amc.mccId || 'N/A'}</TableCell>}
+                        {columnVisibility.status &&
+                          <TableCell>
+                            <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                              {amc.status}
+                            </Badge>
+                          </TableCell>
+                        }
+                        {columnVisibility.entityStatus && <TableCell>{amc.entityStatus || 'N/A'}</TableCell>}
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={7} className="text-center">
+                      <TableCell colSpan={colSpan} className="text-center">
                         No AMCs found.
                       </TableCell>
                     </TableRow>

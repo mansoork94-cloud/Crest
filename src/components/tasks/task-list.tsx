@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { Trash2, ArrowUp, ArrowDown } from 'lucide-react';
+import { Trash2, ArrowUp, ArrowDown, Columns } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +22,14 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { useRouter } from 'next/navigation';
 import { Progress } from '../ui/progress';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 
 const priorityStyles = {
@@ -51,6 +59,15 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
   type SortableKey = keyof Task | 'progress';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
   
+  const [columnVisibility, setColumnVisibility] = useState({
+    status: true,
+    priority: true,
+    progress: true,
+    dueDate: true,
+    loggedHours: false,
+    quantity: true,
+  });
+
   const sortedTasks = useMemo(() => {
     let sortableItems = [...tasks];
     if (sortConfig !== null) {
@@ -114,39 +131,67 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
   const numSelected = selectedTaskIds.length;
   const allSelected = sortedTasks.length > 0 && numSelected === sortedTasks.length;
   const isIndeterminate = numSelected > 0 && numSelected < sortedTasks.length;
+  
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = (canManage ? 2 : 1) + visibleColumns.length;
 
   return (
     <>
-      {canManage && numSelected > 0 && (
-        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{numSelected} task{numSelected > 1 ? 's' : ''} selected</span>
-            <AlertDialog>
-                <AlertDialogTrigger asChild>
-                    <Button variant="destructive" size="sm">
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete Selected
-                    </Button>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                    <AlertDialogHeader>
-                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
-                        <AlertDialogDescription>
-                            This will permanently delete the {numSelected} selected tasks. This action cannot be undone.
-                        </AlertDialogDescription>
-                    </AlertDialogHeader>
-                    <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={() => {
-                            onDeleteTasks(selectedTaskIds);
-                            setSelectedTaskIds([]);
-                        }}>
-                            Delete
-                        </AlertDialogAction>
-                    </AlertDialogFooter>
-                </AlertDialogContent>
-            </AlertDialog>
-        </div>
-      )}
+      <div className="flex items-center py-4">
+        {canManage && numSelected > 0 && (
+          <div className="flex items-center justify-between bg-muted p-2 rounded-md border w-full">
+              <span className="text-sm font-medium pl-2">{numSelected} task{numSelected > 1 ? 's' : ''} selected</span>
+              <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                      <Button variant="destructive" size="sm">
+                          <Trash2 className="mr-2 h-4 w-4" />
+                          Delete Selected
+                      </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                      <AlertDialogHeader>
+                          <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                          <AlertDialogDescription>
+                              This will permanently delete the {numSelected} selected tasks. This action cannot be undone.
+                          </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                          <AlertDialogCancel>Cancel</AlertDialogCancel>
+                          <AlertDialogAction onClick={() => {
+                              onDeleteTasks(selectedTaskIds);
+                              setSelectedTaskIds([]);
+                          }}>
+                              Delete
+                          </AlertDialogAction>
+                      </AlertDialogFooter>
+                  </AlertDialogContent>
+              </AlertDialog>
+          </div>
+        )}
+         <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" className="ml-auto">
+                Columns <Columns className="ml-2 h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {Object.keys(columnVisibility).map((key) => (
+                <DropdownMenuCheckboxItem
+                  key={key}
+                  className="capitalize"
+                  checked={columnVisibility[key as keyof typeof columnVisibility]}
+                  onCheckedChange={(value) =>
+                    setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                  }
+                >
+                  {key.replace(/([A-Z])/g, ' $1')}
+                </DropdownMenuCheckboxItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+      </div>
       <div className="rounded-lg border bg-card text-card-foreground shadow-sm">
         <Table>
           <TableHeader>
@@ -161,12 +206,12 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
                 </TableHead>
               )}
               <TableHead className="w-[35%]"><Button variant="ghost" onClick={() => requestSort('name')}>Task {getSortIndicator('name')}</Button></TableHead>
-              <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-              <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
-              <TableHead><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>
-              <TableHead><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
-              <TableHead><Button variant="ghost" onClick={() => requestSort('loggedHours')}>Logged Hrs {getSortIndicator('loggedHours')}</Button></TableHead>
-              <TableHead className="text-right"><Button variant="ghost" onClick={() => requestSort('quantity')}>Qty {getSortIndicator('quantity')}</Button></TableHead>
+              {columnVisibility.status && <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+              {columnVisibility.priority && <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
+              {columnVisibility.progress && <TableHead><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>}
+              {columnVisibility.dueDate && <TableHead><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>}
+              {columnVisibility.loggedHours && <TableHead><Button variant="ghost" onClick={() => requestSort('loggedHours')}>Logged Hrs {getSortIndicator('loggedHours')}</Button></TableHead>}
+              {columnVisibility.quantity && <TableHead className="text-right"><Button variant="ghost" onClick={() => requestSort('quantity')}>Qty {getSortIndicator('quantity')}</Button></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -191,31 +236,39 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
                 <TableCell className="font-medium">
                   {task.name}
                 </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className={cn('font-semibold', statusStyles[task.status])}>
-                    {task.status}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className={cn('font-semibold', priorityStyles[task.priority])}>
-                    {task.priority}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {task.quantity && task.quantity > 0 ? (
-                    <div className="flex items-center gap-2">
-                      <Progress value={quantityPercentage} className="h-2 w-20" />
-                      <span className="text-xs text-muted-foreground">{quantityPercentage.toFixed(0)}%</span>
-                    </div>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">N/A</span>
-                  )}
-                </TableCell>
-                <TableCell>{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
-                <TableCell>{task.loggedHours?.toFixed(2) ?? '0.00'}</TableCell>
-                <TableCell className="text-right">
-                  {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
-                </TableCell>
+                {columnVisibility.status && 
+                  <TableCell>
+                    <Badge variant="outline" className={cn('font-semibold', statusStyles[task.status])}>
+                      {task.status}
+                    </Badge>
+                  </TableCell>
+                }
+                {columnVisibility.priority &&
+                  <TableCell>
+                    <Badge variant="outline" className={cn('font-semibold', priorityStyles[task.priority])}>
+                      {task.priority}
+                    </Badge>
+                  </TableCell>
+                }
+                {columnVisibility.progress &&
+                  <TableCell>
+                    {task.quantity && task.quantity > 0 ? (
+                      <div className="flex items-center gap-2">
+                        <Progress value={quantityPercentage} className="h-2 w-20" />
+                        <span className="text-xs text-muted-foreground">{quantityPercentage.toFixed(0)}%</span>
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">N/A</span>
+                    )}
+                  </TableCell>
+                }
+                {columnVisibility.dueDate && <TableCell>{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>}
+                {columnVisibility.loggedHours && <TableCell>{task.loggedHours?.toFixed(2) ?? '0.00'}</TableCell>}
+                {columnVisibility.quantity &&
+                  <TableCell className="text-right">
+                    {task.quantity ? `${task.quantityDone || 0} / ${task.quantity}` : (task.quantityDone || '-')}
+                  </TableCell>
+                }
               </TableRow>
             )})}
           </TableBody>

@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search } from "lucide-react";
+import { PlusCircle, Trash2, Search, Columns } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -28,6 +28,14 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function AppointmentPage() {
   const firestore = useFirestore();
@@ -37,6 +45,12 @@ export default function AppointmentPage() {
   const [selectedAppointmentIds, setSelectedAppointmentIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    client: true,
+    rescheduledTo: false,
+    status: true,
+  });
 
   const appointmentsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -141,6 +155,9 @@ export default function AppointmentPage() {
     }
   };
 
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = canManageGlobal ? 2 + visibleColumns.length : 1 + visibleColumns.length;
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -191,6 +208,29 @@ export default function AppointmentPage() {
                           className="pl-8"
                       />
                   </div>
+                   <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="ml-auto">
+                        Columns <Columns className="ml-2 h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                          }
+                        >
+                          {key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               </div>
               <Table>
                 <TableHeader>
@@ -205,10 +245,10 @@ export default function AppointmentPage() {
                       </TableHead>
                     )}
                     <TableHead>Title</TableHead>
-                    <TableHead>Client</TableHead>
+                    {columnVisibility.client && <TableHead>Client</TableHead>}
                     <TableHead>Date & Time</TableHead>
-                    <TableHead>Rescheduled To</TableHead>
-                    <TableHead>Status</TableHead>
+                    {columnVisibility.rescheduledTo && <TableHead>Rescheduled To</TableHead>}
+                    {columnVisibility.status && <TableHead>Status</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -233,24 +273,28 @@ export default function AppointmentPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{appointment.title}</TableCell>
-                        <TableCell>{appointment.clientName || 'N/A'}</TableCell>
+                        {columnVisibility.client && <TableCell>{appointment.clientName || 'N/A'}</TableCell>}
                         <TableCell>{appointment.date ? `${format(new Date(appointment.date), 'MMM dd, yyyy')}, ${appointment.time}` : 'N/A'}</TableCell>
-                        <TableCell>
-                          {appointment.status === 'postponed' && appointment.rescheduledDate
-                            ? `${format(new Date(appointment.rescheduledDate), 'MMM dd, yyyy')}, ${appointment.rescheduledTime || ''}`
-                            : 'N/A'
-                          }
-                        </TableCell>
-                         <TableCell>
-                          <Badge variant={getBadgeVariant(appointment.status)} className="capitalize">
-                            {appointment.status}
-                          </Badge>
-                        </TableCell>
+                        {columnVisibility.rescheduledTo && 
+                          <TableCell>
+                            {appointment.status === 'postponed' && appointment.rescheduledDate
+                              ? `${format(new Date(appointment.rescheduledDate), 'MMM dd, yyyy')}, ${appointment.rescheduledTime || ''}`
+                              : 'N/A'
+                            }
+                          </TableCell>
+                        }
+                        {columnVisibility.status &&
+                          <TableCell>
+                            <Badge variant={getBadgeVariant(appointment.status)} className="capitalize">
+                              {appointment.status}
+                            </Badge>
+                          </TableCell>
+                        }
                       </TableRow>
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 6 : 5} className="text-center h-24">
+                      <TableCell colSpan={colSpan} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No appointments have been created yet.'}
                       </TableCell>
                     </TableRow>

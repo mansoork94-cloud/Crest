@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -27,6 +27,14 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function SiteVisitPage() {
   const firestore = useFirestore();
@@ -36,6 +44,15 @@ export default function SiteVisitPage() {
   const [selectedSiteVisitIds, setSelectedSiteVisitIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    client: true,
+    project: true,
+    members: true,
+    time: true,
+    location: false,
+    status: true,
+  });
 
   const siteVisitsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -127,6 +144,9 @@ export default function SiteVisitPage() {
   const allSelected = filteredSiteVisits && filteredSiteVisits.length > 0 && numSelected === filteredSiteVisits.length;
   const isIndeterminate = numSelected > 0 && numSelected < (filteredSiteVisits?.length || 0);
 
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = (canManageGlobal ? 2 : 1) + visibleColumns.length;
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -177,6 +197,29 @@ export default function SiteVisitPage() {
                           className="pl-8"
                       />
                   </div>
+                   <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="ml-auto">
+                        Columns <Columns className="ml-2 h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                          }
+                        >
+                          {key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               </div>
               <Table>
                 <TableHeader>
@@ -191,13 +234,13 @@ export default function SiteVisitPage() {
                       </TableHead>
                     )}
                     <TableHead>Title</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead>Project</TableHead>
-                    <TableHead>Members</TableHead>
+                    {columnVisibility.client && <TableHead>Client</TableHead>}
+                    {columnVisibility.project && <TableHead>Project</TableHead>}
+                    {columnVisibility.members && <TableHead>Members</TableHead>}
                     <TableHead>Date</TableHead>
-                    <TableHead>Time</TableHead>
-                    <TableHead>Location</TableHead>
-                    <TableHead>Status</TableHead>
+                    {columnVisibility.time && <TableHead>Time</TableHead>}
+                    {columnVisibility.location && <TableHead>Location</TableHead>}
+                    {columnVisibility.status && <TableHead>Status</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -222,50 +265,56 @@ export default function SiteVisitPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{visit.title}</TableCell>
-                        <TableCell>{visit.clientName || 'N/A'}</TableCell>
-                        <TableCell>{visit.projectName || 'N/A'}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center -space-x-2">
-                            {(visit.members || []).slice(0, 3).map(member => (
-                              <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
-                                <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
-                              </Avatar>
-                            ))}
-                            {visit.members && visit.members.length > 3 && (
-                               <Avatar className="h-8 w-8 border-2 border-background">
-                                <AvatarFallback>+{visit.members.length - 3}</AvatarFallback>
-                              </Avatar>
-                            )}
-                          </div>
-                        </TableCell>
+                        {columnVisibility.client && <TableCell>{visit.clientName || 'N/A'}</TableCell>}
+                        {columnVisibility.project && <TableCell>{visit.projectName || 'N/A'}</TableCell>}
+                        {columnVisibility.members &&
+                          <TableCell>
+                            <div className="flex items-center -space-x-2">
+                              {(visit.members || []).slice(0, 3).map(member => (
+                                <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
+                                  <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
+                                </Avatar>
+                              ))}
+                              {visit.members && visit.members.length > 3 && (
+                                <Avatar className="h-8 w-8 border-2 border-background">
+                                  <AvatarFallback>+{visit.members.length - 3}</AvatarFallback>
+                                </Avatar>
+                              )}
+                            </div>
+                          </TableCell>
+                        }
                         <TableCell>{visit.date ? format(new Date(visit.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                        <TableCell>{visit.time || 'N/A'}</TableCell>
-                        <TableCell>
-                            {visit.latitude && visit.longitude ? (
-                                <a
-                                    href={`https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-1 text-primary hover:underline"
-                                    onClick={(e) => e.stopPropagation()}
-                                >
-                                    <MapPin className="h-4 w-4" />
-                                    View Map
-                                </a>
-                            ) : (
-                                'N/A'
-                            )}
-                        </TableCell>
-                         <TableCell>
-                          <Badge variant={visit.status === 'completed' ? 'default' : 'secondary'} className="capitalize">
-                            {visit.status}
-                          </Badge>
-                        </TableCell>
+                        {columnVisibility.time && <TableCell>{visit.time || 'N/A'}</TableCell>}
+                        {columnVisibility.location &&
+                          <TableCell>
+                              {visit.latitude && visit.longitude ? (
+                                  <a
+                                      href={`https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="flex items-center gap-1 text-primary hover:underline"
+                                      onClick={(e) => e.stopPropagation()}
+                                  >
+                                      <MapPin className="h-4 w-4" />
+                                      View Map
+                                  </a>
+                              ) : (
+                                  'N/A'
+                              )}
+                          </TableCell>
+                        }
+                        {columnVisibility.status &&
+                          <TableCell>
+                            <Badge variant={visit.status === 'completed' ? 'default' : 'secondary'} className="capitalize">
+                              {visit.status}
+                            </Badge>
+                          </TableCell>
+                        }
                       </TableRow>
                     )})
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManageGlobal ? 9 : 8} className="text-center h-24">
+                      <TableCell colSpan={colSpan} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site visits have been created yet.'}
                       </TableCell>
                     </TableRow>

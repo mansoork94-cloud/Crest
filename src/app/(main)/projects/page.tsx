@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Search } from 'lucide-react';
+import { PlusCircle, Search, Columns } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
@@ -17,6 +17,14 @@ import type { ProjectHandover, UserProfile } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function ProjectsPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -25,6 +33,16 @@ export default function ProjectsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const firestore = useFirestore();
   const router = useRouter();
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    members: true,
+    category: true,
+    client: true,
+    createdAt: false,
+    startDate: true,
+    workScopes: false,
+    tasks: true,
+  });
 
   const handoversCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -147,18 +165,28 @@ export default function ProjectsPage() {
     );
   }
 
-  const renderProjectTable = (projectList: typeof projects) => (
+  const renderProjectTable = (projectList: typeof projects) => {
+    let colSpan = 3;
+    if (isManagerOrAdmin && columnVisibility.members) colSpan++;
+    if (columnVisibility.category) colSpan++;
+    if (isManagerOrAdmin && columnVisibility.client) colSpan++;
+    if (columnVisibility.createdAt) colSpan++;
+    if (columnVisibility.startDate) colSpan++;
+    if (columnVisibility.workScopes) colSpan++;
+    if (columnVisibility.tasks) colSpan++;
+
+    return (
     <Table>
         <TableHeader>
             <TableRow>
             <TableHead>Name</TableHead>
-            {isManagerOrAdmin && <TableHead>Members</TableHead>}
-            <TableHead>Category</TableHead>
-            {isManagerOrAdmin && <TableHead>Client</TableHead>}
-            <TableHead>Created At</TableHead>
-            <TableHead>Start Date</TableHead>
-            <TableHead>Work Scopes</TableHead>
-            <TableHead>Number of Tasks</TableHead>
+            {isManagerOrAdmin && columnVisibility.members && <TableHead>Members</TableHead>}
+            {columnVisibility.category && <TableHead>Category</TableHead>}
+            {isManagerOrAdmin && columnVisibility.client && <TableHead>Client</TableHead>}
+            {columnVisibility.createdAt && <TableHead>Created At</TableHead>}
+            {columnVisibility.startDate && <TableHead>Start Date</TableHead>}
+            {columnVisibility.workScopes && <TableHead>Work Scopes</TableHead>}
+            {columnVisibility.tasks && <TableHead>Number of Tasks</TableHead>}
             <TableHead>Progress</TableHead>
             </TableRow>
         </TableHeader>
@@ -184,23 +212,27 @@ export default function ProjectsPage() {
                         <TableCell className="font-medium">
                             {project.name}
                         </TableCell>
-                        {isManagerOrAdmin && (
+                        {isManagerOrAdmin && columnVisibility.members && (
                           <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
                               {otherMembers.length > 0 ? otherMembers.map(m => m.displayName).join(', ') : 'No other members'}
                           </TableCell>
                         )}
-                        <TableCell>{project.category}</TableCell>
-                        {isManagerOrAdmin && <TableCell>{project.clientName || 'N/A'}</TableCell>}
-                        <TableCell>{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                        <TableCell>{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                        <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                            {project.workScopes && project.workScopes.length > 0 
-                            ? project.workScopes.map(ws => ws.name).join(', ') 
-                            : 'No scopes'}
-                        </TableCell>
-                        <TableCell>
-                            {totalTasks}
-                        </TableCell>
+                        {columnVisibility.category && <TableCell>{project.category}</TableCell>}
+                        {isManagerOrAdmin && columnVisibility.client && <TableCell>{project.clientName || 'N/A'}</TableCell>}
+                        {columnVisibility.createdAt && <TableCell>{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                        {columnVisibility.startDate && <TableCell>{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                        {columnVisibility.workScopes && 
+                          <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                              {project.workScopes && project.workScopes.length > 0 
+                              ? project.workScopes.map(ws => ws.name).join(', ') 
+                              : 'No scopes'}
+                          </TableCell>
+                        }
+                        {columnVisibility.tasks && 
+                          <TableCell>
+                              {totalTasks}
+                          </TableCell>
+                        }
                         <TableCell>
                           <div className="flex items-center gap-2">
                               <Progress value={completionPercentage} className="h-2 w-24" />
@@ -211,14 +243,14 @@ export default function ProjectsPage() {
                 );
             }) : (
               <TableRow>
-                <TableCell colSpan={isManagerOrAdmin ? 9 : 7} className="h-24 text-center">
+                <TableCell colSpan={colSpan} className="h-24 text-center">
                   No projects found.
                 </TableCell>
               </TableRow>
             )}
         </TableBody>
     </Table>
-  );
+  )};
 
   if (isClient) {
     return (
@@ -242,6 +274,29 @@ export default function ProjectsPage() {
                         className="pl-8"
                     />
                 </div>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="ml-auto">
+                        Columns <Columns className="ml-2 h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                          }
+                        >
+                          {key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
             </div>
             <div className="rounded-md border">
               {renderProjectTable(filteredProjects)}
@@ -287,6 +342,29 @@ export default function ProjectsPage() {
                 className="pl-8"
               />
             </div>
+             <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline" className="ml-auto">
+                    Columns <Columns className="ml-2 h-4 w-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {Object.keys(columnVisibility).map((key) => (
+                    <DropdownMenuCheckboxItem
+                      key={key}
+                      className="capitalize"
+                      checked={columnVisibility[key as keyof typeof columnVisibility]}
+                      onCheckedChange={(value) =>
+                        setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                      }
+                    >
+                      {key.replace(/([A-Z])/g, ' $1')}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
           </div>
           <Tabs defaultValue="active">
             <TabsList className="grid w-full grid-cols-2">

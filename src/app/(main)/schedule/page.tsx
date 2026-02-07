@@ -9,7 +9,7 @@ import Link from 'next/link';
 import type { Schedule } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { PlusCircle, Trash2, Printer } from 'lucide-react';
+import { PlusCircle, Trash2, Printer, Columns } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -25,6 +25,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function SchedulePage() {
     const firestore = useFirestore();
@@ -33,6 +41,10 @@ export default function SchedulePage() {
     const { profile } = useAuth();
     const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+
+    const [columnVisibility, setColumnVisibility] = useState({
+      createdAt: true,
+    });
 
     const schedulesCollection = useMemoFirebase(() => {
         if (!firestore) return null;
@@ -121,6 +133,8 @@ export default function SchedulePage() {
     const allSelected = sortedSchedules && sortedSchedules.length > 0 && numSelected === sortedSchedules.length;
     const isIndeterminate = numSelected > 0 && numSelected < (sortedSchedules?.length || 0);
 
+    const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+    const colSpan = (canEditSchedules ? 3 : 2) + visibleColumns.length;
 
     if (isLoading) {
         return (
@@ -170,8 +184,35 @@ export default function SchedulePage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Saved Schedules</CardTitle>
-                    <CardDescription>A list of all saved daily schedules.</CardDescription>
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <CardTitle>Saved Schedules</CardTitle>
+                      <CardDescription>A list of all saved daily schedules.</CardDescription>
+                    </div>
+                     <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button variant="outline">
+                            Columns <Columns className="ml-2 h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                          <DropdownMenuSeparator />
+                          {Object.keys(columnVisibility).map((key) => (
+                            <DropdownMenuCheckboxItem
+                              key={key}
+                              className="capitalize"
+                              checked={columnVisibility[key as keyof typeof columnVisibility]}
+                              onCheckedChange={(value) =>
+                                setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                              }
+                            >
+                              {key.replace(/([A-Z])/g, ' $1')}
+                            </DropdownMenuCheckboxItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                  </div>
                 </CardHeader>
                 <CardContent>
                     <Table>
@@ -188,7 +229,7 @@ export default function SchedulePage() {
                                 )}
                                 <TableHead>Date</TableHead>
                                 <TableHead>Created By</TableHead>
-                                <TableHead>Created At</TableHead>
+                                {columnVisibility.createdAt && <TableHead>Created At</TableHead>}
                                 <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -224,7 +265,7 @@ export default function SchedulePage() {
                                                 <span>{schedule.createdBy.displayName}</span>
                                             </div>
                                         </TableCell>
-                                        <TableCell>{format(new Date(schedule.createdAt), 'PP p')}</TableCell>
+                                        {columnVisibility.createdAt && <TableCell>{format(new Date(schedule.createdAt), 'PP p')}</TableCell>}
                                         <TableCell className="text-right">
                                             <Button variant="ghost" size="icon" asChild>
                                                 <Link href={`/schedule/report?date=${schedule.date}`}>
@@ -237,7 +278,7 @@ export default function SchedulePage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={canEditSchedules ? 5 : 4} className="text-center text-muted-foreground h-24">
+                                    <TableCell colSpan={colSpan} className="text-center text-muted-foreground h-24">
                                         No schedules have been saved yet.
                                     </TableCell>
                                 </TableRow>

@@ -9,7 +9,7 @@ import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile } from '@/lib/types';
 import { format, isWithinInterval } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Clock4, Trash2 } from 'lucide-react';
+import { Clock4, Trash2, Columns } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -24,6 +24,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function AttendancePage() {
     const firestore = useFirestore();
@@ -35,6 +43,12 @@ export default function AttendancePage() {
     const [realtimeView, setRealtimeView] = useState(false);
     const [startDate, setStartDate] = useState<string>('');
     const [endDate, setEndDate] = useState<string>('');
+
+    const [columnVisibility, setColumnVisibility] = useState({
+        checkInLocation: false,
+        checkOutLocation: false,
+        duration: true,
+    });
 
     // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -277,6 +291,9 @@ export default function AttendancePage() {
     }
     
     if (profile?.role === 'admin') {
+        const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+        const colSpan = 4 + visibleColumns.length;
+
         return (
             <div>
                 <div className="flex justify-between items-center mb-6">
@@ -331,16 +348,41 @@ export default function AttendancePage() {
                         </div>
                     </CardHeader>
                     <CardContent>
+                        <div className="flex justify-end py-4">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                <Button variant="outline" className="ml-auto">
+                                    Columns <Columns className="ml-2 h-4 w-4" />
+                                </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                {Object.keys(columnVisibility).map((key) => (
+                                    <DropdownMenuCheckboxItem
+                                    key={key}
+                                    className="capitalize"
+                                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                    onCheckedChange={(value) =>
+                                        setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                                    }
+                                    >
+                                    {key.replace(/([A-Z])/g, ' $1')}
+                                    </DropdownMenuCheckboxItem>
+                                ))}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                        </div>
                         <Table>
                             <TableHeader>
                                 <TableRow>
                                     <TableHead>User</TableHead>
                                     <TableHead>Date</TableHead>
                                     <TableHead>Check-in Time</TableHead>
-                                    <TableHead>Check-in Location</TableHead>
+                                    {columnVisibility.checkInLocation && <TableHead>Check-in Location</TableHead>}
                                     <TableHead>Check-out Time</TableHead>
-                                    <TableHead>Check-out Location</TableHead>
-                                    <TableHead>Duration</TableHead>
+                                    {columnVisibility.checkOutLocation && <TableHead>Check-out Location</TableHead>}
+                                    {columnVisibility.duration && <TableHead>Duration</TableHead>}
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -361,28 +403,32 @@ export default function AttendancePage() {
                                                 <TableCell className="font-medium">{att.userName}</TableCell>
                                                 <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
                                                 <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
-                                                <TableCell>
-                                                    {att.checkInLatitude && att.checkInLongitude ? (
-                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkInLatitude},${att.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                                            View Map
-                                                        </a>
-                                                    ) : 'N/A'}
-                                                </TableCell>
+                                                {columnVisibility.checkInLocation &&
+                                                    <TableCell>
+                                                        {att.checkInLatitude && att.checkInLongitude ? (
+                                                            <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkInLatitude},${att.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                                                View Map
+                                                            </a>
+                                                        ) : 'N/A'}
+                                                    </TableCell>
+                                                }
                                                 <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
-                                                <TableCell>
-                                                    {att.checkOutLatitude && att.checkOutLongitude ? (
-                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkOutLatitude},${att.checkOutLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                                            View Map
-                                                        </a>
-                                                    ) : 'N/A'}
-                                                </TableCell>
-                                                <TableCell>{duration}</TableCell>
+                                                {columnVisibility.checkOutLocation &&
+                                                    <TableCell>
+                                                        {att.checkOutLatitude && att.checkOutLongitude ? (
+                                                            <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkOutLatitude},${att.checkOutLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                                                View Map
+                                                            </a>
+                                                        ) : 'N/A'}
+                                                    </TableCell>
+                                                }
+                                                {columnVisibility.duration && <TableCell>{duration}</TableCell>}
                                             </TableRow>
                                         );
                                     })
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-center h-24">No attendance records found.</TableCell>
+                                        <TableCell colSpan={colSpan} className="text-center h-24">No attendance records found.</TableCell>
                                     </TableRow>
                                 )}
                             </TableBody>
