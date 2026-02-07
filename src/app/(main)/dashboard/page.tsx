@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon } from 'lucide-react';
@@ -19,6 +20,9 @@ import HandoverNotification from '@/components/dashboard/handover-notification';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
+import { Responsive, WidthProvider } from 'react-grid-layout';
+
+const ResponsiveGridLayout = WidthProvider(Responsive);
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -62,7 +66,7 @@ export default function DashboardPage() {
     if (!firestore) return null;
     return collection(firestore, 'site-visits');
   }, [firestore]);
-  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(allSiteVisitsCollection);
   
   const ticketsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -326,7 +330,6 @@ export default function DashboardPage() {
 
     updateDocumentNonBlocking(userDocRef, { lastClearedActivityTimestamp: newTimestamp });
     
-    // Optimistically update local profile state to re-filter activities
     if(setProfile) {
         setProfile({ ...profile, lastClearedActivityTimestamp: newTimestamp });
     }
@@ -336,6 +339,27 @@ export default function DashboardPage() {
         description: "Your recent activity feed has been cleared."
     })
   };
+
+    const onLayoutChange = (layout: Layout[], allLayouts: { [key: string]: Layout[] }) => {
+        if (isAuthLoading || !profile) return;
+        
+        // Prevent saving layout on initial render or when layouts are not ready
+        if (JSON.stringify(profile.dashboardSettings?.layouts) === JSON.stringify(allLayouts)) {
+            return;
+        }
+
+        const userDocRef = doc(firestore, 'users', profile.uid);
+        updateDocumentNonBlocking(userDocRef, {
+            'dashboardSettings.layouts': allLayouts
+        });
+        if (setProfile) {
+            const newDashboardSettings = {
+                ...(profile.dashboardSettings || {}),
+                layouts: allLayouts,
+            };
+            setProfile({ ...profile, dashboardSettings: newDashboardSettings });
+        }
+    };
 
 
   if (isLoading) {
@@ -358,150 +382,165 @@ export default function DashboardPage() {
   }
 
   if (isManagerOrAdmin) {
-    // New elegant dashboard for Admin/Manager
-    return (
-        <div className="space-y-6">
-            <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
-
-            {/* Stat Cards */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-6">
-                {dashboardSettings.showTotalProjects && <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
-                        <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{projects?.length || 0}</div>
-                        <p className="text-xs text-muted-foreground">
-                            {activeProjects.length} active projects
-                        </p>
-                    </CardContent>
-                </Card>}
-                {dashboardSettings.showClients && <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Clients</CardTitle>
-                        <Building className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{clients?.length || 0}</div>
-                        <Link href="/clients" className="text-xs text-muted-foreground hover:underline">Manage clients</Link>
-                    </CardContent>
-                </Card>}
-                {dashboardSettings.showOverdueTasks && <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
-                        <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className={`text-2xl font-bold ${overdueTasks > 0 ? 'text-destructive' : ''}`}>{overdueTasks}</div>
-                        <Link href="/reports" className="text-xs text-muted-foreground hover:underline">View report</Link>
-                    </CardContent>
-                </Card>}
-                {dashboardSettings.showOpenTickets && <Card className="lg:col-span-2">
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
-                        <LifeBuoy className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{openTickets.length}</div>
-                        <Link href ="/tickets" className="text-xs text-muted-foreground hover:underline">Manage tickets</Link>
-                    </CardContent>
-                </Card>}
-                {dashboardSettings.showHoursLogged && <Card>
-                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                        <CardTitle className="text-sm font-medium">Hours Logged</CardTitle>
-                        <Clock className="h-4 w-4 text-muted-foreground" />
-                    </CardHeader>
-                    <CardContent>
-                        <div className="text-2xl font-bold">{totalHoursLogged.toFixed(2)}</div>
-                        <p className="text-xs text-muted-foreground">
-                            Across all projects
-                        </p>
-                    </CardContent>
-                </Card>}
-            </div>
-
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-                {/* Recent Activity */}
-                {dashboardSettings.showRecentActivity && <Card className="lg:col-span-3">
-                    <CardHeader>
-                        <div className="flex justify-between items-center">
-                            <div>
-                                <CardTitle>Recent Activity</CardTitle>
-                                <CardDescription>An overview of recent events across the system.</CardDescription>
-                            </div>
-                            <Button variant="ghost" size="sm" onClick={handleClearActivity}>Clear</Button>
+    const layouts = profile?.dashboardSettings?.layouts;
+    const defaultLayouts = {
+      lg: [
+        { i: 'totalProjects', x: 0, y: 0, w: 1, h: 2 },
+        { i: 'clients', x: 1, y: 0, w: 1, h: 2 },
+        { i: 'overdueTasks', x: 2, y: 0, w: 1, h: 2 },
+        { i: 'openTickets', x: 3, y: 0, w: 2, h: 2 },
+        { i: 'hoursLogged', x: 5, y: 0, w: 1, h: 2 },
+        { i: 'recentActivity', x: 0, y: 2, w: 3, h: 4 },
+        { i: 'upcomingSchedule', x: 3, y: 2, w: 3, h: 4 },
+        { i: 'activeProjects', x: 0, y: 6, w: 6, h: 5 },
+        { i: 'allTickets', x: 0, y: 11, w: 6, h: 5 },
+      ]
+    };
+    
+    const dashboardWidgets = [
+        { id: 'totalProjects', show: dashboardSettings.showTotalProjects, content: (
+            <Card className="h-full">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
+                    <FolderKanban className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                    <p className="text-xs text-muted-foreground">
+                        {activeProjects.length} active projects
+                    </p>
+                </CardContent>
+            </Card>
+        )},
+        { id: 'clients', show: dashboardSettings.showClients, content: (
+             <Card className="h-full">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Clients</CardTitle>
+                    <Building className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">{clients?.length || 0}</div>
+                    <Link href="/clients" className="text-xs text-muted-foreground hover:underline">Manage clients</Link>
+                </CardContent>
+            </Card>
+        )},
+        { id: 'overdueTasks', show: dashboardSettings.showOverdueTasks, content: (
+            <Card className="h-full">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
+                    <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className={`text-2xl font-bold ${overdueTasks > 0 ? 'text-destructive' : ''}`}>{overdueTasks}</div>
+                    <Link href="/reports" className="text-xs text-muted-foreground hover:underline">View report</Link>
+                </CardContent>
+            </Card>
+        )},
+        { id: 'openTickets', show: dashboardSettings.showOpenTickets, content: (
+            <Card className="h-full">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
+                    <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">{openTickets.length}</div>
+                    <Link href ="/tickets" className="text-xs text-muted-foreground hover:underline">Manage tickets</Link>
+                </CardContent>
+            </Card>
+        )},
+        { id: 'hoursLogged', show: dashboardSettings.showHoursLogged, content: (
+            <Card className="h-full">
+                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                    <CardTitle className="text-sm font-medium">Hours Logged</CardTitle>
+                    <Clock className="h-4 w-4 text-muted-foreground" />
+                </CardHeader>
+                <CardContent>
+                    <div className="text-2xl font-bold">{totalHoursLogged.toFixed(2)}</div>
+                    <p className="text-xs text-muted-foreground">
+                        Across all projects
+                    </p>
+                </CardContent>
+            </Card>
+        )},
+        { id: 'recentActivity', show: dashboardSettings.showRecentActivity, content: (
+             <Card className="h-full flex flex-col">
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <CardTitle>Recent Activity</CardTitle>
+                            <CardDescription>An overview of recent events across the system.</CardDescription>
                         </div>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        {adminRecentActivities.length === 0 ? (
-                           <p className="text-sm text-muted-foreground text-center py-4">No recent activity.</p>
-                        ) : (
-                            adminRecentActivities.map(item => (
-                            <div key={item.id} className="flex items-center gap-4">
-                                { item.type === 'Handover' && item.status === 'accepted' && <div className="p-2 bg-green-100 dark:bg-green-900/50 rounded-full"><CheckCheck className="h-4 w-4 text-green-500"/></div>}
-                                { item.type === 'Handover' && item.status === 'declined' && <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-full"><AlertCircleIcon className="h-4 w-4 text-destructive"/></div>}
-                                { item.type === 'Project' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
-                                { item.type === 'Ticket' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
-                                
-                                <div className="flex-1">
-                                    <p className="text-sm font-medium">
-                                        {item.title}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground">
-                                        {item.description}
-                                        {' | '}
-                                        {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
-                                    </p>
-                                </div>
-                                <Button asChild variant="secondary" size="sm">
-                                    <Link href={item.link}>View</Link>
-                                </Button>
+                        <Button variant="ghost" size="sm" onClick={handleClearActivity}>Clear</Button>
+                    </div>
+                </CardHeader>
+                <CardContent className="space-y-4 flex-1">
+                    {adminRecentActivities.length === 0 ? (
+                       <p className="text-sm text-muted-foreground text-center py-4">No recent activity.</p>
+                    ) : (
+                        adminRecentActivities.map(item => (
+                        <div key={item.id} className="flex items-center gap-4">
+                            { item.type === 'Handover' && item.status === 'accepted' && <div className="p-2 bg-green-100 dark:bg-green-900/50 rounded-full"><CheckCheck className="h-4 w-4 text-green-500"/></div>}
+                            { item.type === 'Handover' && item.status === 'declined' && <div className="p-2 bg-red-100 dark:bg-red-900/50 rounded-full"><AlertCircleIcon className="h-4 w-4 text-destructive"/></div>}
+                            { item.type === 'Project' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
+                            { item.type === 'Ticket' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
+                            
+                            <div className="flex-1">
+                                <p className="text-sm font-medium">
+                                    {item.title}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {item.description}
+                                    {' | '}
+                                    {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
+                                </p>
                             </div>
-                        ))
-                        )}
-                    </CardContent>
-                </Card>}
-
-                {/* Upcoming */}
-                {dashboardSettings.showUpcomingSchedule && <Card className="lg:col-span-2">
-                    <CardHeader>
-                        <CardTitle>Upcoming Schedule</CardTitle>
-                        <CardDescription>What's next on the agenda.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                         {scheduleItems.length === 0 ? <p className="text-sm text-muted-foreground text-center py-4">Nothing scheduled.</p> :
-                            scheduleItems.slice(0, 5).map(item => (
-                               <div key={item.key} className="flex items-center gap-4">
-                                   {item.icon}
-                                   <div className="flex-1">
-                                        <p className="text-sm font-medium">{item.title}</p>
-                                        <p className="text-xs text-muted-foreground">
-                                          {format(item.sortDate, 'MMM dd, yyyy, p')}
-                                        </p>
-                                   </div>
-                                    <Button asChild variant="secondary" size="sm">
-                                      <Link href={item.link}>Details</Link>
-                                    </Button>
+                            <Button asChild variant="secondary" size="sm">
+                                <Link href={item.link}>View</Link>
+                            </Button>
+                        </div>
+                    ))
+                    )}
+                </CardContent>
+            </Card>
+        )},
+        { id: 'upcomingSchedule', show: dashboardSettings.showUpcomingSchedule, content: (
+            <Card className="h-full flex flex-col">
+                <CardHeader>
+                    <CardTitle>Upcoming Schedule</CardTitle>
+                    <CardDescription>What's next on the agenda.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 flex-1">
+                     {scheduleItems.length === 0 ? <p className="text-sm text-muted-foreground text-center py-4">Nothing scheduled.</p> :
+                        scheduleItems.slice(0, 5).map(item => (
+                           <div key={item.key} className="flex items-center gap-4">
+                               {item.icon}
+                               <div className="flex-1">
+                                    <p className="text-sm font-medium">{item.title}</p>
+                                    <p className="text-xs text-muted-foreground">
+                                      {format(item.sortDate, 'MMM dd, yyyy, p')}
+                                    </p>
                                </div>
-                            ))
-                         }
-                    </CardContent>
-                     <CardFooter className="p-2 border-t">
-                        <Button variant="ghost" size="sm" asChild className="w-full">
-                            <Link href="/schedule">View Full Schedule</Link>
-                        </Button>
-                    </CardFooter>
-                </Card>}
-            </div>
-            
-            {/* Active Projects Table */}
-            {dashboardSettings.showActiveProjects && <Card>
+                                <Button asChild variant="secondary" size="sm">
+                                  <Link href={item.link}>Details</Link>
+                                </Button>
+                           </div>
+                        ))
+                     }
+                </CardContent>
+                 <CardFooter className="p-2 border-t">
+                    <Button variant="ghost" size="sm" asChild className="w-full">
+                        <Link href="/schedule">View Full Schedule</Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+        )},
+        { id: 'activeProjects', show: dashboardSettings.showActiveProjects, content: (
+             <Card className="h-full flex flex-col">
                 <CardHeader>
                     <CardTitle>Active Projects</CardTitle>
                      <CardDescription>A summary of ongoing projects.</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex-1">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -554,15 +593,15 @@ export default function DashboardPage() {
                         <Link href="/projects">View All Projects</Link>
                     </Button>
                 </CardFooter>
-            </Card>}
-
-            {/* All Tickets Table */}
-            {dashboardSettings.showAllTickets && <Card>
+            </Card>
+        )},
+        { id: 'allTickets', show: dashboardSettings.showAllTickets, content: (
+            <Card className="h-full flex flex-col">
                 <CardHeader>
                     <CardTitle>Tickets</CardTitle>
                      <CardDescription>An overview of the most recently updated support tickets.</CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex-1">
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -600,7 +639,28 @@ export default function DashboardPage() {
                         <Link href="/tickets">View All Tickets</Link>
                     </Button>
                 </CardFooter>
-            </Card>}
+            </Card>
+        )},
+    ]
+
+    return (
+        <div className="space-y-6">
+            <h1 className="text-3xl font-headline font-bold">Dashboard</h1>
+            <ResponsiveGridLayout
+                layouts={layouts || defaultLayouts}
+                breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
+                cols={{ lg: 6, md: 5, sm: 3, xs: 2, xxs: 1 }}
+                rowHeight={100}
+                onLayoutChange={onLayoutChange}
+                isDraggable
+                isResizable
+            >
+                {dashboardWidgets.filter(w => w.show).map(widget => (
+                    <div key={widget.id} className="overflow-hidden">
+                        {widget.content}
+                    </div>
+                ))}
+            </ResponsiveGridLayout>
         </div>
     );
   }

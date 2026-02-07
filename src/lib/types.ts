@@ -1,4 +1,12 @@
 
+export type Layout = {
+  i: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  static?: boolean;
+};
 
 export type DashboardSettings = {
     showTotalProjects?: boolean;
@@ -10,6 +18,9 @@ export type DashboardSettings = {
     showUpcomingSchedule?: boolean;
     showActiveProjects?: boolean;
     showAllTickets?: boolean;
+    layouts?: {
+      [breakpoint: string]: Layout[];
+    };
 };
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';

@@ -60,7 +60,15 @@
                 "showRecentActivity": { "type": "boolean" },
                 "showUpcomingSchedule": { "type": "boolean" },
                 "showActiveProjects": { "type": "boolean" },
-                "showAllTickets": { "type": "boolean" }
+                "showAllTickets": { "type": "boolean" },
+                "layouts": {
+                    "type": "object",
+                    "description": "Stores layout configurations for different breakpoints. Key is breakpoint name (e.g., 'lg').",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": { "$ref": "#/backend/entities/DashboardLayoutItem" }
+                    }
+                }
             }
         },
         "lastClearedActivityTimestamp": {
@@ -70,6 +78,20 @@
         }
       },
       "required": ["uid", "email", "role", "status"]
+    },
+    "DashboardLayoutItem": {
+        "title": "Dashboard Layout Item",
+        "description": "Represents the position and size of a widget on the dashboard grid.",
+        "type": "object",
+        "properties": {
+            "i": { "type": "string", "description": "Widget ID." },
+            "x": { "type": "number", "description": "X position on the grid." },
+            "y": { "type": "number", "description": "Y position on the grid." },
+            "w": { "type": "number", "description": "Width in grid units." },
+            "h": { "type": "number", "description": "Height in grid units." },
+            "static": { "type": "boolean", "description": "If true, the item is not draggable or resizable." }
+        },
+        "required": ["i", "x", "y", "w", "h"]
     },
     "Client": {
       "title": "Client",
