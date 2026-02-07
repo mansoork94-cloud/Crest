@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -27,6 +27,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
@@ -47,6 +55,12 @@ export default function UsersPage() {
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [activeTab, setActiveTab] = useState('company');
+  
+  const [columnVisibility, setColumnVisibility] = useState({
+    phoneNumber: true,
+    role: true,
+    status: true,
+  });
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -239,7 +253,9 @@ export default function UsersPage() {
     );
   }
 
-  const renderUserTable = (usersToRender: UserProfile[]) => (
+  const renderUserTable = (usersToRender: UserProfile[]) => {
+    const colSpan = 2 + (columnVisibility.phoneNumber ? 1 : 0) + (columnVisibility.role ? 1 : 0) + (columnVisibility.status ? 1 : 0);
+    return (
     <Table>
       <TableHeader>
         <TableRow>
@@ -251,9 +267,9 @@ export default function UsersPage() {
             />
           </TableHead>
           <TableHead>User</TableHead>
-          <TableHead>Phone Number</TableHead>
-          <TableHead>Role</TableHead>
-          <TableHead>Status</TableHead>
+          {columnVisibility.phoneNumber && <TableHead>Phone Number</TableHead>}
+          {columnVisibility.role && <TableHead>Role</TableHead>}
+          {columnVisibility.status && <TableHead>Status</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -286,30 +302,34 @@ export default function UsersPage() {
                   </div>
                 </div>
               </TableCell>
-              <TableCell>{user.phoneNumber || 'N/A'}</TableCell>
-              <TableCell>
-                <div className="flex items-center gap-2 capitalize">
-                  {roleIcons[user.role || 'unassigned']}
-                  {user.role || 'Unassigned'}
-                </div>
-              </TableCell>
-              <TableCell>
-                <Badge variant={user.status === 'active' ? 'default' : 'destructive'} className="capitalize">
-                  {user.status}
-                </Badge>
-              </TableCell>
+              {columnVisibility.phoneNumber && <TableCell>{user.phoneNumber || 'N/A'}</TableCell>}
+              {columnVisibility.role && 
+                <TableCell>
+                  <div className="flex items-center gap-2 capitalize">
+                    {roleIcons[user.role || 'unassigned']}
+                    {user.role || 'Unassigned'}
+                  </div>
+                </TableCell>
+              }
+              {columnVisibility.status &&
+                <TableCell>
+                  <Badge variant={user.status === 'active' ? 'default' : 'destructive'} className="capitalize">
+                    {user.status}
+                  </Badge>
+                </TableCell>
+              }
             </TableRow>
           ))
         ) : (
           <TableRow>
-            <TableCell colSpan={5} className="text-center h-24">
+            <TableCell colSpan={colSpan} className="text-center h-24">
               {searchTerm ? 'No users match your search.' : 'No users found.'}
             </TableCell>
           </TableRow>
         )}
       </TableBody>
     </Table>
-  );
+  )};
 
   return (
     <div>
@@ -353,6 +373,35 @@ export default function UsersPage() {
                         className="pl-8"
                     />
                 </div>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" className="ml-auto">
+                            Columns <Columns className="ml-2 h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuCheckboxItem
+                            checked={columnVisibility.phoneNumber}
+                            onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, phoneNumber: !!value}))}
+                        >
+                            Phone Number
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                            checked={columnVisibility.role}
+                            onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, role: !!value}))}
+                        >
+                            Role
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                            checked={columnVisibility.status}
+                            onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, status: !!value}))}
+                        >
+                            Status
+                        </DropdownMenuCheckboxItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
             </div>
             <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
                 <TabsList className="grid w-full grid-cols-2">
