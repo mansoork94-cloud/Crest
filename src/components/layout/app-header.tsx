@@ -52,15 +52,18 @@ export default function AppHeader() {
                         </div>
                         <span className="font-headline text-4xl font-bold">Crest</span>
                     </Link>
-                    <Separator orientation="vertical" className="h-8" />
-                    <div>
-                        <p className="font-headline text-4xl font-bold">{format(now, 'p')}</p>
-                        <p className="text-muted-foreground">{format(now, 'PPP')}</p>
-                    </div>
                 </div>
             )}
         </div>
         <div className="flex items-center gap-4">
+            {!open && (
+                <div className="hidden md:flex items-center gap-4">
+                    <div>
+                        <p className="font-headline text-4xl font-bold text-right">{format(now, 'p')}</p>
+                        <p className="text-muted-foreground text-right">{format(now, 'PPP')}</p>
+                    </div>
+                </div>
+            )}
             <ThemeToggle />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
