@@ -5,6 +5,7 @@
 
 
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -25,6 +26,7 @@ export type DashboardSettings = {
     showActiveProjects?: boolean;
     showAllTickets?: boolean;
     showRecentRequests?: boolean;
+    showLiveFeed?: boolean;
     layouts?: { // For fallback
       [breakpoint: string]: Layout[];
     };

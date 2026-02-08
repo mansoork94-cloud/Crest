@@ -7,11 +7,11 @@ import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
-import { format, formatDistanceToNow } from 'date-fns';
+import { format, formatDistanceToNow, subDays } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
@@ -63,6 +63,7 @@ const dashboardItems: { key: SettingsKeys; label: string; description: string }[
     { key: 'showActiveProjects', label: 'Active Projects Table', description: 'Shows a table of active projects.'},
     { key: 'showAllTickets', label: 'Tickets Table', description: 'Shows a table of the most recent tickets.'},
     { key: 'showRecentRequests', label: 'Recent Requests', description: 'Shows a feed of new signups, leave requests, etc.' },
+    { key: 'showLiveFeed', label: 'Live Feed', description: 'Shows a live feed of all application updates.' }
 ];
 
 export default function DashboardPage() {
@@ -243,6 +244,99 @@ export default function DashboardPage() {
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp]);
 
   const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading;
+
+  const liveFeedActivities = useMemo(() => {
+    if (isLoading) return [];
+    const activities: any[] = [];
+    const twentyFourHoursAgo = subDays(new Date(), 1);
+
+    // Project updates
+    (projects || []).forEach(p => {
+        if (p.updatedAt && new Date(p.updatedAt) > twentyFourHoursAgo) {
+            activities.push({
+                id: `project-update-${p.id}`,
+                type: 'Project Update',
+                title: `Project '${p.name}' was updated`,
+                description: `Client: ${p.clientName}`,
+                timestamp: p.updatedAt,
+                link: `/projects/${p.id}`,
+            });
+        }
+    });
+
+    // New AMCs
+    (amcs || []).forEach(a => {
+        if (a.createdAt && new Date(a.createdAt) > twentyFourHoursAgo) {
+            activities.push({
+                id: `amc-new-${a.id}`,
+                type: 'New AMC',
+                title: `New AMC created for ${a.clientName}`,
+                description: a.name,
+                timestamp: a.createdAt,
+                link: `/amc/${a.id}`,
+            });
+        }
+    });
+    
+    // Appointments
+     (appointments || []).forEach(a => {
+        if (a.createdAt && new Date(a.createdAt) > twentyFourHoursAgo) {
+            activities.push({
+                id: `appt-new-${a.id}`,
+                type: 'New Appointment',
+                title: `Appointment created: ${a.title}`,
+                description: `With ${a.clientName || 'internal'}`,
+                timestamp: a.createdAt,
+                link: `/appointment/${a.id}/edit`,
+            });
+        }
+    });
+
+    // Site Visits
+    (allSiteVisits || []).forEach(sv => {
+        if (sv.createdAt && new Date(sv.createdAt) > twentyFourHoursAgo) {
+             activities.push({
+                id: `sv-new-${sv.id}`,
+                type: 'New Site Visit',
+                title: `Site Visit created: ${sv.title}`,
+                description: `For ${sv.clientName || 'internal'}`,
+                timestamp: sv.createdAt,
+                link: `/site-visit/${sv.id}/edit`,
+            });
+        }
+    });
+    
+    // Tickets
+    (tickets || []).forEach(t => {
+        if (t.updatedAt && new Date(t.updatedAt) > twentyFourHoursAgo) {
+             activities.push({
+                id: `ticket-update-${t.id}`,
+                type: 'Ticket Update',
+                title: `Ticket '${t.title}' updated`,
+                description: `Status: ${t.status}`,
+                timestamp: t.updatedAt,
+                link: `/tickets/${t.id}`,
+            });
+        }
+    });
+
+    // New Users
+    (allUsers || []).forEach(u => {
+      if (u.createdAt && new Date(u.createdAt) > twentyFourHoursAgo) {
+        activities.push({
+          id: `user-new-${u.uid}`,
+          type: 'New User',
+          title: `New user signed up: ${u.displayName || u.email}`,
+          description: `Role: ${u.role}, Status: ${u.status}`,
+          timestamp: u.createdAt,
+          link: `/users/${u.uid}/edit`,
+        })
+      }
+    })
+
+    return activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+  }, [isLoading, projects, amcs, appointments, allSiteVisits, tickets, allUsers]);
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -457,6 +551,7 @@ export default function DashboardPage() {
         showActiveProjects: true,
         showAllTickets: true,
         showRecentRequests: true,
+        showLiveFeed: true,
       };
       return { ...defaults, ...(profile?.dashboardSettings || {}) };
   }, [profile]);
@@ -611,6 +706,7 @@ export default function DashboardPage() {
         { i: 'activeProjects', x: 0, y: 6, w: 6, h: 5 },
         { i: 'allTickets', x: 0, y: 11, w: 6, h: 5 },
         { i: 'recentRequests', x: 0, y: 16, w: 6, h: 5 },
+        { i: 'liveFeed', x: 0, y: 21, w: 6, h: 5 },
       ]
     };
 
@@ -910,6 +1006,43 @@ export default function DashboardPage() {
                 </CardContent>
             </Card>
         )},
+        { id: 'liveFeed', show: dashboardSettings.showLiveFeed, content: (
+            <Card className="h-full flex flex-col">
+                <CardHeader>
+                    <CardTitle>Live Feed</CardTitle>
+                    <CardDescription>A live stream of all application updates in the last 24 hours.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4 flex-1">
+                    {liveFeedActivities.length === 0 ? (
+                       <p className="text-sm text-muted-foreground text-center py-4">No recent updates in the last 24 hours.</p>
+                    ) : (
+                        liveFeedActivities.slice(0, 10).map(item => (
+                        <div key={item.id} className="flex items-center gap-4">
+                            { item.type === 'Project Update' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
+                            { item.type === 'New AMC' && <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-full"><Wrench className="h-4 w-4 text-orange-500"/></div>}
+                            { item.type === 'New Appointment' && <div className="p-2 bg-purple-100 dark:bg-purple-900/50 rounded-full"><CalendarPlus className="h-4 w-4 text-purple-500"/></div>}
+                            { item.type === 'New Site Visit' && <div className="p-2 bg-teal-100 dark:bg-teal-900/50 rounded-full"><MapPin className="h-4 w-4 text-teal-500"/></div>}
+                            { item.type === 'Ticket Update' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
+                            { item.type === 'New User' && <div className="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-full"><UserPlus className="h-4 w-4 text-indigo-500"/></div>}
+                            <div className="flex-1">
+                                <p className="text-sm font-medium">
+                                    {item.title}
+                                </p>
+                                <p className="text-xs text-muted-foreground">
+                                    {item.description}
+                                    {' | '}
+                                    {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
+                                </p>
+                            </div>
+                            <Button asChild variant="secondary" size="sm">
+                                <Link href={item.link}>View</Link>
+                            </Button>
+                        </div>
+                    ))
+                    )}
+                </CardContent>
+            </Card>
+        )},
     ]
 
     return (
@@ -958,7 +1091,7 @@ export default function DashboardPage() {
                 layouts={currentLayouts || defaultLayouts}
                 breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
                 cols={{ lg: 6, md: 5, sm: 3, xs: 2, xxs: 1 }}
-                rowHeight={80}
+                rowHeight={30}
                 onLayoutChange={onLayoutChange}
                 isDraggable={isEditLayout}
                 isResizable={isEditLayout}
@@ -1010,7 +1143,7 @@ export default function DashboardPage() {
     <div>
         <div className="flex items-center gap-4 mb-6">
             {companyProfile?.logoUrl && (
-                <Avatar className="h-24 w-24 hidden sm:flex">
+                <Avatar className="h-32 w-32 hidden sm:flex">
                     <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                     <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                 </Avatar>
