@@ -54,8 +54,8 @@ export default function AppHeader() {
                     </Link>
                     <Separator orientation="vertical" className="h-8" />
                     <div>
-                        <p className="text-base font-medium">{format(now, 'PPP')}</p>
-                        <p className="text-sm text-muted-foreground">{format(now, 'p')}</p>
+                        <p className="font-headline text-4xl font-bold">{format(now, 'p')}</p>
+                        <p className="text-muted-foreground">{format(now, 'PPP')}</p>
                     </div>
                 </div>
             )}
