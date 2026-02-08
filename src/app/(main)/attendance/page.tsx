@@ -450,12 +450,14 @@ export default function AttendancePage() {
                  <div className="flex justify-between items-center mb-6">
                     <h1 className="text-3xl font-headline font-bold">Attendance</h1>
                     <div className="flex items-center gap-2">
-                        <Button asChild>
-                            <Link href="/attendance/manage-leaves">
-                                <CalendarDays />
-                                Manage Leaves
-                            </Link>
-                        </Button>
+                        {(profile?.role === 'manager' || profile?.role === 'admin') && (
+                            <Button asChild>
+                                <Link href="/attendance/manage-leaves">
+                                    <CalendarDays />
+                                    Manage Leaves
+                                </Link>
+                            </Button>
+                        )}
                         <AlertDialog>
                             <AlertDialogTrigger asChild>
                                 <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>
@@ -516,7 +518,7 @@ export default function AttendancePage() {
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-headline font-bold">Attendance</h1>
                 <div className="flex items-center gap-2">
-                    {profile?.role === 'manager' && (
+                    {(profile?.role === 'manager' || profile?.role === 'admin') && (
                         <Button asChild>
                             <Link href="/attendance/manage-leaves">
                                 <CalendarDays />

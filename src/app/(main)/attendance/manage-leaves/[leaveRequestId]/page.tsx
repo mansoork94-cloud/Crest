@@ -78,7 +78,7 @@ export default function LeaveRequestDetailsPage() {
       if (!isLoading) {
         if (!canManageRequest && !isRequester) {
           toast({ title: "Access Denied", description: "You don't have permission to view this page.", variant: 'destructive'});
-          router.push('/attendance/manage-leaves');
+          router.push('/attendance');
         }
       }
     }, [isLoading, canManageRequest, isRequester, router, toast]);
