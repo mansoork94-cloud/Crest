@@ -1,6 +1,6 @@
 'use client';
 
-import { SidebarTrigger, useSidebar } from '../ui/sidebar';
+import { SidebarTrigger } from '../ui/sidebar';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { Avatar, AvatarFallback, AvatarImage } from '../ui/avatar';
 import {
@@ -12,7 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '../ui/dropdown-menu';
 import { Button } from '../ui/button';
-import { LogOut, User, Maximize, Minimize } from 'lucide-react';
+import { LogOut, User } from 'lucide-react';
 import { getAuth, signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { ThemeToggle } from '../theme-toggle';
@@ -20,7 +20,6 @@ import Link from 'next/link';
 
 export default function AppHeader() {
   const { profile } = useAuth();
-  const { open, toggleSidebar } = useSidebar();
   const router = useRouter();
 
   const handleSignOut = () => {
@@ -34,10 +33,6 @@ export default function AppHeader() {
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background px-4 sm:px-6 print:hidden">
         <div className="flex items-center gap-2">
             <SidebarTrigger className="md:hidden" />
-            <Button variant="ghost" size="icon" onClick={toggleSidebar} className="hidden md:flex">
-                {open ? <Minimize /> : <Maximize />}
-                <span className="sr-only">Toggle Fullscreen</span>
-            </Button>
         </div>
         <div className="flex items-center gap-4">
             <ThemeToggle />
