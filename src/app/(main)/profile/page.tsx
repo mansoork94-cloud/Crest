@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, ChangeEvent } from 'react';
+import { useEffect, useState, ChangeEvent, FormEvent } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -13,7 +13,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Bell } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
+import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
 import { UserGender } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -37,6 +37,11 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isNotificationEnabled, setIsNotificationEnabled] = useState(false);
   const [isSubscribing, setIsSubscribing] = useState(false);
+
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
 
   useEffect(() => {
     isSubscribed().then(setIsNotificationEnabled);
@@ -112,21 +117,62 @@ export default function ProfilePage() {
     }
   };
 
-  const handlePasswordReset = async () => {
-    if (!profile) return;
-    const auth = getAuth();
-    try {
-      await sendPasswordResetEmail(auth, profile.email);
-      toast({
-        title: 'Password Reset Email Sent',
-        description: `An email has been sent to ${profile.email} with instructions to reset your password.`,
-      });
-    } catch (error: any) {
+  const handlePasswordChange = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (newPassword !== confirmPassword) {
       toast({
         variant: 'destructive',
-        title: 'Failed to Send Reset Email',
-        description: error.message,
+        title: 'Passwords do not match',
+        description: 'Please ensure your new password and confirmation match.',
       });
+      return;
+    }
+    if (newPassword.length < 6) {
+        toast({
+            variant: 'destructive',
+            title: 'Password too weak',
+            description: 'The new password must be at least 6 characters long.',
+        });
+        return;
+    }
+    if (!profile || !profile.email) {
+        toast({
+            variant: 'destructive',
+            title: 'Error',
+            description: 'Could not find user information.',
+        });
+        return;
+    }
+
+    setIsChangingPassword(true);
+    const auth = getAuth();
+    const user = auth.currentUser;
+
+    if (user) {
+        const credential = EmailAuthProvider.credential(user.email!, currentPassword);
+        try {
+            await reauthenticateWithCredential(user, credential);
+            await updatePassword(user, newPassword);
+            toast({
+                title: 'Password Changed',
+                description: 'Your password has been updated successfully.',
+            });
+            setCurrentPassword('');
+            setNewPassword('');
+            setConfirmPassword('');
+        } catch (error: any) {
+            let errorMessage = error.message;
+            if (error.code === 'auth/wrong-password') {
+                errorMessage = 'The current password you entered is incorrect.';
+            }
+            toast({
+                variant: 'destructive',
+                title: 'Password Change Failed',
+                description: errorMessage,
+            });
+        } finally {
+            setIsChangingPassword(false);
+        }
     }
   };
 
@@ -250,15 +296,35 @@ export default function ProfilePage() {
 
                 <div className="space-y-6">
                     <h3 className="text-lg font-medium">Security</h3>
-                    <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
-                        <div>
-                            <p className="font-medium">Change Password</p>
-                            <p className="text-sm text-muted-foreground">Send a link to your email to change your password.</p>
-                        </div>
-                        <Button variant="outline" type="button" onClick={handlePasswordReset}>
-                            Send Reset Link
-                        </Button>
-                    </div>
+                     <form onSubmit={handlePasswordChange}>
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Change Password</CardTitle>
+                                <CardDescription>Enter your current and new password to update it.</CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="currentPassword">Current Password</Label>
+                                    <Input id="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="newPassword">New Password</Label>
+                                        <Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                                        <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                                    </div>
+                                </div>
+                            </CardContent>
+                            <CardFooter>
+                                <Button type="submit" disabled={isChangingPassword}>
+                                    {isChangingPassword ? 'Changing Password...' : 'Change Password'}
+                                </Button>
+                            </CardFooter>
+                        </Card>
+                    </form>
                 </div>
 
                 <Separator className="my-8" />
