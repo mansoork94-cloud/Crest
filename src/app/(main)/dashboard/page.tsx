@@ -5,7 +5,7 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog } from 'lucide-react';
@@ -27,6 +27,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -51,7 +52,7 @@ const leaveStatusColors: Record<LeaveRequestStatus, string> = {
     Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
-type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout'>;
+type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'widgetAnimations'>;
 
 const dashboardItems: { key: SettingsKeys; label: string; description: string }[] = [
     { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
@@ -67,6 +68,14 @@ const dashboardItems: { key: SettingsKeys; label: string; description: string }[
     { key: 'showLiveFeed', label: 'Live Feed', description: 'Shows a live feed of all application updates.' }
 ];
 
+const animations: { value: AnimationType; label: string }[] = [
+    { value: 'none', label: 'None' },
+    { value: 'scroll-up', label: 'Scroll Up' },
+    { value: 'scroll-down', label: 'Scroll Down' },
+    { value: 'scroll-left', label: 'Scroll Left' },
+    { value: 'pulse', label: 'Pulse' },
+];
+
 export default function DashboardPage() {
   const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
@@ -77,6 +86,7 @@ export default function DashboardPage() {
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<DashboardSettings>({});
+  const [widgetAnimations, setWidgetAnimations] = useState<{ [key: string]: AnimationType }>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isEditLayout, setIsEditLayout] = useState(false);
   const { open, toggleSidebar } = useSidebar();
@@ -97,6 +107,9 @@ export default function DashboardPage() {
               initialSettings[item.key] = profile.dashboardSettings[item.key] ?? true;
           }
           setSettings(initialSettings);
+          if (profile.dashboardSettings.widgetAnimations) {
+            setWidgetAnimations(profile.dashboardSettings.widgetAnimations);
+          }
       } else {
           const defaultSettings: DashboardSettings = {};
           dashboardItems.forEach(item => defaultSettings[item.key as keyof DashboardSettings] = true);
@@ -721,6 +734,7 @@ export default function DashboardPage() {
         const newDashboardSettings = {
             ...profile.dashboardSettings,
             ...settings,
+            widgetAnimations,
         };
 
         updateDocumentNonBlocking(userDocRef, { dashboardSettings: newDashboardSettings });
@@ -1174,16 +1188,18 @@ export default function DashboardPage() {
 
     return (
         <div className="space-y-6">
-            {!open && marqueeItems.length > 0 && (
-                <div className="relative flex w-full overflow-x-hidden border-y border-primary/20 bg-primary/10 py-2 text-primary">
-                    <div className="flex animate-marquee whitespace-nowrap">
-                        {marqueeItems}
-                    </div>
-                    <div className="absolute top-0 flex animate-marquee2 whitespace-nowrap py-2">
-                        {marqueeItems}
-                    </div>
-                </div>
-            )}
+            <div className={cn("relative flex w-full overflow-x-hidden border-y bg-primary/10 py-2 text-primary", open && "hidden")}>
+                {marqueeItems.length > 0 && (
+                    <>
+                        <div className="flex animate-marquee whitespace-nowrap">
+                            {marqueeItems}
+                        </div>
+                        <div className="absolute top-0 flex animate-marquee2 whitespace-nowrap py-2">
+                            {marqueeItems}
+                        </div>
+                    </>
+                )}
+            </div>
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-4">
                   {companyProfile?.logoUrl && (
@@ -1262,6 +1278,33 @@ export default function DashboardPage() {
                                 />
                             </div>
                         ))}
+                        <Separator className="my-4" />
+                        <div className="space-y-2">
+                            <h4 className="font-semibold text-foreground">Widget Animations</h4>
+                            <p className="text-sm text-muted-foreground">Select an animation for each widget.</p>
+                            <div className="space-y-4 pt-2">
+                                {dashboardItems.map(({ key, label }) => (
+                                    <div key={`anim-${key}`} className="flex items-center justify-between">
+                                        <Label htmlFor={`anim-select-${key}`}>{label}</Label>
+                                        <Select
+                                            value={widgetAnimations[key] || 'none'}
+                                            onValueChange={(value: AnimationType) => {
+                                                setWidgetAnimations(prev => ({...prev, [key]: value}));
+                                            }}
+                                        >
+                                            <SelectTrigger id={`anim-select-${key}`} className="w-[180px]">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                {animations.map(anim => (
+                                                    <SelectItem key={anim.value} value={anim.value}>{anim.label}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
                     </div>
                     <SheetFooter>
                         <Button variant="outline" onClick={() => setIsSettingsOpen(false)}>Cancel</Button>
@@ -1467,6 +1510,7 @@ export default function DashboardPage() {
 }
 
     
+
 
 
 

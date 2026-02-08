@@ -82,6 +82,14 @@
                     "type": "string",
                     "enum": ["layout_1", "layout_2"],
                     "description": "The currently active dashboard layout slot."
+                },
+                "widgetAnimations": {
+                    "type": "object",
+                    "description": "Animation settings for each dashboard widget. Key is the widget ID.",
+                    "additionalProperties": {
+                        "type": "string",
+                        "enum": ["none", "scroll-up", "scroll-down", "scroll-left", "pulse"]
+                    }
                 }
             }
         },

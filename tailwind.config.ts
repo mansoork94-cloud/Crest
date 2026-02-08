@@ -104,6 +104,9 @@ export default {
             '0%': { transform: 'translateY(-50%)' },
             '100%': { transform: 'translateY(0)' },
         },
+        pulse: {
+            '50%': { opacity: '.5' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
@@ -112,6 +115,7 @@ export default {
         marquee2: 'marquee2 60s linear infinite',
         'marquee-up': 'marquee-up 40s linear infinite',
         'marquee-down': 'marquee-down 40s linear infinite',
+        pulse: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
       },
     },
   },
