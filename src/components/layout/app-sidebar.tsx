@@ -235,18 +235,33 @@ export default function AppSidebar() {
                 )}
                 
                 {/* Attendance & Leave Management */}
-                <SidebarMenuItem>
-                    <SidebarMenuButton
-                        asChild
-                        isActive={pathname.startsWith('/attendance')}
-                        tooltip="Attendance"
-                    >
-                        <Link href="/attendance">
-                            <Clock />
-                            <span>Attendance</span>
-                        </Link>
-                    </SidebarMenuButton>
-                </SidebarMenuItem>
+                {isClient ? (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/attendance')}
+                            tooltip="Leave"
+                        >
+                            <Link href="/attendance">
+                                <CalendarDays />
+                                <span>Leave</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                ) : (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/attendance')}
+                            tooltip="Attendance"
+                        >
+                            <Link href="/attendance">
+                                <Clock />
+                                <span>Attendance</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
 
                 {/* Settings - Admin, Manager */}
                 {(isAdmin || isManager) && (

@@ -64,6 +64,7 @@ export default function AttendancePage() {
     });
     
     const canDoAttendance = useMemo(() => profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager', [profile]);
+    const isClient = profile?.role === 'client';
 
     // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
@@ -516,7 +517,7 @@ export default function AttendancePage() {
     return (
         <div>
             <div className="flex justify-between items-center mb-6">
-                <h1 className="text-3xl font-headline font-bold">Attendance</h1>
+                <h1 className="text-3xl font-headline font-bold">{isClient ? 'Leave Management' : 'Attendance'}</h1>
                 <div className="flex items-center gap-2">
                     {(profile?.role === 'manager' || profile?.role === 'admin') && (
                         <Button asChild>
