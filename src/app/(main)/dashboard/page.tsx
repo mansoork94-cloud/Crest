@@ -7,7 +7,7 @@ import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -59,6 +59,7 @@ export default function DashboardPage() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<DashboardSettings>({});
   const [isSaving, setIsSaving] = useState(false);
+  const [isEditLayout, setIsEditLayout] = useState(false);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000); // update every second
@@ -734,10 +735,16 @@ export default function DashboardPage() {
                       {companyProfile?.name && <p className="text-muted-foreground">Dashboard</p>}
                   </div>
               </div>
-              <Button variant="outline" onClick={() => setIsSettingsOpen(true)}>
-                  <Settings className="mr-2 h-4 w-4" />
-                  Customize
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={() => setIsEditLayout(prev => !prev)}>
+                    <Edit className="mr-2 h-4 w-4" />
+                    {isEditLayout ? 'Lock Layout' : 'Edit Layout'}
+                </Button>
+                <Button variant="outline" onClick={() => setIsSettingsOpen(true)}>
+                    <Settings className="mr-2 h-4 w-4" />
+                    Customize
+                </Button>
+              </div>
             </div>
             <ResponsiveGridLayout
                 layouts={layouts || defaultLayouts}
@@ -745,8 +752,8 @@ export default function DashboardPage() {
                 cols={{ lg: 6, md: 5, sm: 3, xs: 2, xxs: 1 }}
                 rowHeight={100}
                 onLayoutChange={onLayoutChange}
-                isDraggable
-                isResizable
+                isDraggable={isEditLayout}
+                isResizable={isEditLayout}
             >
                 {dashboardWidgets.filter(w => w.show).map(widget => (
                     <div key={widget.id} className="overflow-hidden">
