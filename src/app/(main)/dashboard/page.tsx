@@ -68,7 +68,7 @@ const dashboardItems: { key: SettingsKeys; label: string; description: string }[
 ];
 
 export default function DashboardPage() {
-  const { profile, setProfile, isLoading: isAuthLoading, allUsers } = useAuth();
+  const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
   const router = useRouter();
@@ -165,6 +165,7 @@ export default function DashboardPage() {
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
+  const { data: allUsers, isLoading: isAllUsersLoading } = useAuth();
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -246,7 +247,7 @@ export default function DashboardPage() {
       .slice(0, 7); // Show top 7 recent activities
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp, isManagerOrAdmin]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading;
 
   const liveFeedActivities = useMemo(() => {
     if (isLoading || !isManagerOrAdmin) return [];
@@ -1065,11 +1066,11 @@ export default function DashboardPage() {
     return (
         <div className="space-y-6">
             {!open && marqueeItems.length > 0 && (
-                <div className="relative flex w-full overflow-x-hidden border-y bg-muted/50 py-2">
+                <div className="relative flex w-full overflow-x-hidden border-y border-primary/20 bg-primary/10 py-2 text-primary">
                     <div className="flex animate-marquee whitespace-nowrap">
                         {marqueeItems}
                     </div>
-                    <div className="absolute top-2 flex animate-marquee2 whitespace-nowrap">
+                    <div className="absolute top-0 flex animate-marquee2 whitespace-nowrap py-2">
                         {marqueeItems}
                     </div>
                 </div>
