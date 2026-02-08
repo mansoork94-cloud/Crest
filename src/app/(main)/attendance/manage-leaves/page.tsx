@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
@@ -35,12 +35,13 @@ export default function ManageLeavesPage() {
         return [...leaveRequests].sort((a, b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime());
     }, [leaveRequests]);
     
-    if (profile && profile.role !== 'admin' && profile.role !== 'manager') {
+    useEffect(() => {
+      if (!isLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
         router.push('/dashboard');
-        return null;
-    }
+      }
+    }, [isLoading, profile, router]);
 
-    if (isLoading) {
+    if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
         return <Skeleton className="h-screen w-full" />;
     }
 
