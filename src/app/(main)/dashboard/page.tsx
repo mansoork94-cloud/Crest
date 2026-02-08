@@ -958,7 +958,7 @@ export default function DashboardPage() {
                 layouts={currentLayouts || defaultLayouts}
                 breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
                 cols={{ lg: 6, md: 5, sm: 3, xs: 2, xxs: 1 }}
-                rowHeight={100}
+                rowHeight={80}
                 onLayoutChange={onLayoutChange}
                 isDraggable={isEditLayout}
                 isResizable={isEditLayout}
@@ -1195,3 +1195,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
