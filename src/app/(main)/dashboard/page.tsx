@@ -1064,7 +1064,7 @@ export default function DashboardPage() {
 
     return (
         <div className="space-y-6">
-            {open && marqueeItems.length > 0 && (
+            {!open && marqueeItems.length > 0 && (
                 <div className="relative flex w-full overflow-x-hidden border-y bg-muted/50 py-2">
                     <div className="flex animate-marquee whitespace-nowrap">
                         {marqueeItems}
