@@ -7,7 +7,7 @@ import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -24,6 +24,7 @@ import { Responsive, WidthProvider } from 'react-grid-layout';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
+import { useSidebar } from '@/components/ui/sidebar';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -75,6 +76,8 @@ export default function DashboardPage() {
   const [settings, setSettings] = useState<DashboardSettings>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isEditLayout, setIsEditLayout] = useState(false);
+  const { open, toggleSidebar } = useSidebar();
+
 
   useEffect(() => {
     const timer = setInterval(() => setNow(new Date()), 1000); // update every second
@@ -866,6 +869,10 @@ export default function DashboardPage() {
                   </div>
               </div>
               <div className="flex items-center gap-2">
+                <Button variant="outline" onClick={toggleSidebar}>
+                    {open ? <Maximize className="mr-2 h-4 w-4" /> : <Minimize className="mr-2 h-4 w-4" />}
+                    {open ? 'Full View' : 'Compact View'}
+                </Button>
                 <Button variant="outline" onClick={() => setIsEditLayout(prev => !prev)}>
                     <Edit className="mr-2 h-4 w-4" />
                     {isEditLayout ? 'Lock Layout' : 'Edit Layout'}
