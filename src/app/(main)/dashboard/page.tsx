@@ -8,7 +8,7 @@ import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -142,7 +142,7 @@ export default function DashboardPage() {
     if (!firestore) return null;
     return collection(firestore, 'site-visits');
   }, [firestore]);
-  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(allSiteVisitsCollection);
   
   const ticketsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -265,6 +265,7 @@ export default function DashboardPage() {
                 description: `Client: ${p.clientName}`,
                 timestamp: p.updatedAt,
                 link: `/projects/${p.id}`,
+                icon: <FolderKanban className="h-4 w-4 text-blue-500"/>
             });
         }
     });
@@ -279,6 +280,7 @@ export default function DashboardPage() {
                 description: a.name,
                 timestamp: a.createdAt,
                 link: `/amc/${a.id}`,
+                icon: <Wrench className="h-4 w-4 text-orange-500"/>
             });
         }
     });
@@ -293,6 +295,7 @@ export default function DashboardPage() {
                 description: `With ${a.clientName || 'internal'}`,
                 timestamp: a.createdAt,
                 link: `/appointment/${a.id}/edit`,
+                icon: <CalendarPlus className="h-4 w-4 text-purple-500"/>
             });
         }
     });
@@ -307,6 +310,7 @@ export default function DashboardPage() {
                 description: `For ${sv.clientName || 'internal'}`,
                 timestamp: sv.createdAt,
                 link: `/site-visit/${sv.id}/edit`,
+                icon: <MapPin className="h-4 w-4 text-teal-500"/>
             });
         }
     });
@@ -321,23 +325,48 @@ export default function DashboardPage() {
                 description: `Status: ${t.status}`,
                 timestamp: t.updatedAt,
                 link: `/tickets/${t.id}`,
+                icon: <LifeBuoy className="h-4 w-4 text-yellow-500"/>
             });
         }
     });
 
-    // New Users
+    // New Users & Status Changes
     (allUsers || []).forEach(u => {
-      if (u.createdAt && new Date(u.createdAt) > twentyFourHoursAgo) {
+      const createdAtTime = u.createdAt ? new Date(u.createdAt).getTime() : 0;
+      const updatedAtTime = u.updatedAt ? new Date(u.updatedAt).getTime() : 0;
+      
+      const twentyFourHoursAgoTime = twentyFourHoursAgo.getTime();
+      const isRecentCreation = createdAtTime > twentyFourHoursAgoTime;
+      const isRecentUpdate = updatedAtTime > twentyFourHoursAgoTime;
+      
+      const wasJustCreated = Math.abs(updatedAtTime - createdAtTime) < 60000; // less than a minute difference
+
+      if (isRecentUpdate && !wasJustCreated) {
+        // This is a genuine update, only show if status is NOT active
+        if (u.status !== 'active') {
+            activities.push({
+                id: `user-update-${u.uid}`,
+                type: 'User Update',
+                title: `User status for ${u.displayName || u.email} is now ${u.status}`,
+                description: ``,
+                timestamp: u.updatedAt!,
+                link: `/users/${u.uid}/edit`,
+                icon: <UserCog className="h-4 w-4 text-orange-500"/>
+            });
+        }
+      } else if (isRecentCreation) {
+        // This is a new creation event, always show
         activities.push({
           id: `user-new-${u.uid}`,
           type: 'New User',
           title: `New user signed up: ${u.displayName || u.email}`,
           description: `Role: ${u.role}, Status: ${u.status}`,
-          timestamp: u.createdAt,
+          timestamp: u.createdAt!,
           link: `/users/${u.uid}/edit`,
-        })
+          icon: <UserPlus className="h-4 w-4 text-indigo-500"/>
+        });
       }
-    })
+    });
 
     return activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
@@ -1101,12 +1130,7 @@ export default function DashboardPage() {
                             <div className="space-y-4 p-6">
                                 {liveFeedActivities.slice(0, 10).map(item => (
                                 <div key={`${item.id}-1`} className="flex items-center gap-4">
-                                    { item.type === 'Project Update' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
-                                    { item.type === 'New AMC' && <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-full"><Wrench className="h-4 w-4 text-orange-500"/></div>}
-                                    { item.type === 'New Appointment' && <div className="p-2 bg-purple-100 dark:bg-purple-900/50 rounded-full"><CalendarPlus className="h-4 w-4 text-purple-500"/></div>}
-                                    { item.type === 'New Site Visit' && <div className="p-2 bg-teal-100 dark:bg-teal-900/50 rounded-full"><MapPin className="h-4 w-4 text-teal-500"/></div>}
-                                    { item.type === 'Ticket Update' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
-                                    { item.type === 'New User' && <div className="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-full"><UserPlus className="h-4 w-4 text-indigo-500"/></div>}
+                                    {item.icon && <div className="p-2 bg-muted rounded-full">{item.icon}</div>}
                                     <div className="flex-1">
                                         <p className="text-sm font-medium">
                                             {item.title}
@@ -1126,12 +1150,7 @@ export default function DashboardPage() {
                              <div className="space-y-4 p-6">
                                 {liveFeedActivities.slice(0, 10).map(item => (
                                 <div key={`${item.id}-2`} className="flex items-center gap-4">
-                                    { item.type === 'Project Update' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
-                                    { item.type === 'New AMC' && <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-full"><Wrench className="h-4 w-4 text-orange-500"/></div>}
-                                    { item.type === 'New Appointment' && <div className="p-2 bg-purple-100 dark:bg-purple-900/50 rounded-full"><CalendarPlus className="h-4 w-4 text-purple-500"/></div>}
-                                    { item.type === 'New Site Visit' && <div className="p-2 bg-teal-100 dark:bg-teal-900/50 rounded-full"><MapPin className="h-4 w-4 text-teal-500"/></div>}
-                                    { item.type === 'Ticket Update' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
-                                    { item.type === 'New User' && <div className="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-full"><UserPlus className="h-4 w-4 text-indigo-500"/></div>}
+                                    {item.icon && <div className="p-2 bg-muted rounded-full">{item.icon}</div>}
                                     <div className="flex-1">
                                         <p className="text-sm font-medium">
                                             {item.title}
@@ -1450,5 +1469,6 @@ export default function DashboardPage() {
 }
 
     
+
 
 
