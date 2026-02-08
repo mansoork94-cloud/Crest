@@ -5,7 +5,7 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus } from 'lucide-react';
@@ -165,7 +165,8 @@ export default function DashboardPage() {
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-  const { data: allUsers, isLoading: isAllUsersLoading } = useAuth();
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isAllUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -347,10 +348,10 @@ export default function DashboardPage() {
     return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   }, [projects, isManagerOrAdmin]);
 
-  const totalTasks = allTasks?.length || 0;
-  const completedTasks = allTasks?.filter(t => t.status === 'Done').length || 0;
-  const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-  const overdueTasks = allTasks?.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length || 0;
+  const totalTasks = useMemo(() => allTasks?.length || 0, [allTasks]);
+  const completedTasks = useMemo(() => allTasks?.filter(t => t.status === 'Done').length || 0, [allTasks]);
+  const completionPercentage = useMemo(() => totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0, [totalTasks, completedTasks]);
+  const overdueTasks = useMemo(() => allTasks?.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length || 0, [allTasks, now]);
   
   const upcomingVisits = useMemo(() => {
     if (!amcs || !isManagerOrAdmin) return [];
