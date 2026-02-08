@@ -12,7 +12,6 @@ import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Separator } from '@/components/ui/separator';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Label } from '@/components/ui/label';
@@ -70,41 +69,6 @@ export default function LeaveRequestDetailsPage() {
             setEndDate(request.endDate);
         }
     }, [request]);
-
-    const isLoading = isAuthLoading || isRequestLoading || isUserLoading || isCommentsLoading || isUsersLoading;
-
-    useEffect(() => {
-      if (isLoading) return; // Wait for all data to load
-
-      if (!profile) {
-        // This case should be handled by the main layout, but as a safeguard.
-        router.push('/login');
-        return;
-      }
-
-      if (!request) {
-        // If loading is finished and we still don't have a request, it likely doesn't exist.
-        toast({
-          variant: 'destructive',
-          title: 'Not Found',
-          description: 'The leave request could not be found.',
-        });
-        router.push('/attendance');
-        return;
-      }
-      
-      const isManagerOrAdmin = profile.role === 'admin' || profile.role === 'manager';
-      const isOwner = request.userId === profile.uid;
-
-      if (!isManagerOrAdmin && !isOwner) {
-        toast({
-          variant: 'destructive',
-          title: 'Access Denied',
-          description: "You don't have permission to view this page.",
-        });
-        router.push('/attendance');
-      }
-    }, [isLoading, profile, request, router, toast]);
     
     const handleSaveChanges = () => {
         if (!firestore || !request) return;
@@ -156,7 +120,9 @@ export default function LeaveRequestDetailsPage() {
         toast({ title: 'Comment Added' });
     };
     
-    if (isLoading || !profile || !request || !(canManageRequest || request.userId === profile.uid)) {
+    const isLoading = isAuthLoading || isRequestLoading || isUserLoading || isCommentsLoading || isUsersLoading;
+
+    if (isLoading) {
         return (
              <div className="space-y-6">
                 <Button variant="ghost" asChild className="mb-6">
@@ -179,15 +145,50 @@ export default function LeaveRequestDetailsPage() {
     }
 
     if (!request) {
-        return <div>Leave request not found.</div>;
+        return (
+             <div>
+                <Button variant="ghost" asChild className="mb-6">
+                    <Link href="/attendance">
+                        <ArrowLeft />
+                        Back to Attendance
+                    </Link>
+                </Button>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Not Found</CardTitle>
+                        <CardDescription>The leave request you are looking for could not be found.</CardDescription>
+                    </CardHeader>
+                </Card>
+            </div>
+        )
+    }
+
+    const isOwner = request.userId === profile?.uid;
+    if (!canManageRequest && !isOwner) {
+         return (
+            <div>
+                <Button variant="ghost" asChild className="mb-6">
+                    <Link href="/attendance">
+                        <ArrowLeft />
+                        Back to Attendance
+                    </Link>
+                </Button>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Access Denied</CardTitle>
+                        <CardDescription>You do not have permission to view this page.</CardDescription>
+                    </CardHeader>
+                </Card>
+            </div>
+        );
     }
 
     return (
         <div className="max-w-6xl mx-auto">
             <Button variant="ghost" asChild className="mb-6">
-                <Link href="/attendance/manage-leaves">
+                <Link href={canManageRequest ? "/attendance/manage-leaves" : "/attendance"}>
                     <ArrowLeft />
-                    Back to Leave Requests
+                    Back to {canManageRequest ? "Leave Requests" : "Attendance"}
                 </Link>
             </Button>
             <Card>
