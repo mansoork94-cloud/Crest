@@ -140,7 +140,7 @@ export default function DashboardPage() {
     if (!firestore) return null;
     return collection(firestore, 'site-visits');
   }, [firestore]);
-  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(allSiteVisitsCollection);
   
   const ticketsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -917,7 +917,7 @@ export default function DashboardPage() {
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-4">
                   {companyProfile?.logoUrl && (
-                      <Avatar className="h-12 w-12 hidden sm:flex">
+                      <Avatar className="h-16 w-16 hidden sm:flex">
                           <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                           <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                       </Avatar>
@@ -1010,7 +1010,7 @@ export default function DashboardPage() {
     <div>
         <div className="flex items-center gap-4 mb-6">
             {companyProfile?.logoUrl && (
-                <Avatar className="h-12 w-12 hidden sm:flex">
+                <Avatar className="h-16 w-16 hidden sm:flex">
                     <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                     <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                 </Avatar>
