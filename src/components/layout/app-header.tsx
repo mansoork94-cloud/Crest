@@ -59,7 +59,7 @@ export default function AppHeader() {
             {!open && (
                 <div className="hidden md:flex items-center gap-4">
                     <div>
-                        <p className="font-headline text-4xl font-bold text-right">{format(now, 'p')}</p>
+                        <p className="font-headline text-3xl font-bold text-right">{format(now, 'p')}</p>
                         <p className="text-muted-foreground text-right">{format(now, 'PPP')}</p>
                     </div>
                 </div>
