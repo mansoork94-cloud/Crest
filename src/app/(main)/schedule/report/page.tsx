@@ -88,8 +88,8 @@ function ScheduleReportContent() {
             )
         },
         Object.keys(scheduledTasksByProject).length > 0 && {
-            key: 'tasks',
-            title: 'Project Tasks',
+            key: 'projects',
+            title: 'Projects',
             content: (
                 <ul className="space-y-4">
                     {Object.entries(scheduledTasksByProject).map(([projectId, data]) => (
@@ -98,12 +98,6 @@ function ScheduleReportContent() {
                             <div className="pl-4 mt-2">
                                 <p className="text-sm font-medium">Members:</p>
                                 <p className="text-sm text-muted-foreground pl-2 mb-2">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                <p className="text-sm font-medium">Tasks:</p>
-                                <ul className="list-disc list-inside pl-2">
-                                    {data.tasks.map(task => (
-                                        <li key={task.id} className="text-sm">{task.name} <span className="text-xs text-muted-foreground">({task.workScopeName})</span></li>
-                                    ))}
-                                </ul>
                             </div>
                         </li>
                     ))}
