@@ -556,6 +556,15 @@ export default function DashboardPage() {
       };
       return { ...defaults, ...(profile?.dashboardSettings || {}) };
   }, [profile]);
+
+  const marqueeItems = useMemo(() => {
+    if (!liveFeedActivities || liveFeedActivities.length === 0) return [];
+    return liveFeedActivities.map(item => (
+        <span key={item.id} className="mx-4 text-sm">
+            <span className="font-semibold">{item.type}:</span> {item.title}
+        </span>
+    ));
+  }, [liveFeedActivities]);
   
   const handleClearActivity = () => {
     if (!firestore || !profile) return;
@@ -710,15 +719,6 @@ export default function DashboardPage() {
         { i: 'liveFeed', x: 0, y: 21, w: 6, h: 5 },
       ]
     };
-
-    const marqueeItems = useMemo(() => {
-        if (!liveFeedActivities || liveFeedActivities.length === 0) return [];
-        return liveFeedActivities.map(item => (
-            <span key={item.id} className="mx-4 text-sm">
-                <span className="font-semibold">{item.type}:</span> {item.title}
-            </span>
-        ));
-    }, [liveFeedActivities]);
 
     const dashboardWidgets = [
         { id: 'totalProjects', show: dashboardSettings.showTotalProjects, content: (
