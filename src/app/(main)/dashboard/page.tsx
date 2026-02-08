@@ -25,6 +25,7 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useSidebar } from '@/components/ui/sidebar';
+import { Separator } from '@/components/ui/separator';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -49,7 +50,7 @@ const leaveStatusColors: Record<LeaveRequestStatus, string> = {
     Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
-type SettingsKeys = keyof Omit<DashboardSettings, 'layouts'>;
+type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout'>;
 
 const dashboardItems: { key: SettingsKeys; label: string; description: string }[] = [
     { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
@@ -77,6 +78,9 @@ export default function DashboardPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isEditLayout, setIsEditLayout] = useState(false);
   const { open, toggleSidebar } = useSidebar();
+  
+  const [currentLayouts, setCurrentLayouts] = useState<{[key: string]: Layout[]}>();
+  const [activeLayoutSlot, setActiveLayoutSlot] = useState<'layout_1' | 'layout_2'>('layout_1');
 
 
   useEffect(() => {
@@ -97,6 +101,22 @@ export default function DashboardPage() {
           setSettings(defaultSettings);
       }
   }, [profile]);
+  
+  useEffect(() => {
+    if (profile?.dashboardSettings) {
+        const settings = profile.dashboardSettings;
+        const activeSlot = settings.activeLayout || 'layout_1';
+        setActiveLayoutSlot(activeSlot);
+        
+        let layoutsToLoad;
+        if (activeSlot === 'layout_1') {
+            layoutsToLoad = settings.layouts_1 ?? settings.layouts;
+        } else {
+            layoutsToLoad = settings.layouts_2;
+        }
+        setCurrentLayouts(layoutsToLoad);
+    }
+  }, [profile?.dashboardSettings]);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -460,8 +480,6 @@ export default function DashboardPage() {
   };
 
     const onLayoutChange = (layout: Layout[], allLayouts: { [key: string]: Layout[] }) => {
-        if (isAuthLoading || !profile || !firestore) return;
-
         const sanitizedLayouts: { [key: string]: Layout[] } = {};
         for (const breakpoint in allLayouts) {
             sanitizedLayouts[breakpoint] = allLayouts[breakpoint].map(({ i, x, y, w, h, static: isStatic }) => ({
@@ -470,26 +488,68 @@ export default function DashboardPage() {
                 y,
                 w,
                 h,
-                static: isStatic || false, // Ensure static is not undefined.
+                static: isStatic || false,
             }));
         }
+        setCurrentLayouts(sanitizedLayouts);
+    };
 
-        // Prevent saving layout on initial render or when layouts are not ready
-        if (JSON.stringify(profile.dashboardSettings?.layouts) === JSON.stringify(sanitizedLayouts)) {
-            return;
-        }
-        
+    const handleSaveLayout = (slot: 'layout_1' | 'layout_2') => {
+        if (isAuthLoading || !profile || !firestore || !currentLayouts) return;
+
         const userDocRef = doc(firestore, 'users', profile.uid);
+        const keyToUpdate = slot === 'layout_1' ? 'dashboardSettings.layouts_1' : 'dashboardSettings.layouts_2';
+        
         updateDocumentNonBlocking(userDocRef, {
-            'dashboardSettings.layouts': sanitizedLayouts
+            [keyToUpdate]: currentLayouts,
+            'dashboardSettings.activeLayout': slot,
         });
+
         if (setProfile) {
             const newDashboardSettings = {
                 ...(profile.dashboardSettings || {}),
-                layouts: sanitizedLayouts,
+                [slot === 'layout_1' ? 'layouts_1' : 'layouts_2']: currentLayouts,
+                activeLayout: slot,
             };
             setProfile({ ...profile, dashboardSettings: newDashboardSettings });
         }
+        
+        toast({ title: `Layout Saved to ${slot === 'layout_1' ? 'Slot 1' : 'Slot 2'}` });
+        setIsEditLayout(false);
+    };
+
+    const handleLoadLayout = (slot: 'layout_1' | 'layout_2') => {
+        if (isAuthLoading || !profile || !firestore) return;
+        
+        if (isEditLayout) {
+          toast({
+            variant: "destructive",
+            title: "Cannot Load Layout",
+            description: "Please lock the layout before loading a different one.",
+          });
+          return;
+        }
+
+        const layoutToLoad = slot === 'layout_1' 
+            ? profile.dashboardSettings?.layouts_1 
+            : profile.dashboardSettings?.layouts_2;
+        
+        setCurrentLayouts(layoutToLoad);
+        setActiveLayoutSlot(slot);
+
+        const userDocRef = doc(firestore, 'users', profile.uid);
+        updateDocumentNonBlocking(userDocRef, {
+            'dashboardSettings.activeLayout': slot
+        });
+
+        if (setProfile) {
+            const newDashboardSettings = {
+                ...(profile.dashboardSettings || {}),
+                activeLayout: slot,
+            };
+            setProfile({ ...profile, dashboardSettings: newDashboardSettings });
+        }
+        toast({ title: `Layout ${slot === 'layout_1' ? '1' : '2'} Loaded` });
     };
 
     const handleToggle = (key: SettingsKeys) => {
@@ -539,7 +599,6 @@ export default function DashboardPage() {
   }
 
   if (isManagerOrAdmin) {
-    const layouts = profile?.dashboardSettings?.layouts;
     const defaultLayouts = {
       lg: [
         { i: 'totalProjects', x: 0, y: 0, w: 1, h: 2 },
@@ -869,13 +928,25 @@ export default function DashboardPage() {
                   </div>
               </div>
               <div className="flex items-center gap-2">
-                <Button variant="outline" onClick={toggleSidebar}>
-                    {open ? <Maximize className="mr-2 h-4 w-4" /> : <Minimize className="mr-2 h-4 w-4" />}
-                    {open ? 'Full View' : 'Compact View'}
-                </Button>
+                {isEditLayout ? (
+                  <>
+                    <Button size="sm" onClick={() => handleSaveLayout('layout_1')}>Save to Layout 1</Button>
+                    <Button size="sm" onClick={() => handleSaveLayout('layout_2')}>Save to Layout 2</Button>
+                  </>
+                ) : (
+                  <>
+                    <Button variant={activeLayoutSlot === 'layout_1' ? 'default' : 'outline'} size="sm" onClick={() => handleLoadLayout('layout_1')}>Layout 1</Button>
+                    <Button variant={activeLayoutSlot === 'layout_2' ? 'default' : 'outline'} size="sm" onClick={() => handleLoadLayout('layout_2')}>Layout 2</Button>
+                  </>
+                )}
+                <Separator orientation="vertical" className="h-6 mx-2" />
                 <Button variant="outline" onClick={() => setIsEditLayout(prev => !prev)}>
                     <Edit className="mr-2 h-4 w-4" />
                     {isEditLayout ? 'Lock Layout' : 'Edit Layout'}
+                </Button>
+                <Button variant="outline" onClick={toggleSidebar}>
+                    {open ? <Maximize className="mr-2 h-4 w-4" /> : <Minimize className="mr-2 h-4 w-4" />}
+                    {open ? 'Full View' : 'Compact View'}
                 </Button>
                 <Button variant="outline" onClick={() => setIsSettingsOpen(true)}>
                     <Settings className="mr-2 h-4 w-4" />
@@ -884,7 +955,7 @@ export default function DashboardPage() {
               </div>
             </div>
             <ResponsiveGridLayout
-                layouts={layouts || defaultLayouts}
+                layouts={currentLayouts || defaultLayouts}
                 breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
                 cols={{ lg: 6, md: 5, sm: 3, xs: 2, xxs: 1 }}
                 rowHeight={100}

@@ -4,6 +4,7 @@
 
 
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -24,9 +25,16 @@ export type DashboardSettings = {
     showActiveProjects?: boolean;
     showAllTickets?: boolean;
     showRecentRequests?: boolean;
-    layouts?: {
+    layouts?: { // For fallback
       [breakpoint: string]: Layout[];
     };
+    layouts_1?: {
+      [breakpoint: string]: Layout[];
+    };
+    layouts_2?: {
+      [breakpoint: string]: Layout[];
+    };
+    activeLayout?: 'layout_1' | 'layout_2';
 };
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';

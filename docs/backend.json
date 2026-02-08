@@ -62,13 +62,26 @@
                 "showActiveProjects": { "type": "boolean" },
                 "showAllTickets": { "type": "boolean" },
                 "showRecentRequests": { "type": "boolean" },
-                "layouts": {
+                "layouts_1": {
                     "type": "object",
-                    "description": "Stores layout configurations for different breakpoints. Key is breakpoint name (e.g., 'lg').",
+                    "description": "Stores layout configuration 1 for different breakpoints. Key is breakpoint name (e.g., 'lg').",
                     "additionalProperties": {
                         "type": "array",
                         "items": { "$ref": "#/backend/entities/DashboardLayoutItem" }
                     }
+                },
+                "layouts_2": {
+                    "type": "object",
+                    "description": "Stores layout configuration 2 for different breakpoints. Key is breakpoint name (e.g., 'lg').",
+                    "additionalProperties": {
+                        "type": "array",
+                        "items": { "$ref": "#/backend/entities/DashboardLayoutItem" }
+                    }
+                },
+                "activeLayout": {
+                    "type": "string",
+                    "enum": ["layout_1", "layout_2"],
+                    "description": "The currently active dashboard layout slot."
                 }
             }
         },
