@@ -407,11 +407,11 @@ export default function EditUserPage() {
                     <h3 className="text-lg font-medium">Security</h3>
                     <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
                         <div>
-                            <p className="font-medium">Reset Password</p>
-                            <p className="text-sm text-muted-foreground">Send an email to the user to reset their password.</p>
+                            <p className="font-medium">Reset User Password</p>
+                            <p className="text-sm text-muted-foreground">Send a password reset link to the user's email.</p>
                         </div>
                         <Button variant="outline" type="button" onClick={handlePasswordReset}>
-                            Send Reset Email
+                            Send Reset Link
                         </Button>
                     </div>
                 </div>

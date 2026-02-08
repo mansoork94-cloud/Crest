@@ -252,11 +252,11 @@ export default function ProfilePage() {
                     <h3 className="text-lg font-medium">Security</h3>
                     <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
                         <div>
-                            <p className="font-medium">Reset Password</p>
-                            <p className="text-sm text-muted-foreground">Send an email to yourself to reset your password.</p>
+                            <p className="font-medium">Change Password</p>
+                            <p className="text-sm text-muted-foreground">Send a link to your email to change your password.</p>
                         </div>
                         <Button variant="outline" type="button" onClick={handlePasswordReset}>
-                            Send Reset Email
+                            Send Reset Link
                         </Button>
                     </div>
                 </div>
