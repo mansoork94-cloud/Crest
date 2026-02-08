@@ -5,7 +5,7 @@ import type { Project } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown, Columns } from 'lucide-react';
+import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -24,14 +24,6 @@ import { Checkbox } from '../ui/checkbox';
 import TaskList from '../tasks/task-list';
 import { useProjects } from '@/context/projects-context';
 import { useRouter } from 'next/navigation';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 
 interface WorkScopeListProps {
   project: Project;
@@ -47,12 +39,6 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
 
   type SortableKey = 'name' | 'description' | 'tasks' | 'progress';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
-
-  const [columnVisibility, setColumnVisibility] = useState({
-    description: true,
-    tasks: true,
-    progress: true,
-  });
 
   const sortedWorkScopes = useMemo(() => {
     let sortableItems = [...(project.workScopes || [])];
@@ -150,8 +136,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
     );
   }
   
-  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canManage ? 3 : 2) + visibleColumns.length;
+  const colSpan = canManage ? 8 : 6;
 
   return (
     <>
@@ -186,29 +171,6 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
               </AlertDialog>
           </div>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="ml-auto">
-              Columns <Columns className="ml-2 h-4 w-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {Object.keys(columnVisibility).map((key) => (
-              <DropdownMenuCheckboxItem
-                key={key}
-                className="capitalize"
-                checked={columnVisibility[key as keyof typeof columnVisibility]}
-                onCheckedChange={(value) =>
-                  setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                }
-              >
-                {key.replace(/([A-Z])/g, ' $1')}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
       </div>
       <Card>
         <CardContent className="p-0">
@@ -227,9 +189,9 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                 <TableHead className="w-[40px] px-2"></TableHead>
                 <TableHead><Button variant="ghost" onClick={() => {}}>No.</Button></TableHead>
                 <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>Name {getSortIndicator('name')}</Button></TableHead>
-                {columnVisibility.description && <TableHead><Button variant="ghost" onClick={() => requestSort('description')}>Description {getSortIndicator('description')}</Button></TableHead>}
-                {columnVisibility.tasks && <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')}>Tasks {getSortIndicator('tasks')}</Button></TableHead>}
-                {columnVisibility.progress && <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>}
+                <TableHead><Button variant="ghost" onClick={() => requestSort('description')}>Description {getSortIndicator('description')}</Button></TableHead>
+                <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')}>Tasks {getSortIndicator('tasks')}</Button></TableHead>
+                <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>
                 {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
@@ -266,20 +228,16 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                       <TableCell className="font-medium">
                         {ws.name}
                       </TableCell>
-                      {columnVisibility.description &&
-                        <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                          {ws.description}
-                        </TableCell>
-                      }
-                      {columnVisibility.tasks && <TableCell>{totalTasks}</TableCell>}
-                      {columnVisibility.progress &&
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Progress value={completionPercentage} className="h-2 w-full" />
-                            <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
-                          </div>
-                        </TableCell>
-                      }
+                      <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                        {ws.description}
+                      </TableCell>
+                      <TableCell>{totalTasks}</TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-2">
+                          <Progress value={completionPercentage} className="h-2 w-full" />
+                          <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
+                        </div>
+                      </TableCell>
                       {canManage && (
                           <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                               <Button asChild variant="ghost" size="icon" disabled={numSelected > 0}>
