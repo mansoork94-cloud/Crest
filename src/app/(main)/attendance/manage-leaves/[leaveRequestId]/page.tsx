@@ -281,7 +281,7 @@ export default function LeaveRequestDetailsPage() {
                     <Card>
                         <CardHeader><CardTitle>Details</CardTitle></CardHeader>
                         <CardContent className="space-y-4 text-sm">
-                            <div><span className="font-semibold">Requested: </span>{formatDistanceToNow(new Date(request.createdAt), { addSuffix: true })}</div>
+                            <div><span className="font-semibold">Requested: </span>{formatDistanceToNow(new Date(request.requestedAt), { addSuffix: true })}</div>
                             {request.updatedAt && <div><span className="font-semibold">Last Update: </span>{formatDistanceToNow(new Date(request.updatedAt), { addSuffix: true })}</div>}
                         </CardContent>
                     </Card>
