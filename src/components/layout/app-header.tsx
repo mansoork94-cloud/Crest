@@ -17,10 +17,21 @@ import { getAuth, signOut } from 'firebase/auth';
 import { useRouter } from 'next/navigation';
 import { ThemeToggle } from '../theme-toggle';
 import Link from 'next/link';
+import { useSidebar } from '../ui/sidebar';
+import { useState, useEffect } from 'react';
+import { format } from 'date-fns';
+import { Separator } from '../ui/separator';
 
 export default function AppHeader() {
   const { profile } = useAuth();
   const router = useRouter();
+  const { open } = useSidebar();
+  const [now, setNow] = useState(new Date());
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(timer);
+  }, []);
 
   const handleSignOut = () => {
     const auth = getAuth();
@@ -31,8 +42,23 @@ export default function AppHeader() {
 
   return (
     <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background px-4 sm:px-6 print:hidden">
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-4">
             <SidebarTrigger className="md:hidden" />
+            {!open && (
+                <div className="hidden md:flex items-center gap-4">
+                    <Link href="/" className="flex items-center gap-3">
+                        <div className="bg-primary p-1.5 rounded-lg flex items-center justify-center">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
+                        </div>
+                        <span className="font-headline text-xl font-bold">Crest</span>
+                    </Link>
+                    <Separator orientation="vertical" className="h-8" />
+                    <div>
+                        <p className="text-sm font-medium">{format(now, 'PPP')}</p>
+                        <p className="text-xs text-muted-foreground">{format(now, 'p')}</p>
+                    </div>
+                </div>
+            )}
         </div>
         <div className="flex items-center gap-4">
             <ThemeToggle />
