@@ -35,6 +35,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { useRouter } from 'next/navigation';
 
 
 const statusColors: Record<LeaveRequestStatus, string> = {
@@ -45,6 +46,7 @@ const statusColors: Record<LeaveRequestStatus, string> = {
 
 export default function AttendancePage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const { profile, isLoading: isAuthLoading } = useAuth();
     const { toast } = useToast();
     const [now, setNow] = useState(new Date());
@@ -609,7 +611,11 @@ export default function AttendancePage() {
                         <TableBody>
                             {sortedLeaveRequests.length > 0 ? (
                                 sortedLeaveRequests.map(req => (
-                                    <TableRow key={req.id}>
+                                    <TableRow 
+                                        key={req.id}
+                                        className="cursor-pointer"
+                                        onClick={() => router.push(`/attendance/manage-leaves/${req.id}`)}
+                                    >
                                         <TableCell>{format(new Date(req.requestedAt), 'PPP')}</TableCell>
                                         <TableCell>{format(new Date(req.startDate), 'PPP')} - {format(new Date(req.endDate), 'PPP')}</TableCell>
                                         <TableCell>{req.reason}</TableCell>
