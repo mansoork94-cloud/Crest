@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
@@ -77,18 +77,13 @@ export default function CreateSchedulePage() {
         }));
   }, [staffUsers]);
 
-  const projectsWithTasksOnDate = useMemo(() => {
-    if (!activeProjects || !date) return [];
-    return activeProjects.filter(p => p.workScopes.some(ws => ws.tasks.some(t => t.dueDate === date)));
-  }, [activeProjects, date]);
-
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
     (scheduledSiteVisitsForDate.length > 0 ? 'site-visits' : undefined),
-    (projectsWithTasksOnDate.length > 0 ? 'project-tasks' : undefined),
+    (activeProjects.length > 0 ? 'projects' : undefined),
     (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledSiteVisitsForDate, projectsWithTasksOnDate, scheduledTicketsForDate, scheduledTroubleshootingsForDate]);
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate]);
 
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -439,16 +434,16 @@ export default function CreateSchedulePage() {
               </Card>
               
               <Card>
-                <AccordionItem value="project-tasks" className="border-b-0">
+                <AccordionItem value="projects" className="border-b-0">
                   <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
                      <div className="flex items-center gap-3">
-                      <ClipboardList className="h-5 w-5 text-muted-foreground"/>
-                      <span>Project Tasks</span>
-                      <Badge variant="secondary">{projectsWithTasksOnDate.length}</Badge>
+                      <FolderKanban className="h-5 w-5 text-muted-foreground"/>
+                      <span>Projects</span>
+                      <Badge variant="secondary">{activeProjects.length}</Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="px-6 pb-6 pt-0">
-                      {projectsWithTasksOnDate && projectsWithTasksOnDate.length > 0 ? (
+                      {activeProjects && activeProjects.length > 0 ? (
                           <Table>
                               <TableHeader>
                                   <TableRow>
@@ -458,7 +453,7 @@ export default function CreateSchedulePage() {
                                   </TableRow>
                               </TableHeader>
                               <TableBody>
-                              {projectsWithTasksOnDate.map((project) => {
+                              {activeProjects.map((project) => {
                                 const tasksForDate = (project.workScopes || [])
                                     .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
                                     .filter(t => t.dueDate === date);
@@ -500,7 +495,7 @@ export default function CreateSchedulePage() {
                               </TableBody>
                           </Table>
                       ) : (
-                          <p className="text-muted-foreground text-center py-8">No active projects with tasks due on this date.</p>
+                          <p className="text-muted-foreground text-center py-8">No active projects.</p>
                       )}
                   </AccordionContent>
                 </AccordionItem>
