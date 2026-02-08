@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -710,6 +711,15 @@ export default function DashboardPage() {
       ]
     };
 
+    const marqueeItems = useMemo(() => {
+        if (!liveFeedActivities || liveFeedActivities.length === 0) return [];
+        return liveFeedActivities.map(item => (
+            <span key={item.id} className="mx-4 text-sm">
+                <span className="font-semibold">{item.type}:</span> {item.title}
+            </span>
+        ));
+    }, [liveFeedActivities]);
+
     const dashboardWidgets = [
         { id: 'totalProjects', show: dashboardSettings.showTotalProjects, content: (
             <Card className="h-full">
@@ -1047,10 +1057,20 @@ export default function DashboardPage() {
 
     return (
         <div className="space-y-6">
+            {marqueeItems.length > 0 && (
+                <div className="relative flex w-full overflow-x-hidden border-y bg-muted/50 py-2">
+                    <div className="flex animate-marquee whitespace-nowrap">
+                        {marqueeItems}
+                    </div>
+                    <div className="absolute top-2 flex animate-marquee2 whitespace-nowrap">
+                        {marqueeItems}
+                    </div>
+                </div>
+            )}
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-4">
                   {companyProfile?.logoUrl && (
-                      <Avatar className="h-24 w-24 hidden sm:flex">
+                      <Avatar className="h-32 w-32 hidden sm:flex">
                           <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                           <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                       </Avatar>
@@ -1091,7 +1111,7 @@ export default function DashboardPage() {
                 layouts={currentLayouts || defaultLayouts}
                 breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
                 cols={{ lg: 6, md: 5, sm: 3, xs: 2, xxs: 1 }}
-                rowHeight={30}
+                rowHeight={24}
                 onLayoutChange={onLayoutChange}
                 isDraggable={isEditLayout}
                 isResizable={isEditLayout}
