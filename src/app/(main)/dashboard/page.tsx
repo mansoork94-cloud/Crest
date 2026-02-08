@@ -142,7 +142,7 @@ export default function DashboardPage() {
     if (!firestore) return null;
     return collection(firestore, 'site-visits');
   }, [firestore]);
-  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(allSiteVisitsCollection);
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
   
   const ticketsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -341,19 +341,17 @@ export default function DashboardPage() {
       
       const wasJustCreated = Math.abs(updatedAtTime - createdAtTime) < 60000; // less than a minute difference
 
-      if (isRecentUpdate && !wasJustCreated) {
+      if (isRecentUpdate && !wasJustCreated && u.status !== 'active') {
         // This is a genuine update, only show if status is NOT active
-        if (u.status !== 'active') {
-            activities.push({
-                id: `user-update-${u.uid}`,
-                type: 'User Update',
-                title: `User status for ${u.displayName || u.email} is now ${u.status}`,
-                description: ``,
-                timestamp: u.updatedAt!,
-                link: `/users/${u.uid}/edit`,
-                icon: <UserCog className="h-4 w-4 text-orange-500"/>
-            });
-        }
+        activities.push({
+            id: `user-update-${u.uid}`,
+            type: 'User Update',
+            title: `User status for ${u.displayName || u.email} is now ${u.status}`,
+            description: ``,
+            timestamp: u.updatedAt!,
+            link: `/users/${u.uid}/edit`,
+            icon: <UserCog className="h-4 w-4 text-orange-500"/>
+        });
       } else if (isRecentCreation) {
         // This is a new creation event, always show
         activities.push({
@@ -1469,6 +1467,7 @@ export default function DashboardPage() {
 }
 
     
+
 
 
 
