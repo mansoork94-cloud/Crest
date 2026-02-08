@@ -27,7 +27,6 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { cn } from '@/lib/utils';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -36,6 +35,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function TroubleshootingPage() {
   const firestore = useFirestore();
@@ -108,6 +108,24 @@ export default function TroubleshootingPage() {
     });
   }, [visibleTroubleshootings, searchTerm]);
 
+  const { openTroubleshootings, resolvedTroubleshootings, cancelledTroubleshootings } = useMemo(() => {
+    const open: Troubleshooting[] = [];
+    const resolved: Troubleshooting[] = [];
+    const cancelled: Troubleshooting[] = [];
+
+    filteredTroubleshootings.forEach(item => {
+      if (item.status === 'Resolved') {
+        resolved.push(item);
+      } else if (item.status === 'Cancelled') {
+        cancelled.push(item);
+      } else { // 'Pending' or 'In Progress'
+        open.push(item);
+      }
+    });
+
+    return { openTroubleshootings: open, resolvedTroubleshootings: resolved, cancelledTroubleshootings: cancelled };
+  }, [filteredTroubleshootings]);
+
   const isLoading = isTroubleshootingsLoading || isAuthLoading;
 
   const handleBatchDelete = async () => {
@@ -136,11 +154,12 @@ export default function TroubleshootingPage() {
     setShowBatchDeleteConfirm(false);
   };
 
-  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+  const handleSelectAll = (sessions: Troubleshooting[]) => (checked: boolean | 'indeterminate') => {
+    const sessionIds = sessions.map(s => s.id);
     if (checked === true) {
-      setSelectedTroubleshootingIds(filteredTroubleshootings?.map(c => c.id) || []);
+      setSelectedTroubleshootingIds(prev => [...new Set([...prev, ...sessionIds])]);
     } else {
-      setSelectedTroubleshootingIds([]);
+      setSelectedTroubleshootingIds(prev => prev.filter(id => !sessionIds.includes(id)));
     }
   };
 
@@ -151,8 +170,6 @@ export default function TroubleshootingPage() {
   };
 
   const numSelected = selectedTroubleshootingIds.length;
-  const allSelected = filteredTroubleshootings && filteredTroubleshootings.length > 0 && numSelected === filteredTroubleshootings.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (filteredTroubleshootings?.length || 0);
   
   const getBadgeVariant = (status: Troubleshooting['status']) => {
     switch (status) {
@@ -174,6 +191,98 @@ export default function TroubleshootingPage() {
     return columnVisibility[key as keyof typeof columnVisibility];
   });
   const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length; // 2 for Title and Date
+
+  const renderTroubleshootingTable = (sessions: Troubleshooting[]) => {
+    const allSelected = sessions.length > 0 && sessions.every(s => selectedTroubleshootingIds.includes(s.id));
+    const isIndeterminate = sessions.some(s => selectedTroubleshootingIds.includes(s.id)) && !allSelected;
+
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {canManageGlobal && (
+              <TableHead className="w-[50px] px-4">
+                <Checkbox
+                  checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                  onCheckedChange={handleSelectAll(sessions)}
+                  aria-label="Select all troubleshooting sessions in this tab"
+                />
+              </TableHead>
+            )}
+            <TableHead>Title</TableHead>
+            {columnVisibility.client && <TableHead>Client</TableHead>}
+            {columnVisibility.project && <TableHead>Project</TableHead>}
+            {columnVisibility.assignedTo && <TableHead>Assigned To</TableHead>}
+            {canManageGlobal && columnVisibility.members && <TableHead>Members</TableHead>}
+            <TableHead>Date</TableHead>
+            {columnVisibility.time && <TableHead>Time</TableHead>}
+            {columnVisibility.supportType && <TableHead>Support Type</TableHead>}
+            {columnVisibility.status && <TableHead>Status</TableHead>}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sessions && sessions.length > 0 ? (
+            sessions.map(troubleshooting => {
+              const currentUserTroubleshootingRole = troubleshooting.members.find(m => m.uid === profile?.uid)?.role;
+              const isAssignedAssistant = troubleshooting.assistanceUid === profile?.uid;
+              const canEditTroubleshooting = canManageGlobal || currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor' || isAssignedAssistant;
+              return (
+              <TableRow 
+                key={troubleshooting.id} 
+                data-state={selectedTroubleshootingIds.includes(troubleshooting.id) ? "selected" : ""}
+                onClick={() => canEditTroubleshooting && router.push(`/troubleshooting/${troubleshooting.id}/edit`)}
+                className={canEditTroubleshooting ? 'cursor-pointer' : ''}
+              >
+                {canManageGlobal && (
+                  <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      checked={selectedTroubleshootingIds.includes(troubleshooting.id)}
+                      onCheckedChange={(checked) => handleSelect(troubleshooting.id, !!checked)}
+                      aria-label={`Select session for ${troubleshooting.title}`}
+                    />
+                  </TableCell>
+                )}
+                <TableCell className="font-medium">{troubleshooting.title}</TableCell>
+                {columnVisibility.client && <TableCell>{troubleshooting.clientName || 'N/A'}</TableCell>}
+                {columnVisibility.project && <TableCell>{troubleshooting.projectName || 'N/A'}</TableCell>}
+                {columnVisibility.assignedTo && <TableCell>{troubleshooting.assistanceName || 'N/A'}</TableCell>}
+                {canManageGlobal && columnVisibility.members && (
+                  <TableCell>
+                    <div className="flex items-center -space-x-2">
+                      {(troubleshooting.members || []).slice(0, 3).map(member => (
+                        <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
+                          <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
+                        </Avatar>
+                      ))}
+                      {troubleshooting.members && troubleshooting.members.length > 3 && (
+                          <Avatar className="h-8 w-8 border-2 border-background">
+                          <AvatarFallback>+{troubleshooting.members.length - 3}</AvatarFallback>
+                        </Avatar>
+                      )}
+                    </div>
+                  </TableCell>
+                )}
+                <TableCell>{troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                {columnVisibility.time && <TableCell>{troubleshooting.timeIn}{troubleshooting.timeOut ? ` - ${troubleshooting.timeOut}` : ''}</TableCell>}
+                {columnVisibility.supportType && <TableCell>{troubleshooting.supportType || 'N/A'}</TableCell>}
+                  {columnVisibility.status && <TableCell>
+                  <Badge variant={getBadgeVariant(troubleshooting.status)} className="capitalize">
+                    {troubleshooting.status}
+                  </Badge>
+                </TableCell>}
+              </TableRow>
+            )})
+          ) : (
+            <TableRow>
+              <TableCell colSpan={colSpan} className="text-center h-24">
+                {searchTerm ? 'No results found.' : 'No sessions in this category.'}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    )
+  }
 
   return (
     <div>
@@ -252,90 +361,22 @@ export default function TroubleshootingPage() {
                     </DropdownMenuContent>
                   </DropdownMenu>
               </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {canManageGlobal && (
-                      <TableHead className="w-[50px] px-4">
-                        <Checkbox
-                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                          onCheckedChange={handleSelectAll}
-                          aria-label="Select all troubleshooting sessions"
-                        />
-                      </TableHead>
-                    )}
-                    <TableHead>Title</TableHead>
-                    {columnVisibility.client && <TableHead>Client</TableHead>}
-                    {columnVisibility.project && <TableHead>Project</TableHead>}
-                    {columnVisibility.assignedTo && <TableHead>Assigned To</TableHead>}
-                    {canManageGlobal && columnVisibility.members && <TableHead>Members</TableHead>}
-                    <TableHead>Date</TableHead>
-                    {columnVisibility.time && <TableHead>Time</TableHead>}
-                    {columnVisibility.supportType && <TableHead>Support Type</TableHead>}
-                    {columnVisibility.status && <TableHead>Status</TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredTroubleshootings && filteredTroubleshootings.length > 0 ? (
-                    filteredTroubleshootings.map(troubleshooting => {
-                      const currentUserTroubleshootingRole = troubleshooting.members.find(m => m.uid === profile?.uid)?.role;
-                      const isAssignedAssistant = troubleshooting.assistanceUid === profile?.uid;
-                      const canEditTroubleshooting = canManageGlobal || currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor' || isAssignedAssistant;
-                      return (
-                      <TableRow 
-                        key={troubleshooting.id} 
-                        data-state={selectedTroubleshootingIds.includes(troubleshooting.id) ? "selected" : ""}
-                        onClick={() => canEditTroubleshooting && router.push(`/troubleshooting/${troubleshooting.id}/edit`)}
-                        className={canEditTroubleshooting ? 'cursor-pointer' : ''}
-                      >
-                        {canManageGlobal && (
-                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selectedTroubleshootingIds.includes(troubleshooting.id)}
-                              onCheckedChange={(checked) => handleSelect(troubleshooting.id, !!checked)}
-                              aria-label={`Select session for ${troubleshooting.title}`}
-                            />
-                          </TableCell>
-                        )}
-                        <TableCell className="font-medium">{troubleshooting.title}</TableCell>
-                        {columnVisibility.client && <TableCell>{troubleshooting.clientName || 'N/A'}</TableCell>}
-                        {columnVisibility.project && <TableCell>{troubleshooting.projectName || 'N/A'}</TableCell>}
-                        {columnVisibility.assignedTo && <TableCell>{troubleshooting.assistanceName || 'N/A'}</TableCell>}
-                        {canManageGlobal && columnVisibility.members && (
-                          <TableCell>
-                            <div className="flex items-center -space-x-2">
-                              {(troubleshooting.members || []).slice(0, 3).map(member => (
-                                <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
-                                  <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
-                                </Avatar>
-                              ))}
-                              {troubleshooting.members && troubleshooting.members.length > 3 && (
-                                 <Avatar className="h-8 w-8 border-2 border-background">
-                                  <AvatarFallback>+{troubleshooting.members.length - 3}</AvatarFallback>
-                                </Avatar>
-                              )}
-                            </div>
-                          </TableCell>
-                        )}
-                        <TableCell>{troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                        {columnVisibility.time && <TableCell>{troubleshooting.timeIn}{troubleshooting.timeOut ? ` - ${troubleshooting.timeOut}` : ''}</TableCell>}
-                        {columnVisibility.supportType && <TableCell>{troubleshooting.supportType || 'N/A'}</TableCell>}
-                         {columnVisibility.status && <TableCell>
-                          <Badge variant={getBadgeVariant(troubleshooting.status)} className="capitalize">
-                            {troubleshooting.status}
-                          </Badge>
-                        </TableCell>}
-                      </TableRow>
-                    )})
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={colSpan} className="text-center h-24">
-                        {searchTerm ? 'No results found.' : 'No troubleshooting sessions have been created yet.'}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+              <Tabs defaultValue="open">
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="open">Open</TabsTrigger>
+                  <TabsTrigger value="resolved">Resolved</TabsTrigger>
+                  <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
+                </TabsList>
+                <TabsContent value="open" className="mt-4">
+                  {renderTroubleshootingTable(openTroubleshootings)}
+                </TabsContent>
+                <TabsContent value="resolved" className="mt-4">
+                  {renderTroubleshootingTable(resolvedTroubleshootings)}
+                </TabsContent>
+                <TabsContent value="cancelled" className="mt-4">
+                  {renderTroubleshootingTable(cancelledTroubleshootings)}
+                </TabsContent>
+              </Tabs>
             </>
           )}
         </CardContent>
