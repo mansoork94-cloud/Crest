@@ -344,7 +344,7 @@ export default function DashboardPage() {
   }, [isLoading, isManagerOrAdmin, projects, amcs, appointments, allSiteVisits, tickets, allUsers]);
 
   const allTasks = useMemo(() => {
-    if (!isManagerOrAdmin) return [];
+    if (!isManagerOrAdmin || !projects) return [];
     return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   }, [projects, isManagerOrAdmin]);
 
@@ -488,7 +488,7 @@ export default function DashboardPage() {
   }, [profile, projects, appointments, allSiteVisits, isLoading, isManagerOrAdmin, amcs, upcomingAppointments, upcomingVisits]);
   
   const activeProjects = useMemo(() => {
-    if (!isManagerOrAdmin) return [];
+    if (!isManagerOrAdmin || !projects || !allHandoversData) return [];
     return projects.filter(p => {
        const handoverAccepted = (allHandoversData || []).some(h => h.projectId === p.id && (h.status === 'accepted' || h.status === 'acknowledged'));
        const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
@@ -506,7 +506,7 @@ export default function DashboardPage() {
 
     // New Signups and Disabled Users
     (allUsers || [])
-        .filter(u => u.status === 'disabled' && u.createdAt)
+        .filter(u => u.status === 'disabled' && u.createdAt && u.updatedAt)
         .forEach(user => {
             const createdAt = new Date(user.createdAt!).getTime();
             const updatedAt = user.updatedAt ? new Date(user.updatedAt).getTime() : createdAt;
@@ -1097,7 +1097,7 @@ export default function DashboardPage() {
                     {liveFeedActivities.length === 0 ? (
                        <p className="text-sm text-muted-foreground text-center py-4">No recent updates in the last 24 hours.</p>
                     ) : (
-                        <div className="animate-marquee-up">
+                        <div className="animate-marquee-down">
                             <div className="space-y-4 p-6">
                                 {liveFeedActivities.slice(0, 10).map(item => (
                                 <div key={`${item.id}-1`} className="flex items-center gap-4">
@@ -1450,4 +1450,5 @@ export default function DashboardPage() {
 }
 
     
+
 

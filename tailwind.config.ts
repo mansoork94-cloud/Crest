@@ -100,6 +100,10 @@ export default {
             '0%': { transform: 'translateY(0)' },
             '100%': { transform: 'translateY(-50%)' },
         },
+        'marquee-down': {
+            '0%': { transform: 'translateY(-50%)' },
+            '100%': { transform: 'translateY(0)' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
@@ -107,6 +111,7 @@ export default {
         marquee: 'marquee 60s linear infinite',
         marquee2: 'marquee2 60s linear infinite',
         'marquee-up': 'marquee-up 40s linear infinite',
+        'marquee-down': 'marquee-down 40s linear infinite',
       },
     },
   },
