@@ -2,6 +2,7 @@
 
 
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -21,6 +22,7 @@ export type DashboardSettings = {
     showUpcomingSchedule?: boolean;
     showActiveProjects?: boolean;
     showAllTickets?: boolean;
+    showPurchaseRequests?: boolean;
     layouts?: {
       [breakpoint: string]: Layout[];
     };
@@ -412,3 +414,5 @@ export type LeaveRequestComment = {
   authorName: string;
   createdAt: string;
 };
+
+    

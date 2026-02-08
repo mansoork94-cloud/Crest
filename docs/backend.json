@@ -61,6 +61,7 @@
                 "showUpcomingSchedule": { "type": "boolean" },
                 "showActiveProjects": { "type": "boolean" },
                 "showAllTickets": { "type": "boolean" },
+                "showPurchaseRequests": { "type": "boolean" },
                 "layouts": {
                     "type": "object",
                     "description": "Stores layout configurations for different breakpoints. Key is breakpoint name (e.g., 'lg').",
@@ -866,3 +867,5 @@
     }
   }
 }
+
+    
