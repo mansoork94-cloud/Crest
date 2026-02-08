@@ -85,28 +85,26 @@ export default function ManageLeavesPage() {
                         <TableBody>
                             {sortedLeaveRequests.length > 0 ? (
                                 sortedLeaveRequests.map(req => (
-                                    <TableRow key={req.id}>
-                                        <TableCell>{req.userName}</TableCell>
-                                        <TableCell>{format(new Date(req.startDate), 'PPP')} - {format(new Date(req.endDate), 'PPP')}</TableCell>
-                                        <TableCell>{req.reason}</TableCell>
-                                        <TableCell>{format(new Date(req.requestedAt), 'PPP')}</TableCell>
-                                        <TableCell>
-                                            <DropdownMenu>
-                                                <DropdownMenuTrigger asChild>
-                                                    <Button variant="outline" className="w-[120px] justify-start">
-                                                        <Badge className={statusColors[req.status]}>{req.status}</Badge>
-                                                    </Button>
-                                                </DropdownMenuTrigger>
-                                                <DropdownMenuContent>
-                                                    {leaveStatuses.map(s => (
-                                                        <DropdownMenuItem key={s} onSelect={() => handleStatusChange(req.id, req.userId, s)}>
-                                                            <Badge className={statusColors[s]}>{s}</Badge>
-                                                        </DropdownMenuItem>
-                                                    ))}
-                                                </DropdownMenuContent>
-                                            </DropdownMenu>
-                                        </TableCell>
-                                    </TableRow>
+                                    <DropdownMenu key={req.id}>
+                                        <DropdownMenuTrigger asChild>
+                                            <TableRow className="cursor-pointer">
+                                                <TableCell>{req.userName}</TableCell>
+                                                <TableCell>{format(new Date(req.startDate), 'PPP')} - {format(new Date(req.endDate), 'PPP')}</TableCell>
+                                                <TableCell>{req.reason}</TableCell>
+                                                <TableCell>{format(new Date(req.requestedAt), 'PPP')}</TableCell>
+                                                <TableCell>
+                                                    <Badge className={statusColors[req.status]}>{req.status}</Badge>
+                                                </TableCell>
+                                            </TableRow>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent>
+                                            {leaveStatuses.map(s => (
+                                                <DropdownMenuItem key={s} onSelect={() => handleStatusChange(req.id, req.userId, s)}>
+                                                    <Badge className={statusColors[s]}>{s}</Badge>
+                                                </DropdownMenuItem>
+                                            ))}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
                                 ))
                             ) : (
                                 <TableRow>
