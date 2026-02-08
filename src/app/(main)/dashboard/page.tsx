@@ -991,7 +991,6 @@ export default function DashboardPage() {
                         </TableHeader>
                         <TableBody>
                             {recentRequests && recentRequests.length > 0 ? recentRequests
-                                .slice(0, 5) // Show latest 5
                                 .map(req => {
                                   let statusBadge;
                                   switch(req.type) {
@@ -1356,3 +1355,5 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
