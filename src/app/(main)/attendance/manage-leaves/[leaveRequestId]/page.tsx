@@ -74,13 +74,14 @@ export default function LeaveRequestDetailsPage() {
 
     const isLoading = isAuthLoading || isRequestLoading || isUserLoading || isCommentsLoading || isUsersLoading;
 
-    if (!isLoading) {
-      if (!canManageRequest && !isRequester) {
-        toast({ title: "Access Denied", description: "You don't have permission to view this page.", variant: 'destructive'});
-        router.push('/attendance');
-        return null;
+    useEffect(() => {
+      if (!isLoading) {
+        if (!canManageRequest && !isRequester) {
+          toast({ title: "Access Denied", description: "You don't have permission to view this page.", variant: 'destructive'});
+          router.push('/attendance/manage-leaves');
+        }
       }
-    }
+    }, [isLoading, canManageRequest, isRequester, router, toast]);
     
     const handleSaveChanges = () => {
         if (!firestore || !request) return;
@@ -132,7 +133,7 @@ export default function LeaveRequestDetailsPage() {
         toast({ title: 'Comment Added' });
     };
     
-    if (isLoading) {
+    if (isLoading || (!isLoading && !canManageRequest && !isRequester)) {
         return (
              <div className="space-y-6">
                 <Button variant="ghost" asChild className="mb-6">
