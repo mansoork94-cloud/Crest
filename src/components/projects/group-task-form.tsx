@@ -126,6 +126,9 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
           } else if (field === 'taskId') {
              // when task is changed, reset quantity done
              updatedTaskInForm = {...updatedTaskInForm, quantityDone: 0}
+          } else if (field === 'workScopeId') {
+            // when scope changes, reset task and quantity
+            updatedTaskInForm = {...updatedTaskInForm, taskId: '', quantityDone: 0}
           }
           
           newTasks[taskIndex] = updatedTaskInForm;
@@ -320,28 +323,36 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 return (
                     <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
                         <div className="grid gap-2 flex-1">
+                            <Label htmlFor={`scope-select-${loggedTask.localId}`}>Scope</Label>
+                            <Select
+                                value={loggedTask.workScopeId}
+                                onValueChange={value => handleLoggedTaskChange(loggedTask.localId, 'workScopeId', value)}
+                            >
+                                <SelectTrigger id={`scope-select-${loggedTask.localId}`}>
+                                    <SelectValue placeholder="Select a scope" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {project.workScopes.map(ws => (
+                                        <SelectItem key={ws.id} value={ws.id}>{ws.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2 flex-1">
                             <Label htmlFor={`task-select-${loggedTask.localId}`}>Task</Label>
                             <Select
-                            value={loggedTask.taskId}
-                            onValueChange={value => {
-                                const task = allProjectTasks.find(t => t.id === value);
-                                handleLoggedTaskChange(loggedTask.localId, 'taskId', value);
-                                if(task) handleLoggedTaskChange(loggedTask.localId, 'workScopeId', task.workScopeId);
-                            }}
+                                value={loggedTask.taskId}
+                                onValueChange={value => handleLoggedTaskChange(loggedTask.localId, 'taskId', value)}
+                                disabled={!loggedTask.workScopeId}
                             >
-                            <SelectTrigger id={`task-select-${loggedTask.localId}`}>
-                                <SelectValue placeholder="Select a task" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {project.workScopes.map(ws => (
-                                  <SelectGroup key={ws.id}>
-                                    <SelectLabel>{ws.name}</SelectLabel>
-                                    {ws.tasks.map(task => (
+                                <SelectTrigger id={`task-select-${loggedTask.localId}`}>
+                                    <SelectValue placeholder="Select a task" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {(project.workScopes.find(ws => ws.id === loggedTask.workScopeId)?.tasks || []).map(task => (
                                       <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>
                                     ))}
-                                  </SelectGroup>
-                                ))}
-                            </SelectContent>
+                                </SelectContent>
                             </Select>
                         </div>
                         
@@ -372,6 +383,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 value={loggedTask.quantityDone ?? 0}
                                 onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value === '' ? 0 : Number(e.target.value))}
                                 className="w-24"
+                                disabled={!loggedTask.taskId}
                             />
                         </div>
 
@@ -425,3 +437,4 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         </div>
     );
 }
+    
