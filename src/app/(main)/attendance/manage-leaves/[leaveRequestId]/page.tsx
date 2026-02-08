@@ -38,6 +38,7 @@ export default function LeaveRequestDetailsPage() {
     const [status, setStatus] = useState<LeaveRequestStatus>('Pending');
     const [startDate, setStartDate] = useState('');
     const [endDate, setEndDate] = useState('');
+    const [reason, setReason] = useState('');
     const [isSaving, setIsSaving] = useState(false);
     const [newComment, setNewComment] = useState('');
 
@@ -60,13 +61,23 @@ export default function LeaveRequestDetailsPage() {
     const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
     const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-    const canManageRequest = profile?.role === 'admin' || profile?.role === 'manager';
+    const canManageRequest = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+    const isOwner = useMemo(() => request?.userId === profile?.uid, [request, profile]);
+
+    const canEditRequest = useMemo(() => {
+        if (!request) return false;
+        // Manager/admin can edit unless it's Closed. Owner can edit only if it's Pending.
+        if (canManageRequest && request.status !== 'Rejected') return true;
+        if (isOwner && request.status === 'Pending') return true;
+        return false;
+    }, [request, isOwner, canManageRequest]);
 
     useEffect(() => {
         if (request) {
             setStatus(request.status);
             setStartDate(request.startDate);
             setEndDate(request.endDate);
+            setReason(request.reason);
         }
     }, [request]);
     
@@ -84,17 +95,21 @@ export default function LeaveRequestDetailsPage() {
         setIsSaving(true);
         const requestRef = doc(firestore, 'leave-requests', request.id);
         
-        const updates = {
-            status,
+        const updates: any = {
             startDate,
             endDate,
+            reason,
             updatedAt: new Date().toISOString(),
         };
+
+        if (canManageRequest) {
+            updates.status = status;
+        }
 
         updateDocumentNonBlocking(requestRef, updates);
         toast({ title: "Request Updated", description: `Leave request has been updated.` });
 
-        if (status !== request.status) {
+        if (canManageRequest && status !== request.status) {
              sendNotification(request.userId, {
                 title: `Leave Request ${status}`,
                 body: `Your leave request from ${format(new Date(startDate), 'PPP')} to ${format(new Date(endDate), 'PPP')} has been ${status.toLowerCase()}.`,
@@ -102,7 +117,7 @@ export default function LeaveRequestDetailsPage() {
             });
         }
         
-        router.push('/attendance/manage-leaves');
+        router.push(canManageRequest ? '/attendance/manage-leaves' : '/attendance');
     };
 
     const handleAddComment = () => {
@@ -121,7 +136,7 @@ export default function LeaveRequestDetailsPage() {
     };
     
     const isLoading = isAuthLoading || isRequestLoading || isUserLoading || isCommentsLoading || isUsersLoading;
-
+    
     if (isLoading) {
         return (
              <div className="space-y-6">
@@ -163,7 +178,6 @@ export default function LeaveRequestDetailsPage() {
         )
     }
 
-    const isOwner = request.userId === profile?.uid;
     if (!canManageRequest && !isOwner) {
          return (
             <div>
@@ -221,11 +235,11 @@ export default function LeaveRequestDetailsPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="grid gap-2">
                                     <Label htmlFor="startDate">Start Date</Label>
-                                    <Input id="startDate" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} disabled={!canManageRequest} />
+                                    <Input id="startDate" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} disabled={!canEditRequest} />
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="endDate">End Date</Label>
-                                    <Input id="endDate" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} disabled={!canManageRequest} />
+                                    <Input id="endDate" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} disabled={!canEditRequest} />
                                 </div>
                                 {startDate && endDate && (
                                     <div className="sm:col-span-2">
@@ -237,13 +251,19 @@ export default function LeaveRequestDetailsPage() {
 
                             <div className="grid gap-2">
                                 <Label>Reason</Label>
-                                <p className="text-muted-foreground whitespace-pre-wrap border rounded-md p-3 bg-muted/50 text-sm">{request.reason}</p>
+                                <Textarea 
+                                    value={reason} 
+                                    onChange={(e) => setReason(e.target.value)} 
+                                    disabled={!canEditRequest}
+                                    rows={4}
+                                    className="whitespace-pre-wrap"
+                                />
                             </div>
 
                             {canManageRequest && (
                                 <div className="grid gap-2">
                                     <Label htmlFor="status">Status</Label>
-                                    <Select value={status} onValueChange={(value: LeaveRequestStatus) => setStatus(value)}>
+                                    <Select value={status} onValueChange={(value: LeaveRequestStatus) => setStatus(value)} disabled={request.status === 'Rejected'}>
                                         <SelectTrigger id="status">
                                             <SelectValue />
                                         </SelectTrigger>
@@ -294,7 +314,7 @@ export default function LeaveRequestDetailsPage() {
                         </div>
                     </CardContent>
                 </div>
-                {canManageRequest && (
+                {canEditRequest && (
                     <CardFooter className="flex justify-end gap-2 border-t pt-6 mt-6">
                         <Button onClick={handleSaveChanges} disabled={isSaving}>
                             {isSaving ? 'Saving...' : 'Save Changes'}
