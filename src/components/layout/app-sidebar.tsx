@@ -239,7 +239,7 @@ export default function AppSidebar() {
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={pathname.startsWith('/attendance') && !pathname.startsWith('/attendance/manage-leaves')}
+                            isActive={pathname.startsWith('/attendance')}
                             tooltip="Attendance"
                         >
                             <Link href="/attendance">
@@ -247,18 +247,6 @@ export default function AppSidebar() {
                                 <span>Attendance</span>
                             </Link>
                         </SidebarMenuButton>
-                        {(isAdmin || isManager) && (
-                            <SidebarMenuSub>
-                                <SidebarMenuSubItem>
-                                    <SidebarMenuSubButton asChild isActive={pathname.startsWith('/attendance/manage-leaves')}>
-                                        <Link href="/attendance/manage-leaves">
-                                            <CalendarDays />
-                                            <span>Leave Requests</span>
-                                        </Link>
-                                    </SidebarMenuSubButton>
-                                </SidebarMenuSubItem>
-                            </SidebarMenuSub>
-                        )}
                     </SidebarMenuItem>
                 )}
 

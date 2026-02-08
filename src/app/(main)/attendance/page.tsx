@@ -9,7 +9,7 @@ import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
 import { format, isWithinInterval, subDays } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Clock4, Trash2, Columns, CalendarPlus } from 'lucide-react';
+import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -428,31 +428,39 @@ export default function AttendancePage() {
             <div>
                  <div className="flex justify-between items-center mb-6">
                     <h1 className="text-3xl font-headline font-bold">Attendance</h1>
-                     <AlertDialog>
-                        <AlertDialogTrigger asChild>
-                            <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                {isClearing ? 'Clearing...' : 'Clear All Records'}
-                            </Button>
-                        </AlertDialogTrigger>
-                        <AlertDialogContent>
-                            <AlertDialogHeader>
-                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                <AlertDialogDescription>
-                                    This action cannot be undone. This will permanently delete all attendance records.
-                                </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                <AlertDialogAction 
-                                  onClick={handleClearAll}
-                                  className={buttonVariants({ variant: "destructive" })}
-                                >
-                                    Yes, clear all records
-                                </AlertDialogAction>
-                            </AlertDialogFooter>
-                        </AlertDialogContent>
-                    </AlertDialog>
+                    <div className="flex items-center gap-2">
+                        <Button asChild>
+                            <Link href="/attendance/manage-leaves">
+                                <CalendarDays />
+                                Manage Leaves
+                            </Link>
+                        </Button>
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    {isClearing ? 'Clearing...' : 'Clear All Records'}
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This action cannot be undone. This will permanently delete all attendance records.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction 
+                                    onClick={handleClearAll}
+                                    className={buttonVariants({ variant: "destructive" })}
+                                    >
+                                        Yes, clear all records
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </div>
                 </div>
                  <Tabs value={activeTab} onValueChange={setActiveTab}>
                     <div className="flex justify-between items-center mb-4">
@@ -484,12 +492,22 @@ export default function AttendancePage() {
         <div>
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-headline font-bold">Attendance</h1>
-                <Button asChild>
-                    <Link href="/attendance/request-leave">
-                        <CalendarPlus />
-                        Request Leave
-                    </Link>
-                </Button>
+                <div className="flex items-center gap-2">
+                    {profile?.role === 'manager' && (
+                        <Button asChild>
+                            <Link href="/attendance/manage-leaves">
+                                <CalendarDays />
+                                Manage Leaves
+                            </Link>
+                        </Button>
+                    )}
+                    <Button asChild>
+                        <Link href="/attendance/request-leave">
+                            <CalendarPlus />
+                            Request Leave
+                        </Link>
+                    </Button>
+                </div>
             </div>
             <Card className="mb-6">
                 <CardHeader>
