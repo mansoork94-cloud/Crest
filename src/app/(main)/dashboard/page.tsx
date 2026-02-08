@@ -785,6 +785,19 @@ export default function DashboardPage() {
         { i: 'liveFeed', x: 0, y: 21, w: 6, h: 5 },
       ]
     };
+    
+    const getAnimationClass = (widgetId: string, isFeed = false) => {
+        if (open) return '';
+        const animationType = widgetAnimations[widgetId];
+        
+        if (isFeed) {
+            if (animationType === 'scroll-up') return 'animate-marquee-up';
+            if (animationType === 'scroll-down') return 'animate-marquee-down';
+        } else if (animationType === 'pulse') {
+            return 'animate-pulse';
+        }
+        return '';
+    };
 
     const dashboardWidgets = [
         { id: 'totalProjects', show: dashboardSettings.showTotalProjects, content: (
@@ -1037,7 +1050,7 @@ export default function DashboardPage() {
                     <CardDescription>An overview of recent signups, leave, and purchase requests.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
-                    <div className="animate-marquee-up">
+                    <div className={getAnimationClass('recentRequests', true)}>
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -1138,7 +1151,7 @@ export default function DashboardPage() {
                     {liveFeedActivities.length === 0 ? (
                        <p className="text-sm text-muted-foreground text-center py-4">No recent updates in the last 24 hours.</p>
                     ) : (
-                        <div className="animate-marquee-down">
+                        <div className={getAnimationClass('liveFeed', true)}>
                             <div className="space-y-4 p-6">
                                 {liveFeedActivities.slice(0, 10).map(item => (
                                 <div key={`${item.id}-1`} className="flex items-center gap-4">
@@ -1249,11 +1262,15 @@ export default function DashboardPage() {
                 isDraggable={isEditLayout}
                 isResizable={isEditLayout}
             >
-                {dashboardWidgets.filter(w => w.show).map(widget => (
-                    <div key={widget.id} className="overflow-hidden">
-                        {widget.content}
-                    </div>
-                ))}
+                {dashboardWidgets.filter(w => w.show).map(widget => {
+                    const isFeed = widget.id === 'recentRequests' || widget.id === 'liveFeed';
+                    const animationClass = !isFeed ? getAnimationClass(widget.id) : '';
+                    return (
+                        <div key={widget.id} className={cn("overflow-hidden", animationClass)}>
+                            {widget.content}
+                        </div>
+                    )
+                })}
             </ResponsiveGridLayout>
 
              <Sheet open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
@@ -1510,6 +1527,7 @@ export default function DashboardPage() {
 }
 
     
+
 
 
 
