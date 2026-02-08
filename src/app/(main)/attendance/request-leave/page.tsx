@@ -22,6 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { useEffect } from 'react';
 
 const leaveRequestSchema = z.object({
   startDate: z.string().min(1, { message: 'Please select a start date.' }),
@@ -37,6 +38,12 @@ export default function RequestLeavePage() {
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isAuthLoading && profile?.role === 'client') {
+      router.push('/dashboard');
+    }
+  }, [profile, isAuthLoading, router]);
 
   const form = useForm<z.infer<typeof leaveRequestSchema>>({
     resolver: zodResolver(leaveRequestSchema),
@@ -76,7 +83,7 @@ export default function RequestLeavePage() {
     router.push('/attendance');
   }
 
-  if (isAuthLoading) {
+  if (isAuthLoading || profile?.role === 'client') {
     return <Skeleton className="h-96 w-full" />;
   }
 

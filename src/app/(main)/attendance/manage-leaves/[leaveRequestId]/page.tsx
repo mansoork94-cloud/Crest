@@ -47,6 +47,12 @@ export default function LeaveRequestDetailsPage() {
     ), [firestore, leaveRequestId]);
     const { data: request, isLoading: isRequestLoading } = useDoc<LeaveRequest>(requestRef);
 
+    useEffect(() => {
+        if (!isAuthLoading && profile?.role === 'client') {
+            router.push('/dashboard');
+        }
+    }, [profile, isAuthLoading, router]);
+
     const commentsQuery = useMemoFirebase(() => {
         if (!requestRef) return null;
         return query(collection(requestRef, 'comments'), orderBy('createdAt', 'asc'));
@@ -66,7 +72,7 @@ export default function LeaveRequestDetailsPage() {
 
     const canEditRequest = useMemo(() => {
         if (!request) return false;
-        // Manager/admin can edit unless it's Closed. Owner can edit only if it's Pending.
+        // Manager/admin can edit unless it's Rejected. Owner can edit only if it's Pending.
         if (canManageRequest && request.status !== 'Rejected') return true;
         if (isOwner && request.status === 'Pending') return true;
         return false;
@@ -143,7 +149,7 @@ export default function LeaveRequestDetailsPage() {
     
     const isLoading = isAuthLoading || isRequestLoading || isUserLoading || isCommentsLoading || isUsersLoading;
     
-    if (isLoading) {
+    if (isLoading || profile?.role === 'client') {
         return (
              <div className="space-y-6">
                 <Button variant="ghost" asChild className="mb-6">

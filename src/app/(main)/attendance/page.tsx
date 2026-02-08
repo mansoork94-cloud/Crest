@@ -66,6 +66,12 @@ export default function AttendancePage() {
     const canDoAttendance = useMemo(() => profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager', [profile]);
     const isClient = profile?.role === 'client';
 
+    useEffect(() => {
+        if (!isAuthLoading && isClient) {
+            router.push('/dashboard');
+        }
+    }, [isAuthLoading, isClient, router]);
+
     // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   
@@ -317,7 +323,7 @@ export default function AttendancePage() {
         return [...myAttendances].sort((a,b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
     }, [myAttendances]);
 
-    if (isLoading) {
+    if (isLoading || isClient) {
         return (
             <div>
                 <h1 className="text-3xl font-headline font-bold mb-6">Attendance</h1>
@@ -517,7 +523,7 @@ export default function AttendancePage() {
     return (
         <div>
             <div className="flex justify-between items-center mb-6">
-                <h1 className="text-3xl font-headline font-bold">{isClient ? 'Leave Management' : 'Attendance'}</h1>
+                <h1 className="text-3xl font-headline font-bold">Attendance</h1>
                 <div className="flex items-center gap-2">
                     {(profile?.role === 'manager' || profile?.role === 'admin') && (
                         <Button asChild>
@@ -527,12 +533,14 @@ export default function AttendancePage() {
                             </Link>
                         </Button>
                     )}
-                    <Button asChild>
-                        <Link href="/attendance/request-leave">
-                            <CalendarPlus />
-                            Request Leave
-                        </Link>
-                    </Button>
+                    {!isClient && (
+                        <Button asChild>
+                            <Link href="/attendance/request-leave">
+                                <CalendarPlus />
+                                Request Leave
+                            </Link>
+                        </Button>
+                    )}
                 </div>
             </div>
             {canDoAttendance && (
@@ -575,60 +583,58 @@ export default function AttendancePage() {
                 </Card>
             )}
 
-            <Tabs defaultValue={canDoAttendance ? "attendance-history" : "leave-requests"} className="mt-6">
-                <TabsList className={cn("grid w-full", canDoAttendance ? "grid-cols-2" : "grid-cols-1")}>
-                    {canDoAttendance && <TabsTrigger value="attendance-history">Attendance History</TabsTrigger>}
+            <Tabs defaultValue="attendance-history" className="mt-6">
+                <TabsList className="grid w-full grid-cols-2">
+                    <TabsTrigger value="attendance-history">Attendance History</TabsTrigger>
                     <TabsTrigger value="leave-requests">Leave Requests</TabsTrigger>
                 </TabsList>
-                {canDoAttendance && (
-                    <TabsContent value="attendance-history">
-                        <Card className="mt-4">
-                            <CardHeader>
-                                <CardTitle>Your Attendance History</CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <Table>
-                                    <TableHeader>
-                                        <TableRow>
-                                            <TableHead>Date</TableHead>
-                                            <TableHead>Check-in Time</TableHead>
-                                            <TableHead>Check-out Time</TableHead>
-                                            <TableHead>Duration</TableHead>
-                                        </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                        {mySortedAttendances.length > 0 ? (
-                                            mySortedAttendances.map(att => {
-                                                let duration = 'N/A';
-                                                if (att.checkInTime && att.checkOutTime) {
-                                                    const checkIn = new Date(att.checkInTime);
-                                                    const checkOut = new Date(att.checkOutTime);
-                                                    const diffMs = checkOut.getTime() - checkIn.getTime();
-                                                    const hours = Math.floor(diffMs / 3600000);
-                                                    const minutes = Math.floor((diffMs % 3600000) / 60000);
-                                                    duration = `${hours}h ${minutes}m`;
-                                                }
+                <TabsContent value="attendance-history">
+                    <Card className="mt-4">
+                        <CardHeader>
+                            <CardTitle>Your Attendance History</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Check-in Time</TableHead>
+                                        <TableHead>Check-out Time</TableHead>
+                                        <TableHead>Duration</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {mySortedAttendances.length > 0 ? (
+                                        mySortedAttendances.map(att => {
+                                            let duration = 'N/A';
+                                            if (att.checkInTime && att.checkOutTime) {
+                                                const checkIn = new Date(att.checkInTime);
+                                                const checkOut = new Date(att.checkOutTime);
+                                                const diffMs = checkOut.getTime() - checkIn.getTime();
+                                                const hours = Math.floor(diffMs / 3600000);
+                                                const minutes = Math.floor((diffMs % 3600000) / 60000);
+                                                duration = `${hours}h ${minutes}m`;
+                                            }
 
-                                                return (
-                                                    <TableRow key={att.id}>
-                                                        <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
-                                                        <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
-                                                        <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
-                                                        <TableCell>{duration}</TableCell>
-                                                    </TableRow>
-                                                );
-                                            })
-                                        ) : (
-                                            <TableRow>
-                                                <TableCell colSpan={4} className="text-center h-24">No attendance records found.</TableCell>
-                                            </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </CardContent>
-                        </Card>
-                    </TabsContent>
-                )}
+                                            return (
+                                                <TableRow key={att.id}>
+                                                    <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
+                                                    <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
+                                                    <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
+                                                    <TableCell>{duration}</TableCell>
+                                                </TableRow>
+                                            );
+                                        })
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={4} className="text-center h-24">No attendance records found.</TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </TabsContent>
                 <TabsContent value="leave-requests">
                     <Card className="mt-4">
                         <CardHeader>
