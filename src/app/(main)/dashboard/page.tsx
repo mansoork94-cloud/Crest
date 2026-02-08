@@ -978,36 +978,36 @@ export default function DashboardPage() {
                     <CardTitle>Recent Requests</CardTitle>
                     <CardDescription>An overview of recent signups, leave, and purchase requests.</CardDescription>
                 </CardHeader>
-                <CardContent className="flex-1">
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>Type</TableHead>
-                                <TableHead>Details</TableHead>
-                                <TableHead>Requested By</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Date</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {recentRequests && recentRequests.length > 0 ? recentRequests
-                                .map(req => {
-                                  let statusBadge;
-                                  switch(req.type) {
+                <CardContent className="flex-1 overflow-hidden p-0">
+                    <div className="animate-marquee-up">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Type</TableHead>
+                                    <TableHead>Details</TableHead>
+                                    <TableHead>Requested By</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Date</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {recentRequests && recentRequests.length > 0 ? recentRequests.map(req => {
+                                let statusBadge;
+                                switch(req.type) {
                                     case 'New Signup':
-                                      statusBadge = <Badge variant="outline">Pending Approval</Badge>;
-                                      break;
+                                    statusBadge = <Badge variant="outline">Pending Approval</Badge>;
+                                    break;
                                     case 'Leave Request':
-                                      statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;
-                                      break;
+                                    statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;
+                                    break;
                                     case 'Purchase Request':
-                                      statusBadge = <Badge className={cn(purchaseStatusColors[req.status as PurchaseRequestStatus])}>{req.status}</Badge>;
-                                      break;
+                                    statusBadge = <Badge className={cn(purchaseStatusColors[req.status as PurchaseRequestStatus])}>{req.status}</Badge>;
+                                    break;
                                     default:
-                                      statusBadge = <Badge>{req.status}</Badge>;
-                                  }
+                                    statusBadge = <Badge>{req.status}</Badge>;
+                                }
                                 return (
-                                <TableRow key={req.id} className="cursor-pointer" onClick={() => router.push(req.link)}>
+                                <TableRow key={`${req.id}-1`} className="cursor-pointer" onClick={() => router.push(req.link)}>
                                     <TableCell className="font-medium">{req.type}</TableCell>
                                     <TableCell>{req.title}</TableCell>
                                     <TableCell>{req.requestedBy}</TableCell>
@@ -1018,8 +1018,49 @@ export default function DashboardPage() {
                             }) : (
                                 <TableRow><TableCell colSpan={5} className="text-center h-24">No recent requests.</TableCell></TableRow>
                             )}
-                        </TableBody>
-                    </Table>
+                            </TableBody>
+                        </Table>
+                        <Table>
+                            <TableHeader className="invisible">
+                                 <TableRow>
+                                    <TableHead>Type</TableHead>
+                                    <TableHead>Details</TableHead>
+                                    <TableHead>Requested By</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Date</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {recentRequests && recentRequests.length > 0 ? recentRequests.map(req => {
+                                let statusBadge;
+                                switch(req.type) {
+                                    case 'New Signup':
+                                    statusBadge = <Badge variant="outline">Pending Approval</Badge>;
+                                    break;
+                                    case 'Leave Request':
+                                    statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;
+                                    break;
+                                    case 'Purchase Request':
+                                    statusBadge = <Badge className={cn(purchaseStatusColors[req.status as PurchaseRequestStatus])}>{req.status}</Badge>;
+                                    break;
+                                    default:
+                                    statusBadge = <Badge>{req.status}</Badge>;
+                                }
+                                return (
+                                <TableRow key={`${req.id}-2`} className="cursor-pointer" onClick={() => router.push(req.link)}>
+                                    <TableCell className="font-medium">{req.type}</TableCell>
+                                    <TableCell>{req.title}</TableCell>
+                                    <TableCell>{req.requestedBy}</TableCell>
+                                    <TableCell>{statusBadge}</TableCell>
+                                    <TableCell>{formatDistanceToNow(new Date(req.timestamp), { addSuffix: true })}</TableCell>
+                                </TableRow>
+                                )
+                            }) : (
+                                <TableRow><TableCell colSpan={5} className="text-center h-24">No recent requests.</TableCell></TableRow>
+                            )}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </CardContent>
             </Card>
         )},

@@ -96,12 +96,17 @@ export default {
           from: { transform: 'translateX(100%)' },
           to: { transform: 'translateX(0)' },
         },
+        'marquee-up': {
+            '0%': { transform: 'translateY(0)' },
+            '100%': { transform: 'translateY(-50%)' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         marquee: 'marquee 60s linear infinite',
         marquee2: 'marquee2 60s linear infinite',
+        'marquee-up': 'marquee-up 40s linear infinite',
       },
     },
   },
