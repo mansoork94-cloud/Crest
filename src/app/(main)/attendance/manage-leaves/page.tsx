@@ -2,29 +2,23 @@
 
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { collection } from 'firebase/firestore';
 import type { LeaveRequest, LeaveRequestStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
-import { useToast } from '@/hooks/use-toast';
-import { sendNotification } from '@/app/notifications/actions';
 import { useRouter } from 'next/navigation';
-import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const statusColors: Record<LeaveRequestStatus, string> = {
     Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
     Approved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
     Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
-const leaveStatuses: LeaveRequestStatus[] = ['Pending', 'Approved', 'Rejected'];
 
 export default function ManageLeavesPage() {
     const firestore = useFirestore();
-    const { toast } = useToast();
     const router = useRouter();
     const { profile, isLoading: isAuthLoading } = useAuth();
 
@@ -44,19 +38,6 @@ export default function ManageLeavesPage() {
     if (profile && profile.role !== 'admin' && profile.role !== 'manager') {
         router.push('/dashboard');
         return null;
-    }
-
-    const handleStatusChange = (requestId: string, userId: string, newStatus: LeaveRequestStatus) => {
-        if (!firestore) return;
-        const requestRef = doc(firestore, 'leave-requests', requestId);
-        updateDocumentNonBlocking(requestRef, { status: newStatus });
-        toast({ title: "Status Updated", description: `Leave request has been ${newStatus.toLowerCase()}.`});
-        
-        sendNotification(userId, {
-            title: `Leave Request ${newStatus}`,
-            body: `Your leave request has been ${newStatus.toLowerCase()}.`,
-            url: '/attendance'
-        });
     }
 
     if (isLoading) {
@@ -85,26 +66,19 @@ export default function ManageLeavesPage() {
                         <TableBody>
                             {sortedLeaveRequests.length > 0 ? (
                                 sortedLeaveRequests.map(req => (
-                                    <DropdownMenu key={req.id}>
-                                        <DropdownMenuTrigger asChild>
-                                            <TableRow className="cursor-pointer">
-                                                <TableCell>{req.userName}</TableCell>
-                                                <TableCell>{format(new Date(req.startDate), 'PPP')} - {format(new Date(req.endDate), 'PPP')}</TableCell>
-                                                <TableCell>{req.reason}</TableCell>
-                                                <TableCell>{format(new Date(req.requestedAt), 'PPP')}</TableCell>
-                                                <TableCell>
-                                                    <Badge className={statusColors[req.status]}>{req.status}</Badge>
-                                                </TableCell>
-                                            </TableRow>
-                                        </DropdownMenuTrigger>
-                                        <DropdownMenuContent>
-                                            {leaveStatuses.map(s => (
-                                                <DropdownMenuItem key={s} onSelect={() => handleStatusChange(req.id, req.userId, s)}>
-                                                    <Badge className={statusColors[s]}>{s}</Badge>
-                                                </DropdownMenuItem>
-                                            ))}
-                                        </DropdownMenuContent>
-                                    </DropdownMenu>
+                                    <TableRow 
+                                        key={req.id} 
+                                        className="cursor-pointer" 
+                                        onClick={() => router.push(`/attendance/manage-leaves/${req.id}`)}
+                                    >
+                                        <TableCell>{req.userName}</TableCell>
+                                        <TableCell>{format(new Date(req.startDate), 'PPP')} - {format(new Date(req.endDate), 'PPP')}</TableCell>
+                                        <TableCell>{req.reason}</TableCell>
+                                        <TableCell>{format(new Date(req.requestedAt), 'PPP')}</TableCell>
+                                        <TableCell>
+                                            <Badge className={statusColors[req.status]}>{req.status}</Badge>
+                                        </TableCell>
+                                    </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
