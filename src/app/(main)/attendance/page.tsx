@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
-import { format, isWithinInterval } from 'date-fns';
+import { format, isWithinInterval, subDays } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Clock4, Trash2, Columns, CalendarPlus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -34,6 +34,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 
 const statusColors: Record<LeaveRequestStatus, string> = {
     Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
@@ -48,9 +50,9 @@ export default function AttendancePage() {
     const [now, setNow] = useState(new Date());
     const [isClearing, setIsClearing] = useState(false);
     const [canCheckOut, setCanCheckOut] = useState(false);
-    const [realtimeView, setRealtimeView] = useState(false);
-    const [startDate, setStartDate] = useState<string>('');
-    const [endDate, setEndDate] = useState<string>('');
+    const [activeTab, setActiveTab] = useState('live');
+    const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
+    const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
 
     const [columnVisibility, setColumnVisibility] = useState({
         checkInLocation: false,
@@ -254,44 +256,53 @@ export default function AttendancePage() {
             setIsClearing(false);
         }
     };
-
+    
     const enrichedAttendances = useMemo(() => {
         if (!allAttendances || !users) return [];
-        let attendancesToDisplay = allAttendances;
+        let filtered = allAttendances;
         
-        if (realtimeView) {
-            attendancesToDisplay = allAttendances.filter(att => att.date === todayStr);
-        } else if (startDate && endDate) {
-            try {
-                const start = new Date(startDate);
-                const end = new Date(endDate);
-                if (start > end) {
-                    toast({
-                        variant: 'destructive',
-                        title: 'Invalid Date Range',
-                        description: 'Start date cannot be after end date.',
+        if (activeTab === 'live') {
+            const todayStr = new Date().toISOString().split('T')[0];
+            filtered = allAttendances.filter(att => att.date === todayStr);
+        } else if (activeTab === 'history') {
+            if (startDate && endDate) {
+                 try {
+                    const start = new Date(startDate);
+                    const end = new Date(endDate);
+                    if (start > end) {
+                        toast({
+                            variant: 'destructive',
+                            title: 'Invalid Date Range',
+                            description: 'Start date cannot be after end date.',
+                        });
+                        return [];
+                    }
+                    start.setUTCHours(0, 0, 0, 0);
+                    end.setUTCHours(23, 59, 59, 999);
+                    filtered = allAttendances.filter(att => {
+                        const attDate = new Date(att.date);
+                        return isWithinInterval(attDate, { start, end });
                     });
-                    return [];
+                } catch (e) {
+                    return []; // Invalid date
                 }
-                start.setHours(0, 0, 0, 0);
-                end.setHours(23, 59, 59, 999);
-                attendancesToDisplay = allAttendances.filter(att => {
-                    return isWithinInterval(new Date(att.date), { start, end });
-                });
-            } catch (e) {
-                return []; // Invalid date
+            } else {
+                // if history tab is selected but dates are not, show nothing.
+                filtered = []; 
             }
+        } else {
+            filtered = [];
         }
 
-        return attendancesToDisplay.map(att => {
+        return filtered.map(att => {
             const user = users.find(u => u.uid === att.userId);
             return {
                 ...att,
                 userName: user?.displayName || user?.email || 'Unknown User',
             };
         }).sort((a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
-    }, [allAttendances, users, realtimeView, todayStr, startDate, endDate, toast]);
-    
+    }, [allAttendances, users, activeTab, startDate, endDate, toast]);
+
     const mySortedAttendances = useMemo(() => {
         if (!myAttendances) return [];
         return [...myAttendances].sort((a,b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
@@ -313,147 +324,158 @@ export default function AttendancePage() {
         const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
         const colSpan = 4 + visibleColumns.length;
 
+        const content = (
+            <Card>
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <CardTitle>Attendance Records</CardTitle>
+                            <CardDescription>{activeTab === 'live' ? `Showing records for today, ${format(new Date(), 'PPP')}` : 'A log of all user check-ins and check-outs.'}</CardDescription>
+                        </div>
+                    </div>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex justify-end py-4">
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                            <Button variant="outline" className="ml-auto">
+                                Columns <Columns className="ml-2 h-4 w-4" />
+                            </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {Object.keys(columnVisibility).map((key) => (
+                                <DropdownMenuCheckboxItem
+                                key={key}
+                                className="capitalize"
+                                checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                onCheckedChange={(value) =>
+                                    setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                                }
+                                >
+                                {key.replace(/([A-Z])/g, ' $1')}
+                                </DropdownMenuCheckboxItem>
+                            ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>User</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Check-in Time</TableHead>
+                                {columnVisibility.checkInLocation && <TableHead>Check-in Location</TableHead>}
+                                <TableHead>Check-out Time</TableHead>
+                                {columnVisibility.checkOutLocation && <TableHead>Check-out Location</TableHead>}
+                                {columnVisibility.duration && <TableHead>Duration</TableHead>}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {enrichedAttendances.length > 0 ? (
+                                enrichedAttendances.map(att => {
+                                    let duration = 'N/A';
+                                    if (att.checkInTime && att.checkOutTime) {
+                                        const checkIn = new Date(att.checkInTime);
+                                        const checkOut = new Date(att.checkOutTime);
+                                        const diffMs = checkOut.getTime() - checkIn.getTime();
+                                        const hours = Math.floor(diffMs / 3600000);
+                                        const minutes = Math.floor((diffMs % 3600000) / 60000);
+                                        duration = `${hours}h ${minutes}m`;
+                                    }
+
+                                    return (
+                                        <TableRow key={att.id}>
+                                            <TableCell className="font-medium">{att.userName}</TableCell>
+                                            <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
+                                            <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
+                                            {columnVisibility.checkInLocation &&
+                                                <TableCell>
+                                                    {att.checkInLatitude && att.checkInLongitude ? (
+                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkInLatitude},${att.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                                            View Map
+                                                        </a>
+                                                    ) : 'N/A'}
+                                                </TableCell>
+                                            }
+                                            <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
+                                            {columnVisibility.checkOutLocation &&
+                                                <TableCell>
+                                                    {att.checkOutLatitude && att.checkOutLongitude ? (
+                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkOutLatitude},${att.checkOutLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                                            View Map
+                                                        </a>
+                                                    ) : 'N/A'}
+                                                </TableCell>
+                                            }
+                                            {columnVisibility.duration && <TableCell>{duration}</TableCell>}
+                                        </TableRow>
+                                    );
+                                })
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={colSpan} className="text-center h-24">No attendance records found.</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+        );
+
         return (
             <div>
-                <div className="flex justify-between items-center mb-6">
+                 <div className="flex justify-between items-center mb-6">
                     <h1 className="text-3xl font-headline font-bold">Attendance</h1>
-                    <div className="flex items-center gap-4">
-                        <div className="flex items-center gap-2">
-                            <Label htmlFor="start-date" className="text-sm">From:</Label>
-                            <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-fit" />
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <Label htmlFor="end-date" className="text-sm">To:</Label>
-                            <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-fit" />
-                        </div>
-                        <Button onClick={() => setRealtimeView(!realtimeView)} variant={realtimeView ? "default" : "outline"}>
-                            <Clock4 className="mr-2 h-4 w-4" />
-                            {realtimeView ? "Show All Records" : "Real-time Monitoring"}
-                        </Button>
-                    </div>
+                     <AlertDialog>
+                        <AlertDialogTrigger asChild>
+                            <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                {isClearing ? 'Clearing...' : 'Clear All Records'}
+                            </Button>
+                        </AlertDialogTrigger>
+                        <AlertDialogContent>
+                            <AlertDialogHeader>
+                                <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                <AlertDialogDescription>
+                                    This action cannot be undone. This will permanently delete all attendance records.
+                                </AlertDialogDescription>
+                            </AlertDialogHeader>
+                            <AlertDialogFooter>
+                                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                <AlertDialogAction 
+                                  onClick={handleClearAll}
+                                  className={buttonVariants({ variant: "destructive" })}
+                                >
+                                    Yes, clear all records
+                                </AlertDialogAction>
+                            </AlertDialogFooter>
+                        </AlertDialogContent>
+                    </AlertDialog>
                 </div>
-                <Card>
-                    <CardHeader>
-                         <div className="flex justify-between items-center">
-                            <div>
-                                <CardTitle>Attendance Records</CardTitle>
-                                <CardDescription>{realtimeView ? `Showing records for today, ${format(new Date(), 'PPP')}` : 'A log of all user check-ins and check-outs.'}</CardDescription>
+                 <Tabs value={activeTab} onValueChange={setActiveTab}>
+                    <div className="flex justify-between items-center mb-4">
+                        <TabsList>
+                            <TabsTrigger value="live">Live Monitoring</TabsTrigger>
+                            <TabsTrigger value="history">History</TabsTrigger>
+                        </TabsList>
+                        {activeTab === 'history' && (
+                             <div className="flex items-center gap-4">
+                                <div className="flex items-center gap-2">
+                                    <Label htmlFor="start-date" className="text-sm">From:</Label>
+                                    <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-fit" />
+                                </div>
+                                <div className="flex items-center gap-2">
+                                    <Label htmlFor="end-date" className="text-sm">To:</Label>
+                                    <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-fit" />
+                                </div>
                             </div>
-                            <AlertDialog>
-                                <AlertDialogTrigger asChild>
-                                    <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>
-                                        <Trash2 className="mr-2 h-4 w-4" />
-                                        {isClearing ? 'Clearing...' : 'Clear All Records'}
-                                    </Button>
-                                </AlertDialogTrigger>
-                                <AlertDialogContent>
-                                    <AlertDialogHeader>
-                                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                        <AlertDialogDescription>
-                                            This action cannot be undone. This will permanently delete all attendance records.
-                                        </AlertDialogDescription>
-                                    </AlertDialogHeader>
-                                    <AlertDialogFooter>
-                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                        <AlertDialogAction 
-                                          onClick={handleClearAll}
-                                          className={buttonVariants({ variant: "destructive" })}
-                                        >
-                                            Yes, clear all records
-                                        </AlertDialogAction>
-                                    </AlertDialogFooter>
-                                </AlertDialogContent>
-                            </AlertDialog>
-                        </div>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="flex justify-end py-4">
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                <Button variant="outline" className="ml-auto">
-                                    Columns <Columns className="ml-2 h-4 w-4" />
-                                </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                                <DropdownMenuSeparator />
-                                {Object.keys(columnVisibility).map((key) => (
-                                    <DropdownMenuCheckboxItem
-                                    key={key}
-                                    className="capitalize"
-                                    checked={columnVisibility[key as keyof typeof columnVisibility]}
-                                    onCheckedChange={(value) =>
-                                        setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                                    }
-                                    >
-                                    {key.replace(/([A-Z])/g, ' $1')}
-                                    </DropdownMenuCheckboxItem>
-                                ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        </div>
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>User</TableHead>
-                                    <TableHead>Date</TableHead>
-                                    <TableHead>Check-in Time</TableHead>
-                                    {columnVisibility.checkInLocation && <TableHead>Check-in Location</TableHead>}
-                                    <TableHead>Check-out Time</TableHead>
-                                    {columnVisibility.checkOutLocation && <TableHead>Check-out Location</TableHead>}
-                                    {columnVisibility.duration && <TableHead>Duration</TableHead>}
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {enrichedAttendances.length > 0 ? (
-                                    enrichedAttendances.map(att => {
-                                        let duration = 'N/A';
-                                        if (att.checkInTime && att.checkOutTime) {
-                                            const checkIn = new Date(att.checkInTime);
-                                            const checkOut = new Date(att.checkOutTime);
-                                            const diffMs = checkOut.getTime() - checkIn.getTime();
-                                            const hours = Math.floor(diffMs / 3600000);
-                                            const minutes = Math.floor((diffMs % 3600000) / 60000);
-                                            duration = `${hours}h ${minutes}m`;
-                                        }
-
-                                        return (
-                                            <TableRow key={att.id}>
-                                                <TableCell className="font-medium">{att.userName}</TableCell>
-                                                <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
-                                                <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
-                                                {columnVisibility.checkInLocation &&
-                                                    <TableCell>
-                                                        {att.checkInLatitude && att.checkInLongitude ? (
-                                                            <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkInLatitude},${att.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                                                View Map
-                                                            </a>
-                                                        ) : 'N/A'}
-                                                    </TableCell>
-                                                }
-                                                <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
-                                                {columnVisibility.checkOutLocation &&
-                                                    <TableCell>
-                                                        {att.checkOutLatitude && att.checkOutLongitude ? (
-                                                            <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkOutLatitude},${att.checkOutLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                                                View Map
-                                                            </a>
-                                                        ) : 'N/A'}
-                                                    </TableCell>
-                                                }
-                                                {columnVisibility.duration && <TableCell>{duration}</TableCell>}
-                                            </TableRow>
-                                        );
-                                    })
-                                ) : (
-                                    <TableRow>
-                                        <TableCell colSpan={colSpan} className="text-center h-24">No attendance records found.</TableCell>
-                                    </TableRow>
-                                )}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
+                        )}
+                    </div>
+                    <TabsContent value="live" className="mt-0">{content}</TabsContent>
+                    <TabsContent value="history" className="mt-0">{content}</TabsContent>
+                 </Tabs>
             </div>
         );
     }
