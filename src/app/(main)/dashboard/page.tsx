@@ -185,6 +185,8 @@ export default function DashboardPage() {
 
   const adminRecentActivities = useMemo(() => {
     const activities: any[] = [];
+    if (!isManagerOrAdmin) return activities;
+
     const lastCleared = profile?.lastClearedActivityTimestamp ? new Date(profile.lastClearedActivityTimestamp) : new Date(0);
 
     // Handovers
@@ -242,12 +244,12 @@ export default function DashboardPage() {
     return activities
       .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
       .slice(0, 7); // Show top 7 recent activities
-  }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp]);
+  }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp, isManagerOrAdmin]);
 
   const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading;
 
   const liveFeedActivities = useMemo(() => {
-    if (isLoading) return [];
+    if (isLoading || !isManagerOrAdmin) return [];
     const activities: any[] = [];
     const twentyFourHoursAgo = subDays(new Date(), 1);
 
@@ -337,16 +339,20 @@ export default function DashboardPage() {
 
     return activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-  }, [isLoading, projects, amcs, appointments, allSiteVisits, tickets, allUsers]);
+  }, [isLoading, isManagerOrAdmin, projects, amcs, appointments, allSiteVisits, tickets, allUsers]);
 
-  const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
-  const totalTasks = allTasks.length;
-  const completedTasks = allTasks.filter(t => t.status === 'Done').length;
+  const allTasks = useMemo(() => {
+    if (!isManagerOrAdmin) return [];
+    return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
+  }, [projects, isManagerOrAdmin]);
+
+  const totalTasks = allTasks?.length || 0;
+  const completedTasks = allTasks?.filter(t => t.status === 'Done').length || 0;
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-  const overdueTasks = allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length;
-
+  const overdueTasks = allTasks?.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length || 0;
+  
   const upcomingVisits = useMemo(() => {
-    if (!amcs) return [];
+    if (!amcs || !isManagerOrAdmin) return [];
     const today = new Date();
     const allVisits = amcs.flatMap(amc =>
       (amc.ppmVisits || []).map(visit => ({ ...visit, clientName: amc.clientName, amcId: amc.id }))
@@ -354,7 +360,7 @@ export default function DashboardPage() {
     return allVisits
       .filter(visit => visit.status === 'Scheduled' && new Date(visit.scheduledDate) >= today)
       .sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
-  }, [amcs]);
+  }, [amcs, isManagerOrAdmin]);
   
   const upcomingAppointments = useMemo(() => {
     if (!appointments || !profile) return [];
@@ -373,17 +379,17 @@ export default function DashboardPage() {
   }, [appointments, profile, isManagerOrAdmin]);
 
   const totalHoursLogged = useMemo(() => {
-    if (!projects) return 0;
+    if (!projects || !isManagerOrAdmin) return 0;
     return projects.reduce((total, project) => {
         const projectHours = (project.groupWorkLogs || []).reduce((sum, log) => sum + log.hours, 0);
         return total + projectHours;
     }, 0);
-  }, [projects]);
+  }, [projects, isManagerOrAdmin]);
   
   const openTickets = useMemo(() => {
-    if (!tickets) return [];
+    if (!tickets || !isManagerOrAdmin) return [];
     return tickets.filter(t => t.status === 'Open' || t.status === 'In Progress');
-  }, [tickets]);
+  }, [tickets, isManagerOrAdmin]);
 
   const clientRecentActivities = useMemo(() => {
     if (!tickets || !profile || profile.role !== 'client' || !profile.clientId) return [];
@@ -480,6 +486,7 @@ export default function DashboardPage() {
   }, [profile, projects, appointments, allSiteVisits, isLoading, isManagerOrAdmin, amcs, upcomingAppointments, upcomingVisits]);
   
   const activeProjects = useMemo(() => {
+    if (!isManagerOrAdmin) return [];
     return projects.filter(p => {
        const handoverAccepted = (allHandoversData || []).some(h => h.projectId === p.id && (h.status === 'accepted' || h.status === 'acknowledged'));
        const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
@@ -489,10 +496,10 @@ export default function DashboardPage() {
        const isComplete = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 >= 100 : allTasks.every(t => t.status === 'Done');
        return !(isComplete && handoverAccepted);
     });
-  }, [projects, allHandoversData]);
+  }, [projects, allHandoversData, isManagerOrAdmin]);
 
   const recentRequests = useMemo(() => {
-    if (isLoading) return [];
+    if (isLoading || !isManagerOrAdmin) return [];
     const combined = [];
 
     // New Signups
@@ -538,7 +545,7 @@ export default function DashboardPage() {
     
     return combined.sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-  }, [allUsers, leaveRequests, purchaseRequests, isLoading]);
+  }, [allUsers, leaveRequests, purchaseRequests, isLoading, isManagerOrAdmin]);
 
   const dashboardSettings = useMemo(() => {
       const defaults = {
@@ -1057,7 +1064,7 @@ export default function DashboardPage() {
 
     return (
         <div className="space-y-6">
-            {marqueeItems.length > 0 && (
+            {open && marqueeItems.length > 0 && (
                 <div className="relative flex w-full overflow-x-hidden border-y bg-muted/50 py-2">
                     <div className="flex animate-marquee whitespace-nowrap">
                         {marqueeItems}
@@ -1348,7 +1355,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
-
-    
