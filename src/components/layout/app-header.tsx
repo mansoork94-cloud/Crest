@@ -50,7 +50,7 @@ export default function AppHeader() {
                         <div className="bg-primary p-2 rounded-lg flex items-center justify-center">
                             <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
                         </div>
-                        <span className="font-headline text-2xl font-bold">Crest</span>
+                        <span className="font-headline text-4xl font-bold">Crest</span>
                     </Link>
                     <Separator orientation="vertical" className="h-8" />
                     <div>
