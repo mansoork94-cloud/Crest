@@ -4,7 +4,7 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit } from 'lucide-react';
@@ -42,6 +42,12 @@ const purchaseStatusColors: Record<PurchaseRequestStatus, string> = {
     Completed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
 };
 
+const leaveStatusColors: Record<LeaveRequestStatus, string> = {
+    Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+    Approved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+    Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+};
+
 type SettingsKeys = keyof Omit<DashboardSettings, 'layouts'>;
 
 const dashboardItems: { key: SettingsKeys; label: string; description: string }[] = [
@@ -54,11 +60,11 @@ const dashboardItems: { key: SettingsKeys; label: string; description: string }[
     { key: 'showUpcomingSchedule', label: 'Upcoming Schedule', description: 'Shows a list of upcoming scheduled items.'},
     { key: 'showActiveProjects', label: 'Active Projects Table', description: 'Shows a table of active projects.'},
     { key: 'showAllTickets', label: 'Tickets Table', description: 'Shows a table of the most recent tickets.'},
-    { key: 'showPurchaseRequests', label: 'Purchase Requests', description: 'Shows a feed of recent purchase requests.' },
+    { key: 'showRecentRequests', label: 'Recent Requests', description: 'Shows a feed of new signups, leave requests, etc.' },
 ];
 
 export default function DashboardPage() {
-  const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
+  const { profile, setProfile, isLoading: isAuthLoading, allUsers } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
   const router = useRouter();
@@ -124,6 +130,12 @@ export default function DashboardPage() {
     return collection(firestore, 'purchase-requests');
   }, [firestore]);
   const { data: purchaseRequests, isLoading: isPurchaseRequestsLoading } = useCollection<PurchaseRequest>(purchaseRequestsCollection);
+
+  const leaveRequestsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'leave-requests');
+  }, [firestore]);
+  const { data: leaveRequests, isLoading: isLeaveRequestsLoading } = useCollection<LeaveRequest>(leaveRequestsCollection);
   
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
@@ -207,7 +219,7 @@ export default function DashboardPage() {
       .slice(0, 7); // Show top 7 recent activities
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading;
 
   const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   const totalTasks = allTasks.length;
@@ -361,6 +373,55 @@ export default function DashboardPage() {
     });
   }, [projects, allHandoversData]);
 
+  const recentRequests = useMemo(() => {
+    if (isLoading) return [];
+    const combined = [];
+
+    // New Signups
+    (allUsers || [])
+        .filter(u => u.status === 'disabled' && u.createdAt)
+        .forEach(user => {
+            combined.push({
+                id: `user-${user.uid}`,
+                type: 'New Signup',
+                title: user.displayName || user.email,
+                requestedBy: user.displayName || user.email,
+                status: 'Pending Approval',
+                timestamp: user.createdAt,
+                link: `/users/${user.uid}/edit`,
+            });
+        });
+    
+    // Leave Requests
+    (leaveRequests || []).forEach(req => {
+        combined.push({
+            id: `leave-${req.id}`,
+            type: 'Leave Request',
+            title: `${req.userName} - ${req.reason.substring(0, 50)}...`,
+            requestedBy: req.userName,
+            status: req.status,
+            timestamp: req.requestedAt,
+            link: `/attendance/manage-leaves/${req.id}`,
+        });
+    });
+
+    // Purchase Requests
+    (purchaseRequests || []).forEach(req => {
+        combined.push({
+            id: `purchase-${req.id}`,
+            type: 'Purchase Request',
+            title: req.title,
+            requestedBy: req.requestedByName,
+            status: req.status,
+            timestamp: req.createdAt,
+            link: `/purchase-request/${req.id}`,
+        });
+    });
+    
+    return combined.sort((a,b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
+
+  }, [allUsers, leaveRequests, purchaseRequests, isLoading]);
+
   const dashboardSettings = useMemo(() => {
       const defaults = {
         showTotalProjects: true,
@@ -372,7 +433,7 @@ export default function DashboardPage() {
         showUpcomingSchedule: true,
         showActiveProjects: true,
         showAllTickets: true,
-        showPurchaseRequests: true,
+        showRecentRequests: true,
       };
       return { ...defaults, ...(profile?.dashboardSettings || {}) };
   }, [profile]);
@@ -487,7 +548,7 @@ export default function DashboardPage() {
         { i: 'upcomingSchedule', x: 3, y: 2, w: 3, h: 4 },
         { i: 'activeProjects', x: 0, y: 6, w: 6, h: 5 },
         { i: 'allTickets', x: 0, y: 11, w: 6, h: 5 },
-        { i: 'purchaseRequests', x: 0, y: 16, w: 6, h: 5 },
+        { i: 'recentRequests', x: 0, y: 16, w: 6, h: 5 },
       ]
     };
 
@@ -735,48 +796,56 @@ export default function DashboardPage() {
                 </CardFooter>
             </Card>
         )},
-        { id: 'purchaseRequests', show: dashboardSettings.showPurchaseRequests, content: (
+        { id: 'recentRequests', show: dashboardSettings.showRecentRequests, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle>Recent Purchase Requests</CardTitle>
-                    <CardDescription>An overview of the most recent purchase requests.</CardDescription>
+                    <CardTitle>Recent Requests</CardTitle>
+                    <CardDescription>An overview of recent signups, leave, and purchase requests.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1">
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Title</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Details</TableHead>
                                 <TableHead>Requested By</TableHead>
                                 <TableHead>Status</TableHead>
-                                <TableHead>Last Updated</TableHead>
+                                <TableHead>Date</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {purchaseRequests && purchaseRequests.length > 0 ? purchaseRequests
-                                .sort((a,b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+                            {recentRequests && recentRequests.length > 0 ? recentRequests
                                 .slice(0, 5) // Show latest 5
-                                .map(request => {
+                                .map(req => {
+                                  let statusBadge;
+                                  switch(req.type) {
+                                    case 'New Signup':
+                                      statusBadge = <Badge variant="outline">Pending Approval</Badge>;
+                                      break;
+                                    case 'Leave Request':
+                                      statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;
+                                      break;
+                                    case 'Purchase Request':
+                                      statusBadge = <Badge className={cn(purchaseStatusColors[req.status as PurchaseRequestStatus])}>{req.status}</Badge>;
+                                      break;
+                                    default:
+                                      statusBadge = <Badge>{req.status}</Badge>;
+                                  }
                                 return (
-                                <TableRow key={request.id} className="cursor-pointer" onClick={() => router.push(`/purchase-request/${request.id}`)}>
-                                    <TableCell className="font-medium">{request.title}</TableCell>
-                                    <TableCell>{request.requestedByName}</TableCell>
-                                    <TableCell>
-                                        <Badge className={cn(purchaseStatusColors[request.status])}>{request.status}</Badge> 
-                                    </TableCell>
-                                    <TableCell>{formatDistanceToNow(new Date(request.updatedAt), { addSuffix: true })}</TableCell>
+                                <TableRow key={req.id} className="cursor-pointer" onClick={() => router.push(req.link)}>
+                                    <TableCell className="font-medium">{req.type}</TableCell>
+                                    <TableCell>{req.title}</TableCell>
+                                    <TableCell>{req.requestedBy}</TableCell>
+                                    <TableCell>{statusBadge}</TableCell>
+                                    <TableCell>{formatDistanceToNow(new Date(req.timestamp), { addSuffix: true })}</TableCell>
                                 </TableRow>
                                 )
                             }) : (
-                                <TableRow><TableCell colSpan={4} className="text-center h-24">No purchase requests found.</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={5} className="text-center h-24">No recent requests.</TableCell></TableRow>
                             )}
                         </TableBody>
                     </Table>
                 </CardContent>
-                <CardFooter className="p-2 border-t">
-                    <Button variant="ghost" size="sm" asChild className="w-full">
-                        <Link href="/purchase-request">View All Requests</Link>
-                    </Button>
-                </CardFooter>
             </Card>
         )},
     ]
@@ -1048,5 +1117,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    

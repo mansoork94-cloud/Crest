@@ -61,7 +61,7 @@
                 "showUpcomingSchedule": { "type": "boolean" },
                 "showActiveProjects": { "type": "boolean" },
                 "showAllTickets": { "type": "boolean" },
-                "showPurchaseRequests": { "type": "boolean" },
+                "showRecentRequests": { "type": "boolean" },
                 "layouts": {
                     "type": "object",
                     "description": "Stores layout configurations for different breakpoints. Key is breakpoint name (e.g., 'lg').",
@@ -76,7 +76,8 @@
             "type": "string",
             "format": "date-time",
             "description": "Timestamp of when the user last cleared their recent activity feed."
-        }
+        },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the user account was created." }
       },
       "required": ["uid", "email", "role", "status"]
     },
@@ -867,5 +868,3 @@
     }
   }
 }
-
-    

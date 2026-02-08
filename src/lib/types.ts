@@ -3,6 +3,7 @@
 
 
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -22,7 +23,7 @@ export type DashboardSettings = {
     showUpcomingSchedule?: boolean;
     showActiveProjects?: boolean;
     showAllTickets?: boolean;
-    showPurchaseRequests?: boolean;
+    showRecentRequests?: boolean;
     layouts?: {
       [breakpoint: string]: Layout[];
     };
@@ -149,6 +150,7 @@ export type UserProfile = {
     projectIds?: string[] | null;
     dashboardSettings?: DashboardSettings;
     lastClearedActivityTimestamp?: string;
+    createdAt?: string;
 };
 
 export type AMCStatus = 'active' | 'expired' | 'cancelled';
@@ -414,5 +416,3 @@ export type LeaveRequestComment = {
   authorName: string;
   createdAt: string;
 };
-
-    

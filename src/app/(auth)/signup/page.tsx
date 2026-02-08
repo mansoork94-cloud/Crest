@@ -67,6 +67,7 @@ export default function SignupPage() {
         phoneNumber,
         role: 'sales', // Default role
         status: 'disabled', // Account is disabled until approved by admin
+        createdAt: new Date().toISOString(),
       };
       await setDoc(doc(firestore, 'users', user.uid), userProfile);
       
