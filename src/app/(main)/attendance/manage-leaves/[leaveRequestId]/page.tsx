@@ -72,6 +72,12 @@ export default function LeaveRequestDetailsPage() {
         return false;
     }, [request, isOwner, canManageRequest]);
 
+    const canEditFormFields = useMemo(() => {
+        if (!request) return false;
+        if (request.status === 'Approved' || request.status === 'Rejected') return false;
+        return isOwner || canManageRequest;
+    }, [request, isOwner, canManageRequest]);
+
     useEffect(() => {
         if (request) {
             setStatus(request.status);
@@ -235,11 +241,11 @@ export default function LeaveRequestDetailsPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="grid gap-2">
                                     <Label htmlFor="startDate">Start Date</Label>
-                                    <Input id="startDate" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} disabled={!canEditRequest} />
+                                    <Input id="startDate" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} disabled={!canEditFormFields} />
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="endDate">End Date</Label>
-                                    <Input id="endDate" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} disabled={!canEditRequest} />
+                                    <Input id="endDate" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} disabled={!canEditFormFields} />
                                 </div>
                                 {startDate && endDate && (
                                     <div className="sm:col-span-2">
@@ -254,7 +260,7 @@ export default function LeaveRequestDetailsPage() {
                                 <Textarea 
                                     value={reason} 
                                     onChange={(e) => setReason(e.target.value)} 
-                                    disabled={!canEditRequest}
+                                    disabled={!canEditFormFields}
                                     rows={4}
                                     className="whitespace-pre-wrap"
                                 />
