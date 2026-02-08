@@ -79,6 +79,25 @@
       },
       "required": ["uid", "email", "role", "status"]
     },
+    "LeaveRequest": {
+      "title": "Leave Request",
+      "description": "Represents a request for time off made by a user.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "startDate": { "type": "string", "format": "date" },
+        "endDate": { "type": "string", "format": "date" },
+        "reason": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Approved", "Rejected"]
+        },
+        "requestedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "userName", "startDate", "endDate", "reason", "status", "requestedAt"]
+    },
     "DashboardLayoutItem": {
         "title": "Dashboard Layout Item",
         "description": "Represents the position and size of a widget on the dashboard grid.",
@@ -810,6 +829,10 @@
     "/timeAttendance/{timeAttendanceId}": {
       "schema": { "$ref": "#/backend/entities/TimeAttendance" },
       "description": "Collection of time attendance records."
+    },
+    "/leave-requests/{leaveRequestId}": {
+      "schema": { "$ref": "#/backend/entities/LeaveRequest" },
+      "description": "Collection of user leave requests."
     },
     "/purchase-requests/{purchaseRequestId}": {
       "schema": { "$ref": "#/backend/entities/PurchaseRequest" },

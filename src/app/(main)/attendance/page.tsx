@@ -6,10 +6,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
-import type { TimeAttendance, UserProfile } from '@/lib/types';
+import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
 import { format, isWithinInterval } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Clock4, Trash2, Columns } from 'lucide-react';
+import { Clock4, Trash2, Columns, CalendarPlus } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -24,6 +24,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import Link from 'next/link';
+import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -32,6 +34,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+const statusColors: Record<LeaveRequestStatus, string> = {
+    Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+    Approved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+    Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+};
 
 export default function AttendancePage() {
     const firestore = useFirestore();
@@ -60,6 +68,17 @@ export default function AttendancePage() {
 
     const { data: myAttendances, isLoading: isMyAttendancesLoading } = useCollection<TimeAttendance>(myAttendanceQuery);
     
+    const myLeaveRequestsQuery = useMemoFirebase(() => {
+        if (!firestore || !profile) return null;
+        return query(collection(firestore, 'leave-requests'), where('userId', '==', profile.uid));
+    }, [firestore, profile]);
+    const { data: myLeaveRequests, isLoading: isMyLeavesLoading } = useCollection<LeaveRequest>(myLeaveRequestsQuery);
+
+    const sortedLeaveRequests = useMemo(() => {
+        if (!myLeaveRequests) return [];
+        return [...myLeaveRequests].sort((a,b) => new Date(b.requestedAt).getTime() - new Date(a.requestedAt).getTime());
+    }, [myLeaveRequests]);
+
     const latestAttendance = useMemo(() => {
         if (!myAttendances || myAttendances.length === 0) return null;
         const todayAttendance = myAttendances.filter(att => att.date === todayStr);
@@ -208,7 +227,7 @@ export default function AttendancePage() {
     }, [firestore]);
     const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-    const isLoading = isAuthLoading || isMyAttendancesLoading || isAllAttendancesLoading || isUsersLoading;
+    const isLoading = isAuthLoading || isMyAttendancesLoading || isAllAttendancesLoading || isUsersLoading || isMyLeavesLoading;
 
     const handleClearAll = async () => {
         if (!firestore || !allAttendances) return;
@@ -441,7 +460,15 @@ export default function AttendancePage() {
     
     return (
         <div>
-            <h1 className="text-3xl font-headline font-bold mb-6">Attendance</h1>
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-3xl font-headline font-bold">Attendance</h1>
+                <Button asChild>
+                    <Link href="/attendance/request-leave">
+                        <CalendarPlus />
+                        Request Leave
+                    </Link>
+                </Button>
+            </div>
             <Card className="mb-6">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2">
@@ -479,7 +506,7 @@ export default function AttendancePage() {
                     )}
                 </CardContent>
             </Card>
-            <Card>
+            <Card className="mb-6">
                 <CardHeader>
                     <CardTitle>Your Attendance History</CardTitle>
                 </CardHeader>
@@ -518,6 +545,40 @@ export default function AttendancePage() {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={4} className="text-center h-24">No attendance records found.</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Your Leave Requests</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>Request Date</TableHead>
+                                <TableHead>Leave Dates</TableHead>
+                                <TableHead>Reason</TableHead>
+                                <TableHead>Status</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {sortedLeaveRequests.length > 0 ? (
+                                sortedLeaveRequests.map(req => (
+                                    <TableRow key={req.id}>
+                                        <TableCell>{format(new Date(req.requestedAt), 'PPP')}</TableCell>
+                                        <TableCell>{format(new Date(req.startDate), 'PPP')} - {format(new Date(req.endDate), 'PPP')}</TableCell>
+                                        <TableCell>{req.reason}</TableCell>
+                                        <TableCell><Badge className={statusColors[req.status]}>{req.status}</Badge></TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={4} className="text-center h-24">No leave requests found.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>

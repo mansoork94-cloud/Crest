@@ -1,5 +1,6 @@
 
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -387,4 +388,17 @@ export type Troubleshooting = {
   assistanceName?: string;
   assistanceUid?: string;
   supportType?: TroubleshootingSupportType;
+};
+
+export type LeaveRequestStatus = 'Pending' | 'Approved' | 'Rejected';
+
+export type LeaveRequest = {
+  id: string;
+  userId: string;
+  userName: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  status: LeaveRequestStatus;
+  requestedAt: string;
 };

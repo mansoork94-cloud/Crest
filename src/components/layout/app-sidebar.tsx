@@ -11,7 +11,7 @@ import {
   SidebarContent,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -236,12 +236,28 @@ export default function AppSidebar() {
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={pathname.startsWith('/attendance')}
+                            isActive={pathname === '/attendance'}
                             tooltip="Attendance"
                         >
                             <Link href="/attendance">
                                 <Clock />
                                 <span>Attendance</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+
+                {/* Leave Management - Admin, Manager */}
+                {(isAdmin || isManager) && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/attendance/manage-leaves')}
+                            tooltip="Leave Requests"
+                        >
+                            <Link href="/attendance/manage-leaves">
+                                <CalendarDays />
+                                <span>Leave Requests</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
