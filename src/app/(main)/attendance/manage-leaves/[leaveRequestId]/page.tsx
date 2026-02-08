@@ -61,8 +61,7 @@ export default function LeaveRequestDetailsPage() {
     const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
     const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-    const canManageRequest = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
-    const isRequester = useMemo(() => request?.userId === profile?.uid, [request, profile]);
+    const canManageRequest = profile?.role === 'admin' || profile?.role === 'manager';
 
     useEffect(() => {
         if (request) {
@@ -75,13 +74,37 @@ export default function LeaveRequestDetailsPage() {
     const isLoading = isAuthLoading || isRequestLoading || isUserLoading || isCommentsLoading || isUsersLoading;
 
     useEffect(() => {
-      if (!isLoading) {
-        if (!canManageRequest && !isRequester) {
-          toast({ title: "Access Denied", description: "You don't have permission to view this page.", variant: 'destructive'});
-          router.push('/attendance');
-        }
+      if (isLoading) return; // Wait for all data to load
+
+      if (!profile) {
+        // This case should be handled by the main layout, but as a safeguard.
+        router.push('/login');
+        return;
       }
-    }, [isLoading, canManageRequest, isRequester, router, toast]);
+
+      if (!request) {
+        // If loading is finished and we still don't have a request, it likely doesn't exist.
+        toast({
+          variant: 'destructive',
+          title: 'Not Found',
+          description: 'The leave request could not be found.',
+        });
+        router.push('/attendance');
+        return;
+      }
+      
+      const isManagerOrAdmin = profile.role === 'admin' || profile.role === 'manager';
+      const isOwner = request.userId === profile.uid;
+
+      if (!isManagerOrAdmin && !isOwner) {
+        toast({
+          variant: 'destructive',
+          title: 'Access Denied',
+          description: "You don't have permission to view this page.",
+        });
+        router.push('/attendance');
+      }
+    }, [isLoading, profile, request, router, toast]);
     
     const handleSaveChanges = () => {
         if (!firestore || !request) return;
@@ -133,7 +156,7 @@ export default function LeaveRequestDetailsPage() {
         toast({ title: 'Comment Added' });
     };
     
-    if (isLoading || (!isLoading && !canManageRequest && !isRequester)) {
+    if (isLoading || !profile || !request || !(canManageRequest || request.userId === profile.uid)) {
         return (
              <div className="space-y-6">
                 <Button variant="ghost" asChild className="mb-6">
