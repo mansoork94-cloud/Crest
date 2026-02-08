@@ -10,9 +10,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { format } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
 import { useToast } from '@/hooks/use-toast';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { sendNotification } from '@/app/notifications/actions';
 import { useRouter } from 'next/navigation';
+import { Button } from '@/components/ui/button';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 const statusColors: Record<LeaveRequestStatus, string> = {
     Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
@@ -90,18 +91,20 @@ export default function ManageLeavesPage() {
                                         <TableCell>{req.reason}</TableCell>
                                         <TableCell>{format(new Date(req.requestedAt), 'PPP')}</TableCell>
                                         <TableCell>
-                                            <Select value={req.status} onValueChange={(value: LeaveRequestStatus) => handleStatusChange(req.id, req.userId, value)}>
-                                                <SelectTrigger className="w-[120px]">
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                                <SelectContent>
+                                            <DropdownMenu>
+                                                <DropdownMenuTrigger asChild>
+                                                    <Button variant="outline" className="w-[120px] justify-start">
+                                                        <Badge className={statusColors[req.status]}>{req.status}</Badge>
+                                                    </Button>
+                                                </DropdownMenuTrigger>
+                                                <DropdownMenuContent>
                                                     {leaveStatuses.map(s => (
-                                                        <SelectItem key={s} value={s}>
+                                                        <DropdownMenuItem key={s} onSelect={() => handleStatusChange(req.id, req.userId, s)}>
                                                             <Badge className={statusColors[s]}>{s}</Badge>
-                                                        </SelectItem>
+                                                        </DropdownMenuItem>
                                                     ))}
-                                                </SelectContent>
-                                            </Select>
+                                                </DropdownMenuContent>
+                                            </DropdownMenu>
                                         </TableCell>
                                     </TableRow>
                                 ))
