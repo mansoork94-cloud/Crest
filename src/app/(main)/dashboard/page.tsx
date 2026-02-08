@@ -750,6 +750,24 @@ export default function DashboardPage() {
         setIsSettingsOpen(false);
     };
 
+    const getAnimationClass = (widgetId: string) => {
+      if (open) return '';
+      const animationType = widgetAnimations?.[widgetId] || 'none';
+  
+      switch (animationType) {
+        case 'scroll-up':
+          return 'animate-marquee-up';
+        case 'scroll-down':
+          return 'animate-marquee-down';
+        case 'scroll-left':
+          return 'animate-marquee';
+        case 'pulse':
+          return 'animate-pulse';
+        default:
+          return '';
+      }
+    };
+
   if (isLoading) {
     return (
         <div className="space-y-6">
@@ -784,19 +802,6 @@ export default function DashboardPage() {
         { i: 'recentRequests', x: 0, y: 16, w: 6, h: 5 },
         { i: 'liveFeed', x: 0, y: 21, w: 6, h: 5 },
       ]
-    };
-    
-    const getAnimationClass = (widgetId: string, isFeed = false) => {
-        if (open) return '';
-        const animationType = widgetAnimations[widgetId];
-        
-        if (isFeed) {
-            if (animationType === 'scroll-up') return 'animate-marquee-up';
-            if (animationType === 'scroll-down') return 'animate-marquee-down';
-        } else if (animationType === 'pulse') {
-            return 'animate-pulse';
-        }
-        return '';
     };
 
     const dashboardWidgets = [
@@ -1050,7 +1055,7 @@ export default function DashboardPage() {
                     <CardDescription>An overview of recent signups, leave, and purchase requests.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
-                    <div className={getAnimationClass('recentRequests', true)}>
+                    <div className={getAnimationClass('recentRequests')}>
                         <Table>
                             <TableHeader>
                                 <TableRow>
@@ -1151,7 +1156,7 @@ export default function DashboardPage() {
                     {liveFeedActivities.length === 0 ? (
                        <p className="text-sm text-muted-foreground text-center py-4">No recent updates in the last 24 hours.</p>
                     ) : (
-                        <div className={getAnimationClass('liveFeed', true)}>
+                        <div className={getAnimationClass('liveFeed')}>
                             <div className="space-y-4 p-6">
                                 {liveFeedActivities.slice(0, 10).map(item => (
                                 <div key={`${item.id}-1`} className="flex items-center gap-4">
@@ -1527,6 +1532,7 @@ export default function DashboardPage() {
 }
 
     
+
 
 
 
