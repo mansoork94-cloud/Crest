@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useRouter } from 'next/navigation';
+import { cn } from '@/lib/utils';
 
 
 const statusColors: Record<LeaveRequestStatus, string> = {
@@ -61,14 +62,16 @@ export default function AttendancePage() {
         checkOutLocation: false,
         duration: true,
     });
+    
+    const canDoAttendance = useMemo(() => profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager', [profile]);
 
     // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   
     const myAttendanceQuery = useMemoFirebase(() => {
-        if (!firestore || !profile || (profile.role !== 'staff' && profile.role !== 'sales' && profile.role !== 'manager')) return null;
+        if (!firestore || !profile || !canDoAttendance) return null;
         return query(collection(firestore, 'timeAttendance'), where('userId', '==', profile.uid));
-    }, [firestore, profile]);
+    }, [firestore, profile, canDoAttendance]);
 
     const { data: myAttendances, isLoading: isMyAttendancesLoading } = useCollection<TimeAttendance>(myAttendanceQuery);
     
@@ -108,6 +111,8 @@ export default function AttendancePage() {
     }, []);
 
     useEffect(() => {
+        if (!canDoAttendance) return;
+
         if (isCheckedIn && latestAttendance) {
             const checkInTime = new Date(latestAttendance.checkInTime);
             const oneHourLater = new Date(checkInTime.getTime() + 60 * 60 * 1000);
@@ -130,10 +135,10 @@ export default function AttendancePage() {
             setCanCheckIn(false);
         }
 
-    }, [now, isCheckedIn, lastCheckoutRecord, latestAttendance]);
+    }, [now, isCheckedIn, lastCheckoutRecord, latestAttendance, canDoAttendance]);
 
     const handleCheckIn = () => {
-        if (!firestore || !profile) return;
+        if (!firestore || !profile || !canDoAttendance) return;
         if (!navigator.geolocation) {
             toast({
                 variant: 'destructive',
@@ -176,7 +181,7 @@ export default function AttendancePage() {
     };
 
     const handleCheckOut = () => {
-        if (!firestore || !latestAttendance) return;
+        if (!firestore || !latestAttendance || !canDoAttendance) return;
 
         if (!canCheckOut) {
             const checkInTime = new Date(latestAttendance.checkInTime);
@@ -527,96 +532,100 @@ export default function AttendancePage() {
                     </Button>
                 </div>
             </div>
-            <Card className="mb-6">
-                <CardHeader>
-                    <CardTitle className="flex items-center gap-2">
-                        <Clock4 /> Time Attendance
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center justify-center gap-4">
-                    <div className="text-6xl font-bold font-mono">
-                        {format(now, 'HH:mm:ss')}
-                    </div>
-                    <div className="text-lg text-muted-foreground">
-                        {format(now, 'PPP')}
-                    </div>
-                    {isCheckedIn ? (
-                        <div className="text-center">
-                            <p>Checked in at {format(new Date(latestAttendance.checkInTime), 'p')}.</p>
-                            <Button onClick={handleCheckOut} className="mt-4" size="lg" disabled={!canCheckOut}>Check Out</Button>
-                            {!canCheckOut && (
-                                <p className="text-sm text-muted-foreground mt-2">
-                                    You can check out after {format(new Date(new Date(latestAttendance.checkInTime).getTime() + 60 * 60 * 1000), 'p')}.
-                                </p>
-                            )}
+            {canDoAttendance && (
+                <Card className="mb-6">
+                    <CardHeader>
+                        <CardTitle className="flex items-center gap-2">
+                            <Clock4 /> Time Attendance
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex flex-col items-center justify-center gap-4">
+                        <div className="text-6xl font-bold font-mono">
+                            {format(now, 'HH:mm:ss')}
                         </div>
-                    ) : (
-                        <div className="text-center">
-                            <p>You are currently checked out.</p>
-                            {lastCheckoutRecord && lastCheckoutRecord.checkOutTime && <p className="text-sm text-muted-foreground">Last check out: {format(new Date(lastCheckoutRecord.checkOutTime), 'p')}</p>}
-                            <Button onClick={handleCheckIn} className="mt-4" size="lg" disabled={!canCheckIn}>Check In</Button>
-                            {!canCheckIn && checkInAvailableTime && (
-                                 <p className="text-sm text-muted-foreground mt-2">
-                                    You can check in again after {format(checkInAvailableTime, 'p')}.
-                                </p>
-                            )}
+                        <div className="text-lg text-muted-foreground">
+                            {format(now, 'PPP')}
                         </div>
-                    )}
-                </CardContent>
-            </Card>
+                        {isCheckedIn ? (
+                            <div className="text-center">
+                                <p>Checked in at {format(new Date(latestAttendance.checkInTime), 'p')}.</p>
+                                <Button onClick={handleCheckOut} className="mt-4" size="lg" disabled={!canCheckOut}>Check Out</Button>
+                                {!canCheckOut && (
+                                    <p className="text-sm text-muted-foreground mt-2">
+                                        You can check out after {format(new Date(new Date(latestAttendance.checkInTime).getTime() + 60 * 60 * 1000), 'p')}.
+                                    </p>
+                                )}
+                            </div>
+                        ) : (
+                            <div className="text-center">
+                                <p>You are currently checked out.</p>
+                                {lastCheckoutRecord && lastCheckoutRecord.checkOutTime && <p className="text-sm text-muted-foreground">Last check out: {format(new Date(lastCheckoutRecord.checkOutTime), 'p')}</p>}
+                                <Button onClick={handleCheckIn} className="mt-4" size="lg" disabled={!canCheckIn}>Check In</Button>
+                                {!canCheckIn && checkInAvailableTime && (
+                                     <p className="text-sm text-muted-foreground mt-2">
+                                        You can check in again after {format(checkInAvailableTime, 'p')}.
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
+            )}
 
-            <Tabs defaultValue="attendance-history" className="mt-6">
-                <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="attendance-history">Attendance History</TabsTrigger>
+            <Tabs defaultValue={canDoAttendance ? "attendance-history" : "leave-requests"} className="mt-6">
+                <TabsList className={cn("grid w-full", canDoAttendance ? "grid-cols-2" : "grid-cols-1")}>
+                    {canDoAttendance && <TabsTrigger value="attendance-history">Attendance History</TabsTrigger>}
                     <TabsTrigger value="leave-requests">Leave Requests</TabsTrigger>
                 </TabsList>
-                <TabsContent value="attendance-history">
-                    <Card className="mt-4">
-                        <CardHeader>
-                            <CardTitle>Your Attendance History</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Check-in Time</TableHead>
-                                        <TableHead>Check-out Time</TableHead>
-                                        <TableHead>Duration</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {mySortedAttendances.length > 0 ? (
-                                        mySortedAttendances.map(att => {
-                                            let duration = 'N/A';
-                                            if (att.checkInTime && att.checkOutTime) {
-                                                const checkIn = new Date(att.checkInTime);
-                                                const checkOut = new Date(att.checkOutTime);
-                                                const diffMs = checkOut.getTime() - checkIn.getTime();
-                                                const hours = Math.floor(diffMs / 3600000);
-                                                const minutes = Math.floor((diffMs % 3600000) / 60000);
-                                                duration = `${hours}h ${minutes}m`;
-                                            }
-
-                                            return (
-                                                <TableRow key={att.id}>
-                                                    <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
-                                                    <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
-                                                    <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
-                                                    <TableCell>{duration}</TableCell>
-                                                </TableRow>
-                                            );
-                                        })
-                                    ) : (
+                {canDoAttendance && (
+                    <TabsContent value="attendance-history">
+                        <Card className="mt-4">
+                            <CardHeader>
+                                <CardTitle>Your Attendance History</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <Table>
+                                    <TableHeader>
                                         <TableRow>
-                                            <TableCell colSpan={4} className="text-center h-24">No attendance records found.</TableCell>
+                                            <TableHead>Date</TableHead>
+                                            <TableHead>Check-in Time</TableHead>
+                                            <TableHead>Check-out Time</TableHead>
+                                            <TableHead>Duration</TableHead>
                                         </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                </TabsContent>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {mySortedAttendances.length > 0 ? (
+                                            mySortedAttendances.map(att => {
+                                                let duration = 'N/A';
+                                                if (att.checkInTime && att.checkOutTime) {
+                                                    const checkIn = new Date(att.checkInTime);
+                                                    const checkOut = new Date(att.checkOutTime);
+                                                    const diffMs = checkOut.getTime() - checkIn.getTime();
+                                                    const hours = Math.floor(diffMs / 3600000);
+                                                    const minutes = Math.floor((diffMs % 3600000) / 60000);
+                                                    duration = `${hours}h ${minutes}m`;
+                                                }
+
+                                                return (
+                                                    <TableRow key={att.id}>
+                                                        <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
+                                                        <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
+                                                        <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
+                                                        <TableCell>{duration}</TableCell>
+                                                    </TableRow>
+                                                );
+                                            })
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={4} className="text-center h-24">No attendance records found.</TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </CardContent>
+                        </Card>
+                    </TabsContent>
+                )}
                 <TabsContent value="leave-requests">
                     <Card className="mt-4">
                         <CardHeader>
