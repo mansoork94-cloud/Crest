@@ -24,7 +24,7 @@ function ScheduleReportContent() {
         scheduledAppointmentsForDate,
         scheduledSiteVisitsForDate,
         scheduledTicketsForDate,
-        scheduledTasksByClient,
+        scheduledTasksByProject,
         scheduledTroubleshootingsForDate,
     } = useScheduleReportData(date);
 
@@ -87,14 +87,14 @@ function ScheduleReportContent() {
                 </ul>
             )
         },
-        Object.keys(scheduledTasksByClient).length > 0 && {
+        Object.keys(scheduledTasksByProject).length > 0 && {
             key: 'tasks',
             title: 'Project Tasks',
             content: (
                 <ul className="space-y-4">
-                    {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
-                        <li key={clientName}>
-                            <p className="font-semibold">{clientName}</p>
+                    {Object.entries(scheduledTasksByProject).map(([projectId, data]) => (
+                        <li key={projectId}>
+                            <p className="font-semibold">{data.projectName} <span className="font-normal text-muted-foreground">({data.clientName})</span></p>
                             <div className="pl-4 mt-2">
                                 <p className="text-sm font-medium">Members:</p>
                                 <p className="text-sm text-muted-foreground pl-2 mb-2">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>

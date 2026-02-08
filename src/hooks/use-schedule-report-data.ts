@@ -147,6 +147,7 @@ export function useScheduleReportData(date: string | null) {
                     tasksForDate.push({
                         ...task,
                         projectId: project.id,
+                        projectName: project.name,
                         workScopeId: scope.id,
                         clientName: project.clientName,
                         workScopeName: scope.name,
@@ -159,13 +160,14 @@ export function useScheduleReportData(date: string | null) {
     return tasksForDate;
   }, [activeProjects, date]);
   
-  const scheduledTasksByClient = useMemo(() => {
+  const scheduledTasksByProject = useMemo(() => {
     if (!scheduledTasksForDate || !allUsers) return {};
     return scheduledTasksForDate.reduce((acc, task) => {
-      const clientName = task.clientName || 'No Client Assigned';
-      if (!acc[clientName]) {
-        acc[clientName] = {
-          projectId: task.projectId,
+      const projectId = task.projectId;
+      if (!acc[projectId]) {
+        acc[projectId] = {
+          projectName: task.projectName,
+          clientName: task.clientName,
           projectMembers: [],
           tasks: [],
         };
@@ -176,10 +178,10 @@ export function useScheduleReportData(date: string | null) {
         return userProfile?.role !== 'admin';
       });
 
-      acc[clientName].projectMembers = nonAdminMembers;
-      acc[clientName].tasks.push(task);
+      acc[projectId].projectMembers = nonAdminMembers;
+      acc[projectId].tasks.push(task);
       return acc;
-    }, {} as Record<string, { projectId: string; projectMembers: ProjectMember[]; tasks: any[] }>);
+    }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
   }, [scheduledTasksForDate, allUsers]);
 
   const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading;
@@ -192,7 +194,7 @@ export function useScheduleReportData(date: string | null) {
     scheduledAppointmentsForDate,
     scheduledSiteVisitsForDate,
     scheduledTicketsForDate,
-    scheduledTasksByClient,
+    scheduledTasksByProject,
     amcs,
     appointments,
     siteVisits,
