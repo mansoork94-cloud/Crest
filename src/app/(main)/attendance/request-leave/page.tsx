@@ -54,6 +54,7 @@ export default function RequestLeavePage() {
     }
     
     const leaveRequestsCollectionRef = collection(firestore, 'leave-requests');
+    const now = new Date().toISOString();
     
     const newRequestData = {
       userId: profile.uid,
@@ -61,8 +62,9 @@ export default function RequestLeavePage() {
       startDate: values.startDate,
       endDate: values.endDate,
       reason: values.reason,
-      status: 'Pending',
-      requestedAt: new Date().toISOString(),
+      status: 'Pending' as const,
+      requestedAt: now,
+      updatedAt: now,
     };
     
     addDocumentNonBlocking(leaveRequestsCollectionRef, newRequestData);

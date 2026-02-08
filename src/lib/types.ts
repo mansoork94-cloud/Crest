@@ -1,6 +1,7 @@
 
 
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -401,4 +402,13 @@ export type LeaveRequest = {
   reason: string;
   status: LeaveRequestStatus;
   requestedAt: string;
+  updatedAt?: string;
+};
+
+export type LeaveRequestComment = {
+  id: string;
+  comment: string;
+  authorUid: string;
+  authorName: string;
+  createdAt: string;
 };

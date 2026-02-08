@@ -94,9 +94,23 @@
           "type": "string",
           "enum": ["Pending", "Approved", "Rejected"]
         },
-        "requestedAt": { "type": "string", "format": "date-time" }
+        "requestedAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["userId", "userName", "startDate", "endDate", "reason", "status", "requestedAt"]
+      "required": ["userId", "userName", "startDate", "endDate", "reason", "status", "requestedAt", "updatedAt"]
+    },
+    "LeaveRequestComment": {
+        "title": "Leave Request Comment",
+        "description": "A comment on a leave request.",
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "comment": { "type": "string" },
+          "authorUid": { "type": "string" },
+          "authorName": { "type": "string" },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "comment", "authorUid", "authorName", "createdAt"]
     },
     "DashboardLayoutItem": {
         "title": "Dashboard Layout Item",
@@ -833,6 +847,10 @@
     "/leave-requests/{leaveRequestId}": {
       "schema": { "$ref": "#/backend/entities/LeaveRequest" },
       "description": "Collection of user leave requests."
+    },
+    "/leave-requests/{leaveRequestId}/comments/{commentId}": {
+      "schema": { "$ref": "#/backend/entities/LeaveRequestComment" },
+      "description": "Sub-collection of comments for a specific leave request."
     },
     "/purchase-requests/{purchaseRequestId}": {
       "schema": { "$ref": "#/backend/entities/PurchaseRequest" },
