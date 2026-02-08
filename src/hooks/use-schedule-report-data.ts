@@ -136,53 +136,29 @@ export function useScheduleReportData(date: string | null) {
         return !(isAccomplishedByProgress && handoverAccepted);
     });
   }, [projects, allHandovers]);
-
-  const scheduledTasksForDate = useMemo(() => {
-    if (!activeProjects || !date) return [];
-    const tasksForDate: any[] = [];
-    for (const project of activeProjects) {
-        for (const scope of project.workScopes) {
-            for (const task of scope.tasks) {
-                if (task.dueDate === date) {
-                    tasksForDate.push({
-                        ...task,
-                        projectId: project.id,
-                        projectName: project.name,
-                        workScopeId: scope.id,
-                        clientName: project.clientName,
-                        workScopeName: scope.name,
-                        projectMembers: project.members || [],
-                    });
-                }
-            }
-        }
-    }
-    return tasksForDate;
-  }, [activeProjects, date]);
   
   const scheduledTasksByProject = useMemo(() => {
-    if (!scheduledTasksForDate || !allUsers) return {};
-    return scheduledTasksForDate.reduce((acc, task) => {
-      const projectId = task.projectId;
+    if (!activeProjects || !allUsers) return {};
+    return activeProjects.reduce((acc, project) => {
+      const projectId = project.id;
       if (!acc[projectId]) {
         acc[projectId] = {
-          projectName: task.projectName,
-          clientName: task.clientName,
+          projectName: project.name,
+          clientName: project.clientName,
           projectMembers: [],
           tasks: [],
         };
       }
       
-      const nonAdminMembers = (task.projectMembers || []).filter((member: ProjectMember) => {
+      const nonAdminMembers = (project.members || []).filter((member: ProjectMember) => {
         const userProfile = allUsers.find(u => u.uid === member.uid);
         return userProfile?.role !== 'admin';
       });
 
       acc[projectId].projectMembers = nonAdminMembers;
-      acc[projectId].tasks.push(task);
       return acc;
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
-  }, [scheduledTasksForDate, allUsers]);
+  }, [activeProjects, allUsers]);
 
   const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading;
 
