@@ -9,6 +9,9 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarContent,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
 import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays } from 'lucide-react';
@@ -231,12 +234,12 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
                 
-                {/* Attendance - All except Client */}
+                {/* Attendance & Leave Management */}
                 {!isClient && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
-                            isActive={pathname === '/attendance'}
+                            isActive={pathname.startsWith('/attendance') && !pathname.startsWith('/attendance/manage-leaves')}
                             tooltip="Attendance"
                         >
                             <Link href="/attendance">
@@ -244,22 +247,18 @@ export default function AppSidebar() {
                                 <span>Attendance</span>
                             </Link>
                         </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-
-                {/* Leave Management - Admin, Manager */}
-                {(isAdmin || isManager) && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/attendance/manage-leaves')}
-                            tooltip="Leave Requests"
-                        >
-                            <Link href="/attendance/manage-leaves">
-                                <CalendarDays />
-                                <span>Leave Requests</span>
-                            </Link>
-                        </SidebarMenuButton>
+                        {(isAdmin || isManager) && (
+                            <SidebarMenuSub>
+                                <SidebarMenuSubItem>
+                                    <SidebarMenuSubButton asChild isActive={pathname.startsWith('/attendance/manage-leaves')}>
+                                        <Link href="/attendance/manage-leaves">
+                                            <CalendarDays />
+                                            <span>Leave Requests</span>
+                                        </Link>
+                                    </SidebarMenuSubButton>
+                                </SidebarMenuSubItem>
+                            </SidebarMenuSub>
+                        )}
                     </SidebarMenuItem>
                 )}
 
