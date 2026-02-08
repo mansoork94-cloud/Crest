@@ -9,7 +9,7 @@ import Link from 'next/link';
 import type { Schedule } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { PlusCircle, Trash2, Printer, Columns } from 'lucide-react';
+import { PlusCircle, Trash2, Printer, Columns, ArrowUp, ArrowDown } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -42,6 +42,9 @@ export default function SchedulePage() {
     const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
+    type SortableKey = 'date' | 'createdBy' | 'createdAt';
+    const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({ key: 'date', direction: 'descending' });
+
     const [columnVisibility, setColumnVisibility] = useState({
       createdAt: true,
     });
@@ -55,9 +58,44 @@ export default function SchedulePage() {
 
     const sortedSchedules = useMemo(() => {
         if (!schedules) return [];
-        // Sort by date, most recent first
-        return [...schedules].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-    }, [schedules]);
+        let sortableItems = [...schedules];
+        if (sortConfig !== null) {
+          sortableItems.sort((a, b) => {
+            let aValue, bValue;
+            if (sortConfig.key === 'createdBy') {
+              aValue = a.createdBy.displayName;
+              bValue = b.createdBy.displayName;
+            } else {
+              aValue = a[sortConfig.key];
+              bValue = b[sortConfig.key];
+            }
+
+            if (aValue < bValue) {
+              return sortConfig.direction === 'ascending' ? -1 : 1;
+            }
+            if (aValue > bValue) {
+              return sortConfig.direction === 'ascending' ? 1 : -1;
+            }
+            return 0;
+          });
+        }
+        return sortableItems;
+    }, [schedules, sortConfig]);
+
+    const requestSort = (key: SortableKey) => {
+      let direction: 'ascending' | 'descending' = 'ascending';
+      if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+        direction = 'descending';
+      }
+      setSortConfig({ key, direction });
+    };
+
+    const getSortIndicator = (key: SortableKey) => {
+      if (!sortConfig || sortConfig.key !== key) {
+          return null;
+      }
+      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    }
 
     const handleBatchDelete = async () => {
         if (!firestore || selectedScheduleIds.length === 0 || !profile) return;
@@ -227,9 +265,9 @@ export default function SchedulePage() {
                                         />
                                     </TableHead>
                                 )}
-                                <TableHead>Date</TableHead>
-                                <TableHead>Created By</TableHead>
-                                {columnVisibility.createdAt && <TableHead>Created At</TableHead>}
+                                <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                <TableHead><Button variant="ghost" onClick={() => requestSort('createdBy')}>Created By {getSortIndicator('createdBy')}</Button></TableHead>
+                                {columnVisibility.createdAt && <TableHead><Button variant="ghost" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
                                 <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -238,7 +276,7 @@ export default function SchedulePage() {
                                 sortedSchedules.map(schedule => (
                                     <TableRow key={schedule.id} data-state={canEditSchedules && selectedScheduleIds.includes(schedule.id) ? "selected" : ""}>
                                         {canEditSchedules && (
-                                            <TableCell className="px-4">
+                                            <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                                                 <Checkbox
                                                     checked={selectedScheduleIds.includes(schedule.id)}
                                                     onCheckedChange={(checked) => handleSelect(schedule.id, !!checked)}
@@ -246,14 +284,11 @@ export default function SchedulePage() {
                                                 />
                                             </TableCell>
                                         )}
-                                        <TableCell>
-                                            {canEditSchedules ? (
-                                                <Link href={`/schedule/new?date=${schedule.date}`} className="font-medium text-primary hover:underline">
-                                                    {format(new Date(schedule.date), 'PPP')}
-                                                </Link>
-                                            ) : (
-                                                <span className="font-medium">{format(new Date(schedule.date), 'PPP')}</span>
-                                            )}
+                                        <TableCell
+                                            onClick={() => canEditSchedules && router.push(`/schedule/new?date=${schedule.date}`)}
+                                            className={canEditSchedules ? 'cursor-pointer' : ''}
+                                        >
+                                            <span className="font-medium">{format(new Date(schedule.date), 'PPP')}</span>
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
