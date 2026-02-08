@@ -274,7 +274,12 @@ export default function SchedulePage() {
                         <TableBody>
                             {sortedSchedules.length > 0 ? (
                                 sortedSchedules.map(schedule => (
-                                    <TableRow key={schedule.id} data-state={canEditSchedules && selectedScheduleIds.includes(schedule.id) ? "selected" : ""}>
+                                    <TableRow 
+                                        key={schedule.id}
+                                        data-state={canEditSchedules && selectedScheduleIds.includes(schedule.id) ? "selected" : ""}
+                                        onClick={() => canEditSchedules && router.push(`/schedule/new?date=${schedule.date}`)}
+                                        className={canEditSchedules ? "cursor-pointer" : ""}
+                                    >
                                         {canEditSchedules && (
                                             <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                                                 <Checkbox
@@ -284,10 +289,7 @@ export default function SchedulePage() {
                                                 />
                                             </TableCell>
                                         )}
-                                        <TableCell
-                                            onClick={() => canEditSchedules && router.push(`/schedule/new?date=${schedule.date}`)}
-                                            className={canEditSchedules ? 'cursor-pointer' : ''}
-                                        >
+                                        <TableCell>
                                             <span className="font-medium">{format(new Date(schedule.date), 'PPP')}</span>
                                         </TableCell>
                                         <TableCell>
@@ -301,7 +303,7 @@ export default function SchedulePage() {
                                             </div>
                                         </TableCell>
                                         {columnVisibility.createdAt && <TableCell>{format(new Date(schedule.createdAt), 'PP p')}</TableCell>}
-                                        <TableCell className="text-right">
+                                        <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                             <Button variant="ghost" size="icon" asChild>
                                                 <Link href={`/schedule/report?date=${schedule.date}`}>
                                                     <Printer className="h-4 w-4" />
