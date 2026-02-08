@@ -1093,33 +1093,62 @@ export default function DashboardPage() {
                     <CardTitle>Live Feed</CardTitle>
                     <CardDescription>A live stream of all application updates in the last 24 hours.</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4 flex-1">
+                <CardContent className="flex-1 overflow-hidden p-0">
                     {liveFeedActivities.length === 0 ? (
                        <p className="text-sm text-muted-foreground text-center py-4">No recent updates in the last 24 hours.</p>
                     ) : (
-                        liveFeedActivities.slice(0, 10).map(item => (
-                        <div key={item.id} className="flex items-center gap-4">
-                            { item.type === 'Project Update' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
-                            { item.type === 'New AMC' && <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-full"><Wrench className="h-4 w-4 text-orange-500"/></div>}
-                            { item.type === 'New Appointment' && <div className="p-2 bg-purple-100 dark:bg-purple-900/50 rounded-full"><CalendarPlus className="h-4 w-4 text-purple-500"/></div>}
-                            { item.type === 'New Site Visit' && <div className="p-2 bg-teal-100 dark:bg-teal-900/50 rounded-full"><MapPin className="h-4 w-4 text-teal-500"/></div>}
-                            { item.type === 'Ticket Update' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
-                            { item.type === 'New User' && <div className="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-full"><UserPlus className="h-4 w-4 text-indigo-500"/></div>}
-                            <div className="flex-1">
-                                <p className="text-sm font-medium">
-                                    {item.title}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                    {item.description}
-                                    {' | '}
-                                    {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
-                                </p>
+                        <div className="animate-marquee-up">
+                            <div className="space-y-4 p-6">
+                                {liveFeedActivities.slice(0, 10).map(item => (
+                                <div key={`${item.id}-1`} className="flex items-center gap-4">
+                                    { item.type === 'Project Update' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
+                                    { item.type === 'New AMC' && <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-full"><Wrench className="h-4 w-4 text-orange-500"/></div>}
+                                    { item.type === 'New Appointment' && <div className="p-2 bg-purple-100 dark:bg-purple-900/50 rounded-full"><CalendarPlus className="h-4 w-4 text-purple-500"/></div>}
+                                    { item.type === 'New Site Visit' && <div className="p-2 bg-teal-100 dark:bg-teal-900/50 rounded-full"><MapPin className="h-4 w-4 text-teal-500"/></div>}
+                                    { item.type === 'Ticket Update' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
+                                    { item.type === 'New User' && <div className="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-full"><UserPlus className="h-4 w-4 text-indigo-500"/></div>}
+                                    <div className="flex-1">
+                                        <p className="text-sm font-medium">
+                                            {item.title}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {item.description}
+                                            {' | '}
+                                            {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
+                                        </p>
+                                    </div>
+                                    <Button asChild variant="secondary" size="sm">
+                                        <Link href={item.link}>View</Link>
+                                    </Button>
+                                </div>
+                            ))}
                             </div>
-                            <Button asChild variant="secondary" size="sm">
-                                <Link href={item.link}>View</Link>
-                            </Button>
+                             <div className="space-y-4 p-6">
+                                {liveFeedActivities.slice(0, 10).map(item => (
+                                <div key={`${item.id}-2`} className="flex items-center gap-4">
+                                    { item.type === 'Project Update' && <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full"><FolderKanban className="h-4 w-4 text-blue-500"/></div>}
+                                    { item.type === 'New AMC' && <div className="p-2 bg-orange-100 dark:bg-orange-900/50 rounded-full"><Wrench className="h-4 w-4 text-orange-500"/></div>}
+                                    { item.type === 'New Appointment' && <div className="p-2 bg-purple-100 dark:bg-purple-900/50 rounded-full"><CalendarPlus className="h-4 w-4 text-purple-500"/></div>}
+                                    { item.type === 'New Site Visit' && <div className="p-2 bg-teal-100 dark:bg-teal-900/50 rounded-full"><MapPin className="h-4 w-4 text-teal-500"/></div>}
+                                    { item.type === 'Ticket Update' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
+                                    { item.type === 'New User' && <div className="p-2 bg-indigo-100 dark:bg-indigo-900/50 rounded-full"><UserPlus className="h-4 w-4 text-indigo-500"/></div>}
+                                    <div className="flex-1">
+                                        <p className="text-sm font-medium">
+                                            {item.title}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {item.description}
+                                            {' | '}
+                                            {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
+                                        </p>
+                                    </div>
+                                    <Button asChild variant="secondary" size="sm">
+                                        <Link href={item.link}>View</Link>
+                                    </Button>
+                                </div>
+                            ))}
+                            </div>
                         </div>
-                    ))
                     )}
                 </CardContent>
             </Card>
@@ -1421,3 +1450,4 @@ export default function DashboardPage() {
 }
 
     
+
