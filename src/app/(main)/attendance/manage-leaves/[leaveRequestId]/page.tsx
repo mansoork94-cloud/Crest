@@ -11,7 +11,6 @@ import { ArrowLeft, Send } from 'lucide-react';
 import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
-import { sendNotification } from '@/app/notifications/actions';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Separator } from '@/components/ui/separator';
 import Link from 'next/link';
@@ -20,6 +19,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
+import { sendNotification } from '@/app/notifications/actions';
 
 const statusColors: Record<LeaveRequestStatus, string> = {
     Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
@@ -159,42 +159,41 @@ export default function LeaveRequestDetailsPage() {
     }
 
     return (
-        <div>
+        <div className="max-w-6xl mx-auto">
             <Button variant="ghost" asChild className="mb-6">
                 <Link href="/attendance/manage-leaves">
                     <ArrowLeft />
                     Back to Leave Requests
                 </Link>
             </Button>
-            <div className="grid md:grid-cols-3 gap-8">
-                <div className="md:col-span-2 space-y-6">
-                    <Card>
-                        <CardHeader>
-                            <div className="flex items-start justify-between">
-                                <div>
-                                    <CardTitle className="font-headline text-2xl">Leave Request</CardTitle>
-                                    <CardDescription>
-                                        Submitted {formatDistanceToNow(new Date(request.requestedAt), { addSuffix: true })}
-                                    </CardDescription>
-                                </div>
-                                <Badge className={statusColors[status]}>{status}</Badge>
+            <Card>
+                <CardHeader>
+                    <div className="flex items-start justify-between">
+                        <div className="flex items-center gap-4">
+                            <Avatar className="h-16 w-16">
+                                <AvatarImage src={requestUser?.photoURL || undefined} alt={request.userName} />
+                                <AvatarFallback>{request.userName.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <div>
+                                <CardTitle className="font-headline text-2xl">{request.userName}'s Leave Request</CardTitle>
+                                <CardDescription className="text-sm">
+                                    {requestUser?.email}
+                                </CardDescription>
+                                <CardDescription className="text-xs mt-1">
+                                    Submitted {formatDistanceToNow(new Date(request.requestedAt), { addSuffix: true })}
+                                    {request.updatedAt && request.updatedAt !== request.requestedAt && (
+                                        <span> &middot; Updated {formatDistanceToNow(new Date(request.updatedAt), { addSuffix: true })}</span>
+                                    )}
+                                </CardDescription>
                             </div>
-                        </CardHeader>
-                        <CardContent className="space-y-6">
-                            <div className="flex items-center gap-4">
-                                <Avatar className="h-16 w-16">
-                                    <AvatarImage src={requestUser?.photoURL || undefined} alt={request.userName} />
-                                    <AvatarFallback>{request.userName.charAt(0)}</AvatarFallback>
-                                </Avatar>
-                                <div>
-                                    <p className="font-semibold text-lg">{request.userName}</p>
-                                    <p className="text-sm text-muted-foreground">{requestUser?.email}</p>
-                                </div>
-                            </div>
-                            
-                            <Separator />
-                            
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        </div>
+                        <Badge className={statusColors[status]}>{status}</Badge>
+                    </div>
+                </CardHeader>
+                <div className="grid md:grid-cols-5 gap-0">
+                    <CardContent className="md:col-span-3 pt-6">
+                         <div className="space-y-6">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="grid gap-2">
                                     <Label htmlFor="startDate">Start Date</Label>
                                     <Input id="startDate" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} disabled={!canManageRequest} />
@@ -204,7 +203,7 @@ export default function LeaveRequestDetailsPage() {
                                     <Input id="endDate" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} disabled={!canManageRequest} />
                                 </div>
                                 {startDate && endDate && (
-                                    <div>
+                                    <div className="sm:col-span-2">
                                         <Label>Total Days</Label>
                                         <p className="text-sm font-medium pt-2">{differenceInDays(new Date(endDate), new Date(startDate)) + 1} days</p>
                                     </div>
@@ -213,7 +212,7 @@ export default function LeaveRequestDetailsPage() {
 
                             <div className="grid gap-2">
                                 <Label>Reason</Label>
-                                <p className="text-muted-foreground whitespace-pre-wrap border rounded-md p-3 bg-muted/50">{request.reason}</p>
+                                <p className="text-muted-foreground whitespace-pre-wrap border rounded-md p-3 bg-muted/50 text-sm">{request.reason}</p>
                             </div>
 
                             {canManageRequest && (
@@ -229,40 +228,33 @@ export default function LeaveRequestDetailsPage() {
                                     </Select>
                                 </div>
                             )}
-                        </CardContent>
-                        {canManageRequest && (
-                            <CardFooter className="flex justify-end gap-2">
-                                <Button onClick={handleSaveChanges} disabled={isSaving}>
-                                    {isSaving ? 'Saving...' : 'Save Changes'}
-                                </Button>
-                            </CardFooter>
-                        )}
-                    </Card>
-
-                    <Card>
-                        <CardHeader><CardTitle>Conversation</CardTitle></CardHeader>
-                        <CardContent className="space-y-6">
-                            {comments && comments.map(comment => (
-                                <div key={comment.id} className="flex gap-3">
-                                    <Avatar>
-                                        <AvatarImage src={allUsers?.find(u => u.uid === comment.authorUid)?.photoURL || undefined} />
-                                        <AvatarFallback>{comment.authorName.charAt(0)}</AvatarFallback>
-                                    </Avatar>
-                                    <div className="flex-1">
-                                        <div className="flex justify-between items-center">
-                                            <p className="font-semibold">{comment.authorName}</p>
-                                            <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}</p>
-                                        </div>
-                                        <div className="p-3 bg-muted/50 rounded-lg mt-1">
-                                            <p className="text-sm whitespace-pre-wrap">{comment.comment}</p>
+                        </div>
+                    </CardContent>
+                    <CardContent className="md:col-span-2 pt-6 md:border-l">
+                       <div className="space-y-4">
+                            <h3 className="font-semibold">Conversation</h3>
+                            <div className="space-y-6 max-h-96 overflow-y-auto pr-4">
+                                {comments && comments.length > 0 ? comments.map(comment => (
+                                    <div key={comment.id} className="flex gap-3">
+                                        <Avatar className="h-9 w-9">
+                                            <AvatarImage src={allUsers?.find(u => u.uid === comment.authorUid)?.photoURL || undefined} />
+                                            <AvatarFallback>{comment.authorName.charAt(0)}</AvatarFallback>
+                                        </Avatar>
+                                        <div className="flex-1">
+                                            <div className="flex justify-between items-center">
+                                                <p className="font-semibold text-sm">{comment.authorName}</p>
+                                                <p className="text-xs text-muted-foreground">{formatDistanceToNow(new Date(comment.createdAt), { addSuffix: true })}</p>
+                                            </div>
+                                            <div className="p-3 bg-muted/50 rounded-lg mt-1">
+                                                <p className="text-sm whitespace-pre-wrap">{comment.comment}</p>
+                                            </div>
                                         </div>
                                     </div>
-                                </div>
-                            ))}
-                            {comments?.length === 0 && <p className="text-center text-muted-foreground py-4">No comments yet.</p>}
-                        </CardContent>
-                        <CardContent>
-                            <div className="relative">
+                                )) : (
+                                    <p className="text-center text-muted-foreground py-4 text-sm">No comments yet.</p>
+                                )}
+                            </div>
+                             <div className="relative pt-4">
                                 <Textarea 
                                     placeholder="Type your comment..."
                                     value={newComment}
@@ -274,19 +266,17 @@ export default function LeaveRequestDetailsPage() {
                                     <Send className="h-4 w-4" />
                                 </Button>
                             </div>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </CardContent>
                 </div>
-                <div className="space-y-6">
-                    <Card>
-                        <CardHeader><CardTitle>Details</CardTitle></CardHeader>
-                        <CardContent className="space-y-4 text-sm">
-                            <div><span className="font-semibold">Requested: </span>{formatDistanceToNow(new Date(request.requestedAt), { addSuffix: true })}</div>
-                            {request.updatedAt && <div><span className="font-semibold">Last Update: </span>{formatDistanceToNow(new Date(request.updatedAt), { addSuffix: true })}</div>}
-                        </CardContent>
-                    </Card>
-                </div>
-            </div>
+                {canManageRequest && (
+                    <CardFooter className="flex justify-end gap-2 border-t pt-6 mt-6">
+                        <Button onClick={handleSaveChanges} disabled={isSaving}>
+                            {isSaving ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </CardFooter>
+                )}
+            </Card>
         </div>
     );
 }
