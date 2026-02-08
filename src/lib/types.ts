@@ -6,6 +6,7 @@
 
 
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -161,6 +162,7 @@ export type UserProfile = {
     dashboardSettings?: DashboardSettings;
     lastClearedActivityTimestamp?: string;
     createdAt?: string;
+    updatedAt?: string;
 };
 
 export type AMCStatus = 'active' | 'expired' | 'cancelled';

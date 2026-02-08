@@ -55,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                   const nameParts = displayName.split(' ');
                   const firstName = nameParts[0] || '';
                   const lastName = nameParts.slice(1).join(' ');
+                  const now = new Date().toISOString();
 
                   const newProfile: UserProfile = {
                       uid: user.uid,
@@ -66,6 +67,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                       phoneNumber: user.phoneNumber || undefined,
                       role: user.email === 'admin@crest.app' ? 'admin' : 'sales',
                       status: 'active',
+                      createdAt: now,
+                      updatedAt: now,
                   };
                   await setDoc(profileRef, newProfile);
                   setProfile(newProfile);

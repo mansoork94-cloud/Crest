@@ -503,21 +503,37 @@ export default function DashboardPage() {
     if (isLoading || !isManagerOrAdmin) return [];
     const combined = [];
 
-    // New Signups
+    // New Signups and Disabled Users
     (allUsers || [])
         .filter(u => u.status === 'disabled' && u.createdAt)
         .forEach(user => {
-            combined.push({
-                id: `user-${user.uid}`,
-                type: 'New Signup',
-                title: user.displayName || user.email,
-                requestedBy: user.displayName || user.email,
-                status: 'Pending Approval',
-                timestamp: user.createdAt,
-                link: `/users/${user.uid}/edit`,
-            });
+            const createdAt = new Date(user.createdAt!).getTime();
+            const updatedAt = user.updatedAt ? new Date(user.updatedAt).getTime() : createdAt;
+            
+            // If updated more than a minute after creation, consider it a "disabled" event.
+            if (updatedAt > createdAt + 60000) {
+                 combined.push({
+                    id: `disabled-user-${user.uid}`,
+                    type: 'User Disabled',
+                    title: user.displayName || user.email,
+                    requestedBy: 'Admin',
+                    status: 'Disabled',
+                    timestamp: user.updatedAt!,
+                    link: `/users/${user.uid}/edit`,
+                });
+            } else {
+                 combined.push({
+                    id: `user-${user.uid}`,
+                    type: 'New Signup',
+                    title: user.displayName || user.email,
+                    requestedBy: user.displayName || user.email,
+                    status: 'Pending Approval',
+                    timestamp: user.createdAt!,
+                    link: `/users/${user.uid}/edit`,
+                });
+            }
         });
-    
+
     // Leave Requests
     (leaveRequests || []).forEach(req => {
         combined.push({
@@ -997,6 +1013,9 @@ export default function DashboardPage() {
                                     case 'New Signup':
                                     statusBadge = <Badge variant="outline">Pending Approval</Badge>;
                                     break;
+                                    case 'User Disabled':
+                                    statusBadge = <Badge variant="destructive">Disabled</Badge>;
+                                    break;
                                     case 'Leave Request':
                                     statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;
                                     break;
@@ -1036,6 +1055,9 @@ export default function DashboardPage() {
                                 switch(req.type) {
                                     case 'New Signup':
                                     statusBadge = <Badge variant="outline">Pending Approval</Badge>;
+                                    break;
+                                    case 'User Disabled':
+                                    statusBadge = <Badge variant="destructive">Disabled</Badge>;
                                     break;
                                     case 'Leave Request':
                                     statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;

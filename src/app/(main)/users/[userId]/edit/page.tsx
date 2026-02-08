@@ -154,6 +154,7 @@ export default function EditUserPage() {
         status,
         clientId: role === 'client' ? clientId : '',
         projectIds: role === 'client' && clientId ? projectIds : [],
+        updatedAt: new Date().toISOString(),
       };
       await updateDoc(userDocRef, dataToUpdate);
 

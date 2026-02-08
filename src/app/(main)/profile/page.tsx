@@ -95,6 +95,7 @@ export default function ProfilePage() {
         emiratesId,
         dateOfBirth,
         gender: gender || null,
+        updatedAt: new Date().toISOString(),
       };
       await updateDoc(userDocRef, dataToUpdate);
 

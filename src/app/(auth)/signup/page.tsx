@@ -56,6 +56,7 @@ export default function SignupPage() {
       // Update Firebase Auth profile
       await updateProfile(user, { displayName });
 
+      const now = new Date().toISOString();
       // Create user profile in Firestore
       const userProfile: UserProfile = {
         uid: user.uid,
@@ -67,7 +68,8 @@ export default function SignupPage() {
         phoneNumber,
         role: 'sales', // Default role
         status: 'disabled', // Account is disabled until approved by admin
-        createdAt: new Date().toISOString(),
+        createdAt: now,
+        updatedAt: now,
       };
       await setDoc(doc(firestore, 'users', user.uid), userProfile);
       
