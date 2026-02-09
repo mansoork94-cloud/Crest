@@ -173,8 +173,8 @@ export default function EditOtherDevicePage() {
                         )} />
                         <FormField control={form.control} name="firmware" render={({ field }) => (
                             <FormItem className="md:col-span-2">
-                                <FormLabel>{device === 'Rack' ? 'Size by U' : 'Firmware Version'}</FormLabel>
-                                <FormControl><Input {...field} placeholder={device === 'Rack' ? 'e.g. 42' : ''} /></FormControl>
+                                <FormLabel>{device === 'Rack' ? 'Size by U' : device === 'Screen' ? 'Screen Size' : 'Firmware Version'}</FormLabel>
+                                <FormControl><Input {...field} placeholder={device === 'Rack' ? 'e.g. 42' : device === 'Screen' ? 'e.g. 55"' : ''} /></FormControl>
                                 <FormMessage />
                             </FormItem>
                         )} />

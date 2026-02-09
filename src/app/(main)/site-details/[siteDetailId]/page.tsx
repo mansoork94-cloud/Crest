@@ -537,7 +537,15 @@ export default function SiteDetailPage() {
                                                     <TableCell>{device.brand || 'N/A'}</TableCell>
                                                     <TableCell>{device.quantity ?? 'N/A'}</TableCell>
                                                     <TableCell>{device.model || 'N/A'}</TableCell>
-                                                    <TableCell>{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.firmware || 'N/A'}</TableCell>
+                                                    <TableCell>
+                                                      {
+                                                        device.device === 'Rack' && device.firmware 
+                                                          ? `${device.firmware}U` 
+                                                          : device.device === 'Screen' && device.firmware
+                                                          ? `${device.firmware}"`
+                                                          : device.firmware || 'N/A'
+                                                      }
+                                                    </TableCell>
                                                     <TableCell className="text-right">
                                                         <Button variant="ghost" size="icon" asChild>
                                                             <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
