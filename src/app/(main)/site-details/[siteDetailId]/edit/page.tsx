@@ -291,18 +291,18 @@ export default function EditSiteDetailPage() {
                                                                     project.id === field.value
                                                                         ? "opacity-100"
                                                                         : "opacity-0"
-                                                                )}
-                                                            />
-                                                            {project.name}
-                                                        </CommandItem>
-                                                    ))}
-                                                </CommandGroup>
-                                            </CommandList>
-                                        </Command>
-                                    </PopoverContent>
-                                </Popover>
-                                <FormMessage />
-                            </FormItem>
+                                                                    )}
+                                                                />
+                                                                {project.name}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
                             )}
                         />
                          <div className="grid grid-cols-2 gap-4 items-start">
@@ -475,7 +475,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total Cameras (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value ?? 0} />
+                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -488,7 +488,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total NVRs (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value ?? 0} />
+                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
