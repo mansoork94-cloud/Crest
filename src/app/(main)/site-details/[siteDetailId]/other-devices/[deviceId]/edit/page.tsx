@@ -101,7 +101,7 @@ export default function EditOtherDevicePage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                         <FormField
                             control={form.control}
                             name="device"
@@ -160,14 +160,12 @@ export default function EditOtherDevicePage() {
                             </FormItem>
                             )}
                         />
-                         <FormField control={form.control} name="brand" render={({ field }) => (
-                            <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
                         <FormField control={form.control} name="quantity" render={({ field }) => (
                             <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                         <FormField control={form.control} name="brand" render={({ field }) => (
+                            <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
                         <FormField control={form.control} name="model" render={({ field }) => (
                             <FormItem><FormLabel>Model</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
