@@ -112,57 +112,42 @@ export default function NewGeneralToolPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <FormField
-                        control={form.control}
-                        name="toolType"
-                        render={({ field }) => (
-                            <FormItem className="space-y-3">
-                            <FormLabel>Select Tool Type</FormLabel>
-                            <FormControl>
-                                <RadioGroup
-                                    onValueChange={field.onChange}
-                                    defaultValue={field.value}
-                                    className="flex space-x-4"
-                                >
-                                <FormItem className="flex items-center space-x-3 space-y-0">
-                                    <FormControl>
-                                    <RadioGroupItem value="general" />
-                                    </FormControl>
-                                    <FormLabel className="font-normal">
-                                    General Tool
-                                    </FormLabel>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                        <FormField
+                            control={form.control}
+                            name="toolType"
+                            render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                <FormLabel>Select Tool Type</FormLabel>
+                                <FormControl>
+                                    <RadioGroup
+                                        onValueChange={field.onChange}
+                                        defaultValue={field.value}
+                                        className="flex space-x-4 pt-2"
+                                    >
+                                    <FormItem className="flex items-center space-x-3 space-y-0">
+                                        <FormControl>
+                                        <RadioGroupItem value="general" />
+                                        </FormControl>
+                                        <FormLabel className="font-normal">
+                                        General Tool
+                                        </FormLabel>
+                                    </FormItem>
+                                    <FormItem className="flex items-center space-x-3 space-y-0">
+                                        <FormControl>
+                                        <RadioGroupItem value="personal" />
+                                        </FormControl>
+                                        <FormLabel className="font-normal">
+                                        Personal Asset
+                                        </FormLabel>
+                                    </FormItem>
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
                                 </FormItem>
-                                <FormItem className="flex items-center space-x-3 space-y-0">
-                                    <FormControl>
-                                    <RadioGroupItem value="personal" />
-                                    </FormControl>
-                                    <FormLabel className="font-normal">
-                                    Personal Asset
-                                    </FormLabel>
-                                </FormItem>
-                                </RadioGroup>
-                            </FormControl>
-                            <FormMessage />
-                            </FormItem>
-                        )}
-                    />
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField control={form.control} name="assetType" render={({ field }) => (
-                            <FormItem><FormLabel>Asset Type</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="brand" render={({ field }) => (
-                            <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                    </div>
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField control={form.control} name="modelNumber" render={({ field }) => (
-                            <FormItem><FormLabel>Model Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        {toolType === 'general' ? (
-                          <FormField control={form.control} name="quantity" render={({ field }) => (
-                              <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                          )} />
-                        ) : (
+                            )}
+                        />
+                        {toolType === 'personal' && (
                           <FormField control={form.control} name="assignedToUid" render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Assign to User</FormLabel>
@@ -180,6 +165,24 @@ export default function NewGeneralToolPage() {
                                 </Select>
                                 <FormMessage />
                               </FormItem>
+                          )} />
+                        )}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="assetType" render={({ field }) => (
+                            <FormItem><FormLabel>Asset Type</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="brand" render={({ field }) => (
+                            <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                    </div>
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="modelNumber" render={({ field }) => (
+                            <FormItem><FormLabel>Model Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        {toolType === 'general' && (
+                          <FormField control={form.control} name="quantity" render={({ field }) => (
+                              <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                           )} />
                         )}
                     </div>
