@@ -21,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteDetailType, AMCType } from '@/lib/types';
@@ -200,7 +200,7 @@ export default function NewSiteDetailPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                        <FormField
                             control={form.control}
                             name="name"
@@ -214,9 +214,6 @@ export default function NewSiteDetailPage() {
                             </FormItem>
                             )}
                         />
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="clientId"
@@ -445,8 +442,14 @@ export default function NewSiteDetailPage() {
                                   Pin Current Location
                               </Button>
                               {latitude && longitude && (
-                                  <div className="text-sm text-muted-foreground">
-                                      Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}
+                                  <div className="text-sm text-muted-foreground flex items-center gap-2">
+                                      <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
+                                          form.setValue('latitude', undefined);
+                                          form.setValue('longitude', undefined);
+                                      }}>
+                                          <X className="h-4 w-4"/>
+                                      </Button>
                                   </div>
                               )}
                           </div>
@@ -503,7 +506,7 @@ export default function NewSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total Cameras (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                        <Input type="number" placeholder="0" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -516,7 +519,7 @@ export default function NewSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total NVRs (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                        <Input type="number" placeholder="0" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>

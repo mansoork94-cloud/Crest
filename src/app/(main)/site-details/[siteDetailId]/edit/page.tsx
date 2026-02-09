@@ -177,7 +177,7 @@ export default function EditSiteDetailPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                        <FormField
                             control={form.control}
                             name="name"
@@ -191,8 +191,6 @@ export default function EditSiteDetailPage() {
                             </FormItem>
                             )}
                         />
-                    </div>
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="clientId"
@@ -403,7 +401,7 @@ export default function EditSiteDetailPage() {
                           <FormItem>
                               <FormLabel>Address (Optional)</FormLabel>
                               <FormControl>
-                                  <Input placeholder="123 Main St, Dubai, UAE" {...field} value={field.value ?? ''}/>
+                                  <Input placeholder="123 Main St, Dubai, UAE" {...field} />
                               </FormControl>
                               <FormMessage />
                           </FormItem>
@@ -438,7 +436,7 @@ export default function EditSiteDetailPage() {
                             <FormItem>
                                 <FormLabel>On-site Contact (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="John Doe" {...field} value={field.value ?? ''}/>
+                                    <Input placeholder="John Doe" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -451,7 +449,7 @@ export default function EditSiteDetailPage() {
                             <FormItem>
                                 <FormLabel>Contact Phone (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="+971 50 123 4567" {...field} value={field.value ?? ''}/>
+                                    <Input placeholder="+971 50 123 4567" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -467,7 +465,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>MCC ID (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Enter MCC ID" {...field} value={field.value ?? ''} />
+                                        <Input placeholder="Enter MCC ID" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -480,7 +478,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total Cameras (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                        <Input type="number" placeholder="0" {...field} value={field.value || ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -493,7 +491,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total NVRs (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                        <Input type="number" placeholder="0" {...field} value={field.value || ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
