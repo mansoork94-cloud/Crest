@@ -113,10 +113,13 @@ export default function ToolsAndAssetsPage() {
             const toolRef = doc(firestore, 'generalTools', tool.id);
             const { id, ...dataToSave } = tool;
 
-            if (dataToSave.toolType === 'personal' && dataToSave.assignedToUid) {
-                const assignedUser = staffAndUsers.find(u => u.uid === dataToSave.assignedToUid);
-                dataToSave.assignedToName = assignedUser?.displayName || assignedUser?.email;
-            } else {
+            if (dataToSave.toolType === 'personal') {
+                dataToSave.quantity = 1;
+                if (dataToSave.assignedToUid) {
+                    const assignedUser = staffAndUsers.find(u => u.uid === dataToSave.assignedToUid);
+                    dataToSave.assignedToName = assignedUser?.displayName || assignedUser?.email;
+                }
+            } else { // general
                 dataToSave.assignedToUid = undefined;
                 dataToSave.assignedToName = undefined;
             }
@@ -268,7 +271,7 @@ export default function ToolsAndAssetsPage() {
                           <Input value={tool.modelNumber || ''} onChange={e => handleInputChange(tool.id, 'modelNumber', e.target.value)} disabled={!canManage} />
                         </TableCell>
                         <TableCell className="w-[100px]">
-                          <Input type="number" value={tool.quantity ?? ''} onChange={e => handleInputChange(tool.id, 'quantity', e.target.value)} disabled={!canManage || tool.toolType === 'personal'} />
+                          <Input type="number" value={tool.quantity ?? ''} onChange={e => handleInputChange(tool.id, 'quantity', e.target.value)} disabled={!canManage} />
                         </TableCell>
                         <TableCell className="w-[200px]">
                            <Select value={tool.assignedToUid || ''} onValueChange={(value) => handleInputChange(tool.id, 'assignedToUid', value)} disabled={!canManage || tool.toolType !== 'personal' || isUsersLoading}>

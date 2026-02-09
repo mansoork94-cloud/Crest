@@ -241,7 +241,6 @@ export default function NewGeneralToolPage() {
                                                             <Input 
                                                                 type="number" 
                                                                 {...field}
-                                                                disabled={toolType === 'personal'}
                                                             />
                                                         </FormControl>
                                                         <FormMessage />

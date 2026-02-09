@@ -205,7 +205,7 @@ export default function EditGeneralToolPage() {
                             <FormItem><FormLabel>Model Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="quantity" render={({ field }) => (
-                          <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} disabled={toolType === 'personal'} /></FormControl><FormMessage /></FormItem>
+                          <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <div className="flex justify-end pt-4">
