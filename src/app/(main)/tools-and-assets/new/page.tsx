@@ -152,8 +152,8 @@ export default function NewGeneralToolPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="space-y-4">
-                         <FormField
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                        <FormField
                             control={form.control}
                             name="toolType"
                             render={({ field }) => (
@@ -189,7 +189,7 @@ export default function NewGeneralToolPage() {
                         />
                         {toolType === 'personal' && (
                           <FormField control={form.control} name="assignedToUid" render={({ field }) => (
-                              <FormItem className="max-w-sm">
+                              <FormItem>
                                 <FormLabel>Assign to User</FormLabel>
                                 <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
                                   <FormControl>
