@@ -89,6 +89,35 @@
       },
       "required": ["nvrNumber", "ipAddress"]
     },
+    "OtherDevice": {
+      "title": "Other Device",
+      "description": "Represents other miscellaneous devices at a site.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "device": {
+          "type": "string",
+          "description": "Name or type of the device."
+        },
+        "brand": {
+          "type": "string",
+          "description": "The brand of the device."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model of the device."
+        },
+        "firmware": {
+          "type": "string",
+          "description": "The firmware version of the device."
+        }
+      },
+      "required": [
+        "device"
+      ]
+    },
     "SiteDetail": {
       "title": "Site Detail",
       "type": "object",
@@ -979,6 +1008,12 @@
         "$ref": "#/backend/entities/NVR"
       },
       "description": "Sub-collection of NVRs for a specific site."
+    },
+    "/siteDetails/{siteDetailId}/otherDevices/{deviceId}": {
+      "schema": {
+        "$ref": "#/backend/entities/OtherDevice"
+      },
+      "description": "Sub-collection of other devices for a specific site."
     },
     "/ai-schedules/{scheduleId}": {
       "schema": { "$ref": "#/backend/entities/WorkSchedule" },

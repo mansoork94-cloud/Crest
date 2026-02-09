@@ -14,6 +14,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -490,4 +491,12 @@ export type NVR = {
   ipAddress: string;
   username?: string;
   password?: string;
+};
+
+export type OtherDevice = {
+  id: string;
+  device: string;
+  brand?: string;
+  model?: string;
+  firmware?: string;
 };

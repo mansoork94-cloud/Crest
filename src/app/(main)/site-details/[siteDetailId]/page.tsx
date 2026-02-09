@@ -2,7 +2,7 @@
 import { useParams } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, collection, writeBatch } from 'firebase/firestore';
-import type { SiteDetail, Camera, NVR } from '@/lib/types';
+import type { SiteDetail, Camera, NVR, OtherDevice } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -34,6 +34,8 @@ export default function SiteDetailPage() {
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
     const [selectedNvrIds, setSelectedNvrIds] = useState<string[]>([]);
     const [showNvrBatchDeleteConfirm, setShowNvrBatchDeleteConfirm] = useState(false);
+    const [selectedOtherDeviceIds, setSelectedOtherDeviceIds] = useState<string[]>([]);
+    const [showOtherDeviceBatchDeleteConfirm, setShowOtherDeviceBatchDeleteConfirm] = useState(false);
     const [activeTab, setActiveTab] = useState('nvrs');
 
     const siteDetailRef = useMemoFirebase(() => {
@@ -53,6 +55,12 @@ export default function SiteDetailPage() {
         return collection(siteDetailRef, 'nvrs');
     }, [siteDetailRef]);
     const { data: nvrs, isLoading: areNvrsLoading } = useCollection<NVR>(nvrsCollectionRef);
+
+    const otherDevicesCollectionRef = useMemoFirebase(() => {
+        if (!siteDetailRef) return null;
+        return collection(siteDetailRef, 'otherDevices');
+    }, [siteDetailRef]);
+    const { data: otherDevices, isLoading: areOtherDevicesLoading } = useCollection<OtherDevice>(otherDevicesCollectionRef);
 
     const handleBatchDelete = async () => {
         if (!firestore || selectedCameraIds.length === 0 || !camerasCollectionRef) return;
@@ -105,6 +113,32 @@ export default function SiteDetailPage() {
         }
         setShowNvrBatchDeleteConfirm(false);
     };
+    
+    const handleOtherDeviceBatchDelete = async () => {
+        if (!firestore || selectedOtherDeviceIds.length === 0 || !otherDevicesCollectionRef) return;
+
+        const batch = writeBatch(firestore);
+        selectedOtherDeviceIds.forEach(id => {
+            const docRef = doc(otherDevicesCollectionRef, id);
+            batch.delete(docRef);
+        });
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'Batch Delete Successful',
+                description: `${selectedOtherDeviceIds.length} device(s) have been deleted.`
+            });
+            setSelectedOtherDeviceIds([]);
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Batch Delete Failed',
+                description: error.message,
+            });
+        }
+        setShowOtherDeviceBatchDeleteConfirm(false);
+    };
 
     const handleSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked) {
@@ -141,6 +175,24 @@ export default function SiteDetailPage() {
     const numNvrSelected = selectedNvrIds.length;
     const allNvrSelected = nvrs && nvrs.length > 0 && numNvrSelected === nvrs.length;
     const isNvrIndeterminate = numNvrSelected > 0 && numNvrSelected < (nvrs?.length || 0);
+    
+    const handleOtherDeviceSelectAll = (checked: boolean | 'indeterminate') => {
+        if (checked) {
+            setSelectedOtherDeviceIds(otherDevices?.map(d => d.id) || []);
+        } else {
+            setSelectedOtherDeviceIds([]);
+        }
+    };
+
+    const handleOtherDeviceSelect = (id: string, checked: boolean) => {
+        setSelectedOtherDeviceIds(prev =>
+            checked ? [...prev, id] : prev.filter(item => item !== id)
+        );
+    };
+
+    const numOtherDeviceSelected = selectedOtherDeviceIds.length;
+    const allOtherDeviceSelected = otherDevices && otherDevices.length > 0 && numOtherDeviceSelected === otherDevices.length;
+    const isOtherDeviceIndeterminate = numOtherDeviceSelected > 0 && numOtherDeviceSelected < (otherDevices?.length || 0);
 
     if (isSiteDetailLoading) {
         return (
@@ -232,6 +284,7 @@ export default function SiteDetailPage() {
                             <TabsList>
                                 <TabsTrigger value="nvrs">NVRs</TabsTrigger>
                                 <TabsTrigger value="cameras">Cameras</TabsTrigger>
+                                <TabsTrigger value="other-devices">Other Devices</TabsTrigger>
                             </TabsList>
                             <div className="flex items-center gap-2">
                                 {activeTab === 'nvrs' && (
@@ -277,6 +330,13 @@ export default function SiteDetailPage() {
                                             </Tooltip>
                                         </TooltipProvider>
                                     )
+                                )}
+                                {activeTab === 'other-devices' && (
+                                     <Button asChild>
+                                        <Link href={`/site-details/${siteDetailId}/other-devices/new`}>
+                                            <PlusCircle className="mr-2 h-4 w-4" /> Add Device
+                                        </Link>
+                                    </Button>
                                 )}
                             </div>
                         </div>
@@ -433,6 +493,69 @@ export default function SiteDetailPage() {
                                 </div>
                             )}
                         </TabsContent>
+                        <TabsContent value="other-devices">
+                           {numOtherDeviceSelected > 0 && (
+                                <div className="flex items-center justify-end mb-2">
+                                    <Button variant="destructive" size="sm" onClick={() => setShowOtherDeviceBatchDeleteConfirm(true)}>
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        Delete {numOtherDeviceSelected} Device(s)
+                                    </Button>
+                                </div>
+                            )}
+                            {areOtherDevicesLoading ? (
+                                <Skeleton className="h-48 w-full" />
+                            ) : (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead className="w-[50px] px-4">
+                                                <Checkbox
+                                                    checked={allOtherDeviceSelected ? true : (isOtherDeviceIndeterminate ? 'indeterminate' : false)}
+                                                    onCheckedChange={handleOtherDeviceSelectAll}
+                                                    aria-label="Select all other devices"
+                                                />
+                                            </TableHead>
+                                            <TableHead>Device</TableHead>
+                                            <TableHead>Brand</TableHead>
+                                            <TableHead>Model</TableHead>
+                                            <TableHead>Firmware</TableHead>
+                                            <TableHead className="text-right">Actions</TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {otherDevices && otherDevices.length > 0 ? (
+                                            otherDevices.map(device => (
+                                                <TableRow key={device.id}>
+                                                    <TableCell className="px-4">
+                                                        <Checkbox
+                                                            checked={selectedOtherDeviceIds.includes(device.id)}
+                                                            onCheckedChange={(checked) => handleOtherDeviceSelect(device.id, !!checked)}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell className="font-medium">{device.device}</TableCell>
+                                                    <TableCell>{device.brand || 'N/A'}</TableCell>
+                                                    <TableCell>{device.model || 'N/A'}</TableCell>
+                                                    <TableCell>{device.firmware || 'N/A'}</TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Button variant="ghost" size="icon" asChild>
+                                                            <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
+                                                                <Edit className="h-4 w-4" />
+                                                            </Link>
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))
+                                        ) : (
+                                            <TableRow>
+                                                <TableCell colSpan={6} className="text-center h-24">
+                                                    No other devices added to this site yet.
+                                                </TableCell>
+                                            </TableRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            )}
+                        </TabsContent>
                     </CardContent>
                 </Tabs>
             </Card>
@@ -464,6 +587,22 @@ export default function SiteDetailPage() {
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleNvrBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={showOtherDeviceBatchDeleteConfirm} onOpenChange={setShowOtherDeviceBatchDeleteConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete {numOtherDeviceSelected} device(s). This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleOtherDeviceBatchDelete} className={buttonVariants({ variant: "destructive" })}>
                             Delete
                         </AlertDialogAction>
                     </AlertDialogFooter>
