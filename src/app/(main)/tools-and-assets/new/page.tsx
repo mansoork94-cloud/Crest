@@ -1,6 +1,6 @@
 'use client';
 
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -13,21 +13,22 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection, writeBatch, doc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import type { UserProfile } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
-const generalToolSchema = z.object({
+const toolSchema = z.object({
   toolType: z.enum(['general', 'personal']),
-  assetType: z.string().min(1, { message: 'Asset type is required.' }),
+  assetType: z.string().min(1, { message: 'Required' }),
   brand: z.string().optional(),
   modelNumber: z.string().optional(),
   quantity: z.coerce.number().optional(),
@@ -38,9 +39,14 @@ const generalToolSchema = z.object({
     }
     return true;
 }, {
-    message: 'Please assign to a user for personal assets.',
+    message: 'Required',
     path: ['assignedToUid'],
 });
+
+const bulkToolsSchema = z.object({
+    tools: z.array(toolSchema).min(1, 'Please add at least one tool.'),
+});
+
 
 export default function NewGeneralToolPage() {
   const firestore = useFirestore();
@@ -57,42 +63,60 @@ export default function NewGeneralToolPage() {
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
   ), [allUsers]);
 
-  const form = useForm<z.infer<typeof generalToolSchema>>({
-    resolver: zodResolver(generalToolSchema),
+  const form = useForm<z.infer<typeof bulkToolsSchema>>({
+    resolver: zodResolver(bulkToolsSchema),
     defaultValues: {
-      toolType: 'general',
-      assetType: '',
-      brand: '',
-      modelNumber: '',
-      quantity: 1,
-      assignedToUid: '',
+      tools: [{
+        toolType: 'general',
+        assetType: '',
+        brand: '',
+        modelNumber: '',
+        quantity: 1,
+        assignedToUid: '',
+      }],
     },
   });
 
-  const toolType = form.watch('toolType');
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "tools"
+  });
+  
+  const toolTypes = form.watch('tools');
 
-  function onSubmit(values: z.infer<typeof generalToolSchema>) {
+  function onSubmit(values: z.infer<typeof bulkToolsSchema>) {
     if (!firestore) return;
-
-    let dataToSave: any = { ...values };
-    
-    if (values.toolType === 'personal' && values.assignedToUid) {
-        const assignedUser = staffAndUsers.find(u => u.uid === values.assignedToUid);
-        dataToSave.assignedToName = assignedUser?.displayName || assignedUser?.email;
-        dataToSave.quantity = 1;
-    } else {
-        dataToSave.assignedToUid = null;
-        dataToSave.assignedToName = null;
-    }
-
+    const batch = writeBatch(firestore);
     const generalToolsCollectionRef = collection(firestore, 'generalTools');
-    addDocumentNonBlocking(generalToolsCollectionRef, dataToSave);
-    
-    toast({
-      title: 'Tool/Asset Added',
-      description: `A new tool/asset has been added.`,
+
+    values.tools.forEach(tool => {
+        const docRef = doc(generalToolsCollectionRef);
+        let dataToSave: any = { ...tool };
+        
+        if (tool.toolType === 'personal' && tool.assignedToUid) {
+            const assignedUser = staffAndUsers.find(u => u.uid === tool.assignedToUid);
+            dataToSave.assignedToName = assignedUser?.displayName || assignedUser?.email;
+            dataToSave.quantity = 1;
+        } else {
+            dataToSave.assignedToUid = null;
+            dataToSave.assignedToName = null;
+        }
+        batch.set(docRef, dataToSave);
     });
-    router.push('/tools-and-assets');
+    
+    batch.commit().then(() => {
+        toast({
+          title: 'Tools/Assets Added',
+          description: `${values.tools.length} new items have been added.`,
+        });
+        router.push('/tools-and-assets');
+    }).catch(error => {
+        toast({
+            variant: 'destructive',
+            title: 'Error adding items',
+            description: error.message,
+        })
+    })
   }
 
   return (
@@ -105,88 +129,123 @@ export default function NewGeneralToolPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Add New Tool/Asset</CardTitle>
+                <CardTitle className="font-headline text-2xl">Add New Tools/Assets in Bulk</CardTitle>
                 <CardDescription>
-                    Fill in the details to add a new tool or asset.
+                    Use the table below to add multiple tools or assets at once.
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                        <FormField
-                            control={form.control}
-                            name="toolType"
-                            render={({ field }) => (
-                                <FormItem className="space-y-3">
-                                <FormLabel>Select Tool Type</FormLabel>
-                                <FormControl>
-                                    <RadioGroup
-                                        onValueChange={field.onChange}
-                                        defaultValue={field.value}
-                                        className="flex space-x-4 pt-2"
-                                    >
-                                    <FormItem className="flex items-center space-x-3 space-y-0">
-                                        <FormControl>
-                                        <RadioGroupItem value="general" />
-                                        </FormControl>
-                                        <FormLabel className="font-normal">
-                                        General Tool
-                                        </FormLabel>
-                                    </FormItem>
-                                    <FormItem className="flex items-center space-x-3 space-y-0">
-                                        <FormControl>
-                                        <RadioGroupItem value="personal" />
-                                        </FormControl>
-                                        <FormLabel className="font-normal">
-                                        Personal Asset
-                                        </FormLabel>
-                                    </FormItem>
-                                    </RadioGroup>
-                                </FormControl>
-                                <FormMessage />
-                                </FormItem>
-                            )}
-                        />
-                        {toolType === 'personal' && (
-                          <FormField control={form.control} name="assignedToUid" render={({ field }) => (
-                              <FormItem>
-                                <FormLabel>Assign to User</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isUsersLoading}>
-                                  <FormControl>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder={isUsersLoading ? "Loading users..." : "Select a user"} />
-                                    </SelectTrigger>
-                                  </FormControl>
-                                  <SelectContent>
-                                    {staffAndUsers.map(user => (
-                                      <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                    ))}
-                                  </SelectContent>
-                                </Select>
-                                <FormMessage />
-                              </FormItem>
-                          )} />
-                        )}
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Type</TableHead>
+                                    <TableHead>Assigned To</TableHead>
+                                    <TableHead>Asset Type</TableHead>
+                                    <TableHead>Brand</TableHead>
+                                    <TableHead>Model Number</TableHead>
+                                    <TableHead>Quantity</TableHead>
+                                    <TableHead className="w-[50px]"></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {fields.map((field, index) => (
+                                    <TableRow key={field.id}>
+                                        <TableCell>
+                                            <FormField
+                                                control={form.control}
+                                                name={`tools.${index}.toolType`}
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                    <FormControl>
+                                                        <RadioGroup
+                                                            onValueChange={field.onChange}
+                                                            value={field.value}
+                                                            className="flex space-x-2"
+                                                        >
+                                                            <FormItem className="flex items-center space-x-1 space-y-0">
+                                                                <FormControl><RadioGroupItem value="general" /></FormControl>
+                                                                <FormLabel className="font-normal text-xs">General</FormLabel>
+                                                            </FormItem>
+                                                            <FormItem className="flex items-center space-x-1 space-y-0">
+                                                                <FormControl><RadioGroupItem value="personal" /></FormControl>
+                                                                <FormLabel className="font-normal text-xs">Personal</FormLabel>
+                                                            </FormItem>
+                                                        </RadioGroup>
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField
+                                                control={form.control}
+                                                name={`tools.${index}.assignedToUid`}
+                                                render={({ field }) => (
+                                                <FormItem>
+                                                    <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading || toolTypes?.[index]?.toolType !== 'personal'}>
+                                                        <FormControl>
+                                                            <SelectTrigger>
+                                                            <SelectValue placeholder={isUsersLoading ? "Loading..." : "Select a user"} />
+                                                            </SelectTrigger>
+                                                        </FormControl>
+                                                        <SelectContent>
+                                                            {staffAndUsers.map(user => (
+                                                            <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                            ))}
+                                                        </SelectContent>
+                                                    </Select>
+                                                    <FormMessage />
+                                                </FormItem>
+                                                )}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`tools.${index}.assetType`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`tools.${index}.brand`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`tools.${index}.modelNumber`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField
+                                                control={form.control}
+                                                name={`tools.${index}.quantity`}
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormControl>
+                                                            <Input type="number" {...field} disabled={toolTypes?.[index]?.toolType === 'personal'} />
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Button variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 1}>
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                        <FormField control={form.control} name="assetType" render={({ field }) => (
-                            <FormItem><FormLabel>Asset Type</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="brand" render={({ field }) => (
-                            <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="modelNumber" render={({ field }) => (
-                            <FormItem><FormLabel>Model Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        {toolType === 'general' && (
-                          <FormField control={form.control} name="quantity" render={({ field }) => (
-                              <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                          )} />
-                        )}
-                    </div>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => append({ toolType: 'general', assetType: '', brand: '', modelNumber: '', quantity: 1, assignedToUid: '' })}
+                    >
+                        <PlusCircle className="mr-2 h-4 w-4" />
+                        Add Row
+                    </Button>
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Adding...' : 'Add Tool/Asset'}
+                            {form.formState.isSubmitting ? 'Adding...' : 'Add All Tools/Assets'}
                         </Button>
                     </div>
                 </form>
