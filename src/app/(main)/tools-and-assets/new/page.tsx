@@ -21,7 +21,7 @@ import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { useMemo } from 'react';
+import { useMemo, useEffect } from 'react';
 import type { UserProfile } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -84,6 +84,14 @@ export default function NewGeneralToolPage() {
 
   const toolType = form.watch('toolType');
 
+  useEffect(() => {
+    if (toolType === 'personal') {
+        fields.forEach((field, index) => {
+            form.setValue(`tools.${index}.quantity`, 1);
+        });
+    }
+  }, [toolType, fields, form]);
+
   function onSubmit(values: z.infer<typeof bulkToolsSchema>) {
     if (!firestore) return;
     const batch = writeBatch(firestore);
@@ -144,8 +152,8 @@ export default function NewGeneralToolPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-                        <FormField
+                    <div className="space-y-4">
+                         <FormField
                             control={form.control}
                             name="toolType"
                             render={({ field }) => (
@@ -181,7 +189,7 @@ export default function NewGeneralToolPage() {
                         />
                         {toolType === 'personal' && (
                           <FormField control={form.control} name="assignedToUid" render={({ field }) => (
-                              <FormItem>
+                              <FormItem className="max-w-sm">
                                 <FormLabel>Assign to User</FormLabel>
                                 <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
                                   <FormControl>
@@ -207,7 +215,7 @@ export default function NewGeneralToolPage() {
                                     <TableHead>Asset Type</TableHead>
                                     <TableHead>Brand</TableHead>
                                     <TableHead>Model Number</TableHead>
-                                    {toolType === 'general' && <TableHead>Quantity</TableHead>}
+                                    <TableHead>Quantity</TableHead>
                                     <TableHead className="w-[50px]"></TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -223,22 +231,24 @@ export default function NewGeneralToolPage() {
                                         <TableCell>
                                             <FormField control={form.control} name={`tools.${index}.modelNumber`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
-                                        {toolType === 'general' && (
-                                            <TableCell>
-                                                <FormField
-                                                    control={form.control}
-                                                    name={`tools.${index}.quantity`}
-                                                    render={({ field }) => (
-                                                        <FormItem>
-                                                            <FormControl>
-                                                                <Input type="number" {...field} />
-                                                            </FormControl>
-                                                            <FormMessage />
-                                                        </FormItem>
-                                                    )}
-                                                />
-                                            </TableCell>
-                                        )}
+                                        <TableCell>
+                                            <FormField
+                                                control={form.control}
+                                                name={`tools.${index}.quantity`}
+                                                render={({ field }) => (
+                                                    <FormItem>
+                                                        <FormControl>
+                                                            <Input 
+                                                                type="number" 
+                                                                {...field}
+                                                                disabled={toolType === 'personal'}
+                                                            />
+                                                        </FormControl>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                        </TableCell>
                                         <TableCell>
                                             <Button variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 1}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />

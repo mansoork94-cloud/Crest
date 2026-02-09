@@ -81,6 +81,12 @@ export default function EditGeneralToolPage() {
   }, [tool, form]);
 
   const toolType = form.watch('toolType');
+  
+  useEffect(() => {
+    if (toolType === 'personal') {
+        form.setValue('quantity', 1);
+    }
+  }, [toolType, form]);
 
   function onSubmit(values: z.infer<typeof generalToolSchema>) {
     if (!firestore || !toolRef) return;
@@ -132,7 +138,7 @@ export default function EditGeneralToolPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
                         <FormField
                             control={form.control}
                             name="toolType"
@@ -198,11 +204,9 @@ export default function EditGeneralToolPage() {
                         <FormField control={form.control} name="modelNumber" render={({ field }) => (
                             <FormItem><FormLabel>Model Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
-                        {toolType === 'general' && (
-                          <FormField control={form.control} name="quantity" render={({ field }) => (
-                              <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                          )} />
-                        )}
+                        <FormField control={form.control} name="quantity" render={({ field }) => (
+                          <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} disabled={toolType === 'personal'} /></FormControl><FormMessage /></FormItem>
+                        )} />
                     </div>
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
