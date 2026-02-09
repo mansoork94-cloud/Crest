@@ -22,6 +22,7 @@ import {
 import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 export default function SiteDetailPage() {
     const firestore = useFirestore();
@@ -171,27 +172,43 @@ export default function SiteDetailPage() {
                 </CardContent>
             </Card>
 
-            {siteDetail.siteType === 'CCTV' && (
-                <Card>
-                    <CardHeader>
-                        <div className="flex justify-between items-center">
-                            <CardTitle>Cameras</CardTitle>
+            <Card>
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <CardTitle>Cameras</CardTitle>
+                        {siteDetail.siteType === 'CCTV' ? (
                             <Button asChild>
                                 <Link href={`/site-details/${siteDetailId}/cameras/new`}>
                                     <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
                                 </Link>
                             </Button>
-                        </div>
-                        {numSelected > 0 && (
-                            <div className="flex items-center justify-end mt-2">
-                                <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    Delete {numSelected} Camera(s)
-                                </Button>
-                            </div>
+                        ) : (
+                            <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger>
+                                        <Button disabled>
+                                            <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Set Site Type to "CCTV" to add cameras.</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
                         )}
-                    </CardHeader>
-                    <CardContent>
+                    </div>
+                    {siteDetail.siteType === 'CCTV' && numSelected > 0 && (
+                        <div className="flex items-center justify-end mt-2">
+                            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete {numSelected} Camera(s)
+                            </Button>
+                        </div>
+                    )}
+                </CardHeader>
+                <CardContent>
+                    {siteDetail.siteType === 'CCTV' ? (
+                        <>
                         {areCamerasLoading ? (
                             <Skeleton className="h-48 w-full" />
                         ) : (
@@ -247,9 +264,19 @@ export default function SiteDetailPage() {
                                 </TableBody>
                             </Table>
                         )}
-                    </CardContent>
-                </Card>
-            )}
+                        </>
+                    ) : (
+                        <div className="text-center py-10">
+                            <p className="text-muted-foreground">
+                                Camera management is only available for sites with type "CCTV".
+                            </p>
+                            <Button variant="link" asChild className="mt-2">
+                                <Link href={`/site-details/${siteDetail.id}/edit`}>Edit site to change type</Link>
+                            </Button>
+                        </div>
+                    )}
+                </CardContent>
+            </Card>
 
             <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
                 <AlertDialogContent>
