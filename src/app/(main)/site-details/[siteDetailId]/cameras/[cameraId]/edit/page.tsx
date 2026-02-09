@@ -45,6 +45,7 @@ const cameraSchema = z.object({
 });
 
 const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
+const encodingOptions = ["H264", "H264+", "H265", "H265+"];
 
 export default function EditCameraPage() {
   const firestore = useFirestore();
@@ -53,6 +54,7 @@ export default function EditCameraPage() {
   const { siteDetailId, cameraId } = params;
   const { toast } = useToast();
   const [openLevelPopover, setOpenLevelPopover] = useState(false);
+  const [openEncodingPopover, setOpenEncodingPopover] = useState(false);
 
   const cameraRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -195,9 +197,60 @@ export default function EditCameraPage() {
                         <FormField control={form.control} name="bitrate" render={({ field }) => (
                             <FormItem><FormLabel>Bitrate (kbps)</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />
-                        <FormField control={form.control} name="encoding" render={({ field }) => (
-                            <FormItem><FormLabel>Encoding</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                        )} />
+                         <FormField
+                            control={form.control}
+                            name="encoding"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Encoding</FormLabel>
+                                <Popover open={openEncodingPopover} onOpenChange={setOpenEncodingPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value || "Select encoding"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search encoding..." />
+                                            <CommandList>
+                                                <CommandEmpty>No encoding found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {encodingOptions.map((option) => (
+                                                        <CommandItem
+                                                            value={option}
+                                                            key={option}
+                                                            onSelect={() => {
+                                                                form.setValue("encoding", option === field.value ? "" : option)
+                                                                setOpenEncodingPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    option === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {option}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                          <FormField control={form.control} name="resolution" render={({ field }) => (
                             <FormItem><FormLabel>Resolution</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />

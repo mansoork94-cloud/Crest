@@ -48,7 +48,8 @@
         },
         "encoding": {
           "type": "string",
-          "description": "The video encoding format."
+          "description": "The video encoding format.",
+          "enum": ["H264", "H264+", "H265", "H265+"]
         },
         "resolution": {
           "type": "string",
