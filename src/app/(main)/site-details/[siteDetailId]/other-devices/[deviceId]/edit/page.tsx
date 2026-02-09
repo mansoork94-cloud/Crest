@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 const otherDeviceSchema = z.object({
   device: z.string().min(1, 'Device name is required'),
   brand: z.string().optional(),
+  quantity: z.coerce.number().optional(),
   model: z.string().optional(),
   firmware: z.string().optional(),
 });
@@ -100,7 +101,7 @@ export default function EditOtherDevicePage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <FormField
                             control={form.control}
                             name="device"
@@ -161,6 +162,9 @@ export default function EditOtherDevicePage() {
                         />
                          <FormField control={form.control} name="brand" render={({ field }) => (
                             <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="quantity" render={({ field }) => (
+                            <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

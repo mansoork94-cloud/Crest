@@ -105,6 +105,10 @@
           "type": "string",
           "description": "The brand of the device."
         },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of the device."
+        },
         "model": {
           "type": "string",
           "description": "The model of the device."

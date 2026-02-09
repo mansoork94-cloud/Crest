@@ -517,6 +517,7 @@ export default function SiteDetailPage() {
                                             </TableHead>
                                             <TableHead>Device</TableHead>
                                             <TableHead>Brand</TableHead>
+                                            <TableHead>Quantity</TableHead>
                                             <TableHead>Model</TableHead>
                                             <TableHead>Firmware</TableHead>
                                             <TableHead className="text-right">Actions</TableHead>
@@ -534,6 +535,7 @@ export default function SiteDetailPage() {
                                                     </TableCell>
                                                     <TableCell className="font-medium">{device.device}</TableCell>
                                                     <TableCell>{device.brand || 'N/A'}</TableCell>
+                                                    <TableCell>{device.quantity ?? 'N/A'}</TableCell>
                                                     <TableCell>{device.model || 'N/A'}</TableCell>
                                                     <TableCell>{device.firmware || 'N/A'}</TableCell>
                                                     <TableCell className="text-right">
@@ -547,7 +549,7 @@ export default function SiteDetailPage() {
                                             ))
                                         ) : (
                                             <TableRow>
-                                                <TableCell colSpan={6} className="text-center h-24">
+                                                <TableCell colSpan={7} className="text-center h-24">
                                                     No other devices added to this site yet.
                                                 </TableCell>
                                             </TableRow>
