@@ -1,0 +1,417 @@
+'use client';
+
+import { useState, useMemo, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { useProjects } from '@/context/projects-context';
+import { collection } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin } from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import type { Client } from '@/lib/types';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+
+const siteDetailSchema = z.object({
+  name: z.string().min(1, { message: 'Please enter a site name.' }),
+  clientId: z.string().min(1, { message: 'Please select a client.' }),
+  projectId: z.string().optional(),
+  address: z.string().optional(),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
+  contactPerson: z.string().optional(),
+  contactPhone: z.string().optional(),
+  notes: z.string().optional(),
+  mccId: z.string().optional(),
+  totalCameras: z.coerce.number().optional(),
+  totalNvrs: z.coerce.number().optional(),
+});
+
+
+export default function NewSiteDetailPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const [openClientPopover, setOpenClientPopover] = useState(false);
+  const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  
+  const clientsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'clients');
+  }, [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+
+  const form = useForm<z.infer<typeof siteDetailSchema>>({
+    resolver: zodResolver(siteDetailSchema),
+    defaultValues: {
+      name: '',
+      clientId: '',
+      projectId: '',
+      address: '',
+      latitude: undefined,
+      longitude: undefined,
+      contactPerson: '',
+      contactPhone: '',
+      notes: '',
+      mccId: '',
+      totalCameras: undefined,
+      totalNvrs: undefined,
+    },
+  });
+
+  const selectedClientId = form.watch('clientId');
+
+  const clientProjects = useMemo(() => {
+    if (!selectedClientId || !projects) return [];
+    return projects.filter(p => p.clientId === selectedClientId);
+  }, [projects, selectedClientId]);
+
+  useEffect(() => {
+    form.setValue('projectId', '');
+  }, [selectedClientId, form]);
+
+  const handlePinLocation = () => {
+    if (!navigator.geolocation) {
+        toast({
+            variant: 'destructive',
+            title: 'Geolocation not supported',
+            description: 'Your browser does not support geolocation.',
+        });
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const { latitude, longitude } = position.coords;
+            form.setValue('latitude', latitude);
+            form.setValue('longitude', longitude);
+            toast({
+                title: 'Location Pinned',
+                description: 'Your current location has been attached to the site detail.',
+            });
+        },
+        (error) => {
+            toast({
+                variant: 'destructive',
+                title: 'Location Error',
+                description: `Could not get location: ${error.message}. Please check your browser permissions.`,
+            });
+        }
+    );
+  };
+
+  const latitude = form.watch('latitude');
+  const longitude = form.watch('longitude');
+
+  function onSubmit(values: z.infer<typeof siteDetailSchema>) {
+    if (!firestore) return;
+
+    const selectedClient = clients?.find(c => c.id === values.clientId);
+    if (!selectedClient) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Invalid client selected.' });
+        return;
+    }
+    const selectedProject = projects.find(p => p.id === values.projectId);
+
+    const siteDetailsCollectionRef = collection(firestore, 'siteDetails');
+    
+    const newSiteDetailData = {
+      ...values,
+      clientName: selectedClient.name,
+      projectName: selectedProject?.name || '',
+    };
+    
+    addDocumentNonBlocking(siteDetailsCollectionRef, newSiteDetailData);
+    
+    toast({
+      title: 'Site Detail Created',
+      description: `A new site detail for ${selectedClient.name} has been created.`,
+    });
+    router.push('/site-details');
+  }
+
+  const isLoading = isClientsLoading || isProjectsLoading;
+
+  if (isLoading) {
+    return (
+      <div>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/site-details">
+                <ArrowLeft />
+                Back to Site Details
+            </Link>
+        </Button>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-6 pt-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <Form {...form}>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/site-details">
+                <ArrowLeft />
+                Back to Site Details
+            </Link>
+        </Button>
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline text-2xl">Create New Site Detail</CardTitle>
+                <CardDescription>
+                    Fill in the details to create a new site detail.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                       <FormField
+                            control={form.control}
+                            name="name"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Site Name</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="e.g. Downtown Office" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="clientId"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Client</FormLabel>
+                                <div className="flex items-center gap-2">
+                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value
+                                                        ? clients?.find(client => client.id === field.value)?.name
+                                                        : "Select a client"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search clients..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No client found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {clients?.map(client => (
+                                                            <CommandItem
+                                                                value={client.name}
+                                                                key={client.id}
+                                                                onSelect={() => {
+                                                                    form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                    setOpenClientPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        client.id === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {client.name}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <Button variant="outline" size="icon" asChild type="button">
+                                      <Link href="/clients/new">
+                                        <PlusCircle className="h-4 w-4" />
+                                      </Link>
+                                    </Button>
+                                </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
+
+                    <FormField
+                        control={form.control}
+                        name="projectId"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Project (Optional)</FormLabel>
+                            <Select onValueChange={field.onChange} value={field.value} disabled={!selectedClientId || clientProjects.length === 0}>
+                                <FormControl>
+                                    <SelectTrigger>
+                                        <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select a project"} />
+                                    </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                    {clientProjects.map(project => (
+                                        <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+
+                    <FormField
+                        control={form.control}
+                        name="address"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Address (Optional)</FormLabel>
+                            <FormControl>
+                                <Input placeholder="123 Main St, Dubai, UAE" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+
+                    <div className="grid gap-2">
+                        <FormLabel>Location (Optional)</FormLabel>
+                        <div className="flex items-center gap-4">
+                            <Button variant="outline" type="button" onClick={handlePinLocation}>
+                                <MapPin className="mr-2 h-4 w-4" />
+                                Pin Current Location
+                            </Button>
+                            {latitude && longitude && (
+                                <div className="text-sm text-muted-foreground">
+                                    Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="contactPerson"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>On-site Contact (Optional)</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="John Doe" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="contactPhone"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Contact Phone (Optional)</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="+971 50 123 4567" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
+                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="mccId"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>MCC ID (Optional)</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="Enter MCC ID" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="totalCameras"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Total Cameras (Optional)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="0" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="totalNvrs"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Total NVRs (Optional)</FormLabel>
+                                <FormControl>
+                                    <Input type="number" placeholder="0" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
+                    
+                    <FormField
+                        control={form.control}
+                        name="notes"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Notes (Optional)</FormLabel>
+                            <FormControl>
+                                <Textarea placeholder="Enter any additional details about the site..." {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <div className="flex justify-end pt-4">
+                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? 'Creating...' : 'Create Site Detail'}
+                        </Button>
+                    </div>
+                </form>
+            </CardContent>
+        </Card>
+    </Form>
+  );
+}

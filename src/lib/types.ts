@@ -8,6 +8,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -433,4 +434,22 @@ export type LeaveRequestComment = {
   authorUid: string;
   authorName: string;
   createdAt: string;
+};
+
+export type SiteDetail = {
+  id: string;
+  name: string;
+  clientId: string;
+  clientName: string;
+  projectId?: string;
+  projectName?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  contactPerson?: string;
+  contactPhone?: string;
+  notes?: string;
+  mccId?: string;
+  totalCameras?: number;
+  totalNvrs?: number;
 };

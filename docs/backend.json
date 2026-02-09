@@ -1,6 +1,29 @@
 
 {
   "entities": {
+    "SiteDetail": {
+      "title": "Site Detail",
+      "type": "object",
+      "description": "Represents the specific details of a work site.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the site detail." },
+        "name": { "type": "string", "description": "Name of the site." },
+        "clientId": { "type": "string", "description": "The ID of the associated client." },
+        "clientName": { "type": "string", "description": "The name of the associated client." },
+        "projectId": { "type": "string", "description": "The ID of the associated project." },
+        "projectName": { "type": "string", "description": "The name of the associated project." },
+        "address": { "type": "string", "description": "Full address of the site." },
+        "latitude": { "type": "number", "description": "Latitude of the site location." },
+        "longitude": { "type": "number", "description": "Longitude of the site location." },
+        "contactPerson": { "type": "string", "description": "On-site contact person." },
+        "contactPhone": { "type": "string", "description": "On-site contact phone number." },
+        "notes": { "type": "string", "description": "Additional notes about the site." },
+        "mccId": { "type": "string", "description": "MCC ID for the site, if applicable." },
+        "totalCameras": { "type": "number", "description": "Total number of cameras at the site." },
+        "totalNvrs": { "type": "number", "description": "Total number of NVRs at the site." }
+      },
+      "required": ["name", "clientId", "clientName"]
+    },
     "UserProfile": {
       "title": "User Profile",
       "description": "Represents a user's profile information.",
@@ -842,6 +865,10 @@
     "/site-visits/{siteVisitId}": {
       "schema": { "$ref": "#/backend/entities/SiteVisit" },
       "description": "Collection of site visits."
+    },
+    "/siteDetails/{siteDetailId}": {
+      "schema": { "$ref": "#/backend/entities/SiteDetail" },
+      "description": "Collection of site details."
     },
     "/ai-schedules/{scheduleId}": {
       "schema": { "$ref": "#/backend/entities/WorkSchedule" },

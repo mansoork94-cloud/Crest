@@ -1,24 +1,245 @@
 'use client';
 
+import { useState, useMemo } from 'react';
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PlusCircle, Trash2, Search, MapPin } from "lucide-react";
+import Link from 'next/link';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, deleteDocumentNonBlocking } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
+import type { SiteDetail } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useRouter } from "next/navigation";
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
 
 export default function SiteDetailsPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const siteDetailsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'siteDetails');
+  }, [firestore]);
+
+  const { data: siteDetails, isLoading: isSiteDetailsLoading } = useCollection<SiteDetail>(siteDetailsCollection);
+  
+  const filteredSiteDetails = useMemo(() => {
+    if (!siteDetails) return [];
+    if (!searchTerm) return siteDetails;
+
+    const lowercasedFilter = searchTerm.toLowerCase();
+    return siteDetails.filter(detail => 
+      detail.name.toLowerCase().includes(lowercasedFilter) ||
+      detail.clientName.toLowerCase().includes(lowercasedFilter) ||
+      (detail.projectName || '').toLowerCase().includes(lowercasedFilter) ||
+      (detail.address || '').toLowerCase().includes(lowercasedFilter)
+    );
+  }, [siteDetails, searchTerm]);
+
+  const isLoading = isSiteDetailsLoading || isAuthLoading;
+
+  const handleBatchDelete = async () => {
+    if (!firestore || selectedIds.length === 0) return;
+
+    const batch = writeBatch(firestore);
+    selectedIds.forEach(id => {
+        const docRef = doc(firestore, 'siteDetails', id);
+        batch.delete(docRef);
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Delete Successful',
+            description: `${selectedIds.length} site detail(s) have been deleted.`
+        });
+        setSelectedIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Batch Delete Failed',
+            description: error.message,
+        });
+    }
+    setShowBatchDeleteConfirm(false);
+  };
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedIds(filteredSiteDetails?.map(d => d.id) || []);
+    } else {
+      setSelectedIds([]);
+    }
+  };
+
+  const handleSelect = (id: string, checked: boolean) => {
+    setSelectedIds(prev =>
+      checked ? [...prev, id] : prev.filter(item => item !== id)
+    );
+  };
+
+  const numSelected = selectedIds.length;
+  const allSelected = filteredSiteDetails && filteredSiteDetails.length > 0 && numSelected === filteredSiteDetails.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (filteredSiteDetails?.length || 0);
+
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
+
   return (
     <div>
-      <h1 className="text-3xl font-headline font-bold mb-6">Site Details</h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-headline font-bold">Site Details</h1>
+        {canManage && (
+          <Button asChild>
+            <Link href="/site-details/new">
+              <PlusCircle />
+              Add Site Detail
+            </Link>
+          </Button>
+        )}
+      </div>
+
+      {canManage && numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} site detail{numSelected > 1 ? 's' : ''} selected</span>
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+            </Button>
+        </div>
+      )}
+
       <Card>
         <CardHeader>
-          <CardTitle>Site Details Management</CardTitle>
+          <CardTitle>Site Detail Management</CardTitle>
           <CardDescription>
-            This section is for managing site details.
+            Manage all site-specific details.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">
-            Future site details management features will be available here.
-          </p>
+          {isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center py-4">
+                  <div className="relative w-full max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                          placeholder="Search by name, client, project, or address..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-8"
+                      />
+                  </div>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {canManage && (
+                      <TableHead className="w-[50px] px-4">
+                        <Checkbox
+                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                          onCheckedChange={handleSelectAll}
+                          aria-label="Select all site details"
+                        />
+                      </TableHead>
+                    )}
+                    <TableHead>Site Name</TableHead>
+                    <TableHead>Client</TableHead>
+                    <TableHead>Project</TableHead>
+                    <TableHead>Location</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredSiteDetails && filteredSiteDetails.length > 0 ? (
+                    filteredSiteDetails.map(detail => (
+                      <TableRow 
+                        key={detail.id} 
+                        data-state={selectedIds.includes(detail.id) ? "selected" : ""}
+                        onClick={() => router.push(`/site-details/${detail.id}`)}
+                        className="cursor-pointer"
+                      >
+                        {canManage && (
+                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedIds.includes(detail.id)}
+                              onCheckedChange={(checked) => handleSelect(detail.id, !!checked)}
+                              aria-label={`Select site ${detail.name}`}
+                            />
+                          </TableCell>
+                        )}
+                        <TableCell className="font-medium">{detail.name}</TableCell>
+                        <TableCell>{detail.clientName}</TableCell>
+                        <TableCell>{detail.projectName || 'N/A'}</TableCell>
+                        <TableCell>
+                            {detail.latitude && detail.longitude ? (
+                                <a
+                                    href={`https://www.google.com/maps/search/?api=1&query=${detail.latitude},${detail.longitude}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-1 text-primary hover:underline"
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <MapPin className="h-4 w-4" />
+                                    View Map
+                                </a>
+                            ) : (
+                                detail.address || 'N/A'
+                            )}
+                        </TableCell>
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={canManage ? 5 : 4} className="text-center h-24">
+                        {searchTerm ? 'No results found.' : 'No site details have been created yet.'}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </>
+          )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected site details. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
