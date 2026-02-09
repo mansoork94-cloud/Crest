@@ -22,7 +22,7 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils';
 
 const otherDeviceSchema = z.object({
@@ -56,6 +56,12 @@ export default function NewOtherDevicePage() {
   });
 
   const device = form.watch('device');
+
+  useEffect(() => {
+    if (device === 'VMS') {
+      form.setValue('quantity', undefined);
+    }
+  }, [device, form]);
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
     if (!firestore || !siteDetailId) return;
@@ -147,7 +153,7 @@ export default function NewOtherDevicePage() {
                             )}
                         />
                         <FormField control={form.control} name="quantity" render={({ field }) => (
-                            <FormItem className="md:col-span-1"><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="md:col-span-1"><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} disabled={device === 'VMS'} /></FormControl><FormMessage /></FormItem>
                         )} />
                          <FormField control={form.control} name="brand" render={({ field }) => (
                             <FormItem className="md:col-span-2"><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>

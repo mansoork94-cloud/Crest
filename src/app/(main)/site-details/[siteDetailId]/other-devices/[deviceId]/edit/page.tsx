@@ -61,6 +61,12 @@ export default function EditOtherDevicePage() {
   const device = form.watch('device');
 
   useEffect(() => {
+    if (device === 'VMS') {
+      form.setValue('quantity', undefined);
+    }
+  }, [device, form]);
+
+  useEffect(() => {
       if (deviceData) {
           form.reset(deviceData);
       }
@@ -163,7 +169,7 @@ export default function EditOtherDevicePage() {
                             )}
                         />
                         <FormField control={form.control} name="quantity" render={({ field }) => (
-                            <FormItem className="md:col-span-1"><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="md:col-span-1"><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} disabled={device === 'VMS'} /></FormControl><FormMessage /></FormItem>
                         )} />
                          <FormField control={form.control} name="brand" render={({ field }) => (
                             <FormItem className="md:col-span-2"><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
