@@ -17,9 +17,13 @@ import { useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { useState } from 'react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 const cameraSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -38,12 +42,15 @@ const cameraSchema = z.object({
   password: z.string().optional(),
 });
 
+const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
+
 export default function NewCameraPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const params = useParams<{ siteDetailId: string }>();
   const { siteDetailId } = params;
   const { toast } = useToast();
+  const [openLevelPopover, setOpenLevelPopover] = useState(false);
 
   const form = useForm<z.infer<typeof cameraSchema>>({
     resolver: zodResolver(cameraSchema),
@@ -99,9 +106,64 @@ export default function NewCameraPage() {
                         <FormField control={form.control} name="name" render={({ field }) => (
                             <FormItem><FormLabel>Camera Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
-                        <FormField control={form.control} name="level" render={({ field }) => (
-                            <FormItem><FormLabel>Camera Level</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                        )} />
+                        <FormField
+                            control={form.control}
+                            name="level"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Camera Level</FormLabel>
+                                <Popover open={openLevelPopover} onOpenChange={setOpenLevelPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value
+                                                    ? cameraLevels.find(
+                                                        (level) => level === field.value
+                                                    )
+                                                    : "Select level"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search level..." />
+                                            <CommandList>
+                                                <CommandEmpty>No level found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {cameraLevels.map((level) => (
+                                                        <CommandItem
+                                                            value={level}
+                                                            key={level}
+                                                            onSelect={() => {
+                                                                form.setValue("level", level === field.value ? "" : level)
+                                                                setOpenLevelPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    level === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {level}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <FormField control={form.control} name="drawingNumber" render={({ field }) => (
                             <FormItem><FormLabel>Drawing Number</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />

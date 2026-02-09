@@ -15,7 +15,8 @@
         },
         "level": {
           "type": "string",
-          "description": "The level or floor where the camera is installed."
+          "description": "The purpose or capability of the camera.",
+          "enum": ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"]
         },
         "drawingNumber": {
           "type": "string",
