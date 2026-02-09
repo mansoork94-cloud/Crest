@@ -23,6 +23,7 @@ import { useState } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function SiteDetailPage() {
     const firestore = useFirestore();
@@ -33,6 +34,7 @@ export default function SiteDetailPage() {
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
     const [selectedNvrIds, setSelectedNvrIds] = useState<string[]>([]);
     const [showNvrBatchDeleteConfirm, setShowNvrBatchDeleteConfirm] = useState(false);
+    const [activeTab, setActiveTab] = useState('nvrs');
 
     const siteDetailRef = useMemoFirebase(() => {
         if (!firestore || !siteDetailId) return null;
@@ -223,211 +225,216 @@ export default function SiteDetailPage() {
                 </CardContent>
             </Card>
 
-            <Card className="mb-6">
-                <CardHeader>
-                    <div className="flex justify-between items-center">
-                        <CardTitle>NVRs</CardTitle>
-                        {siteDetail.siteType === 'CCTV' ? (
-                            <Button asChild>
-                                <Link href={`/site-details/${siteDetailId}/nvrs/new`}>
-                                    <PlusCircle className="mr-2 h-4 w-4" /> Add NVR
-                                </Link>
-                            </Button>
-                        ) : (
-                             <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger>
-                                        <Button disabled>
-                                            <PlusCircle className="mr-2 h-4 w-4" /> Add NVR
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <p>Set Site Type to "CCTV" to add NVRs.</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                        )}
-                    </div>
-                    {siteDetail.siteType === 'CCTV' && numNvrSelected > 0 && (
-                        <div className="flex items-center justify-end mt-2">
-                            <Button variant="destructive" size="sm" onClick={() => setShowNvrBatchDeleteConfirm(true)}>
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete {numNvrSelected} NVR(s)
-                            </Button>
-                        </div>
-                    )}
-                </CardHeader>
-                <CardContent>
-                     {siteDetail.siteType === 'CCTV' ? (
-                        <>
-                        {areNvrsLoading ? (
-                            <Skeleton className="h-48 w-full" />
-                        ) : (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-[50px] px-4">
-                                            <Checkbox
-                                                checked={allNvrSelected ? true : (isNvrIndeterminate ? 'indeterminate' : false)}
-                                                onCheckedChange={handleNvrSelectAll}
-                                                aria-label="Select all NVRs"
-                                            />
-                                        </TableHead>
-                                        <TableHead>NVR Number</TableHead>
-                                        <TableHead>Brand</TableHead>
-                                        <TableHead>Model</TableHead>
-                                        <TableHead>IP Address</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {nvrs && nvrs.length > 0 ? (
-                                        nvrs.map(nvr => (
-                                            <TableRow key={nvr.id}>
-                                                <TableCell className="px-4">
-                                                    <Checkbox
-                                                        checked={selectedNvrIds.includes(nvr.id)}
-                                                        onCheckedChange={(checked) => handleNvrSelect(nvr.id, !!checked)}
-                                                    />
-                                                </TableCell>
-                                                <TableCell className="font-medium">{nvr.nvrNumber}</TableCell>
-                                                <TableCell>{nvr.brand || 'N/A'}</TableCell>
-                                                <TableCell>{nvr.model || 'N/A'}</TableCell>
-                                                <TableCell>{nvr.ipAddress}</TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button variant="ghost" size="icon" asChild>
-                                                        <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
-                                                            <Edit className="h-4 w-4" />
-                                                        </Link>
-                                                    </Button>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
-                                    ) : (
-                                        <TableRow>
-                                            <TableCell colSpan={6} className="text-center h-24">
-                                                No NVRs added to this site yet.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        )}
-                        </>
-                    ) : (
-                        <div className="text-center py-10">
-                            <p className="text-muted-foreground">
-                                NVR management is only available for sites with type "CCTV".
-                            </p>
-                        </div>
-                    )}
-                </CardContent>
-            </Card>
-
             <Card>
-                <CardHeader>
-                    <div className="flex justify-between items-center">
-                        <CardTitle>Cameras</CardTitle>
-                        {siteDetail.siteType === 'CCTV' ? (
-                            <Button asChild>
-                                <Link href={`/site-details/${siteDetailId}/cameras/new`}>
-                                    <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
-                                </Link>
-                            </Button>
-                        ) : (
-                            <TooltipProvider>
-                                <Tooltip>
-                                    <TooltipTrigger>
-                                        <Button disabled>
-                                            <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
+                <Tabs defaultValue="nvrs" onValueChange={setActiveTab}>
+                    <CardHeader>
+                        <div className="flex justify-between items-center">
+                            <TabsList>
+                                <TabsTrigger value="nvrs">NVRs</TabsTrigger>
+                                <TabsTrigger value="cameras">Cameras</TabsTrigger>
+                            </TabsList>
+                            <div className="flex items-center gap-2">
+                                {activeTab === 'nvrs' && (
+                                     siteDetail.siteType === 'CCTV' ? (
+                                        <Button asChild>
+                                            <Link href={`/site-details/${siteDetailId}/nvrs/new`}>
+                                                <PlusCircle className="mr-2 h-4 w-4" /> Add NVR
+                                            </Link>
                                         </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent>
-                                        <p>Set Site Type to "CCTV" to add cameras.</p>
-                                    </TooltipContent>
-                                </Tooltip>
-                            </TooltipProvider>
-                        )}
-                    </div>
-                    {siteDetail.siteType === 'CCTV' && numSelected > 0 && (
-                        <div className="flex items-center justify-end mt-2">
-                            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete {numSelected} Camera(s)
-                            </Button>
-                        </div>
-                    )}
-                </CardHeader>
-                <CardContent>
-                    {siteDetail.siteType === 'CCTV' ? (
-                        <>
-                        {areCamerasLoading ? (
-                            <Skeleton className="h-48 w-full" />
-                        ) : (
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead className="w-[50px] px-4">
-                                            <Checkbox
-                                                checked={allSelected ? true : (isIndeterminate ? 'indeterminate' : false)}
-                                                onCheckedChange={handleSelectAll}
-                                                aria-label="Select all cameras"
-                                            />
-                                        </TableHead>
-                                        <TableHead>Name</TableHead>
-                                        <TableHead>Brand</TableHead>
-                                        <TableHead>Model</TableHead>
-                                        <TableHead>IP Address</TableHead>
-                                        <TableHead>Location</TableHead>
-                                        <TableHead className="text-right">Actions</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {cameras && cameras.length > 0 ? (
-                                        cameras.map(camera => (
-                                            <TableRow key={camera.id}>
-                                                <TableCell className="px-4">
-                                                    <Checkbox
-                                                        checked={selectedCameraIds.includes(camera.id)}
-                                                        onCheckedChange={(checked) => handleSelect(camera.id, !!checked)}
-                                                    />
-                                                </TableCell>
-                                                <TableCell className="font-medium">{camera.name}</TableCell>
-                                                <TableCell>{camera.brand || 'N/A'}</TableCell>
-                                                <TableCell>{camera.model || 'N/A'}</TableCell>
-                                                <TableCell>{camera.ipAddress}</TableCell>
-                                                <TableCell>{camera.location || 'N/A'}</TableCell>
-                                                <TableCell className="text-right">
-                                                    <Button variant="ghost" size="icon" asChild>
-                                                        <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
-                                                            <Edit className="h-4 w-4" />
-                                                        </Link>
-                                                    </Button>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))
                                     ) : (
-                                        <TableRow>
-                                            <TableCell colSpan={7} className="text-center h-24">
-                                                No cameras added to this site yet.
-                                            </TableCell>
-                                        </TableRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        )}
-                        </>
-                    ) : (
-                        <div className="text-center py-10">
-                            <p className="text-muted-foreground">
-                                Camera management is only available for sites with type "CCTV".
-                            </p>
-                            <Button variant="link" asChild className="mt-2">
-                                <Link href={`/site-details/${siteDetail.id}/edit`}>Edit site to change type</Link>
-                            </Button>
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger>
+                                                    <Button disabled>
+                                                        <PlusCircle className="mr-2 h-4 w-4" /> Add NVR
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>Set Site Type to "CCTV" to add NVRs.</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    )
+                                )}
+                                {activeTab === 'cameras' && (
+                                     siteDetail.siteType === 'CCTV' ? (
+                                        <Button asChild>
+                                            <Link href={`/site-details/${siteDetailId}/cameras/new`}>
+                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
+                                            </Link>
+                                        </Button>
+                                    ) : (
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger>
+                                                    <Button disabled>
+                                                        <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent>
+                                                    <p>Set Site Type to "CCTV" to add cameras.</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    )
+                                )}
+                            </div>
                         </div>
-                    )}
-                </CardContent>
+                    </CardHeader>
+                    <CardContent>
+                        <TabsContent value="nvrs">
+                            {siteDetail.siteType === 'CCTV' ? (
+                                <>
+                                {numNvrSelected > 0 && (
+                                    <div className="flex items-center justify-end mb-2">
+                                        <Button variant="destructive" size="sm" onClick={() => setShowNvrBatchDeleteConfirm(true)}>
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            Delete {numNvrSelected} NVR(s)
+                                        </Button>
+                                    </div>
+                                )}
+                                {areNvrsLoading ? (
+                                    <Skeleton className="h-48 w-full" />
+                                ) : (
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead className="w-[50px] px-4">
+                                                    <Checkbox
+                                                        checked={allNvrSelected ? true : (isNvrIndeterminate ? 'indeterminate' : false)}
+                                                        onCheckedChange={handleNvrSelectAll}
+                                                        aria-label="Select all NVRs"
+                                                    />
+                                                </TableHead>
+                                                <TableHead>NVR Number</TableHead>
+                                                <TableHead>Brand</TableHead>
+                                                <TableHead>Model</TableHead>
+                                                <TableHead>IP Address</TableHead>
+                                                <TableHead className="text-right">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {nvrs && nvrs.length > 0 ? (
+                                                nvrs.map(nvr => (
+                                                    <TableRow key={nvr.id}>
+                                                        <TableCell className="px-4">
+                                                            <Checkbox
+                                                                checked={selectedNvrIds.includes(nvr.id)}
+                                                                onCheckedChange={(checked) => handleNvrSelect(nvr.id, !!checked)}
+                                                            />
+                                                        </TableCell>
+                                                        <TableCell className="font-medium">{nvr.nvrNumber}</TableCell>
+                                                        <TableCell>{nvr.brand || 'N/A'}</TableCell>
+                                                        <TableCell>{nvr.model || 'N/A'}</TableCell>
+                                                        <TableCell>{nvr.ipAddress}</TableCell>
+                                                        <TableCell className="text-right">
+                                                            <Button variant="ghost" size="icon" asChild>
+                                                                <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
+                                                                    <Edit className="h-4 w-4" />
+                                                                </Link>
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))
+                                            ) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={6} className="text-center h-24">
+                                                        No NVRs added to this site yet.
+                                                    </TableCell>
+                                                </TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                )}
+                                </>
+                            ) : (
+                                <div className="text-center py-10">
+                                    <p className="text-muted-foreground">
+                                        NVR management is only available for sites with type "CCTV".
+                                    </p>
+                                </div>
+                            )}
+                        </TabsContent>
+                        <TabsContent value="cameras">
+                             {siteDetail.siteType === 'CCTV' ? (
+                                <>
+                                {numSelected > 0 && (
+                                    <div className="flex items-center justify-end mb-2">
+                                        <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                                            <Trash2 className="mr-2 h-4 w-4" />
+                                            Delete {numSelected} Camera(s)
+                                        </Button>
+                                    </div>
+                                )}
+                                {areCamerasLoading ? (
+                                    <Skeleton className="h-48 w-full" />
+                                ) : (
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead className="w-[50px] px-4">
+                                                    <Checkbox
+                                                        checked={allSelected ? true : (isIndeterminate ? 'indeterminate' : false)}
+                                                        onCheckedChange={handleSelectAll}
+                                                        aria-label="Select all cameras"
+                                                    />
+                                                </TableHead>
+                                                <TableHead>Name</TableHead>
+                                                <TableHead>Brand</TableHead>
+                                                <TableHead>Model</TableHead>
+                                                <TableHead>IP Address</TableHead>
+                                                <TableHead>Location</TableHead>
+                                                <TableHead className="text-right">Actions</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {cameras && cameras.length > 0 ? (
+                                                cameras.map(camera => (
+                                                    <TableRow key={camera.id}>
+                                                        <TableCell className="px-4">
+                                                            <Checkbox
+                                                                checked={selectedCameraIds.includes(camera.id)}
+                                                                onCheckedChange={(checked) => handleSelect(camera.id, !!checked)}
+                                                            />
+                                                        </TableCell>
+                                                        <TableCell className="font-medium">{camera.name}</TableCell>
+                                                        <TableCell>{camera.brand || 'N/A'}</TableCell>
+                                                        <TableCell>{camera.model || 'N/A'}</TableCell>
+                                                        <TableCell>{camera.ipAddress}</TableCell>
+                                                        <TableCell>{camera.location || 'N/A'}</TableCell>
+                                                        <TableCell className="text-right">
+                                                            <Button variant="ghost" size="icon" asChild>
+                                                                <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
+                                                                    <Edit className="h-4 w-4" />
+                                                                </Link>
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))
+                                            ) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={7} className="text-center h-24">
+                                                        No cameras added to this site yet.
+                                                    </TableCell>
+                                                </TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                )}
+                                </>
+                            ) : (
+                                <div className="text-center py-10">
+                                    <p className="text-muted-foreground">
+                                        Camera management is only available for sites with type "CCTV".
+                                    </p>
+                                    <Button variant="link" asChild className="mt-2">
+                                        <Link href={`/site-details/${siteDetail.id}/edit`}>Edit site to change type</Link>
+                                    </Button>
+                                </div>
+                            )}
+                        </TabsContent>
+                    </CardContent>
+                </Tabs>
             </Card>
 
             <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
