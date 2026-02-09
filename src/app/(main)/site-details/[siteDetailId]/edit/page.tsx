@@ -291,18 +291,18 @@ export default function EditSiteDetailPage() {
                                                                     project.id === field.value
                                                                         ? "opacity-100"
                                                                         : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {project.name}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
+                                                                )}
+                                                            />
+                                                            {project.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
                             )}
                         />
                          <div className="grid grid-cols-2 gap-4 items-start">
@@ -392,38 +392,40 @@ export default function EditSiteDetailPage() {
                             )}
                         </div>
                     </div>
-                    <FormField
-                        control={form.control}
-                        name="address"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Address (Optional)</FormLabel>
-                            <FormControl>
-                                <Input placeholder="123 Main St, Dubai, UAE" {...field} value={field.value ?? ''}/>
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
-                    <div className="grid gap-2">
-                        <FormLabel>Location (Optional)</FormLabel>
-                        <div className="flex items-center gap-4">
-                            <Button variant="outline" type="button" onClick={handlePinLocation}>
-                                <MapPin className="mr-2 h-4 w-4" />
-                                Pin Current Location
-                            </Button>
-                             {latitude && longitude && (
-                                <div className="text-sm text-muted-foreground flex items-center gap-2">
-                                    <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
-                                    <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
-                                        form.setValue('latitude', undefined);
-                                        form.setValue('longitude', undefined);
-                                    }}>
-                                        <X className="h-4 w-4"/>
-                                    </Button>
-                                </div>
-                            )}
-                        </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
+                          control={form.control}
+                          name="address"
+                          render={({ field }) => (
+                          <FormItem>
+                              <FormLabel>Address (Optional)</FormLabel>
+                              <FormControl>
+                                  <Input placeholder="123 Main St, Dubai, UAE" {...field} value={field.value ?? ''}/>
+                              </FormControl>
+                              <FormMessage />
+                          </FormItem>
+                          )}
+                      />
+                      <div className="grid gap-2">
+                          <FormLabel>Location (Optional)</FormLabel>
+                          <div className="flex items-center gap-4">
+                              <Button variant="outline" type="button" onClick={handlePinLocation}>
+                                  <MapPin className="mr-2 h-4 w-4" />
+                                  Pin Current Location
+                              </Button>
+                              {latitude && longitude && (
+                                  <div className="text-sm text-muted-foreground flex items-center gap-2">
+                                      <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                      <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
+                                          form.setValue('latitude', undefined);
+                                          form.setValue('longitude', undefined);
+                                      }}>
+                                          <X className="h-4 w-4"/>
+                                      </Button>
+                                  </div>
+                              )}
+                          </div>
+                      </div>
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
