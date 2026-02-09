@@ -1,6 +1,35 @@
 
 {
   "entities": {
+    "GeneralTool": {
+      "title": "General Tool",
+      "description": "Represents a general tool or asset.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "assetType": {
+          "type": "string",
+          "description": "The type of the asset."
+        },
+        "brand": {
+          "type": "string",
+          "description": "The brand of the tool."
+        },
+        "modelNumber": {
+          "type": "string",
+          "description": "The model number of the tool."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of the tool."
+        }
+      },
+      "required": [
+        "assetType"
+      ]
+    },
     "Camera": {
       "title": "Camera",
       "description": "Represents a single camera's details at a site.",
@@ -1062,6 +1091,12 @@
     "/troubleshooting/{troubleshootingId}": {
       "schema": { "$ref": "#/backend/entities/Troubleshooting" },
       "description": "Collection of troubleshooting sessions."
+    },
+    "/generalTools/{toolId}": {
+      "schema": {
+        "$ref": "#/backend/entities/GeneralTool"
+      },
+      "description": "Collection of general tools and assets."
     }
   }
 }

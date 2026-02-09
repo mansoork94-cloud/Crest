@@ -16,6 +16,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -501,4 +502,12 @@ export type OtherDevice = {
   quantity?: number;
   model?: string;
   firmware?: string;
+};
+
+export type GeneralTool = {
+  id: string;
+  assetType: string;
+  brand?: string;
+  modelNumber?: string;
+  quantity?: number;
 };
