@@ -214,72 +214,65 @@ export default function NewSiteDetailPage() {
                             </FormItem>
                             )}
                         />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="clientId"
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
                                 <FormLabel>Client</FormLabel>
-                                <div className="flex items-center gap-2">
-                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? clients?.find(client => client.id === field.value)?.name
-                                                        : "Select a client"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search clients..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No client found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {clients?.map(client => (
-                                                            <CommandItem
-                                                                value={client.name}
-                                                                key={client.id}
-                                                                onSelect={() => {
-                                                                    form.setValue("clientId", client.id === field.value ? "" : client.id)
-                                                                    setOpenClientPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        client.id === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {client.name}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <Button variant="outline" size="icon" asChild type="button">
-                                      <Link href="/clients/new">
-                                        <PlusCircle className="h-4 w-4" />
-                                      </Link>
-                                    </Button>
-                                </div>
+                                <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value
+                                                    ? clients?.find(client => client.id === field.value)?.name
+                                                    : "Select a client"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search clients..." />
+                                            <CommandList>
+                                                <CommandEmpty>No client found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {clients?.map(client => (
+                                                        <CommandItem
+                                                            value={client.name}
+                                                            key={client.id}
+                                                            onSelect={() => {
+                                                                form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                setOpenClientPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    client.id === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {client.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                                 <FormMessage />
                             </FormItem>
                             )}
                         />
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="projectId"
@@ -337,6 +330,9 @@ export default function NewSiteDetailPage() {
                             </FormItem>
                             )}
                         />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <div className="grid grid-cols-2 gap-4 items-start">
                             <FormField
                                 control={form.control}
