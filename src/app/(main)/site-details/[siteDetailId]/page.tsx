@@ -143,9 +143,13 @@ export default function SiteDetailPage() {
                             <div><span className="font-semibold">CCTV Type: </span>{siteDetail.amcType}</div>
                         )}
                         <div><span className="font-semibold">Address: </span>{siteDetail.address || 'N/A'}</div>
-                        <div><span className="font-semibold">MCC ID: </span>{siteDetail.mccId || 'N/A'}</div>
-                        <div><span className="font-semibold">Total Cameras: </span>{siteDetail.totalCameras ?? 'N/A'}</div>
-                        <div><span className="font-semibold">Total NVRs: </span>{siteDetail.totalNvrs ?? 'N/A'}</div>
+                        {siteDetail.siteType === 'CCTV' && (
+                            <>
+                                <div><span className="font-semibold">MCC ID: </span>{siteDetail.mccId || 'N/A'}</div>
+                                <div><span className="font-semibold">Total Cameras: </span>{siteDetail.totalCameras ?? 'N/A'}</div>
+                                <div><span className="font-semibold">Total NVRs: </span>{siteDetail.totalNvrs ?? 'N/A'}</div>
+                            </>
+                        )}
                         <div><span className="font-semibold">Contact Person: </span>{siteDetail.contactPerson || 'N/A'}</div>
                         <div><span className="font-semibold">Contact Phone: </span>{siteDetail.contactPhone || 'N/A'}</div>
                         {siteDetail.latitude && siteDetail.longitude && (
@@ -167,83 +171,85 @@ export default function SiteDetailPage() {
                 </CardContent>
             </Card>
 
-            <Card>
-                <CardHeader>
-                    <div className="flex justify-between items-center">
-                        <CardTitle>Cameras</CardTitle>
-                        <Button asChild>
-                            <Link href={`/site-details/${siteDetailId}/cameras/new`}>
-                                <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
-                            </Link>
-                        </Button>
-                    </div>
-                     {numSelected > 0 && (
-                        <div className="flex items-center justify-end mt-2">
-                            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                                <Trash2 className="mr-2 h-4 w-4" />
-                                Delete {numSelected} Camera(s)
+            {siteDetail.siteType === 'CCTV' && (
+                <Card>
+                    <CardHeader>
+                        <div className="flex justify-between items-center">
+                            <CardTitle>Cameras</CardTitle>
+                            <Button asChild>
+                                <Link href={`/site-details/${siteDetailId}/cameras/new`}>
+                                    <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
+                                </Link>
                             </Button>
                         </div>
-                    )}
-                </CardHeader>
-                <CardContent>
-                    {areCamerasLoading ? (
-                        <Skeleton className="h-48 w-full" />
-                    ) : (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="w-[50px] px-4">
-                                        <Checkbox
-                                            checked={allSelected ? true : (isIndeterminate ? 'indeterminate' : false)}
-                                            onCheckedChange={handleSelectAll}
-                                            aria-label="Select all cameras"
-                                        />
-                                    </TableHead>
-                                    <TableHead>Name</TableHead>
-                                    <TableHead>Brand</TableHead>
-                                    <TableHead>Model</TableHead>
-                                    <TableHead>IP Address</TableHead>
-                                    <TableHead>Location</TableHead>
-                                    <TableHead className="text-right">Actions</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {cameras && cameras.length > 0 ? (
-                                    cameras.map(camera => (
-                                        <TableRow key={camera.id}>
-                                            <TableCell className="px-4">
-                                                <Checkbox
-                                                    checked={selectedCameraIds.includes(camera.id)}
-                                                    onCheckedChange={(checked) => handleSelect(camera.id, !!checked)}
-                                                />
-                                            </TableCell>
-                                            <TableCell className="font-medium">{camera.name}</TableCell>
-                                            <TableCell>{camera.brand || 'N/A'}</TableCell>
-                                            <TableCell>{camera.model || 'N/A'}</TableCell>
-                                            <TableCell>{camera.ipAddress}</TableCell>
-                                            <TableCell>{camera.location || 'N/A'}</TableCell>
-                                            <TableCell className="text-right">
-                                                <Button variant="ghost" size="icon" asChild>
-                                                    <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
-                                                        <Edit className="h-4 w-4" />
-                                                    </Link>
-                                                </Button>
+                        {numSelected > 0 && (
+                            <div className="flex items-center justify-end mt-2">
+                                <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                                    <Trash2 className="mr-2 h-4 w-4" />
+                                    Delete {numSelected} Camera(s)
+                                </Button>
+                            </div>
+                        )}
+                    </CardHeader>
+                    <CardContent>
+                        {areCamerasLoading ? (
+                            <Skeleton className="h-48 w-full" />
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-[50px] px-4">
+                                            <Checkbox
+                                                checked={allSelected ? true : (isIndeterminate ? 'indeterminate' : false)}
+                                                onCheckedChange={handleSelectAll}
+                                                aria-label="Select all cameras"
+                                            />
+                                        </TableHead>
+                                        <TableHead>Name</TableHead>
+                                        <TableHead>Brand</TableHead>
+                                        <TableHead>Model</TableHead>
+                                        <TableHead>IP Address</TableHead>
+                                        <TableHead>Location</TableHead>
+                                        <TableHead className="text-right">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {cameras && cameras.length > 0 ? (
+                                        cameras.map(camera => (
+                                            <TableRow key={camera.id}>
+                                                <TableCell className="px-4">
+                                                    <Checkbox
+                                                        checked={selectedCameraIds.includes(camera.id)}
+                                                        onCheckedChange={(checked) => handleSelect(camera.id, !!checked)}
+                                                    />
+                                                </TableCell>
+                                                <TableCell className="font-medium">{camera.name}</TableCell>
+                                                <TableCell>{camera.brand || 'N/A'}</TableCell>
+                                                <TableCell>{camera.model || 'N/A'}</TableCell>
+                                                <TableCell>{camera.ipAddress}</TableCell>
+                                                <TableCell>{camera.location || 'N/A'}</TableCell>
+                                                <TableCell className="text-right">
+                                                    <Button variant="ghost" size="icon" asChild>
+                                                        <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
+                                                            <Edit className="h-4 w-4" />
+                                                        </Link>
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={7} className="text-center h-24">
+                                                No cameras added to this site yet.
                                             </TableCell>
                                         </TableRow>
-                                    ))
-                                ) : (
-                                    <TableRow>
-                                        <TableCell colSpan={7} className="text-center h-24">
-                                            No cameras added to this site yet.
-                                        </TableCell>
-                                    </TableRow>
-                                )}
-                            </TableBody>
-                        </Table>
-                    )}
-                </CardContent>
-            </Card>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        )}
+                    </CardContent>
+                </Card>
+            )}
 
             <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
                 <AlertDialogContent>

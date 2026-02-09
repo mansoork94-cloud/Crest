@@ -414,47 +414,49 @@ export default function NewSiteDetailPage() {
                             )}
                         />
                     </div>
-                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="mccId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>MCC ID (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="Enter MCC ID" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="totalCameras"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Total Cameras (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input type="number" placeholder="0" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="totalNvrs"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Total NVRs (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input type="number" placeholder="0" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
+                     {siteType === 'CCTV' && (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="mccId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>MCC ID (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Enter MCC ID" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="totalCameras"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Total Cameras (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="totalNvrs"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Total NVRs (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                    )}
                     
                     <FormField
                         control={form.control}

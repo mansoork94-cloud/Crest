@@ -331,7 +331,7 @@ export default function EditSiteDetailPage() {
                         <FormItem>
                             <FormLabel>Address (Optional)</FormLabel>
                             <FormControl>
-                                <Input placeholder="123 Main St, Dubai, UAE" {...field} />
+                                <Input placeholder="123 Main St, Dubai, UAE" {...field} value={field.value ?? ''}/>
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -365,7 +365,7 @@ export default function EditSiteDetailPage() {
                             <FormItem>
                                 <FormLabel>On-site Contact (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="John Doe" {...field} />
+                                    <Input placeholder="John Doe" {...field} value={field.value ?? ''}/>
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -378,54 +378,56 @@ export default function EditSiteDetailPage() {
                             <FormItem>
                                 <FormLabel>Contact Phone (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="+971 50 123 4567" {...field} />
+                                    <Input placeholder="+971 50 123 4567" {...field} value={field.value ?? ''}/>
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
                             )}
                         />
                     </div>
-                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="mccId"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>MCC ID (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="Enter MCC ID" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="totalCameras"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Total Cameras (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input type="number" placeholder="0" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="totalNvrs"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Total NVRs (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input type="number" placeholder="0" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
+                     {siteType === 'CCTV' && (
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="mccId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>MCC ID (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="Enter MCC ID" {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="totalCameras"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Total Cameras (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0" {...field} value={field.value ?? 0} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="totalNvrs"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Total NVRs (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input type="number" placeholder="0" {...field} value={field.value ?? 0} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                    )}
                     <FormField
                         control={form.control}
                         name="notes"
@@ -433,7 +435,7 @@ export default function EditSiteDetailPage() {
                         <FormItem>
                             <FormLabel>Notes (Optional)</FormLabel>
                             <FormControl>
-                                <Textarea placeholder="Enter any additional details about the site..." {...field} />
+                                <Textarea placeholder="Enter any additional details about the site..." {...field} value={field.value ?? ''}/>
                             </FormControl>
                             <FormMessage />
                         </FormItem>
