@@ -384,9 +384,9 @@ export default function DashboardPage() {
   }, [isLoading, isManagerOrAdmin, projects, amcs, appointments, allSiteVisits, tickets, allUsers]);
 
   const allTasks = useMemo(() => {
-    if (!isManagerOrAdmin || !projects) return [];
+    if (!projects) return [];
     return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
-  }, [projects, isManagerOrAdmin]);
+  }, [projects]);
 
   const totalTasks = useMemo(() => allTasks?.length || 0, [allTasks]);
   const completedTasks = useMemo(() => allTasks?.filter(t => t.status === 'Done').length || 0, [allTasks]);
@@ -1239,8 +1239,8 @@ export default function DashboardPage() {
                   </>
                 ) : (
                   <>
-                    <Button variant={activeLayoutSlot === 'layout_1' ? 'default' : 'outline'} size="sm" onClick={() => handleLoadLayout('layout_1')}>Layout 1</Button>
-                    <Button variant={activeLayoutSlot === 'layout_2' ? 'default' : 'outline'} size="sm" onClick={() => handleLoadLayout('layout_2')}>Layout 2</Button>
+                    <Button variant={activeLayoutSlot === 'layout_1' ? 'default' : 'outline'} size="sm" onClick={()={() => handleLoadLayout('layout_1')}>Layout 1</Button>
+                    <Button variant={activeLayoutSlot === 'layout_2' ? 'default' : 'outline'} size="sm" onClick={()={() => handleLoadLayout('layout_2')}>Layout 2</Button>
                   </>
                 )}
                 <Separator orientation="vertical" className="h-6 mx-2" />
@@ -1444,50 +1444,6 @@ export default function DashboardPage() {
 
             {profile?.role !== 'sales' && (
                 <section>
-                    <h2 className="text-xl font-headline font-semibold mb-4">Your Projects</h2>
-                    <Card>
-                        <CardContent className="p-0">
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Project</TableHead>
-                                        <TableHead>Category</TableHead>
-                                        <TableHead className="w-[200px]">Progress</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {projects.map(project => {
-                                        const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                                        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                                        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                                        const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
-                                        return (
-                                        <TableRow key={project.id} className="cursor-pointer" onClick={() => router.push(`/projects/${project.id}`)}>
-                                            <TableCell className="font-medium">{project.name}</TableCell>
-                                            <TableCell>{project.category}</TableCell>
-                                            <TableCell>
-                                                <div className="flex items-center gap-2">
-                                                    <Progress value={completionPercentage} className="h-2"/>
-                                                    <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
-                                                </div>
-                                            </TableCell>
-                                        </TableRow>
-                                        )
-                                    })}
-                                </TableBody>
-                            </Table>
-                        </CardContent>
-                        <CardFooter className="p-2 border-t">
-                            <Button asChild variant="ghost" size="sm" className="w-full">
-                                <Link href="/projects">View all projects <ArrowRight className="ml-1 h-4 w-4" /></Link>
-                            </Button>
-                        </CardFooter>
-                    </Card>
-                </section>
-            )}
-            
-            {profile?.role !== 'sales' && (
-                <section>
                     <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
                     <div className={`grid gap-4 md:grid-cols-2 ${profile?.role !== 'client' ? 'lg:grid-cols-3' : ''}`}>
                       {profile?.role === 'staff' && 
@@ -1530,5 +1486,7 @@ export default function DashboardPage() {
     </div>
   );
 }
+
+    
 
     
