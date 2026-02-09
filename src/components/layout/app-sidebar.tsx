@@ -14,7 +14,7 @@ import {
   SidebarMenuSubButton,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList, Package } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -149,6 +149,22 @@ export default function AppSidebar() {
                             <Link href="/troubleshooting">
                                 <ShieldQuestion />
                                 <span>Troubleshooting</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+
+                {/* Tools & Assets - All except Client */}
+                {!isClient && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/tools-and-assets')}
+                            tooltip="Tools & Assets"
+                        >
+                            <Link href="/tools-and-assets">
+                                <Package />
+                                <span>Tools & Assets</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
