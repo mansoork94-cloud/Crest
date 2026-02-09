@@ -25,6 +25,11 @@
           "type": "string",
           "description": "The type of the site.",
           "enum": ["CCTV", "Networking"]
+        },
+        "amcType": {
+          "type": "string",
+          "enum": ["ADMCC", "non ADMCC"],
+          "description": "The type of ADMCC contract if site type is CCTV."
         }
       },
       "required": ["name", "clientId", "clientName"]

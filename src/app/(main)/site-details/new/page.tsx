@@ -24,17 +24,19 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, SiteDetailType } from '@/lib/types';
+import type { Client, SiteDetailType, AMCType } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   projectId: z.string().optional(),
   siteType: z.enum(['CCTV', 'Networking']).optional(),
+  amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   address: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
@@ -47,6 +49,7 @@ const siteDetailSchema = z.object({
 });
 
 const siteTypes: SiteDetailType[] = ['CCTV', 'Networking'];
+const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 
 export default function NewSiteDetailPage() {
   const firestore = useFirestore();
@@ -77,10 +80,12 @@ export default function NewSiteDetailPage() {
       totalCameras: undefined,
       totalNvrs: undefined,
       siteType: undefined,
+      amcType: undefined,
     },
   });
 
   const selectedClientId = form.watch('clientId');
+  const siteType = form.watch('siteType');
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || !projects) return [];
@@ -139,6 +144,7 @@ export default function NewSiteDetailPage() {
       ...values,
       clientName: selectedClient.name,
       projectName: selectedProject?.name || '',
+      amcType: values.siteType === 'CCTV' ? values.amcType : undefined,
     };
     
     addDocumentNonBlocking(siteDetailsCollectionRef, newSiteDetailData);
@@ -318,6 +324,36 @@ export default function NewSiteDetailPage() {
                             )}
                         />
                     </div>
+                    {siteType === 'CCTV' && (
+                        <FormField
+                            control={form.control}
+                            name="amcType"
+                            render={({ field }) => (
+                            <FormItem className="space-y-3 pt-2">
+                                <FormLabel>ADMCC Type</FormLabel>
+                                <FormControl>
+                                    <RadioGroup
+                                        onValueChange={field.onChange}
+                                        value={field.value}
+                                        className="flex items-center space-x-4"
+                                    >
+                                        {amcTypes.map((type) => (
+                                            <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                <FormControl>
+                                                    <RadioGroupItem value={type} />
+                                                </FormControl>
+                                                <FormLabel className="font-normal">
+                                                    {type}
+                                                </FormLabel>
+                                            </FormItem>
+                                        ))}
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    )}
 
                     <FormField
                         control={form.control}
