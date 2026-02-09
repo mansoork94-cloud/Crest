@@ -1,6 +1,77 @@
 
 {
   "entities": {
+    "Camera": {
+      "title": "Camera",
+      "description": "Represents a single camera's details at a site.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the camera."
+        },
+        "level": {
+          "type": "string",
+          "description": "The level or floor where the camera is installed."
+        },
+        "drawingUrl": {
+          "type": "string",
+          "format": "uri",
+          "description": "URL to a drawing or plan showing camera location."
+        },
+        "brand": {
+          "type": "string",
+          "description": "The brand of the camera."
+        },
+        "model": {
+          "type": "string",
+          "description": "The model of the camera."
+        },
+        "ipAddress": {
+          "type": "string",
+          "description": "The IP address of the camera."
+        },
+        "nvr": {
+          "type": "string",
+          "description": "The NVR associated with the camera."
+        },
+        "frameRate": {
+          "type": "number",
+          "description": "The frame rate of the camera."
+        },
+        "bitrate": {
+          "type": "number",
+          "description": "The bitrate in kbps."
+        },
+        "encoding": {
+          "type": "string",
+          "description": "The video encoding format."
+        },
+        "resolution": {
+          "type": "string",
+          "description": "The camera's resolution, e.g., '1920x1080'."
+        },
+        "location": {
+          "type": "string",
+          "description": "Specific location description of the camera."
+        },
+        "username": {
+          "type": "string",
+          "description": "Username for camera access."
+        },
+        "password": {
+          "type": "string",
+          "description": "Password for camera access."
+        }
+      },
+      "required": [
+        "name",
+        "ipAddress"
+      ]
+    },
     "SiteDetail": {
       "title": "Site Detail",
       "type": "object",
@@ -879,6 +950,12 @@
     "/siteDetails/{siteDetailId}": {
       "schema": { "$ref": "#/backend/entities/SiteDetail" },
       "description": "Collection of site details."
+    },
+    "/siteDetails/{siteDetailId}/cameras/{cameraId}": {
+      "schema": {
+        "$ref": "#/backend/entities/Camera"
+      },
+      "description": "Sub-collection of cameras for a specific site."
     },
     "/ai-schedules/{scheduleId}": {
       "schema": { "$ref": "#/backend/entities/WorkSchedule" },

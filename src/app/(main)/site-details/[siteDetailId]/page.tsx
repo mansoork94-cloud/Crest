@@ -1,24 +1,92 @@
 'use client';
 import { useParams } from 'next/navigation';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import type { SiteDetail } from '@/lib/types';
+import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, collection, writeBatch } from 'firebase/firestore';
+import type { SiteDetail, Camera } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Trash2 } from 'lucide-react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useState } from 'react';
+import { useToast } from '@/hooks/use-toast';
+import { Checkbox } from '@/components/ui/checkbox';
 
 export default function SiteDetailPage() {
     const firestore = useFirestore();
     const params = useParams<{ siteDetailId: string }>();
     const siteDetailId = params.siteDetailId;
+    const { toast } = useToast();
+    const [selectedCameraIds, setSelectedCameraIds] = useState<string[]>([]);
+    const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
     const siteDetailRef = useMemoFirebase(() => {
         if (!firestore || !siteDetailId) return null;
         return doc(firestore, 'siteDetails', siteDetailId);
     }, [firestore, siteDetailId]);
     const { data: siteDetail, isLoading: isSiteDetailLoading } = useDoc<SiteDetail>(siteDetailRef);
+
+    const camerasCollectionRef = useMemoFirebase(() => {
+        if (!siteDetailRef) return null;
+        return collection(siteDetailRef, 'cameras');
+    }, [siteDetailRef]);
+    const { data: cameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollectionRef);
+
+    const handleBatchDelete = async () => {
+        if (!firestore || selectedCameraIds.length === 0 || !camerasCollectionRef) return;
+
+        const batch = writeBatch(firestore);
+        selectedCameraIds.forEach(id => {
+            const docRef = doc(camerasCollectionRef, id);
+            batch.delete(docRef);
+        });
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'Batch Delete Successful',
+                description: `${selectedCameraIds.length} camera(s) have been deleted.`
+            });
+            setSelectedCameraIds([]);
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Batch Delete Failed',
+                description: error.message,
+            });
+        }
+        setShowBatchDeleteConfirm(false);
+    };
+
+    const handleSelectAll = (checked: boolean | 'indeterminate') => {
+        if (checked) {
+            setSelectedCameraIds(cameras?.map(c => c.id) || []);
+        } else {
+            setSelectedCameraIds([]);
+        }
+    };
+    
+    const handleSelect = (id: string, checked: boolean) => {
+        setSelectedCameraIds(prev => 
+            checked ? [...prev, id] : prev.filter(item => item !== id)
+        );
+    };
+    
+    const numSelected = selectedCameraIds.length;
+    const allSelected = cameras && cameras.length > 0 && numSelected === cameras.length;
+    const isIndeterminate = numSelected > 0 && numSelected < (cameras?.length || 0);
+
 
     if (isSiteDetailLoading) {
         return (
@@ -98,6 +166,101 @@ export default function SiteDetailPage() {
                     {siteDetail.notes && <div className="mt-4"><p className="font-semibold">Notes:</p><p className="text-muted-foreground">{siteDetail.notes}</p></div>}
                 </CardContent>
             </Card>
+
+            <Card>
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <CardTitle>Cameras</CardTitle>
+                        <Button asChild>
+                            <Link href={`/site-details/${siteDetailId}/cameras/new`}>
+                                <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
+                            </Link>
+                        </Button>
+                    </div>
+                     {numSelected > 0 && (
+                        <div className="flex items-center justify-end mt-2">
+                            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete {numSelected} Camera(s)
+                            </Button>
+                        </div>
+                    )}
+                </CardHeader>
+                <CardContent>
+                    {areCamerasLoading ? (
+                        <Skeleton className="h-48 w-full" />
+                    ) : (
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead className="w-[50px] px-4">
+                                        <Checkbox
+                                            checked={allSelected ? true : (isIndeterminate ? 'indeterminate' : false)}
+                                            onCheckedChange={handleSelectAll}
+                                            aria-label="Select all cameras"
+                                        />
+                                    </TableHead>
+                                    <TableHead>Name</TableHead>
+                                    <TableHead>Brand</TableHead>
+                                    <TableHead>Model</TableHead>
+                                    <TableHead>IP Address</TableHead>
+                                    <TableHead>Location</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {cameras && cameras.length > 0 ? (
+                                    cameras.map(camera => (
+                                        <TableRow key={camera.id}>
+                                            <TableCell className="px-4">
+                                                <Checkbox
+                                                    checked={selectedCameraIds.includes(camera.id)}
+                                                    onCheckedChange={(checked) => handleSelect(camera.id, !!checked)}
+                                                />
+                                            </TableCell>
+                                            <TableCell className="font-medium">{camera.name}</TableCell>
+                                            <TableCell>{camera.brand || 'N/A'}</TableCell>
+                                            <TableCell>{camera.model || 'N/A'}</TableCell>
+                                            <TableCell>{camera.ipAddress}</TableCell>
+                                            <TableCell>{camera.location || 'N/A'}</TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="ghost" size="icon" asChild>
+                                                    <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
+                                                        <Edit className="h-4 w-4" />
+                                                    </Link>
+                                                </Button>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={7} className="text-center h-24">
+                                            No cameras added to this site yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    )}
+                </CardContent>
+            </Card>
+
+            <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete {numSelected} camera(s). This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </div>
     )
 }

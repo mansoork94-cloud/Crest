@@ -11,6 +11,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -458,4 +459,22 @@ export type SiteDetail = {
   totalNvrs?: number;
   siteType?: SiteDetailType;
   amcType?: AMCType;
+};
+
+export type Camera = {
+  id: string;
+  name: string;
+  level?: string;
+  drawingUrl?: string;
+  brand?: string;
+  model?: string;
+  ipAddress: string;
+  nvr?: string;
+  frameRate?: number;
+  bitrate?: number;
+  encoding?: string;
+  resolution?: string;
+  location?: string;
+  username?: string;
+  password?: string;
 };
