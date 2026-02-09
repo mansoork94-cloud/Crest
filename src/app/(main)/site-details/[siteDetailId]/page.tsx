@@ -70,6 +70,7 @@ export default function SiteDetailPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm pt-4">
                         <div><span className="font-semibold">Client: </span>{siteDetail.clientName}</div>
                         <div><span className="font-semibold">Project: </span>{siteDetail.projectName || 'N/A'}</div>
+                        <div><span className="font-semibold">Site Type: </span>{siteDetail.siteType || 'N/A'}</div>
                         <div><span className="font-semibold">Address: </span>{siteDetail.address || 'N/A'}</div>
                         <div><span className="font-semibold">MCC ID: </span>{siteDetail.mccId || 'N/A'}</div>
                         <div><span className="font-semibold">Total Cameras: </span>{siteDetail.totalCameras ?? 'N/A'}</div>

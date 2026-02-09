@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client } from '@/lib/types';
+import type { Client, SiteDetailType } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -34,6 +34,7 @@ const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   projectId: z.string().optional(),
+  siteType: z.enum(['CCTV', 'Networking']).optional(),
   address: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
@@ -45,13 +46,13 @@ const siteDetailSchema = z.object({
   totalNvrs: z.coerce.number().optional(),
 });
 
+const siteTypes: SiteDetailType[] = ['CCTV', 'Networking'];
 
 export default function NewSiteDetailPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   const [openClientPopover, setOpenClientPopover] = useState(false);
-  const [openProjectPopover, setOpenProjectPopover] = useState(false);
   
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -75,6 +76,7 @@ export default function NewSiteDetailPage() {
       mccId: '',
       totalCameras: undefined,
       totalNvrs: undefined,
+      siteType: undefined,
     },
   });
 
@@ -270,28 +272,52 @@ export default function NewSiteDetailPage() {
                         />
                     </div>
 
-                    <FormField
-                        control={form.control}
-                        name="projectId"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Project (Optional)</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value} disabled={!selectedClientId || clientProjects.length === 0}>
-                                <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select a project"} />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {clientProjects.map(project => (
-                                        <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="projectId"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Project (Optional)</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={!selectedClientId || clientProjects.length === 0}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder={!selectedClientId ? "Select a client first" : "Select a project"} />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {clientProjects.map(project => (
+                                            <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="siteType"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Site Type (Optional)</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a site type" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {siteTypes.map(type => (
+                                            <SelectItem key={type} value={type}>{type}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
 
                     <FormField
                         control={form.control}

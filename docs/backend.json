@@ -20,7 +20,12 @@
         "notes": { "type": "string", "description": "Additional notes about the site." },
         "mccId": { "type": "string", "description": "MCC ID for the site, if applicable." },
         "totalCameras": { "type": "number", "description": "Total number of cameras at the site." },
-        "totalNvrs": { "type": "number", "description": "Total number of NVRs at the site." }
+        "totalNvrs": { "type": "number", "description": "Total number of NVRs at the site." },
+        "siteType": {
+          "type": "string",
+          "description": "The type of the site.",
+          "enum": ["CCTV", "Networking"]
+        }
       },
       "required": ["name", "clientId", "clientName"]
     },

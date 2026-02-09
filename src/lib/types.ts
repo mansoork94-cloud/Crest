@@ -9,6 +9,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -436,6 +437,8 @@ export type LeaveRequestComment = {
   createdAt: string;
 };
 
+export type SiteDetailType = 'CCTV' | 'Networking';
+
 export type SiteDetail = {
   id: string;
   name: string;
@@ -452,4 +455,5 @@ export type SiteDetail = {
   mccId?: string;
   totalCameras?: number;
   totalNvrs?: number;
+  siteType?: SiteDetailType;
 };

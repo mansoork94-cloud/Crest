@@ -168,6 +168,7 @@ export default function SiteDetailsPage() {
                     <TableHead>Site Name</TableHead>
                     <TableHead>Client</TableHead>
                     <TableHead>Project</TableHead>
+                    <TableHead>Site Type</TableHead>
                     <TableHead>Location</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -192,6 +193,7 @@ export default function SiteDetailsPage() {
                         <TableCell className="font-medium">{detail.name}</TableCell>
                         <TableCell>{detail.clientName}</TableCell>
                         <TableCell>{detail.projectName || 'N/A'}</TableCell>
+                        <TableCell>{detail.siteType || 'N/A'}</TableCell>
                         <TableCell>
                             {detail.latitude && detail.longitude ? (
                                 <a
@@ -212,7 +214,7 @@ export default function SiteDetailsPage() {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManage ? 5 : 4} className="text-center h-24">
+                      <TableCell colSpan={canManage ? 6 : 5} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site details have been created yet.'}
                       </TableCell>
                     </TableRow>
