@@ -25,6 +25,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+
 
 export default function ToolsAndAssetsPage() {
   const firestore = useFirestore();
@@ -44,20 +46,28 @@ export default function ToolsAndAssetsPage() {
 
   const { data: tools, isLoading: isToolsLoading } = useCollection<GeneralTool>(toolsCollection);
   
-  const filteredTools = useMemo(() => {
-    if (!tools) return [];
+  const { generalTools, personalAssets } = useMemo(() => {
+    if (!tools) {
+      return { generalTools: [], personalAssets: [] };
+    }
     
     const toolsWithDefaults = tools.map(t => ({...t, toolType: t.toolType || 'general'}));
     
-    if (!searchTerm) return toolsWithDefaults;
-
-    const lowercasedFilter = searchTerm.toLowerCase();
-    return toolsWithDefaults.filter(tool => 
-      tool.assetType.toLowerCase().includes(lowercasedFilter) ||
-      (tool.brand || '').toLowerCase().includes(lowercasedFilter) ||
-      (tool.modelNumber || '').toLowerCase().includes(lowercasedFilter) ||
-      (tool.assignedToName || '').toLowerCase().includes(lowercasedFilter)
-    );
+    let filtered = toolsWithDefaults;
+    if (searchTerm) {
+      const lowercasedFilter = searchTerm.toLowerCase();
+      filtered = toolsWithDefaults.filter(tool => 
+        tool.assetType.toLowerCase().includes(lowercasedFilter) ||
+        (tool.brand || '').toLowerCase().includes(lowercasedFilter) ||
+        (tool.modelNumber || '').toLowerCase().includes(lowercasedFilter) ||
+        (tool.assignedToName || '').toLowerCase().includes(lowercasedFilter)
+      );
+    }
+    
+    const general = filtered.filter(t => t.toolType === 'general');
+    const personal = filtered.filter(t => t.toolType === 'personal');
+    
+    return { generalTools: general, personalAssets: personal };
   }, [tools, searchTerm]);
 
   const isLoading = isToolsLoading || isAuthLoading;
@@ -110,19 +120,92 @@ export default function ToolsAndAssetsPage() {
     }
   };
 
-  const handleSelect = (toolId: string, checked: boolean) => {
-    setSelectedToolIds(prev =>
-      checked ? [...prev, toolId] : prev.filter(id => id !== toolId)
+  const numSelected = selectedToolIds.length;
+  
+  const renderToolsTable = (data: GeneralTool[], type: 'general' | 'personal') => {
+    const allSelectedInTab = data.length > 0 && data.every(t => selectedToolIds.includes(t.id));
+    const isIndeterminateInTab = data.some(t => selectedToolIds.includes(t.id)) && !allSelectedInTab;
+    const colSpan = canManage ? (type === 'personal' ? 7 : 6) : (type === 'personal' ? 6 : 5);
+
+    const handleSelectAllInTab = (checked: boolean | 'indeterminate') => {
+        const ids = data.map(t => t.id);
+        if (checked) {
+            setSelectedToolIds(prev => [...new Set([...prev, ...ids])]);
+        } else {
+            setSelectedToolIds(prev => prev.filter(id => !ids.includes(id)));
+        }
+    };
+
+    const handleSelect = (toolId: string, checked: boolean) => {
+        setSelectedToolIds(prev =>
+        checked ? [...prev, toolId] : prev.filter(id => id !== toolId)
+        );
+    };
+
+    return (
+        <Table>
+            <TableHeader>
+                <TableRow>
+                    {canManage && (
+                        <TableHead className="w-[50px] px-4">
+                            <Checkbox
+                                checked={allSelectedInTab}
+                                onCheckedChange={handleSelectAllInTab}
+                                aria-label={`Select all ${type} tools`}
+                            />
+                        </TableHead>
+                    )}
+                    <TableHead>Asset Type</TableHead>
+                    <TableHead>Brand</TableHead>
+                    <TableHead>Model Number</TableHead>
+                    <TableHead>Quantity</TableHead>
+                    {type === 'personal' && <TableHead>Assigned To</TableHead>}
+                    {canManage && <TableHead className="text-right">Actions</TableHead>}
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {data.length > 0 ? (
+                    data.map(tool => (
+                        <TableRow 
+                            key={tool.id} 
+                            data-state={selectedToolIds.includes(tool.id) ? "selected" : ""}
+                            className={canManage ? 'cursor-pointer' : ''}
+                            onClick={() => canManage && router.push(`/tools-and-assets/${tool.id}/edit`)}
+                        >
+                            {canManage && (
+                                <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                                    <Checkbox
+                                        checked={selectedToolIds.includes(tool.id)}
+                                        onCheckedChange={(checked) => handleSelect(tool.id, !!checked)}
+                                        aria-label={`Select tool ${tool.assetType}`}
+                                    />
+                                </TableCell>
+                            )}
+                            <TableCell className="font-medium">{tool.assetType}</TableCell>
+                            <TableCell>{tool.brand || '-'}</TableCell>
+                            <TableCell>{tool.modelNumber || '-'}</TableCell>
+                            <TableCell>{tool.quantity}</TableCell>
+                            {type === 'personal' && <TableCell>{tool.assignedToName || '-'}</TableCell>}
+                            {canManage && 
+                                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                    <Button variant="ghost" size="icon" onClick={() => setToolToDelete(tool)}>
+                                        <Trash2 className="text-destructive h-4 w-4" />
+                                    </Button>
+                                </TableCell>
+                            }
+                        </TableRow>
+                    ))
+                ) : (
+                    <TableRow>
+                        <TableCell colSpan={colSpan} className="text-center h-24">
+                            {searchTerm ? 'No results found.' : `No ${type} tools or assets have been created yet.`}
+                        </TableCell>
+                    </TableRow>
+                )}
+            </TableBody>
+        </Table>
     );
   };
-  
-  const handleSelectAll = (checked: boolean | 'indeterminate') => {
-      setSelectedToolIds(checked ? filteredTools.map(t => t.id) : []);
-  };
-  
-  const numSelected = selectedToolIds.length;
-  const allSelected = filteredTools.length > 0 && numSelected === filteredTools.length;
-  const isIndeterminate = numSelected > 0 && !allSelected;
 
 
   if (isLoading) {
@@ -195,71 +278,18 @@ export default function ToolsAndAssetsPage() {
                       />
                   </div>
               </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {canManage && (
-                      <TableHead className="w-[50px] px-4">
-                        <Checkbox
-                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                          onCheckedChange={handleSelectAll}
-                          aria-label="Select all tools"
-                        />
-                      </TableHead>
-                    )}
-                    <TableHead>Type</TableHead>
-                    <TableHead>Asset Type</TableHead>
-                    <TableHead>Brand</TableHead>
-                    <TableHead>Model Number</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Assigned To</TableHead>
-                    {canManage && <TableHead className="text-right">Actions</TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredTools && filteredTools.length > 0 ? (
-                    filteredTools.map(tool => (
-                      <TableRow 
-                        key={tool.id} 
-                        data-state={selectedToolIds.includes(tool.id) ? "selected" : ""}
-                        className={canManage ? 'cursor-pointer' : ''}
-                        onClick={() => canManage && router.push(`/tools-and-assets/${tool.id}/edit`)}
-                      >
-                        {canManage && (
-                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selectedToolIds.includes(tool.id)}
-                              onCheckedChange={(checked) => handleSelect(tool.id, !!checked)}
-                              aria-label={`Select tool ${tool.assetType}`}
-                            />
-                          </TableCell>
-                        )}
-                        <TableCell>
-                          <Badge variant={tool.toolType === 'personal' ? 'secondary' : 'outline'} className="capitalize">{tool.toolType}</Badge>
-                        </TableCell>
-                        <TableCell className="font-medium">{tool.assetType}</TableCell>
-                        <TableCell>{tool.brand || '-'}</TableCell>
-                        <TableCell>{tool.modelNumber || '-'}</TableCell>
-                        <TableCell>{tool.quantity}</TableCell>
-                        <TableCell>{tool.assignedToName || '-'}</TableCell>
-                        {canManage && 
-                          <TableCell className="text-right">
-                              <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setToolToDelete(tool); }}>
-                                  <Trash2 className="text-destructive h-4 w-4" />
-                              </Button>
-                          </TableCell>
-                        }
-                      </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={canManage ? 8 : 7} className="text-center h-24">
-                        {searchTerm ? 'No results found.' : 'No tools or assets have been created yet.'}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+              <Tabs defaultValue="general">
+                  <TabsList className="grid w-full grid-cols-2">
+                      <TabsTrigger value="general">General Tools</TabsTrigger>
+                      <TabsTrigger value="personal">Personal Assets</TabsTrigger>
+                  </TabsList>
+                  <TabsContent value="general" className="mt-4">
+                      {renderToolsTable(generalTools, 'general')}
+                  </TabsContent>
+                  <TabsContent value="personal" className="mt-4">
+                      {renderToolsTable(personalAssets, 'personal')}
+                  </TabsContent>
+              </Tabs>
             </>
         </CardContent>
       </Card>
