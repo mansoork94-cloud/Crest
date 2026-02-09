@@ -1,0 +1,325 @@
+'use client';
+
+import { useState, useMemo } from 'react';
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PlusCircle, Trash2, Search, Columns } from "lucide-react";
+import Link from 'next/link';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
+import type { Meeting } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format } from 'date-fns';
+import { useRouter } from "next/navigation";
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
+import { Input } from '@/components/ui/input';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+
+export default function MeetingPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+  const [selectedMeetingIds, setSelectedMeetingIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    client: true,
+    rescheduledTo: false,
+    status: true,
+  });
+
+  const meetingsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'meetings');
+  }, [firestore]);
+
+  const { data: allMeetings, isLoading: isMeetingsLoading } = useCollection<Meeting>(meetingsCollection);
+
+  const canManageGlobal = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+  
+  const canCreateMeeting = useMemo(() => {
+    if (!profile) return false;
+    return ['admin', 'manager', 'staff', 'sales'].includes(profile.role);
+  }, [profile]);
+  
+  const visibleMeetings = useMemo(() => {
+    if (!allMeetings || !profile) return [];
+    if (canManageGlobal) {
+        return allMeetings;
+    }
+    return allMeetings.filter(meeting => meeting.memberUids?.includes(profile.uid));
+  }, [allMeetings, canManageGlobal, profile]);
+
+  const filteredMeetings = useMemo(() => {
+    if (!visibleMeetings) return [];
+    if (!searchTerm) return visibleMeetings;
+
+    const lowercasedFilter = searchTerm.toLowerCase();
+
+    return visibleMeetings.filter(meeting => {
+      const title = meeting.title?.toLowerCase() || '';
+      const clientName = meeting.clientName?.toLowerCase() || '';
+      const projectName = meeting.projectName?.toLowerCase() || '';
+      const members = meeting.members?.map(m => m.displayName?.toLowerCase() || '').join(' ') || '';
+      
+      return title.includes(lowercasedFilter) ||
+             clientName.includes(lowercasedFilter) ||
+             projectName.includes(lowercasedFilter) ||
+             members.includes(lowercasedFilter);
+    });
+  }, [visibleMeetings, searchTerm]);
+
+  const isLoading = isMeetingsLoading || isAuthLoading;
+
+  const handleBatchDelete = async () => {
+    if (!firestore || selectedMeetingIds.length === 0 || !canManageGlobal) return;
+
+    const batch = writeBatch(firestore);
+    selectedMeetingIds.forEach(meetingId => {
+        const meetingDocRef = doc(firestore, 'meetings', meetingId);
+        batch.delete(meetingDocRef);
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Delete Successful',
+            description: `${selectedMeetingIds.length} meeting(s) have been deleted.`
+        });
+        setSelectedMeetingIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Batch Delete Failed',
+            description: error.message,
+        });
+    }
+    setShowBatchDeleteConfirm(false);
+  };
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedMeetingIds(filteredMeetings?.map(c => c.id) || []);
+    } else {
+      setSelectedMeetingIds([]);
+    }
+  };
+
+  const handleSelect = (meetingId: string, checked: boolean) => {
+    setSelectedMeetingIds(prev =>
+      checked ? [...prev, meetingId] : prev.filter(id => id !== meetingId)
+    );
+  };
+
+  const numSelected = selectedMeetingIds.length;
+  const allSelected = filteredMeetings && filteredMeetings.length > 0 && numSelected === filteredMeetings.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (filteredMeetings?.length || 0);
+  
+  const getBadgeVariant = (status: Meeting['status']) => {
+    switch (status) {
+      case 'attended':
+        return 'default';
+      case 'unattended':
+        return 'secondary';
+      case 'postponed':
+        return 'outline';
+      default:
+        return 'secondary';
+    }
+  };
+
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = canManageGlobal ? 2 + visibleColumns.length : 1 + visibleColumns.length;
+
+  return (
+    <div>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-headline font-bold">Meetings</h1>
+        {canCreateMeeting && (
+          <Button asChild>
+            <Link href="/meeting/new">
+              <PlusCircle />
+              Create Meeting
+            </Link>
+          </Button>
+        )}
+      </div>
+
+      {canManageGlobal && numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} Meeting{numSelected > 1 ? 's' : ''} selected</span>
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+            </Button>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Meeting Management</CardTitle>
+          <CardDescription>
+            Manage all meetings.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center py-4">
+                  <div className="relative w-full max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                          placeholder="Search by title, client, project, or member..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-8"
+                      />
+                  </div>
+                   <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline" className="ml-auto">
+                        Columns <Columns className="ml-2 h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                          }
+                        >
+                          {key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {canManageGlobal && (
+                      <TableHead className="w-[50px] px-4">
+                        <Checkbox
+                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                          onCheckedChange={handleSelectAll}
+                          aria-label="Select all meetings"
+                        />
+                      </TableHead>
+                    )}
+                    <TableHead>Title</TableHead>
+                    {columnVisibility.client && <TableHead>Client</TableHead>}
+                    <TableHead>Date & Time</TableHead>
+                    {columnVisibility.rescheduledTo && <TableHead>Rescheduled To</TableHead>}
+                    {columnVisibility.status && <TableHead>Status</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filteredMeetings && filteredMeetings.length > 0 ? (
+                    filteredMeetings.map(meeting => {
+                      const currentUserMeetingRole = meeting.members.find(m => m.uid === profile?.uid)?.role;
+                      const canEditMeeting = canManageGlobal || currentUserMeetingRole === 'owner' || currentUserMeetingRole === 'editor';
+                      return (
+                      <TableRow 
+                        key={meeting.id} 
+                        data-state={selectedMeetingIds.includes(meeting.id) ? "selected" : ""}
+                        onClick={() => canEditMeeting && router.push(`/meeting/${meeting.id}/edit`)}
+                        className={canEditMeeting ? 'cursor-pointer' : ''}
+                      >
+                        {canManageGlobal && (
+                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedMeetingIds.includes(meeting.id)}
+                              onCheckedChange={(checked) => handleSelect(meeting.id, !!checked)}
+                              aria-label={`Select meeting for ${meeting.title}`}
+                            />
+                          </TableCell>
+                        )}
+                        <TableCell className="font-medium">{meeting.title}</TableCell>
+                        {columnVisibility.client && <TableCell>{meeting.clientName || 'N/A'}</TableCell>}
+                        <TableCell>{meeting.date ? `${format(new Date(meeting.date), 'MMM dd, yyyy')}, ${meeting.time}` : 'N/A'}</TableCell>
+                        {columnVisibility.rescheduledTo && 
+                          <TableCell>
+                            {meeting.status === 'postponed' && meeting.rescheduledDate
+                              ? `${format(new Date(meeting.rescheduledDate), 'MMM dd, yyyy')}, ${meeting.rescheduledTime || ''}`
+                              : 'N/A'
+                            }
+                          </TableCell>
+                        }
+                        {columnVisibility.status &&
+                          <TableCell>
+                            <Badge variant={getBadgeVariant(meeting.status)} className="capitalize">
+                              {meeting.status}
+                            </Badge>
+                          </TableCell>
+                        }
+                      </TableRow>
+                    )})
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={colSpan} className="text-center h-24">
+                        {searchTerm ? 'No results found.' : 'No meetings have been created yet.'}
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </>
+          )}
+        </CardContent>
+      </Card>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected meetings. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

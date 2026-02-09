@@ -18,6 +18,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -260,6 +261,33 @@ export type Appointment = {
   createdAt: string;
   status: AppointmentStatus;
   members: AppointmentMember[];
+  memberUids: string[];
+  rescheduledDate?: string;
+  rescheduledTime?: string;
+};
+
+export type MeetingStatus = 'attended' | 'unattended' | 'postponed';
+export type MeetingRole = 'owner' | 'editor' | 'viewer';
+
+export type MeetingMember = {
+  uid: string;
+  displayName: string;
+  role: MeetingRole;
+};
+
+export type Meeting = {
+  id: string;
+  title: string;
+  clientId?: string;
+  clientName?: string;
+  projectId?: string;
+  projectName?: string;
+  date: string;
+  time: string;
+  notes?: string;
+  createdAt: string;
+  status: MeetingStatus;
+  members: MeetingMember[];
   memberUids: string[];
   rescheduledDate?: string;
   rescheduledTime?: string;

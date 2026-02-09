@@ -676,6 +676,57 @@
       },
       "required": ["uid", "displayName", "role"]
     },
+    "Meeting": {
+      "title": "Meeting",
+      "type": "object",
+      "description": "Represents a meeting in the application.",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the meeting." },
+        "title": { "type": "string", "description": "Title of the meeting." },
+        "date": { "type": "string", "format": "date", "description": "Date of the meeting." },
+        "time": { "type": "string", "format": "time", "description": "Time of the meeting." },
+        "clientId": { "type": "string", "description": "The ID of the associated client." },
+        "clientName": { "type": "string", "description": "The name of the associated client." },
+        "projectId": { "type": "string", "description": "The ID of the associated project." },
+        "projectName": { "type": "string", "description": "The name of the associated project." },
+        "notes": { "type": "string", "description": "Notes for the meeting." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the meeting was created."},
+        "status": {
+          "type": "string",
+          "enum": ["attended", "unattended", "postponed"],
+          "description": "The status of the meeting."
+        },
+        "rescheduledDate": { "type": "string", "format": "date", "description": "The rescheduled date of the meeting if it has been postponed." },
+        "rescheduledTime": { "type": "string", "format": "time", "description": "The rescheduled time of the meeting if it has been postponed." },
+        "members": {
+          "type": "array",
+          "description": "Users who are members of this meeting.",
+          "items": {
+            "$ref": "#/backend/entities/MeetingMember"
+          }
+        },
+        "memberUids": {
+          "type": "array",
+          "description": "A flat list of UIDs of meeting members, for querying.",
+          "items": { "type": "string" }
+        }
+      },
+      "required": ["title", "date", "time", "createdAt", "status", "members", "memberUids"]
+    },
+    "MeetingMember": {
+      "title": "Meeting Member",
+      "description": "Represents a user's membership in a meeting.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "displayName": { "type": "string", "description": "The user's full name." },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "editor", "viewer"]
+        }
+      },
+      "required": ["uid", "displayName", "role"]
+    },
     "SiteVisit": {
       "title": "Site Visit",
       "type": "object",
@@ -1008,6 +1059,10 @@
     "/appointments/{appointmentId}": {
       "schema": { "$ref": "#/backend/entities/Appointment" },
       "description": "Collection of appointments."
+    },
+    "/meetings/{meetingId}": {
+      "schema": { "$ref": "#/backend/entities/Meeting" },
+      "description": "Collection of meetings."
     },
     "/site-visits/{siteVisitId}": {
       "schema": { "$ref": "#/backend/entities/SiteVisit" },

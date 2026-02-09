@@ -14,7 +14,7 @@ import {
   SidebarMenuSubButton,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList, Package } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList, Package, Video } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -181,6 +181,22 @@ export default function AppSidebar() {
                             <Link href="/appointment">
                                 <CalendarPlus />
                                 <span>Appointment</span>
+                            </Link>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+
+                {/* Meeting - All except Client and Staff */}
+                {!isClient && !isStaff && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/meeting')}
+                            tooltip="Meeting"
+                        >
+                            <Link href="/meeting">
+                                <Video />
+                                <span>Meeting</span>
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
