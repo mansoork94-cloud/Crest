@@ -1,17 +1,16 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search } from "lucide-react";
+import { PlusCircle, Trash2, Search, Save } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { GeneralTool } from '@/lib/types';
+import type { GeneralTool, UserProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useRouter } from "next/navigation";
-import { Checkbox } from '@/components/ui/checkbox';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -25,15 +24,18 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function ToolsAndAssetsPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  
+  const [editableTools, setEditableTools] = useState<GeneralTool[]>([]);
+  const [originalTools, setOriginalTools] = useState<GeneralTool[]>([]);
+  const [toolToDelete, setToolToDelete] = useState<GeneralTool | null>(null);
 
   const toolsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -41,107 +43,181 @@ export default function ToolsAndAssetsPage() {
   }, [firestore]);
 
   const { data: tools, isLoading: isToolsLoading } = useCollection<GeneralTool>(toolsCollection);
+
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
+    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
+  ), [allUsers]);
+
+  useEffect(() => {
+      if (tools) {
+          const toolsWithDefaults = tools.map(t => ({...t, toolType: t.toolType || 'general'}));
+          setEditableTools(toolsWithDefaults);
+          setOriginalTools(toolsWithDefaults);
+      }
+  }, [tools]);
   
   const filteredTools = useMemo(() => {
-    if (!tools) return [];
-    if (!searchTerm) return tools;
+    if (!editableTools) return [];
+    if (!searchTerm) return editableTools;
 
     const lowercasedFilter = searchTerm.toLowerCase();
-    return tools.filter(tool => 
+    return editableTools.filter(tool => 
       tool.assetType.toLowerCase().includes(lowercasedFilter) ||
       (tool.brand || '').toLowerCase().includes(lowercasedFilter) ||
       (tool.modelNumber || '').toLowerCase().includes(lowercasedFilter) ||
       (tool.assignedToName || '').toLowerCase().includes(lowercasedFilter)
     );
-  }, [tools, searchTerm]);
+  }, [editableTools, searchTerm]);
 
-  const isLoading = isToolsLoading || isAuthLoading;
-
-  const handleBatchDelete = async () => {
-    if (!firestore || selectedIds.length === 0) return;
-
-    const batch = writeBatch(firestore);
-    selectedIds.forEach(id => {
-        const docRef = doc(firestore, 'generalTools', id);
-        batch.delete(docRef);
-    });
-
-    try {
-        await batch.commit();
-        toast({
-            title: 'Batch Delete Successful',
-            description: `${selectedIds.length} tool(s)/asset(s) have been deleted.`
-        });
-        setSelectedIds([]);
-    } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'Batch Delete Failed',
-            description: error.message,
-        });
-    }
-    setShowBatchDeleteConfirm(false);
-  };
-
-  const handleSelectAll = (checked: boolean | 'indeterminate') => {
-    if (checked === true) {
-      setSelectedIds(filteredTools?.map(d => d.id) || []);
-    } else {
-      setSelectedIds([]);
-    }
-  };
-
-  const handleSelect = (id: string, checked: boolean) => {
-    setSelectedIds(prev =>
-      checked ? [...prev, id] : prev.filter(item => item !== id)
-    );
-  };
-
-  const numSelected = selectedIds.length;
-  const allSelected = filteredTools && filteredTools.length > 0 && numSelected === filteredTools.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (filteredTools?.length || 0);
-
+  const isLoading = isToolsLoading || isAuthLoading || isUsersLoading;
+  
   const canManage = profile?.role === 'admin' || profile?.role === 'manager';
 
+  const handleInputChange = (id: string, field: keyof GeneralTool, value: any) => {
+      setEditableTools(prevTools =>
+          prevTools.map(tool => {
+              if (tool.id === id) {
+                  const updatedTool = { ...tool, [field]: value };
+                  if (field === 'toolType' && value === 'personal') {
+                      updatedTool.quantity = 1;
+                  }
+                  if (field === 'toolType' && value === 'general') {
+                      updatedTool.assignedToUid = undefined;
+                      updatedTool.assignedToName = undefined;
+                  }
+                  return updatedTool;
+              }
+              return tool;
+          })
+      );
+  };
+  
+  const handleSaveChanges = async () => {
+    if (!firestore || !canManage) return;
+    
+    const batch = writeBatch(firestore);
+    let changesCount = 0;
+
+    editableTools.forEach(tool => {
+        const originalTool = originalTools.find(o => o.id === tool.id);
+        if (originalTool && JSON.stringify(tool) !== JSON.stringify(originalTool)) {
+            const toolRef = doc(firestore, 'generalTools', tool.id);
+            const { id, ...dataToSave } = tool;
+
+            if (dataToSave.toolType === 'personal' && dataToSave.assignedToUid) {
+                const assignedUser = staffAndUsers.find(u => u.uid === dataToSave.assignedToUid);
+                dataToSave.assignedToName = assignedUser?.displayName || assignedUser?.email;
+            } else {
+                dataToSave.assignedToUid = undefined;
+                dataToSave.assignedToName = undefined;
+            }
+            
+            batch.update(toolRef, dataToSave as any);
+            changesCount++;
+        }
+    });
+
+    if (changesCount > 0) {
+        try {
+            await batch.commit();
+            toast({
+                title: "Changes Saved",
+                description: `${changesCount} item(s) have been successfully updated.`
+            });
+            setOriginalTools(editableTools); // Re-sync original state
+        } catch (error: any) {
+             toast({
+                variant: "destructive",
+                title: "Error Saving",
+                description: error.message,
+            });
+        }
+    } else {
+        toast({
+            title: "No Changes",
+            description: "There were no changes to save.",
+        });
+    }
+  };
+
+  const handleDelete = async () => {
+      if (!firestore || !toolToDelete) return;
+      const toolRef = doc(firestore, 'generalTools', toolToDelete.id);
+      try {
+        await writeBatch(firestore).delete(toolRef).commit();
+        toast({
+          title: 'Item Deleted',
+          description: `"${toolToDelete.assetType}" has been deleted.`,
+        });
+        setEditableTools(prev => prev.filter(t => t.id !== toolToDelete.id));
+        setOriginalTools(prev => prev.filter(t => t.id !== toolToDelete.id));
+      } catch (error: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Error Deleting Item',
+          description: error.message,
+        });
+      } finally {
+        setToolToDelete(null);
+      }
+  };
+
+
+  if (isLoading) {
+       return (
+        <div>
+          <div className="flex justify-between items-center mb-6">
+            <h1 className="text-3xl font-headline font-bold">Tools & Assets</h1>
+            <Skeleton className="h-10 w-36" />
+          </div>
+          <Card>
+            <CardHeader>
+              <Skeleton className="h-7 w-64" />
+              <Skeleton className="h-4 w-80 mt-2" />
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+      );
+  }
+  
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Tools & Assets</h1>
         {canManage && (
-          <Button asChild>
-            <Link href="/tools-and-assets/new">
-              <PlusCircle />
-              Add Tool/Asset
-            </Link>
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={handleSaveChanges}><Save className="mr-2 h-4 w-4" /> Save Changes</Button>
+            <Button asChild>
+              <Link href="/tools-and-assets/new">
+                <PlusCircle />
+                Add Tool/Asset
+              </Link>
+            </Button>
+          </div>
         )}
       </div>
-
-      {canManage && numSelected > 0 && (
-        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{numSelected} item{numSelected > 1 ? 's' : ''} selected</span>
-            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                <Trash2 className="mr-2 h-4 w-4" />
-                Delete Selected
-            </Button>
-        </div>
-      )}
 
       <Card>
         <CardHeader>
           <CardTitle>Tools & Assets Management</CardTitle>
           <CardDescription>
-            Manage all general tools and assets.
+            Manage all general tools and assets. Click on a cell to edit.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {isLoading ? (
-            <div className="space-y-2">
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-              <Skeleton className="h-10 w-full" />
-            </div>
-          ) : (
             <>
               <div className="flex items-center py-4">
                   <div className="relative w-full max-w-sm">
@@ -157,49 +233,58 @@ export default function ToolsAndAssetsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {canManage && (
-                      <TableHead className="w-[50px] px-4">
-                        <Checkbox
-                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                          onCheckedChange={handleSelectAll}
-                          aria-label="Select all tools and assets"
-                        />
-                      </TableHead>
-                    )}
                     <TableHead>Type</TableHead>
                     <TableHead>Asset Type</TableHead>
                     <TableHead>Brand</TableHead>
                     <TableHead>Model Number</TableHead>
                     <TableHead>Quantity</TableHead>
                     <TableHead>Assigned To</TableHead>
+                    {canManage && <TableHead className="text-right">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {filteredTools && filteredTools.length > 0 ? (
                     filteredTools.map(tool => (
-                      <TableRow 
-                        key={tool.id} 
-                        data-state={selectedIds.includes(tool.id) ? "selected" : ""}
-                        onClick={() => router.push(`/tools-and-assets/${tool.id}/edit`)}
-                        className="cursor-pointer"
-                      >
-                        {canManage && (
-                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selectedIds.includes(tool.id)}
-                              onCheckedChange={(checked) => handleSelect(tool.id, !!checked)}
-                              aria-label={`Select tool ${tool.assetType}`}
-                            />
-                          </TableCell>
-                        )}
-                        <TableCell>
-                          <Badge variant={tool.toolType === 'personal' ? 'secondary' : 'outline'} className="capitalize">{tool.toolType}</Badge>
+                      <TableRow key={tool.id}>
+                        <TableCell className="w-[150px]">
+                           <Select value={tool.toolType || 'general'} onValueChange={(value) => handleInputChange(tool.id, 'toolType', value)} disabled={!canManage}>
+                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="general">General Tool</SelectItem>
+                                <SelectItem value="personal">Personal Asset</SelectItem>
+                              </SelectContent>
+                           </Select>
                         </TableCell>
-                        <TableCell className="font-medium">{tool.assetType}</TableCell>
-                        <TableCell>{tool.brand || 'N/A'}</TableCell>
-                        <TableCell>{tool.modelNumber || 'N/A'}</TableCell>
-                        <TableCell>{tool.quantity ?? 'N/A'}</TableCell>
-                        <TableCell>{tool.assignedToName || 'N/A'}</TableCell>
+                        <TableCell>
+                          <Input value={tool.assetType} onChange={e => handleInputChange(tool.id, 'assetType', e.target.value)} disabled={!canManage} />
+                        </TableCell>
+                        <TableCell>
+                          <Input value={tool.brand || ''} onChange={e => handleInputChange(tool.id, 'brand', e.target.value)} disabled={!canManage} />
+                        </TableCell>
+                        <TableCell>
+                          <Input value={tool.modelNumber || ''} onChange={e => handleInputChange(tool.id, 'modelNumber', e.target.value)} disabled={!canManage} />
+                        </TableCell>
+                        <TableCell className="w-[100px]">
+                          <Input type="number" value={tool.quantity ?? ''} onChange={e => handleInputChange(tool.id, 'quantity', e.target.value)} disabled={!canManage || tool.toolType === 'personal'} />
+                        </TableCell>
+                        <TableCell className="w-[200px]">
+                           <Select value={tool.assignedToUid || ''} onValueChange={(value) => handleInputChange(tool.id, 'assignedToUid', value)} disabled={!canManage || tool.toolType !== 'personal' || isUsersLoading}>
+                              <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
+                              <SelectContent>
+                                <SelectItem value="">Unassigned</SelectItem>
+                                {staffAndUsers.map(user => (
+                                    <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                ))}
+                              </SelectContent>
+                           </Select>
+                        </TableCell>
+                        {canManage && 
+                          <TableCell className="text-right">
+                              <Button variant="ghost" size="icon" onClick={() => setToolToDelete(tool)}>
+                                  <Trash2 className="text-destructive h-4 w-4" />
+                              </Button>
+                          </TableCell>
+                        }
                       </TableRow>
                     ))
                   ) : (
@@ -212,21 +297,20 @@ export default function ToolsAndAssetsPage() {
                 </TableBody>
               </Table>
             </>
-          )}
         </CardContent>
       </Card>
 
-      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+      <AlertDialog open={!!toolToDelete} onOpenChange={() => setToolToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the {numSelected} selected item(s). This action cannot be undone.
+              This will permanently delete the item "{toolToDelete?.assetType}". This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+            <AlertDialogAction onClick={handleDelete} className={buttonVariants({ variant: "destructive" })}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
