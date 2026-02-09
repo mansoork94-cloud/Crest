@@ -12,6 +12,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -465,7 +466,7 @@ export type Camera = {
   id: string;
   name: string;
   level?: string;
-  drawingUrl?: string;
+  drawingNumber?: string;
   brand?: string;
   model?: string;
   ipAddress: string;

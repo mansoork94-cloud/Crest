@@ -24,7 +24,7 @@ import { useToast } from '@/hooks/use-toast';
 const cameraSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   level: z.string().optional(),
-  drawingUrl: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  drawingNumber: z.string().optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
   ipAddress: z.string().min(1, 'IP Address is required'),
@@ -50,6 +50,18 @@ export default function NewCameraPage() {
     defaultValues: {
       name: '',
       ipAddress: '',
+      drawingNumber: '',
+      brand: '',
+      level: '',
+      model: '',
+      nvr: '',
+      encoding: '',
+      resolution: '',
+      location: '',
+      username: '',
+      password: '',
+      frameRate: undefined,
+      bitrate: undefined,
     },
   });
 
@@ -91,8 +103,8 @@ export default function NewCameraPage() {
                             <FormItem><FormLabel>Camera Level</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
-                    <FormField control={form.control} name="drawingUrl" render={({ field }) => (
-                        <FormItem><FormLabel>Drawing URL</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                    <FormField control={form.control} name="drawingNumber" render={({ field }) => (
+                        <FormItem><FormLabel>Drawing Number</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                     )} />
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField control={form.control} name="brand" render={({ field }) => (

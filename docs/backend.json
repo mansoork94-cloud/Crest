@@ -17,10 +17,9 @@
           "type": "string",
           "description": "The level or floor where the camera is installed."
         },
-        "drawingUrl": {
+        "drawingNumber": {
           "type": "string",
-          "format": "uri",
-          "description": "URL to a drawing or plan showing camera location."
+          "description": "The drawing number showing camera location."
         },
         "brand": {
           "type": "string",
