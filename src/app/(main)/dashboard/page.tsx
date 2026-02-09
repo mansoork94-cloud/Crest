@@ -421,12 +421,12 @@ export default function DashboardPage() {
   }, [appointments, profile, isManagerOrAdmin]);
 
   const totalHoursLogged = useMemo(() => {
-    if (!projects || !isManagerOrAdmin) return 0;
+    if (!projects) return 0;
     return projects.reduce((total, project) => {
         const projectHours = (project.groupWorkLogs || []).reduce((sum, log) => sum + log.hours, 0);
         return total + projectHours;
     }, 0);
-  }, [projects, isManagerOrAdmin]);
+  }, [projects]);
   
   const openTickets = useMemo(() => {
     if (!tickets || !isManagerOrAdmin) return [];
@@ -519,7 +519,7 @@ export default function DashboardPage() {
             key: `ppm-${visit.id}`, sortDate: new Date(visit.scheduledDate), type: 'PPM Visit', title: `For ${visit.clientName}`, context: 'AMC', link: `/amc/${visit.amcId}`, icon: <Wrench className="h-4 w-4 text-muted-foreground" />
         }));
         (allSiteVisits?.filter(v => v.status === 'planned' && new Date(`${v.date}T${v.time}`) >= today) || []).slice(0,3).forEach(visit => items.push({
-            key: `sv-${visit.id}`, sortDate: new Date(`${v.date}T${v.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
+            key: `sv-${visit.id}`, sortDate: new Date(`${visit.date}T${visit.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
         }));
     }
     
@@ -1239,8 +1239,8 @@ export default function DashboardPage() {
                   </>
                 ) : (
                   <>
-                    <Button variant={activeLayoutSlot === 'layout_1' ? 'default' : 'outline'} size="sm" onClick={()={() => handleLoadLayout('layout_1')}>Layout 1</Button>
-                    <Button variant={activeLayoutSlot === 'layout_2' ? 'default' : 'outline'} size="sm" onClick={()={() => handleLoadLayout('layout_2')}>Layout 2</Button>
+                    <Button variant={activeLayoutSlot === 'layout_1' ? 'default' : 'outline'} size="sm" onClick={() => handleLoadLayout('layout_1')}>Layout 1</Button>
+                    <Button variant={activeLayoutSlot === 'layout_2' ? 'default' : 'outline'} size="sm" onClick={() => handleLoadLayout('layout_2')}>Layout 2</Button>
                   </>
                 )}
                 <Separator orientation="vertical" className="h-6 mx-2" />
