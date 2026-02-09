@@ -73,6 +73,22 @@
         "ipAddress"
       ]
     },
+    "NVR": {
+      "title": "NVR",
+      "description": "Represents a Network Video Recorder at a site.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "nvrNumber": { "type": "string", "description": "The NVR number (e.g., NVR01)." },
+        "brand": { "type": "string", "description": "The brand of the NVR." },
+        "model": { "type": "string", "description": "The model of the NVR." },
+        "firmwareVersion": { "type": "string", "description": "The firmware version of the NVR." },
+        "ipAddress": { "type": "string", "description": "The IP address of the NVR." },
+        "username": { "type": "string", "description": "Username for NVR access." },
+        "password": { "type": "string", "description": "Password for NVR access." }
+      },
+      "required": ["nvrNumber", "ipAddress"]
+    },
     "SiteDetail": {
       "title": "Site Detail",
       "type": "object",
@@ -957,6 +973,12 @@
         "$ref": "#/backend/entities/Camera"
       },
       "description": "Sub-collection of cameras for a specific site."
+    },
+    "/siteDetails/{siteDetailId}/nvrs/{nvrId}": {
+      "schema": {
+        "$ref": "#/backend/entities/NVR"
+      },
+      "description": "Sub-collection of NVRs for a specific site."
     },
     "/ai-schedules/{scheduleId}": {
       "schema": { "$ref": "#/backend/entities/WorkSchedule" },

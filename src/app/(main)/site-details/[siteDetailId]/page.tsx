@@ -2,7 +2,7 @@
 import { useParams } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, collection, writeBatch } from 'firebase/firestore';
-import type { SiteDetail, Camera } from '@/lib/types';
+import type { SiteDetail, Camera, NVR } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -31,6 +31,8 @@ export default function SiteDetailPage() {
     const { toast } = useToast();
     const [selectedCameraIds, setSelectedCameraIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+    const [selectedNvrIds, setSelectedNvrIds] = useState<string[]>([]);
+    const [showNvrBatchDeleteConfirm, setShowNvrBatchDeleteConfirm] = useState(false);
 
     const siteDetailRef = useMemoFirebase(() => {
         if (!firestore || !siteDetailId) return null;
@@ -43,6 +45,12 @@ export default function SiteDetailPage() {
         return collection(siteDetailRef, 'cameras');
     }, [siteDetailRef]);
     const { data: cameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollectionRef);
+
+    const nvrsCollectionRef = useMemoFirebase(() => {
+        if (!siteDetailRef) return null;
+        return collection(siteDetailRef, 'nvrs');
+    }, [siteDetailRef]);
+    const { data: nvrs, isLoading: areNvrsLoading } = useCollection<NVR>(nvrsCollectionRef);
 
     const handleBatchDelete = async () => {
         if (!firestore || selectedCameraIds.length === 0 || !camerasCollectionRef) return;
@@ -70,6 +78,32 @@ export default function SiteDetailPage() {
         setShowBatchDeleteConfirm(false);
     };
 
+    const handleNvrBatchDelete = async () => {
+        if (!firestore || selectedNvrIds.length === 0 || !nvrsCollectionRef) return;
+
+        const batch = writeBatch(firestore);
+        selectedNvrIds.forEach(id => {
+            const docRef = doc(nvrsCollectionRef, id);
+            batch.delete(docRef);
+        });
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'Batch Delete Successful',
+                description: `${selectedNvrIds.length} NVR(s) have been deleted.`
+            });
+            setSelectedNvrIds([]);
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Batch Delete Failed',
+                description: error.message,
+            });
+        }
+        setShowNvrBatchDeleteConfirm(false);
+    };
+
     const handleSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked) {
             setSelectedCameraIds(cameras?.map(c => c.id) || []);
@@ -88,6 +122,23 @@ export default function SiteDetailPage() {
     const allSelected = cameras && cameras.length > 0 && numSelected === cameras.length;
     const isIndeterminate = numSelected > 0 && numSelected < (cameras?.length || 0);
 
+    const handleNvrSelectAll = (checked: boolean | 'indeterminate') => {
+        if (checked) {
+            setSelectedNvrIds(nvrs?.map(n => n.id) || []);
+        } else {
+            setSelectedNvrIds([]);
+        }
+    };
+    
+    const handleNvrSelect = (id: string, checked: boolean) => {
+        setSelectedNvrIds(prev => 
+            checked ? [...prev, id] : prev.filter(item => item !== id)
+        );
+    };
+    
+    const numNvrSelected = selectedNvrIds.length;
+    const allNvrSelected = nvrs && nvrs.length > 0 && numNvrSelected === nvrs.length;
+    const isNvrIndeterminate = numNvrSelected > 0 && numNvrSelected < (nvrs?.length || 0);
 
     if (isSiteDetailLoading) {
         return (
@@ -146,7 +197,7 @@ export default function SiteDetailPage() {
                         <div><span className="font-semibold">Address: </span>{siteDetail.address || 'N/A'}</div>
                         {siteDetail.siteType === 'CCTV' && (
                             <>
-                                <div><span className="font-semibold">MCC ID: </span>{siteDetail.mccId || 'N/A'}</div>
+                                {siteDetail.amcType === 'ADMCC' && <div><span className="font-semibold">MCC ID: </span>{siteDetail.mccId || 'N/A'}</div>}
                                 <div><span className="font-semibold">Total Cameras: </span>{siteDetail.totalCameras ?? 'N/A'}</div>
                                 <div><span className="font-semibold">Total NVRs: </span>{siteDetail.totalNvrs ?? 'N/A'}</div>
                             </>
@@ -169,6 +220,107 @@ export default function SiteDetailPage() {
                         )}
                     </div>
                     {siteDetail.notes && <div className="mt-4"><p className="font-semibold">Notes:</p><p className="text-muted-foreground">{siteDetail.notes}</p></div>}
+                </CardContent>
+            </Card>
+
+            <Card className="mb-6">
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <CardTitle>NVRs</CardTitle>
+                        {siteDetail.siteType === 'CCTV' ? (
+                            <Button asChild>
+                                <Link href={`/site-details/${siteDetailId}/nvrs/new`}>
+                                    <PlusCircle className="mr-2 h-4 w-4" /> Add NVR
+                                </Link>
+                            </Button>
+                        ) : (
+                             <TooltipProvider>
+                                <Tooltip>
+                                    <TooltipTrigger>
+                                        <Button disabled>
+                                            <PlusCircle className="mr-2 h-4 w-4" /> Add NVR
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Set Site Type to "CCTV" to add NVRs.</p>
+                                    </TooltipContent>
+                                </Tooltip>
+                            </TooltipProvider>
+                        )}
+                    </div>
+                    {siteDetail.siteType === 'CCTV' && numNvrSelected > 0 && (
+                        <div className="flex items-center justify-end mt-2">
+                            <Button variant="destructive" size="sm" onClick={() => setShowNvrBatchDeleteConfirm(true)}>
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Delete {numNvrSelected} NVR(s)
+                            </Button>
+                        </div>
+                    )}
+                </CardHeader>
+                <CardContent>
+                     {siteDetail.siteType === 'CCTV' ? (
+                        <>
+                        {areNvrsLoading ? (
+                            <Skeleton className="h-48 w-full" />
+                        ) : (
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-[50px] px-4">
+                                            <Checkbox
+                                                checked={allNvrSelected ? true : (isNvrIndeterminate ? 'indeterminate' : false)}
+                                                onCheckedChange={handleNvrSelectAll}
+                                                aria-label="Select all NVRs"
+                                            />
+                                        </TableHead>
+                                        <TableHead>NVR Number</TableHead>
+                                        <TableHead>Brand</TableHead>
+                                        <TableHead>Model</TableHead>
+                                        <TableHead>IP Address</TableHead>
+                                        <TableHead className="text-right">Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {nvrs && nvrs.length > 0 ? (
+                                        nvrs.map(nvr => (
+                                            <TableRow key={nvr.id}>
+                                                <TableCell className="px-4">
+                                                    <Checkbox
+                                                        checked={selectedNvrIds.includes(nvr.id)}
+                                                        onCheckedChange={(checked) => handleNvrSelect(nvr.id, !!checked)}
+                                                    />
+                                                </TableCell>
+                                                <TableCell className="font-medium">{nvr.nvrNumber}</TableCell>
+                                                <TableCell>{nvr.brand || 'N/A'}</TableCell>
+                                                <TableCell>{nvr.model || 'N/A'}</TableCell>
+                                                <TableCell>{nvr.ipAddress}</TableCell>
+                                                <TableCell className="text-right">
+                                                    <Button variant="ghost" size="icon" asChild>
+                                                        <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
+                                                            <Edit className="h-4 w-4" />
+                                                        </Link>
+                                                    </Button>
+                                                </TableCell>
+                                            </TableRow>
+                                        ))
+                                    ) : (
+                                        <TableRow>
+                                            <TableCell colSpan={6} className="text-center h-24">
+                                                No NVRs added to this site yet.
+                                            </TableCell>
+                                        </TableRow>
+                                    )}
+                                </TableBody>
+                            </Table>
+                        )}
+                        </>
+                    ) : (
+                        <div className="text-center py-10">
+                            <p className="text-muted-foreground">
+                                NVR management is only available for sites with type "CCTV".
+                            </p>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
 
@@ -289,6 +441,22 @@ export default function SiteDetailPage() {
                     <AlertDialogFooter>
                         <AlertDialogCancel>Cancel</AlertDialogCancel>
                         <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <AlertDialog open={showNvrBatchDeleteConfirm} onOpenChange={setShowNvrBatchDeleteConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete {numNvrSelected} NVR(s). This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleNvrBatchDelete} className={buttonVariants({ variant: "destructive" })}>
                             Delete
                         </AlertDialogAction>
                     </AlertDialogFooter>
