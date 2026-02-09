@@ -14,7 +14,7 @@ import {
   SidebarMenuSubButton,
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
-import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -184,6 +184,22 @@ export default function AppSidebar() {
                             </Link>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
+                )}
+
+                {/* Site Details - Admin, Manager, Staff */}
+                {(isAdmin || isManager || isStaff) && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname.startsWith("/site-details")}
+                      tooltip="Site Details"
+                    >
+                      <Link href="/site-details">
+                        <ClipboardList />
+                        <span>Site Details</span>
+                      </Link>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
                 )}
 
                 {/* Purchase Request - Admin, Manager, Staff */}
