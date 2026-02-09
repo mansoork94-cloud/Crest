@@ -89,6 +89,7 @@ export default function EditSiteDetailPage() {
 
   const selectedClientId = form.watch('clientId');
   const siteType = form.watch('siteType');
+  const amcType = form.watch('amcType');
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || !projects) return [];
@@ -145,7 +146,7 @@ export default function EditSiteDetailPage() {
     
     toast({
       title: 'Site Detail Updated',
-      description: `The site detail for ${selectedClient.name} has been updated.`,
+      description: `The site detail for ${siteDetail.name} has been updated.`,
     });
     router.push(`/site-details/${siteDetailId}`);
   }
@@ -390,7 +391,7 @@ export default function EditSiteDetailPage() {
                                 )}
                             />
                         )}
-                        <FormField
+                         <FormField
                             control={form.control}
                             name="address"
                             render={({ field }) => (
@@ -440,7 +441,7 @@ export default function EditSiteDetailPage() {
                               </Button>
                               {latitude && longitude && (
                                   <div className="text-sm text-muted-foreground flex items-center gap-2">
-                                      <span>Pinned</span>
+                                      <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
                                       <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
                                           form.setValue('latitude', undefined);
                                           form.setValue('longitude', undefined);
@@ -454,19 +455,21 @@ export default function EditSiteDetailPage() {
                     </div>
                      {siteType === 'CCTV' && (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="mccId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>MCC ID (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Enter MCC ID" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                            {amcType === 'ADMCC' && (
+                                <FormField
+                                    control={form.control}
+                                    name="mccId"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>MCC ID (Optional)</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="Enter MCC ID" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
                             <FormField
                                 control={form.control}
                                 name="totalCameras"
@@ -474,7 +477,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total Cameras (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" value={field.value ?? ''} onChange={field.onChange} />
+                                        <Input type="number" placeholder="0" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -487,7 +490,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total NVRs (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" value={field.value ?? ''} onChange={field.onChange} />
+                                        <Input type="number" placeholder="0" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>

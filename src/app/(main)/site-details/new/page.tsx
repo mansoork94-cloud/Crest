@@ -87,6 +87,7 @@ export default function NewSiteDetailPage() {
 
   const selectedClientId = form.watch('clientId');
   const siteType = form.watch('siteType');
+  const amcType = form.watch('amcType');
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || !projects) return [];
@@ -480,19 +481,21 @@ export default function NewSiteDetailPage() {
                     </div>
                      {siteType === 'CCTV' && (
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="mccId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>MCC ID (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="Enter MCC ID" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                            {amcType === 'ADMCC' && (
+                                <FormField
+                                    control={form.control}
+                                    name="mccId"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>MCC ID (Optional)</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="Enter MCC ID" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
                             <FormField
                                 control={form.control}
                                 name="totalCameras"
