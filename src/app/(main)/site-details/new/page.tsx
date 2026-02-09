@@ -436,7 +436,7 @@ export default function NewSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total Cameras (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} />
+                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -449,7 +449,7 @@ export default function NewSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total NVRs (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} />
+                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
