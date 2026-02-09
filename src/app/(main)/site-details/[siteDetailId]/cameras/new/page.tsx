@@ -44,6 +44,7 @@ const cameraSchema = z.object({
 
 const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
 const encodingOptions = ["H264", "H264+", "H265", "H265+"];
+const resolutionOptions = ["720p HD (1280 x 720 / 0.9 MP)", "1080p Full HD (1920 x 1080 / 2 MP)"];
 
 export default function NewCameraPage() {
   const firestore = useFirestore();
@@ -53,6 +54,7 @@ export default function NewCameraPage() {
   const { toast } = useToast();
   const [openLevelPopover, setOpenLevelPopover] = useState(false);
   const [openEncodingPopover, setOpenEncodingPopover] = useState(false);
+  const [openResolutionPopover, setOpenResolutionPopover] = useState(false);
 
   const form = useForm<z.infer<typeof cameraSchema>>({
     resolver: zodResolver(cameraSchema),
@@ -245,9 +247,60 @@ export default function NewCameraPage() {
                             </FormItem>
                             )}
                         />
-                         <FormField control={form.control} name="resolution" render={({ field }) => (
-                            <FormItem><FormLabel>Resolution</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                        )} />
+                         <FormField
+                            control={form.control}
+                            name="resolution"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Resolution</FormLabel>
+                                <Popover open={openResolutionPopover} onOpenChange={setOpenResolutionPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value || "Select resolution"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search resolution..." />
+                                            <CommandList>
+                                                <CommandEmpty>No resolution found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {resolutionOptions.map((option) => (
+                                                        <CommandItem
+                                                            value={option}
+                                                            key={option}
+                                                            onSelect={() => {
+                                                                form.setValue("resolution", option === field.value ? "" : option)
+                                                                setOpenResolutionPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    option === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {option}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <FormField control={form.control} name="location" render={({ field }) => (
                             <FormItem><FormLabel>Camera Location</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />
