@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { Badge } from '@/components/ui/badge';
 
 export default function ToolsAndAssetsPage() {
   const firestore = useFirestore();
@@ -49,7 +50,8 @@ export default function ToolsAndAssetsPage() {
     return tools.filter(tool => 
       tool.assetType.toLowerCase().includes(lowercasedFilter) ||
       (tool.brand || '').toLowerCase().includes(lowercasedFilter) ||
-      (tool.modelNumber || '').toLowerCase().includes(lowercasedFilter)
+      (tool.modelNumber || '').toLowerCase().includes(lowercasedFilter) ||
+      (tool.assignedToName || '').toLowerCase().includes(lowercasedFilter)
     );
   }, [tools, searchTerm]);
 
@@ -145,7 +147,7 @@ export default function ToolsAndAssetsPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by asset type, brand, or model..."
+                          placeholder="Search by asset type, brand, model, or user..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -164,10 +166,12 @@ export default function ToolsAndAssetsPage() {
                         />
                       </TableHead>
                     )}
+                    <TableHead>Type</TableHead>
                     <TableHead>Asset Type</TableHead>
                     <TableHead>Brand</TableHead>
                     <TableHead>Model Number</TableHead>
                     <TableHead>Quantity</TableHead>
+                    <TableHead>Assigned To</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -188,15 +192,19 @@ export default function ToolsAndAssetsPage() {
                             />
                           </TableCell>
                         )}
+                        <TableCell>
+                          <Badge variant={tool.toolType === 'personal' ? 'secondary' : 'outline'} className="capitalize">{tool.toolType}</Badge>
+                        </TableCell>
                         <TableCell className="font-medium">{tool.assetType}</TableCell>
                         <TableCell>{tool.brand || 'N/A'}</TableCell>
                         <TableCell>{tool.modelNumber || 'N/A'}</TableCell>
                         <TableCell>{tool.quantity ?? 'N/A'}</TableCell>
+                        <TableCell>{tool.assignedToName || 'N/A'}</TableCell>
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManage ? 5 : 4} className="text-center h-24">
+                      <TableCell colSpan={canManage ? 7 : 6} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No tools or assets have been created yet.'}
                       </TableCell>
                     </TableRow>

@@ -3,32 +3,19 @@
   "entities": {
     "GeneralTool": {
       "title": "General Tool",
-      "description": "Represents a general tool or asset.",
+      "description": "Represents a general tool or asset. Can be a general tool or a personal asset assigned to a user.",
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string"
-        },
-        "assetType": {
-          "type": "string",
-          "description": "The type of the asset."
-        },
-        "brand": {
-          "type": "string",
-          "description": "The brand of the tool."
-        },
-        "modelNumber": {
-          "type": "string",
-          "description": "The model number of the tool."
-        },
-        "quantity": {
-          "type": "number",
-          "description": "The quantity of the tool."
-        }
+        "id": { "type": "string" },
+        "toolType": { "type": "string", "enum": ["general", "personal"], "description": "The type of tool." },
+        "assetType": { "type": "string", "description": "The type of the asset." },
+        "brand": { "type": "string", "description": "The brand of the tool." },
+        "modelNumber": { "type": "string", "description": "The model number of the tool." },
+        "quantity": { "type": "number", "description": "The quantity of the tool." },
+        "assignedToUid": { "type": "string", "description": "The UID of the user this asset is assigned to (if personal)." },
+        "assignedToName": { "type": "string", "description": "The name of the user this asset is assigned to (if personal)." }
       },
-      "required": [
-        "assetType"
-      ]
+      "required": ["assetType", "toolType"]
     },
     "Camera": {
       "title": "Camera",
