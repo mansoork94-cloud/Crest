@@ -55,6 +55,8 @@ export default function NewOtherDevicePage() {
     },
   });
 
+  const device = form.watch('device');
+
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
     if (!firestore || !siteDetailId) return;
 
@@ -154,7 +156,11 @@ export default function NewOtherDevicePage() {
                             <FormItem className="md:col-span-2"><FormLabel>Model</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="firmware" render={({ field }) => (
-                            <FormItem className="md:col-span-2"><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="md:col-span-2">
+                                <FormLabel>{device === 'Rack' ? 'Size by U' : 'Firmware Version'}</FormLabel>
+                                <FormControl><Input {...field} placeholder={device === 'Rack' ? 'e.g. 42' : ''} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
                         )} />
                     </div>
                     <div className="flex justify-end pt-4">

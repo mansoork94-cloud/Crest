@@ -51,18 +51,20 @@ export default function EditOtherDevicePage() {
       if (!firestore) return null;
       return doc(firestore, 'siteDetails', siteDetailId, 'otherDevices', deviceId);
   }, [firestore, siteDetailId, deviceId]);
-  const { data: device, isLoading: isDeviceLoading } = useDoc<OtherDevice>(deviceRef);
+  const { data: deviceData, isLoading: isDeviceLoading } = useDoc<OtherDevice>(deviceRef);
 
   const form = useForm<z.infer<typeof otherDeviceSchema>>({
     resolver: zodResolver(otherDeviceSchema),
     defaultValues: {},
   });
   
+  const device = form.watch('device');
+
   useEffect(() => {
-      if (device) {
-          form.reset(device);
+      if (deviceData) {
+          form.reset(deviceData);
       }
-  }, [device, form]);
+  }, [deviceData, form]);
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
     if (!firestore || !deviceRef) return;
@@ -80,7 +82,7 @@ export default function EditOtherDevicePage() {
       return <Skeleton className="h-screen w-full" />
   }
 
-  if (!device) {
+  if (!deviceData) {
       return <div>Device not found</div>
   }
 
@@ -96,7 +98,7 @@ export default function EditOtherDevicePage() {
             <CardHeader>
                 <CardTitle className="font-headline text-2xl">Edit Device</CardTitle>
                 <CardDescription>
-                    Update details for {device.device}.
+                    Update details for {deviceData.device}.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -170,7 +172,11 @@ export default function EditOtherDevicePage() {
                             <FormItem className="md:col-span-2"><FormLabel>Model</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="firmware" render={({ field }) => (
-                            <FormItem className="md:col-span-2"><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="md:col-span-2">
+                                <FormLabel>{device === 'Rack' ? 'Size by U' : 'Firmware Version'}</FormLabel>
+                                <FormControl><Input {...field} placeholder={device === 'Rack' ? 'e.g. 42' : ''} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
                         )} />
                     </div>
                     <div className="flex justify-end pt-4">

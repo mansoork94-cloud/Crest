@@ -519,7 +519,7 @@ export default function SiteDetailPage() {
                                             <TableHead>Brand</TableHead>
                                             <TableHead>Quantity</TableHead>
                                             <TableHead>Model</TableHead>
-                                            <TableHead>Firmware</TableHead>
+                                            <TableHead>Firmware/Size</TableHead>
                                             <TableHead className="text-right">Actions</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -537,7 +537,7 @@ export default function SiteDetailPage() {
                                                     <TableCell>{device.brand || 'N/A'}</TableCell>
                                                     <TableCell>{device.quantity ?? 'N/A'}</TableCell>
                                                     <TableCell>{device.model || 'N/A'}</TableCell>
-                                                    <TableCell>{device.firmware || 'N/A'}</TableCell>
+                                                    <TableCell>{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.firmware || 'N/A'}</TableCell>
                                                     <TableCell className="text-right">
                                                         <Button variant="ghost" size="icon" asChild>
                                                             <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
