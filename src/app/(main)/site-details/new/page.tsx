@@ -386,7 +386,39 @@ export default function NewSiteDetailPage() {
                             </FormItem>
                             )}
                         />
-                        <FormField
+                        {siteType === 'CCTV' && (
+                             <FormField
+                                control={form.control}
+                                name="amcType"
+                                render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                    <FormLabel>CCTV Type</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex items-center space-x-4 pt-2"
+                                        >
+                                            {amcTypes.map((type) => (
+                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                    <FormControl>
+                                                        <RadioGroupItem value={type} />
+                                                    </FormControl>
+                                                    <FormLabel className="font-normal">
+                                                        {type}
+                                                    </FormLabel>
+                                                </FormItem>
+                                            ))}
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
                           control={form.control}
                           name="address"
                           render={({ field }) => (
@@ -420,38 +452,6 @@ export default function NewSiteDetailPage() {
                           </div>
                       </div>
                     </div>
-                     {siteType === 'CCTV' && (
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
-                             <FormField
-                                control={form.control}
-                                name="amcType"
-                                render={({ field }) => (
-                                <FormItem className="space-y-3">
-                                    <FormLabel>CCTV Type</FormLabel>
-                                    <FormControl>
-                                        <RadioGroup
-                                            onValueChange={field.onChange}
-                                            value={field.value}
-                                            className="flex items-center space-x-4 pt-2"
-                                        >
-                                            {amcTypes.map((type) => (
-                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
-                                                    <FormControl>
-                                                        <RadioGroupItem value={type} />
-                                                    </FormControl>
-                                                    <FormLabel className="font-normal">
-                                                        {type}
-                                                    </FormLabel>
-                                                </FormItem>
-                                            ))}
-                                        </RadioGroup>
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                    )}
                     
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField

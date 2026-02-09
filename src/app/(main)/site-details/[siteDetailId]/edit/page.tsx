@@ -305,93 +305,91 @@ export default function EditSiteDetailPage() {
                             )}
                         />
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                         <div className="grid grid-cols-2 gap-4 items-start">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-start">
+                        <FormField
+                            control={form.control}
+                            name="siteType"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Site Type (Optional)</FormLabel>
+                                <Popover open={openSiteTypePopover} onOpenChange={setOpenSiteTypePopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value
+                                                    ? siteTypes.find(type => type === field.value)
+                                                    : "Select a site type"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandList>
+                                                <CommandGroup>
+                                                    {siteTypes.map((type) => (
+                                                        <CommandItem
+                                                            value={type}
+                                                            key={type}
+                                                            onSelect={() => {
+                                                                form.setValue("siteType", type === field.value ? undefined : type)
+                                                                setOpenSiteTypePopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    type === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {type}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        {siteType === 'CCTV' && (
                             <FormField
                                 control={form.control}
-                                name="siteType"
+                                name="amcType"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Site Type (Optional)</FormLabel>
-                                    <Popover open={openSiteTypePopover} onOpenChange={setOpenSiteTypePopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? siteTypes.find(type => type === field.value)
-                                                        : "Select a site type"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandList>
-                                                    <CommandGroup>
-                                                        {siteTypes.map((type) => (
-                                                            <CommandItem
-                                                                value={type}
-                                                                key={type}
-                                                                onSelect={() => {
-                                                                    form.setValue("siteType", type === field.value ? undefined : type)
-                                                                    setOpenSiteTypePopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        type === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {type}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
+                                <FormItem className="space-y-3">
+                                    <FormLabel>CCTV Type</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex items-center space-x-4 pt-2"
+                                        >
+                                            {amcTypes.map((type) => (
+                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                    <FormControl>
+                                                        <RadioGroupItem value={type} />
+                                                    </FormControl>
+                                                    <FormLabel className="font-normal">
+                                                        {type}
+                                                    </FormLabel>
+                                                </FormItem>
+                                            ))}
+                                        </RadioGroup>
+                                    </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                            {siteType === 'CCTV' && (
-                                <FormField
-                                    control={form.control}
-                                    name="amcType"
-                                    render={({ field }) => (
-                                    <FormItem className="space-y-3">
-                                        <FormLabel>CCTV Type</FormLabel>
-                                        <FormControl>
-                                            <RadioGroup
-                                                onValueChange={field.onChange}
-                                                value={field.value}
-                                                className="flex items-center space-x-4 pt-2"
-                                            >
-                                                {amcTypes.map((type) => (
-                                                    <FormItem key={type} className="flex items-center space-x-2 space-y-0">
-                                                        <FormControl>
-                                                            <RadioGroupItem value={type} />
-                                                        </FormControl>
-                                                        <FormLabel className="font-normal">
-                                                            {type}
-                                                        </FormLabel>
-                                                    </FormItem>
-                                                ))}
-                                            </RadioGroup>
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
-                        </div>
+                        )}
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <FormField
@@ -478,7 +476,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total Cameras (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value || ''} />
+                                        <Input type="number" placeholder="0" value={field.value || ''} onChange={field.onChange} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -491,7 +489,7 @@ export default function EditSiteDetailPage() {
                                 <FormItem>
                                     <FormLabel>Total NVRs (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value || ''} />
+                                        <Input type="number" placeholder="0" value={field.value || ''} onChange={field.onChange} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
