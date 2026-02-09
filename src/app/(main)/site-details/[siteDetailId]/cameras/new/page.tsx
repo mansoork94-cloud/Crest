@@ -13,17 +13,19 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, addDocumentNonBlocking } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, addDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import type { SiteDetail } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
 
 const cameraSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -55,6 +57,20 @@ export default function NewCameraPage() {
   const [openLevelPopover, setOpenLevelPopover] = useState(false);
   const [openEncodingPopover, setOpenEncodingPopover] = useState(false);
   const [openResolutionPopover, setOpenResolutionPopover] = useState(false);
+  const [openNvrPopover, setOpenNvrPopover] = useState(false);
+
+  const siteDetailRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return doc(firestore, 'siteDetails', siteDetailId);
+  }, [firestore, siteDetailId]);
+  const { data: siteDetail, isLoading: isSiteDetailLoading } = useDoc<SiteDetail>(siteDetailRef);
+
+  const nvrOptions = useMemo(() => {
+      if (!siteDetail?.totalNvrs || siteDetail.totalNvrs <= 0) {
+          return [];
+      }
+      return Array.from({ length: siteDetail.totalNvrs }, (_, i) => `NVR${(i + 1).toString().padStart(2, '0')}`);
+  }, [siteDetail?.totalNvrs]);
 
   const form = useForm<z.infer<typeof cameraSchema>>({
     resolver: zodResolver(cameraSchema),
@@ -87,6 +103,10 @@ export default function NewCameraPage() {
       description: `A new camera has been added to the site.`,
     });
     router.push(`/site-details/${siteDetailId}`);
+  }
+
+  if (isSiteDetailLoading) {
+    return <Skeleton className="h-screen w-full" />
   }
 
   return (
@@ -182,9 +202,61 @@ export default function NewCameraPage() {
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
                             <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
-                        <FormField control={form.control} name="nvr" render={({ field }) => (
-                            <FormItem><FormLabel>NVR</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                        )} />
+                        <FormField
+                            control={form.control}
+                            name="nvr"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>NVR</FormLabel>
+                                <Popover open={openNvrPopover} onOpenChange={setOpenNvrPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                disabled={nvrOptions.length === 0}
+                                            >
+                                                {field.value || (nvrOptions.length > 0 ? "Select NVR" : "No NVRs configured")}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search NVR..." />
+                                            <CommandList>
+                                                <CommandEmpty>No NVR found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {nvrOptions.map((option) => (
+                                                        <CommandItem
+                                                            value={option}
+                                                            key={option}
+                                                            onSelect={() => {
+                                                                form.setValue("nvr", option === field.value ? "" : option)
+                                                                setOpenNvrPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    option === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {option}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                         <FormField control={form.control} name="frameRate" render={({ field }) => (
