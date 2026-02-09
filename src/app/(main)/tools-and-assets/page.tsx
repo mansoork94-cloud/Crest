@@ -125,7 +125,13 @@ export default function ToolsAndAssetsPage() {
   const renderToolsTable = (data: GeneralTool[], type: 'general' | 'personal') => {
     const allSelectedInTab = data.length > 0 && data.every(t => selectedToolIds.includes(t.id));
     const isIndeterminateInTab = data.some(t => selectedToolIds.includes(t.id)) && !allSelectedInTab;
-    const colSpan = canManage ? (type === 'personal' ? 7 : 6) : (type === 'personal' ? 6 : 5);
+    
+    const sortedData = useMemo(() => {
+        if (type !== 'personal') return data;
+        return [...data].sort((a, b) => (a.assignedToName || '').localeCompare(b.assignedToName || ''));
+    }, [data, type]);
+    
+    const colSpan = (canManage ? 1 : 0) + (type === 'personal' ? 5 : 4) + (canManage ? 1 : 0);
 
     const handleSelectAllInTab = (checked: boolean | 'indeterminate') => {
         const ids = data.map(t => t.id);
@@ -142,6 +148,8 @@ export default function ToolsAndAssetsPage() {
         );
     };
 
+    let lastUserId: string | null | undefined = null;
+
     return (
         <Table>
             <TableHeader>
@@ -155,17 +163,27 @@ export default function ToolsAndAssetsPage() {
                             />
                         </TableHead>
                     )}
+                    {type === 'personal' && <TableHead>Assigned To</TableHead>}
                     <TableHead>Asset Type</TableHead>
                     <TableHead>Brand</TableHead>
                     <TableHead>Model Number</TableHead>
                     <TableHead>Quantity</TableHead>
-                    {type === 'personal' && <TableHead>Assigned To</TableHead>}
                     {canManage && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {data.length > 0 ? (
-                    data.map(tool => (
+                {sortedData.length > 0 ? (
+                    sortedData.map(tool => {
+                        const isPersonal = type === 'personal';
+                        let showUser = false;
+                        if (isPersonal) {
+                            if (tool.assignedToUid !== lastUserId) {
+                                showUser = true;
+                                lastUserId = tool.assignedToUid;
+                            }
+                        }
+                        
+                        return (
                         <TableRow 
                             key={tool.id} 
                             data-state={selectedToolIds.includes(tool.id) ? "selected" : ""}
@@ -181,20 +199,31 @@ export default function ToolsAndAssetsPage() {
                                     />
                                 </TableCell>
                             )}
+                            {isPersonal && (
+                                <TableCell className="font-medium">
+                                    {showUser ? tool.assignedToName || '-' : ''}
+                                </TableCell>
+                            )}
                             <TableCell className="font-medium">{tool.assetType}</TableCell>
                             <TableCell>{tool.brand || '-'}</TableCell>
                             <TableCell>{tool.modelNumber || '-'}</TableCell>
                             <TableCell>{tool.quantity}</TableCell>
-                            {type === 'personal' && <TableCell>{tool.assignedToName || '-'}</TableCell>}
                             {canManage && 
                                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                    <Button variant="ghost" size="icon" onClick={() => setToolToDelete(tool)}>
-                                        <Trash2 className="text-destructive h-4 w-4" />
-                                    </Button>
+                                    <div className="flex justify-end">
+                                      <Button variant="ghost" size="icon" asChild>
+                                          <Link href={`/tools-and-assets/${tool.id}/edit`}>
+                                              <Edit className="h-4 w-4" />
+                                          </Link>
+                                      </Button>
+                                      <Button variant="ghost" size="icon" onClick={() => setToolToDelete(tool)}>
+                                          <Trash2 className="text-destructive h-4 w-4" />
+                                      </Button>
+                                    </div>
                                 </TableCell>
                             }
                         </TableRow>
-                    ))
+                    )})
                 ) : (
                     <TableRow>
                         <TableCell colSpan={colSpan} className="text-center h-24">
