@@ -301,59 +301,61 @@ export default function NewSiteDetailPage() {
                             </FormItem>
                             )}
                         />
-                        <FormField
-                            control={form.control}
-                            name="siteType"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Site Type (Optional)</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Select a site type" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {siteTypes.map(type => (
-                                            <SelectItem key={type} value={type}>{type}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
+                        <div className="grid grid-cols-2 gap-4 items-start">
+                            <FormField
+                                control={form.control}
+                                name="siteType"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Site Type (Optional)</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select a site type" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {siteTypes.map(type => (
+                                                <SelectItem key={type} value={type}>{type}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            {siteType === 'CCTV' && (
+                                <FormField
+                                    control={form.control}
+                                    name="amcType"
+                                    render={({ field }) => (
+                                    <FormItem className="space-y-3">
+                                        <FormLabel>CCTV Type</FormLabel>
+                                        <FormControl>
+                                            <RadioGroup
+                                                onValueChange={field.onChange}
+                                                value={field.value}
+                                                className="flex items-center space-x-4 pt-2"
+                                            >
+                                                {amcTypes.map((type) => (
+                                                    <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                        <FormControl>
+                                                            <RadioGroupItem value={type} />
+                                                        </FormControl>
+                                                        <FormLabel className="font-normal">
+                                                            {type}
+                                                        </FormLabel>
+                                                    </FormItem>
+                                                ))}
+                                            </RadioGroup>
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                             )}
-                        />
+                        </div>
                     </div>
-                    {siteType === 'CCTV' && (
-                        <FormField
-                            control={form.control}
-                            name="amcType"
-                            render={({ field }) => (
-                            <FormItem className="space-y-3 pt-2">
-                                <FormLabel>ADMCC Type</FormLabel>
-                                <FormControl>
-                                    <RadioGroup
-                                        onValueChange={field.onChange}
-                                        value={field.value}
-                                        className="flex items-center space-x-4"
-                                    >
-                                        {amcTypes.map((type) => (
-                                            <FormItem key={type} className="flex items-center space-x-2 space-y-0">
-                                                <FormControl>
-                                                    <RadioGroupItem value={type} />
-                                                </FormControl>
-                                                <FormLabel className="font-normal">
-                                                    {type}
-                                                </FormLabel>
-                                            </FormItem>
-                                        ))}
-                                    </RadioGroup>
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    )}
 
                     <FormField
                         control={form.control}
