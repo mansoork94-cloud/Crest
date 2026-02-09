@@ -71,7 +71,7 @@ export default function NewMeetingPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff', 'user'].includes(profile.role);
+    return ['admin', 'manager', 'staff', 'sales'].includes(profile.role);
   }, [profile]);
   
   useEffect(() => {

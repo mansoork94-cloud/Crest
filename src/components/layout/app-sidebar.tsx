@@ -186,8 +186,8 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* Meeting - All except Client and Staff */}
-                {!isClient && !isStaff && (
+                {/* Meeting - All except Client */}
+                {!isClient && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
                             asChild
