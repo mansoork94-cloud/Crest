@@ -91,6 +91,9 @@ export default function ToolsAndAssetsPage() {
                       updatedTool.assignedToUid = undefined;
                       updatedTool.assignedToName = undefined;
                   }
+                  if (field === 'assignedToUid' && value === 'unassign') {
+                      updatedTool.assignedToUid = undefined;
+                  }
                   return updatedTool;
               }
               return tool;
@@ -173,7 +176,7 @@ export default function ToolsAndAssetsPage() {
        return (
         <div>
           <div className="flex justify-between items-center mb-6">
-            <h1 className="text-3xl font-headline font-bold">Tools & Assets</h1>
+            <h1 className="text-3xl font-headline font-bold">Tools &amp; Assets</h1>
             <Skeleton className="h-10 w-36" />
           </div>
           <Card>
@@ -196,7 +199,7 @@ export default function ToolsAndAssetsPage() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-headline font-bold">Tools & Assets</h1>
+        <h1 className="text-3xl font-headline font-bold">Tools &amp; Assets</h1>
         {canManage && (
           <div className="flex gap-2">
             <Button onClick={handleSaveChanges}><Save className="mr-2 h-4 w-4" /> Save Changes</Button>
@@ -212,7 +215,7 @@ export default function ToolsAndAssetsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Tools & Assets Management</CardTitle>
+          <CardTitle>Tools &amp; Assets Management</CardTitle>
           <CardDescription>
             Manage all general tools and assets. Click on a cell to edit.
           </CardDescription>
@@ -271,7 +274,7 @@ export default function ToolsAndAssetsPage() {
                            <Select value={tool.assignedToUid || ''} onValueChange={(value) => handleInputChange(tool.id, 'assignedToUid', value)} disabled={!canManage || tool.toolType !== 'personal' || isUsersLoading}>
                               <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
                               <SelectContent>
-                                <SelectItem value="">Unassigned</SelectItem>
+                                <SelectItem value="unassign">Unassigned</SelectItem>
                                 {staffAndUsers.map(user => (
                                     <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
                                 ))}
