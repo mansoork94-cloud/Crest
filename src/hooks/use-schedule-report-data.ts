@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -24,6 +24,9 @@ export function useScheduleReportData(date: string | null) {
   
   const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
   const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
+
+  const meetingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'meetings') : null), [firestore]);
+  const { data: meetings, isLoading: isMeetingsLoading } = useCollection<Meeting>(meetingsCollection);
 
   const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
   const { data: siteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
@@ -81,6 +84,17 @@ export function useScheduleReportData(date: string | null) {
         })
     }));
   }, [appointments, date, allUsers]);
+
+  const scheduledMeetingsForDate = useMemo(() => {
+    if (!meetings || !date || !allUsers) return [];
+    return meetings.filter(meeting => meeting.date === date).map(meeting => ({
+        ...meeting,
+        members: meeting.members.filter(member => {
+            const userProfile = allUsers.find(u => u.uid === member.uid);
+            return userProfile?.role !== 'admin';
+        })
+    }));
+  }, [meetings, date, allUsers]);
 
   const scheduledSiteVisitsForDate = useMemo(() => {
     if (!siteVisits || !date || !allUsers) return [];
@@ -160,7 +174,7 @@ export function useScheduleReportData(date: string | null) {
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
   }, [activeProjects, allUsers]);
 
-  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading;
+  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading;
 
   return {
     isLoading,
@@ -173,8 +187,10 @@ export function useScheduleReportData(date: string | null) {
     scheduledTasksByProject,
     amcs,
     appointments,
+    meetings,
     siteVisits,
     troubleshootings,
     scheduledTroubleshootingsForDate,
+    scheduledMeetingsForDate,
   };
 }

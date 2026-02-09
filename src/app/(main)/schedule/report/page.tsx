@@ -22,6 +22,7 @@ function ScheduleReportContent() {
         companyProfile,
         scheduledVisitsForDate,
         scheduledAppointmentsForDate,
+        scheduledMeetingsForDate,
         scheduledSiteVisitsForDate,
         scheduledTicketsForDate,
         scheduledTasksByProject,
@@ -68,6 +69,20 @@ function ScheduleReportContent() {
                         <li key={appt.id}>
                             <p><span className="font-semibold">{appt.clientName || 'Internal'}:</span> {appt.title}</p>
                             <p className="text-sm text-muted-foreground pl-2">Members: {appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
+        scheduledMeetingsForDate.length > 0 && {
+            key: 'meetings',
+            title: 'Meetings',
+            content: (
+                <ul className="space-y-3">
+                    {scheduledMeetingsForDate.map(meeting => (
+                        <li key={meeting.id}>
+                            <p><span className="font-semibold">{meeting.clientName || 'Internal'}:</span> {meeting.title}</p>
+                            <p className="text-sm text-muted-foreground pl-2">Members: {meeting.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
                         </li>
                     ))}
                 </ul>

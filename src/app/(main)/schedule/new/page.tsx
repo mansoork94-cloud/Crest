@@ -9,8 +9,8 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban } from 'lucide-react';
+import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember } from '@/lib/types';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
@@ -43,9 +43,11 @@ export default function CreateSchedulePage() {
     scheduledSiteVisitsForDate,
     scheduledTicketsForDate,
     scheduledTroubleshootingsForDate,
+    scheduledMeetingsForDate,
     amcs,
     siteVisits,
     troubleshootings,
+    meetings,
   } = useScheduleReportData(date);
 
   const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
@@ -79,11 +81,12 @@ export default function CreateSchedulePage() {
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
+    (scheduledMeetingsForDate.length > 0 ? 'meetings' : undefined),
     (scheduledSiteVisitsForDate.length > 0 ? 'site-visits' : undefined),
     (activeProjects.length > 0 ? 'projects' : undefined),
     (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate]);
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate]);
 
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -129,6 +132,40 @@ export default function CreateSchedulePage() {
             title: "PPM Visit Members Updated",
         });
     }
+  };
+
+  const handleMeetingDateChange = (meetingId: string, newDate: string) => {
+    if (!firestore) return;
+    const meetingRef = doc(firestore, 'meetings', meetingId);
+    updateDocumentNonBlocking(meetingRef, { date: newDate });
+    toast({
+        title: "Meeting Rescheduled",
+        description: `The meeting has been moved to ${newDate}.`,
+    });
+  };
+
+  const handleMeetingMembersChange = (meetingId: string, newMemberIds: string[]) => {
+      if (!firestore || !allUsers || !meetings) return;
+
+      const meeting = meetings.find(m => m.id === meetingId);
+      if (!meeting) return;
+      
+      const meetingRef = doc(firestore, 'meetings', meeting.id);
+
+      const newMembers: MeetingMember[] = newMemberIds.map(uid => {
+        const user = allUsers.find(u => u.uid === uid);
+        const existingMember = meeting.members.find(m => m.uid === uid);
+        return {
+          uid,
+          displayName: user?.displayName || user?.email || '',
+          role: existingMember?.role || 'viewer'
+        }
+      });
+
+      updateDocumentNonBlocking(meetingRef, { members: newMembers, memberUids: newMemberIds });
+      toast({
+          title: "Meeting Members Updated",
+      });
   };
 
   const handleSiteVisitDateChange = (visitId: string, newDate: string) => {
@@ -370,6 +407,64 @@ export default function CreateSchedulePage() {
                           </Table>
                       ) : (
                           <p className="text-muted-foreground text-center py-8">No PPM visits scheduled for this date.</p>
+                      )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
+
+               <Card>
+                <AccordionItem value="meetings" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                    <div className="flex items-center gap-3">
+                      <Video className="h-5 w-5 text-muted-foreground"/>
+                      <span>Meetings</span>
+                      <Badge variant="secondary">{scheduledMeetingsForDate.length}</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                      {scheduledMeetingsForDate.length > 0 ? (
+                          <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead>Client Name</TableHead>
+                                      <TableHead>Title</TableHead>
+                                      <TableHead>Members</TableHead>
+                                      <TableHead>Date</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                  {scheduledMeetingsForDate.map(meeting => (
+                                      <TableRow key={meeting.id}>
+                                          <TableCell>{meeting.clientName || 'N/A'}</TableCell>
+                                          <TableCell className="font-medium">
+                                              <Link href={`/meeting/${meeting.id}/edit`} className="hover:underline">
+                                                  {meeting.title}
+                                              </Link>
+                                          </TableCell>
+                                          <TableCell>
+                                              <MultiSelect
+                                                  options={userOptions}
+                                                  selected={meeting.members?.map(m => m.uid) || []}
+                                                  onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
+                                                  placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                                  className="w-full"
+                                                  disabled={isUsersLoading}
+                                              />
+                                          </TableCell>
+                                          <TableCell>
+                                              <Input
+                                                  type="date"
+                                                  value={meeting.date}
+                                                  onChange={(e) => handleMeetingDateChange(meeting.id, e.target.value)}
+                                                  className="w-fit"
+                                              />
+                                          </TableCell>
+                                      </TableRow>
+                                  ))}
+                              </TableBody>
+                          </Table>
+                      ) : (
+                          <p className="text-muted-foreground text-center py-8">No meetings scheduled for this date.</p>
                       )}
                   </AccordionContent>
                 </AccordionItem>
