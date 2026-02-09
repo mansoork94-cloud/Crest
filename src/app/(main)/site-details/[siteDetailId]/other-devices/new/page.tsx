@@ -17,9 +17,13 @@ import { useFirestore, addDocumentNonBlocking } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { useState } from 'react';
+import { cn } from '@/lib/utils';
 
 const otherDeviceSchema = z.object({
   device: z.string().min(1, 'Device name is required'),
@@ -28,12 +32,16 @@ const otherDeviceSchema = z.object({
   firmware: z.string().optional(),
 });
 
+const deviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack", "Screen", "VMS"];
+
 export default function NewOtherDevicePage() {
   const firestore = useFirestore();
   const router = useRouter();
   const params = useParams<{ siteDetailId: string }>();
   const { siteDetailId } = params;
   const { toast } = useToast();
+  const [openDevicePopover, setOpenDevicePopover] = useState(false);
+
 
   const form = useForm<z.infer<typeof otherDeviceSchema>>({
     resolver: zodResolver(otherDeviceSchema),
@@ -76,9 +84,64 @@ export default function NewOtherDevicePage() {
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField control={form.control} name="device" render={({ field }) => (
-                            <FormItem><FormLabel>Device</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
+                        <FormField
+                            control={form.control}
+                            name="device"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Device</FormLabel>
+                                <Popover open={openDevicePopover} onOpenChange={setOpenDevicePopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value
+                                                    ? deviceOptions.find(
+                                                        (device) => device === field.value
+                                                    )
+                                                    : "Select device"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search device..." />
+                                            <CommandList>
+                                                <CommandEmpty>No device found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {deviceOptions.map((device) => (
+                                                        <CommandItem
+                                                            value={device}
+                                                            key={device}
+                                                            onSelect={() => {
+                                                                form.setValue("device", device === field.value ? "" : device)
+                                                                setOpenDevicePopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    device === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {device}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                          <FormField control={form.control} name="brand" render={({ field }) => (
                             <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
