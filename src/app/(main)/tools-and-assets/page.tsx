@@ -126,10 +126,9 @@ export default function ToolsAndAssetsPage() {
     const allSelectedInTab = data.length > 0 && data.every(t => selectedToolIds.includes(t.id));
     const isIndeterminateInTab = data.some(t => selectedToolIds.includes(t.id)) && !allSelectedInTab;
     
-    const sortedData = useMemo(() => {
-        if (type !== 'personal') return data;
-        return [...data].sort((a, b) => (a.assignedToName || '').localeCompare(b.assignedToName || ''));
-    }, [data, type]);
+    const sortedData = type === 'personal' 
+        ? [...data].sort((a, b) => (a.assignedToName || '').localeCompare(b.assignedToName || '')) 
+        : data;
     
     const colSpan = (canManage ? 1 : 0) + (type === 'personal' ? 5 : 4) + (canManage ? 1 : 0);
 
