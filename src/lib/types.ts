@@ -25,6 +25,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -243,6 +244,23 @@ export type PPMReport = {
     items: InspectionItem[];
     summary: string;
     updatedAt?: string;
+};
+
+export type InspectionStatus = 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled';
+
+export type Inspection = {
+  id: string;
+  title: string;
+  siteId: string;
+  siteName: string;
+  date: string;
+  status: InspectionStatus;
+  inspectorUid: string;
+  inspectorName: string;
+  items: InspectionItem[];
+  summary: string;
+  createdAt: string;
+  updatedAt: string;
 };
 
 export type AppointmentStatus = 'attended' | 'unattended' | 'postponed';

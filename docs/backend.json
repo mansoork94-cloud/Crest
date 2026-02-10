@@ -689,6 +689,32 @@
       },
       "required": ["id", "visitId", "amcId", "createdAt", "items"]
     },
+    "Inspection": {
+      "title": "Inspection",
+      "description": "Represents a standalone site inspection.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "siteId": { "type": "string" },
+        "siteName": { "type": "string" },
+        "date": { "type": "string", "format": "date" },
+        "status": {
+          "type": "string",
+          "enum": ["Scheduled", "In Progress", "Completed", "Cancelled"]
+        },
+        "inspectorUid": { "type": "string" },
+        "inspectorName": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": { "$ref": "#/backend/entities/InspectionItem" }
+        },
+        "summary": { "type": "string", "description": "Overall summary of the inspection." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "siteId", "siteName", "date", "status", "inspectorUid", "inspectorName", "createdAt", "updatedAt", "items"]
+    },
     "InspectionItem": {
       "title": "Inspection Item",
       "description": "A single item in a PPM inspection checklist.",
@@ -1159,6 +1185,10 @@
     "/ppm-reports/{reportId}": {
       "schema": { "$ref": "#/backend/entities/PPMReport" },
       "description": "Collection of PPM reports."
+    },
+    "/inspections/{inspectionId}": {
+      "schema": { "$ref": "#/backend/entities/Inspection" },
+      "description": "Collection of standalone inspections."
     },
     "/appointments/{appointmentId}": {
       "schema": { "$ref": "#/backend/entities/Appointment" },

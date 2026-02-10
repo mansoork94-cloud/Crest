@@ -1,24 +1,205 @@
 'use client';
 
+import { useState, useMemo } from 'react';
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PlusCircle, Trash2 } from "lucide-react";
+import Link from 'next/link';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
+import type { Inspection, InspectionStatus } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format } from 'date-fns';
+import { Badge } from "@/components/ui/badge";
+import { useRouter } from "next/navigation";
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 
-export default function InspectionPage() {
-  return (
-    <div>
-      <h1 className="text-3xl font-headline font-bold mb-6">Inspection</h1>
-      <Card>
-        <CardHeader>
-          <CardTitle>Inspection Management</CardTitle>
-          <CardDescription>
-            This section is for managing inspections.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <p className="text-muted-foreground">
-            Future inspection management features will be available here.
-          </p>
-        </CardContent>
-      </Card>
-    </div>
-  );
+const statusColors: Record<InspectionStatus, string> = {
+    Scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+    'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+    Completed: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+    Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+};
+
+export default function InspectionsPage() {
+    const firestore = useFirestore();
+    const router = useRouter();
+    const { profile, isLoading: isAuthLoading } = useAuth();
+    const { toast } = useToast();
+    const [selectedInspectionIds, setSelectedInspectionIds] = useState<string[]>([]);
+    const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+
+    const inspectionsCollection = useMemoFirebase(() => {
+        if (!firestore) return null;
+        return collection(firestore, 'inspections');
+    }, [firestore]);
+    const { data: inspections, isLoading: isInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
+    
+    const isLoading = isAuthLoading || isInspectionsLoading;
+
+    const sortedInspections = useMemo(() => {
+        if (!inspections) return [];
+        return [...inspections].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+    }, [inspections]);
+    
+    const canManage = profile?.role === 'admin' || profile?.role === 'manager';
+
+    const handleBatchDelete = async () => {
+        if (!firestore || selectedInspectionIds.length === 0) return;
+
+        const batch = writeBatch(firestore);
+        selectedInspectionIds.forEach(requestId => {
+            const requestDocRef = doc(firestore, 'inspections', requestId);
+            batch.delete(requestDocRef);
+        });
+
+        try {
+            await batch.commit();
+            toast({
+                title: 'Batch Delete Successful',
+                description: `${selectedInspectionIds.length} inspection(s) have been deleted.`
+            });
+            setSelectedInspectionIds([]);
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Batch Delete Failed',
+                description: error.message,
+            });
+        }
+        setShowBatchDeleteConfirm(false);
+    };
+
+    const handleSelectAll = (checked: boolean | 'indeterminate') => {
+        if (checked === true) {
+            setSelectedInspectionIds(sortedInspections?.map(r => r.id) || []);
+        } else {
+            setSelectedInspectionIds([]);
+        }
+    };
+
+    const handleSelect = (requestId: string, checked: boolean) => {
+        setSelectedInspectionIds(prev =>
+            checked ? [...prev, requestId] : prev.filter(id => id !== requestId)
+        );
+    };
+
+    const numSelected = selectedInspectionIds.length;
+    const allSelected = sortedInspections && sortedInspections.length > 0 && numSelected === sortedInspections.length;
+    const isIndeterminate = numSelected > 0 && numSelected < (sortedInspections?.length || 0);
+
+    if (isLoading) {
+        return <Skeleton className="h-screen w-full" />;
+    }
+
+    return (
+        <div>
+            <div className="flex justify-between items-center mb-6">
+                <h1 className="text-3xl font-headline font-bold">Inspections</h1>
+                <Button asChild>
+                    <Link href="/inspection/new">
+                        <PlusCircle />
+                        Create Inspection
+                    </Link>
+                </Button>
+            </div>
+             {canManage && numSelected > 0 && (
+                <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+                    <span className="text-sm font-medium pl-2">{numSelected} inspection{numSelected > 1 ? 's' : ''} selected</span>
+                    <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete Selected
+                    </Button>
+                </div>
+            )}
+            <Card>
+                <CardHeader>
+                    <CardTitle>All Inspections</CardTitle>
+                    <CardDescription>Review and manage all site inspections.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                {canManage && (
+                                    <TableHead className="w-[50px] px-4">
+                                        <Checkbox
+                                            checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                                            onCheckedChange={handleSelectAll}
+                                            aria-label="Select all inspections"
+                                        />
+                                    </TableHead>
+                                )}
+                                <TableHead>Title</TableHead>
+                                <TableHead>Site</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Inspector</TableHead>
+                                <TableHead>Status</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {sortedInspections.length > 0 ? (
+                                sortedInspections.map(req => (
+                                    <TableRow 
+                                        key={req.id} 
+                                        data-state={selectedInspectionIds.includes(req.id) ? "selected" : ""}
+                                        className="cursor-pointer" 
+                                    >
+                                        {canManage && (
+                                            <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                                                <Checkbox
+                                                    checked={selectedInspectionIds.includes(req.id)}
+                                                    onCheckedChange={(checked) => handleSelect(req.id, !!checked)}
+                                                    aria-label={`Select inspection ${req.title}`}
+                                                />
+                                            </TableCell>
+                                        )}
+                                        <TableCell>{req.title}</TableCell>
+                                        <TableCell>{req.siteName}</TableCell>
+                                        <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
+                                        <TableCell>{req.inspectorName}</TableCell>
+                                        <TableCell>
+                                            <Badge className={statusColors[req.status]}>{req.status}</Badge>
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            ) : (
+                                <TableRow>
+                                    <TableCell colSpan={6} className="text-center h-24">No inspections found.</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                </CardContent>
+            </Card>
+            <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the {numSelected} selected inspections. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+                            Delete
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+        </div>
+    )
 }
