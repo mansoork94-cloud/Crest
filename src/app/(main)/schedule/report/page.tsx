@@ -20,143 +20,8 @@ function ScheduleReportContent() {
     const {
         isLoading,
         companyProfile,
-        scheduledVisitsForDate,
-        scheduledAppointmentsForDate,
-        scheduledMeetingsForDate,
-        scheduledSiteVisitsForDate,
-        scheduledTicketsForDate,
-        scheduledTasksByProject,
-        scheduledTroubleshootingsForDate,
-        scheduledGeneralTasksForDate,
-        scheduledInspectionsForDate,
-        allUsers,
+        activitiesByMember,
     } = useScheduleReportData(date, true);
-
-    const activitiesByMember = React.useMemo(() => {
-        if (!date || !allUsers) return [];
-        const members: Record<string, { userName: string; photoURL: string | null; activities: any[] }> = {};
-
-        const addUserActivity = (userId: string, userName: string | null, activity: any) => {
-            if (!userName) return;
-            const userProfile = allUsers.find(u => u.uid === userId);
-            if (!members[userId]) {
-                members[userId] = { userName, photoURL: userProfile?.photoURL || null, activities: [] };
-            }
-            members[userId].activities.push(activity);
-        };
-
-        // PPM Visits
-        scheduledVisitsForDate.forEach(visit => {
-            visit.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, {
-                    type: 'PPM Visit',
-                    title: `${visit.clientName}: ${visit.title}`,
-                });
-            });
-        });
-
-        // Appointments
-        scheduledAppointmentsForDate.forEach(appt => {
-            appt.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, {
-                    type: 'Appointment',
-                    title: `${appt.clientName || 'Internal'}: ${appt.title}`,
-                });
-            });
-        });
-
-        // Meetings
-        scheduledMeetingsForDate.forEach(meeting => {
-            meeting.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, {
-                    type: 'Meeting',
-                    title: `${meeting.clientName || 'Internal'}: ${meeting.title}`,
-                });
-            });
-        });
-        
-        // Site Visits
-        scheduledSiteVisitsForDate.forEach(visit => {
-            visit.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, {
-                    type: 'Site Visit',
-                    title: `${visit.clientName || 'Internal'}: ${visit.title}`,
-                });
-            });
-        });
-
-        // Tickets
-        scheduledTicketsForDate.forEach(ticket => {
-            if (ticket.assignedToUid && ticket.assignedToName) {
-                addUserActivity(ticket.assignedToUid, ticket.assignedToName, {
-                    type: 'Ticket',
-                    title: `${ticket.clientName}: ${ticket.title}`,
-                });
-            }
-        });
-
-        // Troubleshooting
-        scheduledTroubleshootingsForDate.forEach(session => {
-            session.members?.forEach(member => {
-                 addUserActivity(member.uid, member.displayName, {
-                    type: 'Troubleshooting',
-                    title: `${session.clientName || 'Internal'}: ${session.title}`,
-                });
-            });
-            if(session.assistanceUid && session.assistanceName) {
-                 addUserActivity(session.assistanceUid, session.assistanceName, {
-                    type: 'Troubleshooting',
-                    title: `Assistance for ${session.title}`,
-                });
-            }
-        });
-
-        // General Tasks
-        scheduledGeneralTasksForDate.forEach(task => {
-            if (task.assignedToUid && task.assignedToName) {
-                addUserActivity(task.assignedToUid, task.assignedToName, {
-                    type: 'General Task',
-                    title: task.title,
-                });
-            }
-        });
-
-        // Inspections
-        scheduledInspectionsForDate.forEach(inspection => {
-            if (inspection.inspectorUid && inspection.inspectorName) {
-                addUserActivity(inspection.inspectorUid, inspection.inspectorName, {
-                    type: 'Inspection',
-                    title: `${inspection.siteName}: ${inspection.title}`,
-                });
-            }
-        });
-
-        // Projects
-        Object.values(scheduledTasksByProject).forEach(data => {
-            data.projectMembers.forEach(member => {
-                addUserActivity(member.uid, member.displayName, {
-                    type: 'Project',
-                    title: `Work on ${data.projectName}`,
-                });
-            });
-        });
-
-
-        return Object.values(members).sort((a,b) => a.userName.localeCompare(b.userName));
-
-    }, [
-        date,
-        allUsers,
-        scheduledVisitsForDate, 
-        scheduledAppointmentsForDate,
-        scheduledMeetingsForDate,
-        scheduledSiteVisitsForDate,
-        scheduledTicketsForDate, 
-        scheduledTasksByProject,
-        scheduledTroubleshootingsForDate,
-        scheduledGeneralTasksForDate,
-        scheduledInspectionsForDate,
-    ]);
 
     if (isLoading) {
         return <Skeleton className="h-[500px] w-full" />;
@@ -231,7 +96,7 @@ function ScheduleReportContent() {
                      <CardContent className={cn("p-6 print:p-0", !hasContent && "text-center py-12")}>
                         {hasContent ? (
                              activitiesByMember.map(memberData => (
-                                <section key={memberData.userName} className="mb-6">
+                                <section key={memberData.userId} className="mb-6">
                                     <h2 className="text-xl font-semibold mb-4 border-b pb-2 flex items-center gap-3">
                                         <Avatar className="h-8 w-8">
                                             <AvatarImage src={memberData.photoURL || undefined} alt={memberData.userName} />
