@@ -14,7 +14,7 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, query, where } from 'firebase/firestore';
+import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -23,11 +23,12 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, InspectionStatus, SiteDetail, AMCType, AMC } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { Label } from '@/components/ui/label';
 
 
 const inspectionSchema = z.object({
@@ -37,6 +38,7 @@ const inspectionSchema = z.object({
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   siteId: z.string().optional(),
+  mccId: z.string().optional(),
 });
 
 const statuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
@@ -68,11 +70,22 @@ export default function NewInspectionPage() {
       inspectorUid: '',
       status: 'Scheduled',
       inspectionType: undefined,
+      siteId: '',
+      mccId: '',
     },
   });
 
   const amcType = form.watch('inspectionType');
-  const selectedAmcId = form.watch('title');
+  const selectedAmcId = form.watch('siteId');
+  const mccId = form.watch('mccId');
+
+  useEffect(() => {
+    if (amcType !== 'ADMCC') {
+        form.setValue('siteId', '');
+        form.setValue('mccId', '');
+    }
+    form.setValue('title', '');
+  }, [amcType, form]);
 
   function onSubmit(values: z.infer<typeof inspectionSchema>) {
     if (!firestore || !profile) {
@@ -181,7 +194,7 @@ export default function NewInspectionPage() {
                                                         className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
-                                                            ? amcs?.find(amc => amc.id === field.value)?.name
+                                                            ? field.value
                                                             : "Select an ADMCC contract"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
@@ -200,6 +213,7 @@ export default function NewInspectionPage() {
                                                                     onSelect={() => {
                                                                         form.setValue("title", amc.name)
                                                                         form.setValue("siteId", amc.id)
+                                                                        form.setValue("mccId", amc.mccId || '')
                                                                         setOpenAmcPopover(false)
                                                                     }}
                                                                 >
@@ -214,7 +228,7 @@ export default function NewInspectionPage() {
                                         </Popover>
                                     ) : (
                                         <FormControl>
-                                            <Input placeholder="e.g., Quarterly Site Check or Contract Name" {...field} />
+                                            <Input placeholder="e.g., Quarterly Site Check" {...field} />
                                         </FormControl>
                                     )}
                                     <FormMessage />
@@ -244,6 +258,14 @@ export default function NewInspectionPage() {
                                 )}
                             />
                         </div>
+                        {amcType === 'ADMCC' && selectedAmcId && (
+                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                               <div className="grid gap-2">
+                                   <Label htmlFor="mccId">MCC ID</Label>
+                                   <Input id="mccId" value={mccId} disabled />
+                               </div>
+                           </div>
+                        )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <FormField
                                 control={form.control}
