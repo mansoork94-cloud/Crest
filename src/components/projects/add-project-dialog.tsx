@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { PlusCircle } from 'lucide-react';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import Link from 'next/link';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 interface AddProjectDialogProps {
   open: boolean;
@@ -36,6 +37,10 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   const [category, setCategory] = useState('');
   const [startDate, setStartDate] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
+  
+  const isDirty = !!name || !!description || !!category || !!startDate || !!selectedClientId;
+  useLeavePrompt(isDirty && open);
+
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;

@@ -24,6 +24,7 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const companyProfileSchema = z.object({
   name: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
@@ -63,6 +64,8 @@ export default function CompanyProfilePage() {
       website: '',
     },
   });
+  
+  useLeavePrompt(form.formState.isDirty);
   
   const logoUrl = form.watch('logoUrl');
 
@@ -109,6 +112,7 @@ export default function CompanyProfilePage() {
           title: 'Company Profile Updated',
           description: 'Your company details have been saved.',
         });
+        form.reset({}, { keepValues: true });
         router.push('/settings');
     } catch (error: any) {
         toast({

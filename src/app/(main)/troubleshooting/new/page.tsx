@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -122,6 +123,8 @@ export default function NewTroubleshootingPage() {
     },
   });
   
+  useLeavePrompt(form.formState.isDirty);
+  
   const selectedClientId = form.watch('clientId');
 
   const clientProjects = useMemo(() => {
@@ -206,6 +209,7 @@ export default function NewTroubleshootingPage() {
       title: 'Troubleshooting Session Created',
       description: `A new session has been created.`,
     });
+    form.reset({}, { keepValues: true });
     router.push('/troubleshooting');
   }
 

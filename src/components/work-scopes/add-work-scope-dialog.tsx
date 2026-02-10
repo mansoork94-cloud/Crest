@@ -14,6 +14,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { WorkScope } from '@/lib/types';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 interface AddWorkScopeDialogProps {
   open: boolean;
@@ -24,6 +25,10 @@ interface AddWorkScopeDialogProps {
 export default function AddWorkScopeDialog({ open, onOpenChange, onAddWorkScope }: AddWorkScopeDialogProps) {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
+  
+  const isDirty = !!name || !!description;
+  useLeavePrompt(isDirty && open);
+
 
   useEffect(() => {
     if (!open) {

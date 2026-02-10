@@ -42,6 +42,7 @@ import {
   DialogClose,
   DialogTrigger,
 } from '@/components/ui/dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 
 export default function EditWorkScopePage() {
@@ -60,6 +61,13 @@ export default function EditWorkScopePage() {
   const [showAddScopeNameDialog, setShowAddScopeNameDialog] = useState(false);
   const [newScopeName, setNewScopeName] = useState('');
   const [scopeToEdit, setScopeToEdit] = useState<{oldName: string; newName: string} | null>(null);
+
+  const isDirty = useMemo(() => {
+    if (!workScope) return false;
+    return name !== workScope.name || description !== workScope.description;
+  }, [name, description, workScope]);
+
+  useLeavePrompt(isDirty);
 
   const allWorkScopeNames = useMemo(() => {
     if (!projects) return [];

@@ -35,6 +35,7 @@ import {
   DialogTitle,
   DialogClose,
 } from '@/components/ui/dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const cameraSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -110,6 +111,8 @@ export default function NewCameraPage() {
     },
   });
 
+  useLeavePrompt(form.formState.isDirty);
+
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
     if (!selectedBrandName || !cameraBrands) return [];
@@ -181,6 +184,7 @@ export default function NewCameraPage() {
           title: 'Camera Added',
           description: `A new camera has been added to the site.`,
         });
+        form.reset({}, { keepValues: true });
         router.push(`/site-details/${siteDetailId}`);
     }).catch(error => {
         toast({

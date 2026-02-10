@@ -22,6 +22,7 @@ import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 import { sendNotification } from '@/app/notifications/actions';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -66,6 +67,32 @@ export default function EditUserPage() {
   const [clientId, setClientId] = useState('');
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+
+  const isDirty = useMemo(() => {
+    if (!userToEdit) return false;
+    const initialProjectIds = userToEdit.projectIds || [];
+    const projectIdsChanged = projectIds.length !== initialProjectIds.length || projectIds.some(id => !initialProjectIds.includes(id)) || initialProjectIds.some(id => !projectIds.includes(id));
+    
+    return (
+      firstName !== (userToEdit.firstName || '') ||
+      lastName !== (userToEdit.lastName || '') ||
+      photoURL !== (userToEdit.photoURL || '') ||
+      phoneNumber !== (userToEdit.phoneNumber || '') ||
+      staffId !== (userToEdit.staffId || '') ||
+      emiratesId !== (userToEdit.emiratesId || '') ||
+      jobTitle !== (userToEdit.jobTitle || '') ||
+      dateOfBirth !== (userToEdit.dateOfBirth || '') ||
+      gender !== (userToEdit.gender || '') ||
+      jobType !== (userToEdit.jobType || '') ||
+      joinDate !== (userToEdit.joinDate || '') ||
+      role !== userToEdit.role ||
+      status !== userToEdit.status ||
+      clientId !== (userToEdit.clientId || '') ||
+      projectIdsChanged
+    );
+  }, [firstName, lastName, photoURL, phoneNumber, staffId, emiratesId, jobTitle, dateOfBirth, gender, jobType, joinDate, role, status, clientId, projectIds, userToEdit]);
+
+  useLeavePrompt(isDirty);
 
   useEffect(() => {
     if (userToEdit) {

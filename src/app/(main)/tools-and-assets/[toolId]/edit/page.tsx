@@ -25,6 +25,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const generalToolSchema = z.object({
   toolType: z.enum(['general', 'personal']),
@@ -71,6 +72,8 @@ export default function EditGeneralToolPage() {
     defaultValues: {},
   });
   
+  useLeavePrompt(form.formState.isDirty);
+  
   useEffect(() => {
       if (tool) {
           form.reset({
@@ -108,6 +111,7 @@ export default function EditGeneralToolPage() {
       title: 'Tool/Asset Updated',
       description: `The tool/asset details have been updated.`,
     });
+    form.reset({}, { keepValues: true });
     router.push(`/tools-and-assets`);
   }
 

@@ -44,6 +44,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 
 const otherDeviceSchema = z.object({
@@ -85,6 +86,8 @@ export default function NewOtherDevicePage() {
       firmware: '',
     },
   });
+
+  useLeavePrompt(form.formState.isDirty);
 
   const device = form.watch('device');
   const selectedBrandName = form.watch('brand');
@@ -188,6 +191,7 @@ export default function NewOtherDevicePage() {
       title: 'Device Added',
       description: `A new device has been added to the site.`,
     });
+    form.reset({}, { keepValues: true });
     router.push(`/site-details/${siteDetailId}`);
   };
 

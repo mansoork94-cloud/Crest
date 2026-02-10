@@ -26,6 +26,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { PurchaseRequest } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useEffect, useMemo } from 'react';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const purchaseRequestSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
@@ -56,6 +57,8 @@ export default function EditPurchaseRequestPage() {
       projectId: '',
     },
   });
+
+  useLeavePrompt(form.formState.isDirty);
 
   const canEditRequest = useMemo(() => {
     if (!profile || !request) return false;
@@ -103,6 +106,7 @@ export default function EditPurchaseRequestPage() {
       title: 'Request Updated',
       description: 'Your purchase request has been updated.',
     });
+    form.reset({}, { keepValues: true });
     router.push(`/purchase-request/${purchaseRequestId}`);
   }
 

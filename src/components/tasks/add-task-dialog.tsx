@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import type { Task, TaskPriority, TaskStatus } from '@/lib/types';
 import { PlusCircle } from 'lucide-react';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 interface AddTaskDialogProps {
   onAddTask: (task: Omit<Task, 'id' | 'quantityDone'>) => void;
@@ -34,6 +35,10 @@ export default function AddTaskDialog({ onAddTask }: AddTaskDialogProps) {
   const [minutesPerQty, setMinutesPerQty] = useState('');
   const [quantity, setQuantity] = useState('');
   const [notes, setNotes] = useState('');
+
+  const isDirty = !!name || !!status || !!priority || !!dueDate || !!minutesPerQty || !!quantity || !!notes;
+  useLeavePrompt(isDirty && open);
+
 
   const resetForm = () => {
     setName('');

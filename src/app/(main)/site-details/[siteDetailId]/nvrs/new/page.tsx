@@ -35,6 +35,7 @@ import {
   DialogTitle,
   DialogClose,
 } from '@/components/ui/dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const nvrSchema = z.object({
   nvrNumber: z.string().min(1, 'NVR Number is required'),
@@ -102,6 +103,8 @@ export default function NewNvrPage() {
       hddSize: '',
     },
   });
+  
+  useLeavePrompt(form.formState.isDirty);
 
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
@@ -175,6 +178,7 @@ export default function NewNvrPage() {
       title: 'NVR Added',
       description: `A new NVR has been added to the site.`,
     });
+    form.reset({}, { keepValues: true });
     router.push(`/site-details/${siteDetailId}`);
   }
 

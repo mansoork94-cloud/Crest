@@ -24,6 +24,7 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const purchaseRequestSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
@@ -46,6 +47,8 @@ export default function NewPurchaseRequestPage() {
       projectId: '',
     },
   });
+
+  useLeavePrompt(form.formState.isDirty);
 
   function onSubmit(values: z.infer<typeof purchaseRequestSchema>) {
     if (!firestore || !profile) {
@@ -76,6 +79,7 @@ export default function NewPurchaseRequestPage() {
       title: 'Request Submitted',
       description: 'Your purchase request has been submitted for approval.',
     });
+    form.reset({}, { keepValues: true });
     router.push('/purchase-request');
   }
 

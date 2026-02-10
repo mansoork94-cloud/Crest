@@ -22,6 +22,7 @@ import {
 import { Checkbox } from '@/components/ui/checkbox';
 import { useRouter } from 'next/navigation';
 import { Progress } from '../ui/progress';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const priorityStyles = {
   High: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 border-red-200 dark:border-red-500/50',
@@ -49,6 +50,9 @@ export default function TaskList({ tasks, projectId, workScopeId, onDeleteTasks,
 
   type SortableKey = keyof Task | 'progress';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+
+  const isDirty = selectedTaskIds.length > 0;
+  useLeavePrompt(isDirty);
 
   const sortedTasks = useMemo(() => {
     let sortableItems = [...tasks];

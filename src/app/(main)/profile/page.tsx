@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, ChangeEvent, FormEvent } from 'react';
+import { useEffect, useState, ChangeEvent, FormEvent, useMemo } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -18,6 +18,7 @@ import { Separator } from '@/components/ui/separator';
 import { UserGender } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isSubscribed, subscribeToPushNotifications } from '@/lib/notification-utils';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -42,6 +43,22 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const isDirty = useMemo(() => {
+    if (!profile) return false;
+    if (currentPassword || newPassword || confirmPassword) return true;
+    return (
+      firstName !== (profile.firstName || '') ||
+      lastName !== (profile.lastName || '') ||
+      photoURL !== (profile.photoURL || '') ||
+      phoneNumber !== (profile.phoneNumber || '') ||
+      emiratesId !== (profile.emiratesId || '') ||
+      dateOfBirth !== (profile.dateOfBirth || '') ||
+      gender !== (profile.gender || '')
+    );
+  }, [firstName, lastName, photoURL, phoneNumber, emiratesId, dateOfBirth, gender, profile, currentPassword, newPassword, confirmPassword]);
+
+  useLeavePrompt(isDirty);
 
   useEffect(() => {
     isSubscribed().then(setIsNotificationEnabled);

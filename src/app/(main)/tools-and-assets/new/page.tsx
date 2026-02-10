@@ -25,6 +25,7 @@ import { useMemo, useEffect } from 'react';
 import type { UserProfile } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const toolRowSchema = z.object({
   assetType: z.string().min(1, { message: 'Required' }),
@@ -77,6 +78,8 @@ export default function NewGeneralToolPage() {
     },
   });
 
+  useLeavePrompt(form.formState.isDirty);
+
   const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: "tools"
@@ -121,6 +124,7 @@ export default function NewGeneralToolPage() {
           title: 'Tools/Assets Added',
           description: `${values.tools.length} new items have been added.`,
         });
+        form.reset({}, { keepValues: true });
         router.push('/tools-and-assets');
     }).catch(error => {
         toast({

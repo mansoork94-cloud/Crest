@@ -35,6 +35,7 @@ import {
   DialogTitle,
   DialogClose,
 } from '@/components/ui/dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const cameraSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -100,6 +101,8 @@ export default function EditCameraPage() {
     resolver: zodResolver(cameraSchema),
     defaultValues: {},
   });
+  
+  useLeavePrompt(form.formState.isDirty);
   
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
@@ -193,6 +196,7 @@ export default function EditCameraPage() {
           title: 'Camera Updated',
           description: `The camera details have been updated.`,
         });
+        form.reset({}, { keepValues: true });
         router.push(`/site-details/${siteDetailId}`);
     }).catch(error => {
         toast({

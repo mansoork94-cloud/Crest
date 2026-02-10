@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useProjects } from '@/context/projects-context';
 import type { Task, Project, WorkScope, TaskPriority, TaskStatus, WorkLog } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 interface EditTaskDialogProps {
   open: boolean;
@@ -29,6 +30,25 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
   const { toast } = useToast();
 
   const [formData, setFormData] = useState<Partial<Task>>({});
+  const initialWorkLogsJson = useMemo(() => JSON.stringify(task.workLogs || []), [task.workLogs]);
+  
+  const isDirty = useMemo(() => {
+    if (!task) return false;
+    const workLogsChanged = JSON.stringify(formData.workLogs || []) !== initialWorkLogsJson;
+    return (
+      formData.name !== task.name ||
+      formData.status !== task.status ||
+      formData.priority !== task.priority ||
+      formData.dueDate !== task.dueDate ||
+      (formData.minutesPerQty ?? '') !== (task.minutesPerQty ?? '') ||
+      (formData.quantity ?? '') !== (task.quantity ?? '') ||
+      (formData.notes ?? '') !== (task.notes || '') ||
+      workLogsChanged
+    );
+  }, [formData, task, initialWorkLogsJson]);
+
+  useLeavePrompt(isDirty && open);
+
 
   useEffect(() => {
     if (task && open) {

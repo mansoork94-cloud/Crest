@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import TroubleshootingMembers from '@/components/troubleshooting/troubleshooting-members';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -143,6 +144,8 @@ export default function EditTroubleshootingPage() {
     },
   });
   
+  useLeavePrompt(form.formState.isDirty);
+  
   const selectedClientId = form.watch('clientId');
 
   const clientProjects = useMemo(() => {
@@ -219,6 +222,7 @@ export default function EditTroubleshootingPage() {
       title: 'Session Updated',
       description: `The troubleshooting session details have been updated.`,
     });
+    form.reset({}, { keepValues: true });
     router.push('/troubleshooting');
   }
 

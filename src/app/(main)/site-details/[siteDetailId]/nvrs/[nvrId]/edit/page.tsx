@@ -35,6 +35,7 @@ import {
   DialogTitle,
   DialogClose,
 } from '@/components/ui/dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const nvrSchema = z.object({
   nvrNumber: z.string().min(1, 'NVR Number is required'),
@@ -97,6 +98,8 @@ export default function EditNvrPage() {
     resolver: zodResolver(nvrSchema),
     defaultValues: {},
   });
+
+  useLeavePrompt(form.formState.isDirty);
 
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
@@ -184,6 +187,7 @@ export default function EditNvrPage() {
       title: 'NVR Updated',
       description: `The NVR details have been updated.`,
     });
+    form.reset({}, { keepValues: true });
     router.push(`/site-details/${siteDetailId}`);
   }
 

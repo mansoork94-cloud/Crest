@@ -24,6 +24,7 @@ import { Checkbox } from '../ui/checkbox';
 import TaskList from '../tasks/task-list';
 import { useProjects } from '@/context/projects-context';
 import { useRouter } from 'next/navigation';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 interface WorkScopeListProps {
   project: Project;
@@ -39,6 +40,9 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
 
   type SortableKey = 'name' | 'description' | 'tasks' | 'progress';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+
+  const isDirty = selectedWorkScopeIds.length > 0;
+  useLeavePrompt(isDirty);
 
   const sortedWorkScopes = useMemo(() => {
     let sortableItems = [...(project.workScopes || [])];
