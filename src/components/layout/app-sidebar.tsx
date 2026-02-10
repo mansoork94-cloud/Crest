@@ -314,7 +314,23 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* 18. Settings - Admin, Manager */}
+                {/* 18. Reports - Admin */}
+                {isAdmin && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/reports')}
+                            tooltip="Reports"
+                        >
+                            <SafeLink href="/reports">
+                                <FileText />
+                                <span>Reports</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+                
+                {/* 19. Settings - Admin, Manager */}
                 {(isAdmin || isManager) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
