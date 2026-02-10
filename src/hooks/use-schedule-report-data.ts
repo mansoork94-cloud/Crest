@@ -147,7 +147,7 @@ export function useScheduleReportData(date: string | null) {
   const scheduledGeneralTasksForDate = useMemo(() => {
     if (!generalTasks || !date) return [];
     return generalTasks.filter(task => {
-        const isOngoing = task.status !== 'Done';
+        const isOngoing = task.status === 'To-do' || task.status === 'In Progress';
         if (!task.createdAt) return false;
         const taskCreationDate = task.createdAt.split('T')[0];
         const isAfterCreationDate = date >= taskCreationDate;
