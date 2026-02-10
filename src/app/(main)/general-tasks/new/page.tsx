@@ -31,11 +31,13 @@ const generalTaskSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
   description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
   priority: z.enum(['Low', 'Medium', 'High']),
+  status: z.enum(['To-do', 'In Progress', 'Done']),
   dueDate: z.string().min(1, { message: 'Due date is required.' }),
   assignedToUid: z.string().min(1, { message: 'Please assign the task to a user.' }),
 });
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
+const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
 
 export default function NewGeneralTaskPage() {
   const firestore = useFirestore();
@@ -56,6 +58,7 @@ export default function NewGeneralTaskPage() {
       title: '',
       description: '',
       priority: 'Medium',
+      status: 'To-do',
       dueDate: '',
       assignedToUid: '',
     },
@@ -80,7 +83,6 @@ export default function NewGeneralTaskPage() {
     
     const newGeneralTaskData = {
       ...values,
-      status: 'To-do' as TaskStatus,
       assignedToName: assignedUser.displayName || assignedUser.email,
       createdAt: now,
       updatedAt: now,
@@ -166,7 +168,7 @@ export default function NewGeneralTaskPage() {
                             </FormItem>
                             )}
                         />
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <FormField
                                 control={form.control}
                                 name="assignedToUid"
@@ -203,6 +205,28 @@ export default function NewGeneralTaskPage() {
                                     </FormControl>
                                     <SelectContent>
                                         {priorities.map(p => (
+                                            <SelectItem key={p} value={p}>{p}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="status"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Status</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                        <SelectValue />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {statuses.map(p => (
                                             <SelectItem key={p} value={p}>{p}</SelectItem>
                                         ))}
                                     </SelectContent>
