@@ -233,9 +233,11 @@ export default function NewOtherDevicePage() {
                             </FormItem>
                             )}
                         />
-                        <FormField control={form.control} name="quantity" render={({ field }) => (
-                            <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} disabled={device === 'VMS'} /></FormControl><FormMessage /></FormItem>
-                        )} />
+                        {device !== 'VMS' && (
+                            <FormField control={form.control} name="quantity" render={({ field }) => (
+                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        )}
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <FormField
