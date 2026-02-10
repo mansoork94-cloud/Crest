@@ -493,7 +493,7 @@ export default function NewAmcPage() {
                     />
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Creating...' : 'Create AMC'}
+                            {form.formState.isSubmitting ? 'Adding...' : 'Add AMC'}
                         </Button>
                     </div>
                 </form>

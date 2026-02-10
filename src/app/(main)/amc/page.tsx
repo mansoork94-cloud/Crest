@@ -175,7 +175,7 @@ export default function AmcPage() {
         <Button asChild>
           <Link href="/amc/new">
             <PlusCircle />
-            Create AMC
+            Add AMC
           </Link>
         </Button>
       </div>
