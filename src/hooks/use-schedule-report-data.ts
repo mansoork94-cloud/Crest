@@ -13,7 +13,7 @@ function getOrdinalSuffix(i: number) {
     return "th";
 }
 
-export function useScheduleReportData(date: string | null) {
+export function useScheduleReportData(date: string | null, filterUnassigned = false) {
   const firestore = useFirestore();
 
   const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
@@ -52,7 +52,7 @@ export function useScheduleReportData(date: string | null) {
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date || !allUsers) return [];
     
-    const visitsForDate: (AMC['ppmVisits'][0] & {amcId: string, clientName: string, title: string})[] = [];
+    let visitsForDate: (AMC['ppmVisits'][0] & {amcId: string, clientName: string, title: string})[] = [];
     amcs.forEach(amc => {
         const sortedAmcVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
         
@@ -65,37 +65,44 @@ export function useScheduleReportData(date: string | null) {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
                     return userProfile?.role !== 'admin';
                 });
-
-                if (nonAdminMembers && nonAdminMembers.length > 0) {
-                    visitsForDate.push({
-                        ...visit,
-                        members: nonAdminMembers,
-                        amcId: amc.id,
-                        clientName: amc.clientName,
-                        title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
-                    });
-                }
+                
+                visitsForDate.push({
+                    ...visit,
+                    members: nonAdminMembers,
+                    amcId: amc.id,
+                    clientName: amc.clientName,
+                    title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
+                });
             }
         });
     });
 
+    if (filterUnassigned) {
+        return visitsForDate.filter(v => v.members && v.members.length > 0);
+    }
     return visitsForDate;
-  }, [amcs, date, allUsers]);
+
+  }, [amcs, date, allUsers, filterUnassigned]);
 
   const scheduledAppointmentsForDate = useMemo(() => {
     if (!appointments || !date || !allUsers) return [];
-    return appointments.filter(appointment => appointment.date === date).map(appointment => ({
+    let appointmentsForDate = appointments.filter(appointment => appointment.date === date).map(appointment => ({
         ...appointment,
         members: appointment.members.filter(member => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-    })).filter(appointment => appointment.members.length > 0);
-  }, [appointments, date, allUsers]);
+    }));
+    
+    if (filterUnassigned) {
+        return appointmentsForDate.filter(appointment => appointment.members.length > 0);
+    }
+    return appointmentsForDate;
+  }, [appointments, date, allUsers, filterUnassigned]);
 
   const scheduledMeetingsForDate = useMemo(() => {
     if (!meetings || !date || !allUsers) return [];
-    return meetings
+    let meetingsForDate = meetings
       .filter(meeting => {
         const isOngoing = meeting.status === 'unattended' || meeting.status === 'postponed';
         const isAfterStartDate = date >= meeting.date;
@@ -107,30 +114,44 @@ export function useScheduleReportData(date: string | null) {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-      }))
-      .filter(meeting => meeting.members.length > 0);
-  }, [meetings, date, allUsers]);
+      }));
+
+    if (filterUnassigned) {
+        return meetingsForDate.filter(meeting => meeting.members.length > 0);
+    }
+    return meetingsForDate;
+  }, [meetings, date, allUsers, filterUnassigned]);
 
   const scheduledSiteVisitsForDate = useMemo(() => {
     if (!siteVisits || !date || !allUsers) return [];
-    return siteVisits.filter(visit => visit.date === date).map(visit => ({
+    let visitsForDate = siteVisits.filter(visit => visit.date === date).map(visit => ({
         ...visit,
         members: visit.members.filter(member => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-    })).filter(visit => visit.members.length > 0);
-  }, [siteVisits, date, allUsers]);
+    }));
+
+    if (filterUnassigned) {
+        return visitsForDate.filter(visit => visit.members.length > 0);
+    }
+    return visitsForDate;
+  }, [siteVisits, date, allUsers, filterUnassigned]);
 
   const scheduledTicketsForDate = useMemo(() => {
     if (!tickets || !date) return [];
-    return tickets.filter(ticket => ticket.scheduledDate === date && ticket.assignedToUid);
-  }, [tickets, date]);
+    let filteredTickets = tickets.filter(ticket => ticket.scheduledDate === date);
+    
+    if (filterUnassigned) {
+        return filteredTickets.filter(ticket => ticket.assignedToUid);
+    }
+    return filteredTickets;
+  }, [tickets, date, filterUnassigned]);
   
   const scheduledTroubleshootingsForDate = useMemo(() => {
     if (!troubleshootings || !date || !allUsers) return [];
 
-    return troubleshootings
+    let filteredSessions = troubleshootings
       .filter(troubleshooting => {
         const isOngoing = troubleshooting.status === 'Pending' || troubleshooting.status === 'In Progress';
         const isAfterStartDate = date >= troubleshooting.date;
@@ -143,20 +164,29 @@ export function useScheduleReportData(date: string | null) {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-      }))
-      .filter(session => (session.members && session.members.length > 0) || session.assistanceUid);
-  }, [troubleshootings, date, allUsers]);
+      }));
+      
+    if (filterUnassigned) {
+        return filteredSessions.filter(session => (session.members && session.members.length > 0) || session.assistanceUid);
+    }
+    return filteredSessions;
+  }, [troubleshootings, date, allUsers, filterUnassigned]);
 
   const scheduledGeneralTasksForDate = useMemo(() => {
     if (!generalTasks || !date) return [];
-    return generalTasks.filter(task => {
-        const isOngoing = task.status === 'To-do' || task.status === 'In Progress';
+    let filteredTasks = generalTasks.filter(task => {
+        const isOngoing = task.status !== 'Done';
         if (!task.createdAt) return false;
         const taskCreationDate = task.createdAt.split('T')[0];
         const isAfterCreationDate = date >= taskCreationDate;
         return isOngoing && isAfterCreationDate;
     });
-  }, [generalTasks, date]);
+
+    if (filterUnassigned) {
+        return filteredTasks.filter(task => task.assignedToUid);
+    }
+    return filteredTasks;
+  }, [generalTasks, date, filterUnassigned]);
   
   const activeProjects = useMemo(() => {
     if (!projects || !allHandovers) return [];
@@ -196,7 +226,9 @@ export function useScheduleReportData(date: string | null) {
         return userProfile?.role !== 'admin';
       });
 
-      if (nonAdminMembers.length > 0) {
+      const shouldInclude = filterUnassigned ? nonAdminMembers.length > 0 : true;
+
+      if (shouldInclude) {
         if (!acc[projectId]) {
           acc[projectId] = {
             projectName: project.name,
@@ -209,7 +241,7 @@ export function useScheduleReportData(date: string | null) {
       }
       return acc;
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
-  }, [activeProjects, allUsers]);
+  }, [activeProjects, allUsers, filterUnassigned]);
 
   const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading;
 

@@ -27,7 +27,7 @@ function ScheduleReportContent() {
         scheduledTicketsForDate,
         scheduledTasksByProject,
         scheduledTroubleshootingsForDate,
-    } = useScheduleReportData(date);
+    } = useScheduleReportData(date, true);
 
     if (isLoading) {
         return <Skeleton className="h-[500px] w-full" />;
