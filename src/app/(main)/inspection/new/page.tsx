@@ -26,7 +26,7 @@ import type { UserProfile, InspectionStatus, SiteDetail, InspectionItemStatus } 
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useMemo } from 'react';
-import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const inspectionItemSchema = z.object({
   category: z.string().min(1, { message: 'Category is required.' }),
