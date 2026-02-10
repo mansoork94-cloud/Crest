@@ -14,7 +14,7 @@ import {
   SidebarMenuSubButton,
 } from '@/components/ui/sidebar';
 import { SafeLink } from './safe-link';
-import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList, Package, Video } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList, Package, Video, ClipboardCheck } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -245,6 +245,22 @@ export default function AppSidebar() {
                       <SafeLink href="/site-details">
                         <ClipboardList />
                         <span>Site Details</span>
+                      </SafeLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+
+                {/* Inspection - Admin, Manager, Staff */}
+                {(isAdmin || isManager || isStaff) && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname.startsWith('/inspection')}
+                      tooltip="Inspection"
+                    >
+                      <SafeLink href="/inspection">
+                        <ClipboardCheck />
+                        <span>Inspection</span>
                       </SafeLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
