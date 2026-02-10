@@ -202,7 +202,7 @@ export default function NewNvrPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <FormField
                             control={form.control}
                             name="nvrNumber"
@@ -256,8 +256,6 @@ export default function NewNvrPage() {
                          <FormField control={form.control} name="totalChannels" render={({ field }) => (
                             <FormItem><FormLabel>Total Camera Number</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
-                    </div>
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
                             <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />

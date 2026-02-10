@@ -215,7 +215,7 @@ export default function EditNvrPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <FormField
                             control={form.control}
                             name="nvrNumber"
@@ -251,9 +251,7 @@ export default function EditNvrPage() {
                                                                 setOpenNvrNumberPopover(false)
                                                             }}
                                                         >
-                                                            <Check
-                                                                className={cn("mr-2 h-4 w-4", option === field.value ? "opacity-100" : "opacity-0")}
-                                                            />
+                                                            <Check className={cn("mr-2 h-4 w-4", option === field.value ? "opacity-100" : "opacity-0")} />
                                                             {option}
                                                         </CommandItem>
                                                     ))}
@@ -269,8 +267,6 @@ export default function EditNvrPage() {
                          <FormField control={form.control} name="totalChannels" render={({ field }) => (
                             <FormItem><FormLabel>Total Camera Number</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
                             <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
