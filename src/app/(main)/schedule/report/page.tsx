@@ -27,6 +27,7 @@ function ScheduleReportContent() {
         scheduledTicketsForDate,
         scheduledTasksByProject,
         scheduledTroubleshootingsForDate,
+        scheduledGeneralTasksForDate,
     } = useScheduleReportData(date, true);
 
     if (isLoading) {
@@ -148,7 +149,23 @@ function ScheduleReportContent() {
                 </ul>
             )
         },
+        scheduledGeneralTasksForDate.length > 0 && {
+            key: 'general-tasks',
+            title: 'General Tasks',
+            content: (
+                <ul className="space-y-3">
+                    {scheduledGeneralTasksForDate.map(task => (
+                        <li key={task.id}>
+                            <p><span className="font-semibold">{task.title}</span></p>
+                            <p className="text-sm text-muted-foreground pl-2">Assigned To: {task.assignedToName || 'Unassigned'}</p>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
     ].filter(Boolean) as { key: string; title: string; content: JSX.Element }[];
+
+    const hasContent = sections.length > 0;
 
     return (
         <>
@@ -201,8 +218,8 @@ function ScheduleReportContent() {
                 </Card>
 
                 <Card className="print:shadow-none print:border-none">
-                    <CardContent className={cn("p-6 print:p-0", sections.length === 0 && "text-center py-12")}>
-                        {sections.length > 0 ? (
+                    <CardContent className={cn("p-6 print:p-0", !hasContent && "text-center py-12")}>
+                        {hasContent ? (
                              sections.map((section, index) => (
                                 <React.Fragment key={section.key}>
                                     <section>
