@@ -230,7 +230,7 @@ export default function NewInspectionPage() {
                                     <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
                                     <FormControl>
                                         <SelectTrigger>
-                                        <SelectValue placeholder={isUsersLoading ? "Loading users..." : "Just select"} />
+                                        <SelectValue placeholder="Select" />
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
