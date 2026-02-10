@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, Edit, ChevronDown, ChevronRight } from "lucide-react";
+import { PlusCircle, Trash2, Search, Edit } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -23,11 +23,8 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
-import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import React from 'react';
-
 
 export default function ToolsAndAssetsPage() {
   const firestore = useFirestore();
@@ -39,7 +36,6 @@ export default function ToolsAndAssetsPage() {
   const [toolToDelete, setToolToDelete] = useState<GeneralTool | null>(null);
   const [selectedToolIds, setSelectedToolIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
-  const [expandedUserIds, setExpandedUserIds] = useState<string[]>([]);
 
   const toolsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -123,12 +119,6 @@ export default function ToolsAndAssetsPage() {
   };
 
   const numSelected = selectedToolIds.length;
-
-  const toggleExpandUser = (userId: string) => {
-    setExpandedUserIds(prev => 
-      prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]
-    );
-  };
   
   const handleSelect = (toolId: string, checked: boolean) => {
     setSelectedToolIds(prev =>
@@ -156,85 +146,42 @@ export default function ToolsAndAssetsPage() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="w-[50px] px-2"></TableHead>
+              {canManage && <TableHead className="w-[50px] px-4"></TableHead>}
               <TableHead>Assigned To</TableHead>
               <TableHead>Total Assets</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {sortedUsers.length > 0 ? (
-              sortedUsers.map(([userId, { userName, assets }]) => {
-                const isExpanded = expandedUserIds.includes(userId);
-                return (
-                  <React.Fragment key={userId}>
-                    <TableRow onClick={() => toggleExpandUser(userId)} className="cursor-pointer">
-                      <TableCell className="px-2">
-                        <Button variant="ghost" size="icon">
-                          {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                        </Button>
-                      </TableCell>
-                      <TableCell className="font-medium">{userName}</TableCell>
-                      <TableCell>{assets.length}</TableCell>
-                    </TableRow>
-                    {isExpanded && (
-                      <TableRow>
-                        <TableCell colSpan={3} className="p-0 bg-muted/50">
-                          <div className="p-4">
-                            <h4 className="font-semibold mb-2">Assets for {userName}</h4>
-                            <div className="rounded-md border bg-card">
-                              <Table>
-                                <TableHeader>
-                                  <TableRow>
-                                    {canManage && <TableHead className="w-[50px] px-4"></TableHead>}
-                                    <TableHead>Asset Type</TableHead>
-                                    <TableHead>Brand</TableHead>
-                                    <TableHead>Model Number</TableHead>
-                                    {canManage && <TableHead className="text-right">Actions</TableHead>}
-                                  </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                  {assets.map(asset => (
-                                    <TableRow 
-                                        key={asset.id} 
-                                        data-state={selectedToolIds.includes(asset.id) ? "selected" : ""}
-                                        onClick={() => canManage && router.push(`/tools-and-assets/${asset.id}/edit`)}
-                                        className={canManage ? 'cursor-pointer' : ''}
-                                    >
-                                      {canManage && (
-                                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                                          <Checkbox
-                                            checked={selectedToolIds.includes(asset.id)}
-                                            onCheckedChange={(checked) => handleSelect(asset.id, !!checked)}
-                                          />
-                                        </TableCell>
-                                      )}
-                                      <TableCell>{asset.assetType}</TableCell>
-                                      <TableCell>{asset.brand || '-'}</TableCell>
-                                      <TableCell>{asset.modelNumber || '-'}</TableCell>
-                                      {canManage && (
-                                        <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                          <div className="flex justify-end">
-                                            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setToolToDelete(asset); }}>
-                                              <Trash2 className="text-destructive h-4 w-4" />
-                                            </Button>
-                                          </div>
-                                        </TableCell>
-                                      )}
-                                    </TableRow>
-                                  ))}
-                                </TableBody>
-                              </Table>
-                            </div>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </React.Fragment>
-                )
-              })
+              sortedUsers.map(([userId, { userName, assets }]) => (
+                <TableRow 
+                  key={userId} 
+                  data-state={assets.some(a => selectedToolIds.includes(a.id)) ? "selected" : ""}
+                  onClick={() => canManage && router.push(`/tools-and-assets/user/${userId}`)}
+                  className={canManage ? 'cursor-pointer' : ''}
+                >
+                  {canManage && (
+                    <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        checked={assets.every(a => selectedToolIds.includes(a.id))}
+                        onCheckedChange={(checked) => {
+                            const assetIds = assets.map(a => a.id);
+                            if (checked) {
+                              setSelectedToolIds(prev => [...new Set([...prev, ...assetIds])]);
+                            } else {
+                              setSelectedToolIds(prev => prev.filter(id => !assetIds.includes(id)));
+                            }
+                        }}
+                      />
+                    </TableCell>
+                  )}
+                  <TableCell className="font-medium">{userName}</TableCell>
+                  <TableCell>{assets.length}</TableCell>
+                </TableRow>
+              ))
             ) : (
                 <TableRow>
-                    <TableCell colSpan={3} className="text-center h-24">
+                    <TableCell colSpan={canManage ? 3 : 2} className="text-center h-24">
                         {searchTerm ? 'No results found.' : `No personal assets have been created yet.`}
                     </TableCell>
                 </TableRow>
