@@ -8,7 +8,7 @@ import { ArrowLeft } from 'lucide-react';
 import DeviceBrandManager from '@/components/settings/device-brand-manager';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { CameraBrand, NVRBrand } from '@/lib/types';
+import type { CameraBrand, NVRBrand, OtherDeviceBrand } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useRouter } from 'next/navigation';
@@ -24,6 +24,9 @@ export default function DeviceSettingsPage() {
 
     const nvrBrandsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'nvrBrands') : null), [firestore]);
     const { data: nvrBrands, isLoading: areNvrBrandsLoading } = useCollection<NVRBrand>(nvrBrandsCollection);
+
+    const otherDeviceBrandsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceBrands') : null), [firestore]);
+    const { data: otherDeviceBrands, isLoading: areOtherDeviceBrandsLoading } = useCollection<OtherDeviceBrand>(otherDeviceBrandsCollection);
     
     useEffect(() => {
         if (!isAuthLoading && profile?.role !== 'admin') {
@@ -31,7 +34,7 @@ export default function DeviceSettingsPage() {
         }
     }, [profile, isAuthLoading, router]);
     
-    const isLoading = areCameraBrandsLoading || areNvrBrandsLoading || isAuthLoading;
+    const isLoading = areCameraBrandsLoading || areNvrBrandsLoading || areOtherDeviceBrandsLoading || isAuthLoading;
     const canManage = profile?.role === 'admin';
 
     if (isLoading || !canManage) {
@@ -50,7 +53,7 @@ export default function DeviceSettingsPage() {
                 <CardHeader>
                     <CardTitle>Device Database</CardTitle>
                     <CardDescription>
-                        Manage brands and models for cameras and NVRs.
+                        Manage brands and models for cameras, NVRs, and other devices.
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -58,6 +61,7 @@ export default function DeviceSettingsPage() {
                         <TabsList>
                             <TabsTrigger value="cameras">Camera Brands</TabsTrigger>
                             <TabsTrigger value="nvrs">NVR Brands</TabsTrigger>
+                            <TabsTrigger value="other-devices">Other Device Brands</TabsTrigger>
                         </TabsList>
                         <TabsContent value="cameras" className="mt-4">
                             <DeviceBrandManager 
@@ -71,6 +75,13 @@ export default function DeviceSettingsPage() {
                                 title="NVR Brands"
                                 collectionName="nvrBrands"
                                 brands={nvrBrands || []}
+                            />
+                        </TabsContent>
+                        <TabsContent value="other-devices" className="mt-4">
+                             <DeviceBrandManager 
+                                title="Other Device Brands"
+                                collectionName="otherDeviceBrands"
+                                brands={otherDeviceBrands || []}
                             />
                         </TabsContent>
                     </Tabs>

@@ -189,6 +189,30 @@
         "device"
       ]
     },
+    "OtherDeviceBrand": {
+      "title": "Other Device Brand",
+      "description": "Represents a brand of other miscellaneous devices.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the brand."
+        },
+        "models": {
+          "type": "array",
+          "description": "A list of model numbers for this brand.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
     "SiteDetail": {
       "title": "Site Detail",
       "type": "object",
@@ -1152,6 +1176,12 @@
         "$ref": "#/backend/entities/NVRBrand"
       },
       "description": "Collection of NVR brands and their models."
+    },
+    "/otherDeviceBrands/{brandId}": {
+      "schema": {
+        "$ref": "#/backend/entities/OtherDeviceBrand"
+      },
+      "description": "Collection of other device brands and their models."
     },
     "/ai-schedules/{scheduleId}": {
       "schema": { "$ref": "#/backend/entities/WorkSchedule" },

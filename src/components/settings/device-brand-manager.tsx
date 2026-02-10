@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { CameraBrand, NVRBrand } from '@/lib/types';
+import type { CameraBrand, NVRBrand, OtherDeviceBrand } from '@/lib/types';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -30,11 +30,11 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 
-type Brand = CameraBrand | NVRBrand;
+type Brand = CameraBrand | NVRBrand | OtherDeviceBrand;
 
 interface DeviceBrandManagerProps {
     title: string;
-    collectionName: 'cameraBrands' | 'nvrBrands';
+    collectionName: 'cameraBrands' | 'nvrBrands' | 'otherDeviceBrands';
     brands: Brand[];
 }
 
