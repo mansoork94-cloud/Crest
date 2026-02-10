@@ -154,6 +154,22 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
+                {/* General Tasks - All except Client */}
+                {!isClient && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/general-tasks')}
+                            tooltip="General Tasks"
+                        >
+                            <SafeLink href="/general-tasks">
+                                <ClipboardList />
+                                <span>General Tasks</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+
                 {/* Tools & Assets - All except Client */}
                 {!isClient && (
                     <SidebarMenuItem>
