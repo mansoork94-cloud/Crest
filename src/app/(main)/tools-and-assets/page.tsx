@@ -194,7 +194,12 @@ export default function ToolsAndAssetsPage() {
                                 </TableHeader>
                                 <TableBody>
                                   {assets.map(asset => (
-                                    <TableRow key={asset.id} data-state={selectedToolIds.includes(asset.id) ? "selected" : ""}>
+                                    <TableRow 
+                                        key={asset.id} 
+                                        data-state={selectedToolIds.includes(asset.id) ? "selected" : ""}
+                                        onClick={() => canManage && router.push(`/tools-and-assets/${asset.id}/edit`)}
+                                        className={canManage ? 'cursor-pointer' : ''}
+                                    >
                                       {canManage && (
                                         <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                                           <Checkbox
@@ -209,12 +214,7 @@ export default function ToolsAndAssetsPage() {
                                       {canManage && (
                                         <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                           <div className="flex justify-end">
-                                            <Button variant="ghost" size="icon" asChild>
-                                              <Link href={`/tools-and-assets/${asset.id}/edit`}>
-                                                <Edit className="h-4 w-4" />
-                                              </Link>
-                                            </Button>
-                                            <Button variant="ghost" size="icon" onClick={() => setToolToDelete(asset)}>
+                                            <Button variant="ghost" size="icon" onClick={(e) => { e.stopPropagation(); setToolToDelete(asset); }}>
                                               <Trash2 className="text-destructive h-4 w-4" />
                                             </Button>
                                           </div>
@@ -245,7 +245,6 @@ export default function ToolsAndAssetsPage() {
     }
 
     const allSelectedInTab = data.length > 0 && data.every(t => selectedToolIds.includes(t.id));
-    const isIndeterminateInTab = data.some(t => selectedToolIds.includes(t.id)) && !allSelectedInTab;
     
     const handleSelectAllInTab = (checked: boolean | 'indeterminate') => {
         const ids = data.map(t => t.id);
