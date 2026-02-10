@@ -35,6 +35,16 @@ import {
 } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import Link from 'next/link';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 
 const clientSchema = z.object({
@@ -58,6 +68,8 @@ export default function NewClientPage() {
   const [openCompanyNamePopover, setOpenCompanyNamePopover] = useState(false);
   const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [showWarning, setShowWarning] = useState(false);
+  const [pendingData, setPendingData] = useState<z.infer<typeof clientSchema> | null>(null);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -84,7 +96,7 @@ export default function NewClientPage() {
     },
   });
 
-  function onSubmit(values: z.infer<typeof clientSchema>) {
+  const proceedWithSubmit = (values: z.infer<typeof clientSchema>) => {
     if (!firestore) return;
     const clientsCollectionRef = collection(firestore, 'clients');
     
@@ -95,6 +107,22 @@ export default function NewClientPage() {
       description: `${values.name} has been added to the client list.`,
     });
     router.push('/clients');
+  };
+  
+  function onSubmit(values: z.infer<typeof clientSchema>) {
+    const optionalFields: (keyof z.infer<typeof clientSchema>)[] = ['email', 'clientRepresentative', 'mobileNumber', 'place', 'emirates', 'mapLocation'];
+
+    const hasEmptyFields = optionalFields.some(field => {
+        const value = values[field];
+        return !value;
+    });
+
+    if (hasEmptyFields) {
+        setPendingData(values);
+        setShowWarning(true);
+    } else {
+        proceedWithSubmit(values);
+    }
   }
 
   const handleAddNewCompany = () => {
@@ -106,6 +134,7 @@ export default function NewClientPage() {
   }
 
   return (
+    <>
     <div>
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/clients">
@@ -334,5 +363,26 @@ export default function NewClientPage() {
             </CardContent>
         </Card>
     </div>
+    <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Incomplete Fields</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Some optional fields are empty. Are you sure you want to continue?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => {
+                    if (pendingData) {
+                        proceedWithSubmit(pendingData);
+                    }
+                }}>
+                    Continue
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

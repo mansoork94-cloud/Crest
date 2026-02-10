@@ -30,6 +30,16 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { generatePpmSchedules } from '@/lib/amc-utils';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const amcSchema = z.object({
   name: z.string().min(1, { message: 'Please enter an AMC name.' }),
@@ -67,6 +77,8 @@ export default function EditAmcPage() {
   const { toast } = useToast();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openEntityStatusPopover, setOpenEntityStatusPopover] = useState(false);
+  const [showWarning, setShowWarning] = useState(false);
+  const [pendingData, setPendingData] = useState<z.infer<typeof amcSchema> | null>(null);
 
   const amcRef = useMemoFirebase(() => {
     if (!firestore || !amcId) return null;
@@ -121,7 +133,7 @@ export default function EditAmcPage() {
     }
   }, [amc, form]);
 
-  function onSubmit(values: z.infer<typeof amcSchema>) {
+  const proceedWithSubmit = (values: z.infer<typeof amcSchema>) => {
     if (!firestore || !amc) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
@@ -169,6 +181,25 @@ export default function EditAmcPage() {
       description: `The AMC for ${selectedClient.name} has been updated.`,
     });
     router.push(`/amc/${amcId}`);
+  };
+  
+  function onSubmit(values: z.infer<typeof amcSchema>) {
+    const optionalFields: (keyof z.infer<typeof amcSchema>)[] = ['details', 'mccId', 'totalCamera', 'totalNVR', 'entityStatus'];
+    
+    const hasEmptyFields = optionalFields.some(field => {
+      const value = values[field];
+      if (values.amcType !== 'ADMCC' && ['mccId', 'totalCamera', 'totalNVR', 'entityStatus'].includes(field)) {
+        return false;
+      }
+      return value === undefined || value === '' || value === null;
+    });
+    
+    if (hasEmptyFields) {
+      setPendingData(values);
+      setShowWarning(true);
+    } else {
+      proceedWithSubmit(values);
+    }
   }
 
   const isLoading = isClientsLoading || isAmcLoading;
@@ -207,6 +238,7 @@ export default function EditAmcPage() {
   }));
 
   return (
+    <>
     <Form {...form}>
         <Button variant="ghost" asChild className="mb-6">
             <Link href={`/amc/${amcId}`}>
@@ -535,5 +567,26 @@ export default function EditAmcPage() {
             </CardContent>
         </Card>
     </Form>
+    <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Incomplete Fields</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Some optional fields are empty. Are you sure you want to continue?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => {
+                    if (pendingData) {
+                        proceedWithSubmit(pendingData);
+                    }
+                }}>
+                    Continue
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

@@ -40,6 +40,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
   AlertDialogTrigger,
+  AlertDialogDescription as AlertDialogDescriptionComponent
 } from '@/components/ui/alert-dialog';
 
 const clientSchema = z.object({
@@ -67,6 +68,8 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
   const [openCompanyNamePopover, setOpenCompanyNamePopover] = useState(false);
   const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [showWarning, setShowWarning] = useState(false);
+  const [pendingData, setPendingData] = useState<z.infer<typeof clientSchema> | null>(null);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -99,28 +102,33 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
     }
   }, [open, form]);
 
-  function onSubmit(values: z.infer<typeof clientSchema>) {
+  const proceedWithSubmit = (values: z.infer<typeof clientSchema>) => {
     if (!firestore) return;
     const clientsCollectionRef = collection(firestore, 'clients');
     
-    const newClientData = {
-      name: values.name,
-      email: values.email,
-      companyName: values.companyName,
-      clientRepresentative: values.clientRepresentative,
-      mobileNumber: values.mobileNumber,
-      place: values.place,
-      emirates: values.emirates,
-      mapLocation: values.mapLocation,
-    };
-    
-    addDocumentNonBlocking(clientsCollectionRef, newClientData);
+    addDocumentNonBlocking(clientsCollectionRef, values);
     
     toast({
       title: 'Client Added',
       description: `${values.name} has been added to the client list.`,
     });
     onOpenChange(false);
+  };
+  
+  function onSubmit(values: z.infer<typeof clientSchema>) {
+    const optionalFields: (keyof z.infer<typeof clientSchema>)[] = ['email', 'clientRepresentative', 'mobileNumber', 'place', 'emirates', 'mapLocation'];
+
+    const hasEmptyFields = optionalFields.some(field => {
+        const value = values[field];
+        return !value;
+    });
+
+    if (hasEmptyFields) {
+        setPendingData(values);
+        setShowWarning(true);
+    } else {
+        proceedWithSubmit(values);
+    }
   }
 
   const handleAddNewCompany = () => {
@@ -217,7 +225,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                               <AlertDialogContent>
                                   <AlertDialogHeader>
                                        <AlertDialogTitle>Add New Company</AlertDialogTitle>
-                                       <AlertDialogDescription>Enter the name of the new company.</AlertDialogDescription>
+                                       <AlertDialogDescriptionComponent>Enter the name of the new company.</AlertDialogDescriptionComponent>
                                   </AlertDialogHeader>
                                    <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
                                    <AlertDialogFooter>
@@ -351,6 +359,26 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
           </Form>
         </DialogContent>
       </Dialog>
+      <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Incomplete Fields</AlertDialogTitle>
+                <AlertDialogDescriptionComponent>
+                    Some optional fields are empty. Are you sure you want to continue?
+                </AlertDialogDescriptionComponent>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => {
+                    if (pendingData) {
+                        proceedWithSubmit(pendingData);
+                    }
+                }}>
+                    Continue
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
     </>
   );
 }

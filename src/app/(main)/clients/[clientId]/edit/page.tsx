@@ -36,6 +36,16 @@ import {
   DialogTrigger,
   DialogClose
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -61,6 +71,8 @@ export default function EditClientPage() {
   const [openCompanyNamePopover, setOpenCompanyNamePopover] = useState(false);
   const [showAddCompanyDialog, setShowAddCompanyDialog] = useState(false);
   const [newCompanyName, setNewCompanyName] = useState('');
+  const [showWarning, setShowWarning] = useState(false);
+  const [pendingData, setPendingData] = useState<z.infer<typeof clientSchema> | null>(null);
 
   useEffect(() => {
     if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
@@ -121,8 +133,8 @@ export default function EditClientPage() {
       setNewCompanyName('');
     }
   }
-
-  function onSubmit(values: z.infer<typeof clientSchema>) {
+  
+  const proceedWithSubmit = (values: z.infer<typeof clientSchema>) => {
     if (!firestore || !client) return;
     const clientDocRef = doc(firestore, 'clients', client.id);
     
@@ -132,6 +144,22 @@ export default function EditClientPage() {
       description: 'The client details have been saved.',
     });
     router.push('/clients');
+  };
+
+  function onSubmit(values: z.infer<typeof clientSchema>) {
+    const optionalFields: (keyof z.infer<typeof clientSchema>)[] = ['email', 'clientRepresentative', 'mobileNumber', 'place', 'emirates', 'mapLocation'];
+
+    const hasEmptyFields = optionalFields.some(field => {
+        const value = values[field];
+        return !value;
+    });
+
+    if (hasEmptyFields) {
+        setPendingData(values);
+        setShowWarning(true);
+    } else {
+        proceedWithSubmit(values);
+    }
   }
   
   const isLoading = isClientLoading || isAuthLoading || areClientsLoading;
@@ -162,6 +190,7 @@ export default function EditClientPage() {
   }
 
   return (
+    <>
     <div>
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/clients">
@@ -392,5 +421,26 @@ export default function EditClientPage() {
             </CardContent>
         </Card>
     </div>
+    <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Incomplete Fields</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Some optional fields are empty. Are you sure you want to continue?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => {
+                    if (pendingData) {
+                        proceedWithSubmit(pendingData);
+                    }
+                }}>
+                    Continue
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }
