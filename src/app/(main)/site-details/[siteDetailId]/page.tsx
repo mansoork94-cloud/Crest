@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2 } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -19,11 +19,15 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+
+const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
 
 export default function SiteDetailPage() {
     const firestore = useFirestore();
@@ -37,6 +41,10 @@ export default function SiteDetailPage() {
     const [selectedOtherDeviceIds, setSelectedOtherDeviceIds] = useState<string[]>([]);
     const [showOtherDeviceBatchDeleteConfirm, setShowOtherDeviceBatchDeleteConfirm] = useState(false);
     const [activeTab, setActiveTab] = useState('nvrs');
+
+    const [cameraSearchTerm, setCameraSearchTerm] = useState('');
+    const [levelFilter, setLevelFilter] = useState('');
+    const [nvrFilter, setNvrFilter] = useState('');
 
     const siteDetailRef = useMemoFirebase(() => {
         if (!firestore || !siteDetailId) return null;
@@ -61,6 +69,38 @@ export default function SiteDetailPage() {
         return collection(siteDetailRef, 'otherDevices');
     }, [siteDetailRef]);
     const { data: otherDevices, isLoading: areOtherDevicesLoading } = useCollection<OtherDevice>(otherDevicesCollectionRef);
+
+    const nvrOptions = useMemo(() => {
+        if (!siteDetail?.totalNvrs || siteDetail.totalNvrs <= 0) {
+            return [];
+        }
+        return Array.from({ length: siteDetail.totalNvrs }, (_, i) => `NVR${(i + 1).toString().padStart(2, '0')}`);
+    }, [siteDetail?.totalNvrs]);
+
+    const filteredCameras = useMemo(() => {
+        if (!cameras) return [];
+        let filtered = cameras;
+
+        if (levelFilter) {
+            filtered = filtered.filter(camera => camera.level === levelFilter);
+        }
+        if (nvrFilter) {
+            filtered = filtered.filter(camera => camera.nvr === nvrFilter);
+        }
+
+        if (cameraSearchTerm) {
+            const lowercasedFilter = cameraSearchTerm.toLowerCase();
+            filtered = filtered.filter(camera => 
+                camera.name.toLowerCase().includes(lowercasedFilter) ||
+                (camera.brand || '').toLowerCase().includes(lowercasedFilter) ||
+                (camera.model || '').toLowerCase().includes(lowercasedFilter) ||
+                camera.ipAddress.toLowerCase().includes(lowercasedFilter) ||
+                (camera.location || '').toLowerCase().includes(lowercasedFilter)
+            );
+        }
+        return filtered;
+    }, [cameras, cameraSearchTerm, levelFilter, nvrFilter]);
+
 
     const handleBatchDelete = async () => {
         if (!firestore || selectedCameraIds.length === 0 || !camerasCollectionRef) return;
@@ -142,7 +182,7 @@ export default function SiteDetailPage() {
 
     const handleSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked) {
-            setSelectedCameraIds(cameras?.map(c => c.id) || []);
+            setSelectedCameraIds(filteredCameras?.map(c => c.id) || []);
         } else {
             setSelectedCameraIds([]);
         }
@@ -155,8 +195,8 @@ export default function SiteDetailPage() {
     };
     
     const numSelected = selectedCameraIds.length;
-    const allSelected = cameras && cameras.length > 0 && numSelected === cameras.length;
-    const isIndeterminate = numSelected > 0 && numSelected < (cameras?.length || 0);
+    const allSelected = filteredCameras && filteredCameras.length > 0 && numSelected === filteredCameras.length;
+    const isIndeterminate = numSelected > 0 && numSelected < (filteredCameras?.length || 0);
 
     const handleNvrSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked) {
@@ -193,6 +233,8 @@ export default function SiteDetailPage() {
     const numOtherDeviceSelected = selectedOtherDeviceIds.length;
     const allOtherDeviceSelected = otherDevices && otherDevices.length > 0 && numOtherDeviceSelected === otherDevices.length;
     const isOtherDeviceIndeterminate = numOtherDeviceSelected > 0 && numOtherDeviceSelected < (otherDevices?.length || 0);
+
+    const isAnyCameraFilterActive = !!cameraSearchTerm || !!levelFilter || !!nvrFilter;
 
     if (isSiteDetailLoading) {
         return (
@@ -424,14 +466,46 @@ export default function SiteDetailPage() {
                         <TabsContent value="cameras">
                              {siteDetail.siteType === 'CCTV' ? (
                                 <>
-                                {numSelected > 0 && (
-                                    <div className="flex items-center justify-end mb-2">
-                                        <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
-                                            <Trash2 className="mr-2 h-4 w-4" />
-                                            Delete {numSelected} Camera(s)
-                                        </Button>
+                                <div className="flex items-center justify-between mb-4">
+                                  <div className="flex items-center gap-2">
+                                    <div className="relative w-full max-w-xs">
+                                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                      <Input
+                                        placeholder="Search cameras..."
+                                        value={cameraSearchTerm}
+                                        onChange={(e) => setCameraSearchTerm(e.target.value)}
+                                        className="pl-8"
+                                      />
                                     </div>
-                                )}
+                                    <Select value={levelFilter} onValueChange={setLevelFilter}>
+                                        <SelectTrigger className="w-[180px]">
+                                            <SelectValue placeholder="Filter by Level" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="">All Levels</SelectItem>
+                                            {cameraLevels.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                    <Select value={nvrFilter} onValueChange={setNvrFilter} disabled={nvrOptions.length === 0}>
+                                        <SelectTrigger className="w-[180px]">
+                                            <SelectValue placeholder="Filter by NVR" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="">All NVRs</SelectItem>
+                                            {nvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                    {isAnyCameraFilterActive && (
+                                        <Button variant="ghost" onClick={() => { setCameraSearchTerm(''); setLevelFilter(''); setNvrFilter('')}}>Clear Filters</Button>
+                                    )}
+                                  </div>
+                                  {numSelected > 0 && (
+                                      <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                                          <Trash2 className="mr-2 h-4 w-4" />
+                                          Delete {numSelected} Camera(s)
+                                      </Button>
+                                  )}
+                                </div>
                                 {areCamerasLoading ? (
                                     <Skeleton className="h-48 w-full" />
                                 ) : (
@@ -454,8 +528,8 @@ export default function SiteDetailPage() {
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
-                                            {cameras && cameras.length > 0 ? (
-                                                cameras.map(camera => (
+                                            {filteredCameras && filteredCameras.length > 0 ? (
+                                                filteredCameras.map(camera => (
                                                     <TableRow key={camera.id}>
                                                         <TableCell className="px-4">
                                                             <Checkbox
@@ -480,7 +554,7 @@ export default function SiteDetailPage() {
                                             ) : (
                                                 <TableRow>
                                                     <TableCell colSpan={7} className="text-center h-24">
-                                                        No cameras added to this site yet.
+                                                        {isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}
                                                     </TableCell>
                                                 </TableRow>
                                             )}
