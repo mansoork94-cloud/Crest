@@ -276,7 +276,7 @@ export default function CreateSchedulePage() {
     if (ownerIds.some(id => !newMemberIds.includes(id))) {
       toast({
         title: 'Info',
-        description: 'Project owners cannot be removed from this view.',
+        description: 'Project owners cannot be unassigned from this view.',
       });
     }
 
@@ -346,7 +346,7 @@ export default function CreateSchedulePage() {
       </Button>
       <Card>
         <CardHeader>
-          <CardTitle>{isEditing ? 'Edit Schedule Entry' : 'Create Schedule Entry'}</CardTitle>
+          <CardTitle>{isEditing ? 'Edit Schedule Entry' : 'Add Schedule Entry'}</CardTitle>
           <CardDescription>
             {isEditing ? `Viewing schedule for ${date}. Any event changes are saved automatically.` : 'Select a date to see scheduled events and save the daily schedule.'}
           </CardDescription>

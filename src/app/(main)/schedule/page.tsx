@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -204,7 +204,7 @@ export default function SchedulePage() {
                   <Button asChild>
                     <Link href="/schedule/new">
                       <PlusCircle />
-                      Create Schedule Entry
+                      Add Schedule Entry
                     </Link>
                   </Button>
                 )}
