@@ -100,6 +100,8 @@ export default function InspectionsPage() {
     const allSelected = sortedInspections && sortedInspections.length > 0 && numSelected === sortedInspections.length;
     const isIndeterminate = numSelected > 0 && numSelected < (sortedInspections?.length || 0);
 
+    const colSpan = canManage ? 7 : 6;
+
     if (isLoading) {
         return <Skeleton className="h-screen w-full" />;
     }
@@ -147,6 +149,7 @@ export default function InspectionsPage() {
                                 <TableHead>Date</TableHead>
                                 <TableHead>Inspector</TableHead>
                                 <TableHead>Status</TableHead>
+                                <TableHead>Type</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -173,11 +176,12 @@ export default function InspectionsPage() {
                                         <TableCell>
                                             <Badge className={statusColors[req.status]}>{req.status}</Badge>
                                         </TableCell>
+                                        <TableCell>{req.inspectionType || 'N/A'}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center h-24">No inspections found.</TableCell>
+                                    <TableCell colSpan={colSpan} className="text-center h-24">No inspections found.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>

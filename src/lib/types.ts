@@ -27,6 +27,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -256,6 +257,7 @@ export type Inspection = {
   siteName: string;
   date: string;
   status: InspectionStatus;
+  inspectionType?: AMCType;
   inspectorUid: string;
   inspectorName: string;
   items: InspectionItem[];
@@ -603,4 +605,3 @@ export type GeneralTask = {
   createdAt: string;
   updatedAt: string;
 };
-

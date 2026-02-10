@@ -703,6 +703,11 @@
           "type": "string",
           "enum": ["Scheduled", "In Progress", "Completed", "Cancelled"]
         },
+        "inspectionType": {
+          "type": "string",
+          "enum": ["ADMCC", "non ADMCC"],
+          "description": "The type of inspection, if applicable."
+        },
         "inspectorUid": { "type": "string" },
         "inspectorName": { "type": "string" },
         "items": {

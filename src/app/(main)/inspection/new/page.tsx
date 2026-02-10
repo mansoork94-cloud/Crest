@@ -22,11 +22,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, InspectionStatus, SiteDetail, InspectionItemStatus } from '@/lib/types';
+import type { UserProfile, InspectionStatus, SiteDetail, InspectionItemStatus, AMCType } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const inspectionItemSchema = z.object({
   category: z.string().min(1, { message: 'Category is required.' }),
@@ -41,12 +42,14 @@ const inspectionSchema = z.object({
   date: z.string().min(1, 'Date is required.'),
   inspectorUid: z.string().min(1, 'Please select an inspector.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
+  inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   summary: z.string().optional(),
   items: z.array(inspectionItemSchema),
 });
 
 const statuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
 const itemStatuses: InspectionItemStatus[] = ['OK', 'Needs Repair', 'Needs Replacement', 'N/A'];
+const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 
 export default function NewInspectionPage() {
   const firestore = useFirestore();
@@ -72,6 +75,7 @@ export default function NewInspectionPage() {
       date: new Date().toISOString().split('T')[0],
       inspectorUid: '',
       status: 'Scheduled',
+      inspectionType: undefined,
       summary: '',
       items: [],
     },
@@ -244,6 +248,34 @@ export default function NewInspectionPage() {
                                 )}
                             />
                         </div>
+                        <FormField
+                            control={form.control}
+                            name="inspectionType"
+                            render={({ field }) => (
+                            <FormItem className="space-y-3">
+                                <FormLabel>Inspection Type (Optional)</FormLabel>
+                                <FormControl>
+                                    <RadioGroup
+                                        onValueChange={field.onChange}
+                                        value={field.value}
+                                        className="flex items-center space-x-4 pt-2"
+                                    >
+                                        {inspectionTypes.map((type) => (
+                                            <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                <FormControl>
+                                                    <RadioGroupItem value={type} />
+                                                </FormControl>
+                                                <FormLabel className="font-normal">
+                                                    {type}
+                                                </FormLabel>
+                                            </FormItem>
+                                        ))}
+                                    </RadioGroup>
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                     </CardContent>
                 </Card>
 
