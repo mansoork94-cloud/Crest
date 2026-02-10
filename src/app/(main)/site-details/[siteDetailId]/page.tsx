@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2 } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -26,6 +26,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
 
@@ -46,6 +47,10 @@ export default function SiteDetailPage() {
     const [levelFilter, setLevelFilter] = useState('');
     const [nvrFilter, setNvrFilter] = useState('');
     const [modelFilter, setModelFilter] = useState('');
+
+    const [showLevelFilter, setShowLevelFilter] = useState(false);
+    const [showNvrFilter, setShowNvrFilter] = useState(false);
+    const [showModelFilter, setShowModelFilter] = useState(false);
 
     const siteDetailRef = useMemoFirebase(() => {
         if (!firestore || !siteDetailId) return null;
@@ -245,6 +250,16 @@ export default function SiteDetailPage() {
     const isOtherDeviceIndeterminate = numOtherDeviceSelected > 0 && numOtherDeviceSelected < (otherDevices?.length || 0);
 
     const isAnyCameraFilterActive = !!cameraSearchTerm || !!levelFilter || !!nvrFilter || !!modelFilter;
+
+    const handleClearFilters = () => {
+        setCameraSearchTerm('');
+        setLevelFilter('');
+        setNvrFilter('');
+        setModelFilter('');
+        setShowLevelFilter(false);
+        setShowNvrFilter(false);
+        setShowModelFilter(false);
+    };
 
     if (isSiteDetailLoading) {
         return (
@@ -476,9 +491,8 @@ export default function SiteDetailPage() {
                         <TabsContent value="cameras">
                              {siteDetail.siteType === 'CCTV' ? (
                                 <>
-                                <CardDescription className="mb-4">Total cameras matching filters: {filteredCameras.length}</CardDescription>
                                 <div className="flex items-center justify-between mb-4">
-                                  <div className="flex items-center gap-2">
+                                  <div className="flex items-center gap-2 flex-wrap">
                                     <div className="relative w-full max-w-xs">
                                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                                       <Input
@@ -488,35 +502,77 @@ export default function SiteDetailPage() {
                                         className="pl-8"
                                       />
                                     </div>
-                                    <Select value={levelFilter} onValueChange={(value) => setLevelFilter(value === 'all' ? '' : value)}>
-                                        <SelectTrigger className="w-[180px]">
-                                            <SelectValue placeholder="Filter by Level" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">All Levels</SelectItem>
-                                            {cameraLevels.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                    <Select value={nvrFilter} onValueChange={(value) => setNvrFilter(value === 'all' ? '' : value)} disabled={nvrOptions.length === 0}>
-                                        <SelectTrigger className="w-[180px]">
-                                            <SelectValue placeholder="Filter by NVR" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">All NVRs</SelectItem>
-                                            {nvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
-                                    <Select value={modelFilter} onValueChange={(value) => setModelFilter(value === 'all' ? '' : value)}>
-                                        <SelectTrigger className="w-[180px]">
-                                            <SelectValue placeholder="Filter by Model" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">All Models</SelectItem>
-                                            {cameraModels.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
+                                    
+                                    {showLevelFilter && (
+                                        <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
+                                            <span className="text-sm font-medium text-muted-foreground pl-2">Level:</span>
+                                            <Select value={levelFilter} onValueChange={(value) => setLevelFilter(value === 'all' ? '' : value)}>
+                                                <SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0">
+                                                    <SelectValue placeholder="Any" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">Any</SelectItem>
+                                                    {cameraLevels.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowLevelFilter(false); setLevelFilter(''); }}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
+
+                                    {showNvrFilter && (
+                                        <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
+                                            <span className="text-sm font-medium text-muted-foreground pl-2">NVR:</span>
+                                            <Select value={nvrFilter} onValueChange={(value) => setNvrFilter(value === 'all' ? '' : value)} disabled={nvrOptions.length === 0}>
+                                                <SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0">
+                                                    <SelectValue placeholder="Any" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">Any</SelectItem>
+                                                    {nvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowNvrFilter(false); setNvrFilter(''); }}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
+
+                                    {showModelFilter && (
+                                        <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
+                                            <span className="text-sm font-medium text-muted-foreground pl-2">Model:</span>
+                                            <Select value={modelFilter} onValueChange={(value) => setModelFilter(value === 'all' ? '' : value)}>
+                                                <SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0">
+                                                    <SelectValue placeholder="Any" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">Any</SelectItem>
+                                                    {cameraModels.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowModelFilter(false); setModelFilter(''); }}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
+
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" size="sm">
+                                          <PlusCircle className="mr-2 h-4 w-4" />
+                                          Add Filter
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent>
+                                        <DropdownMenuItem onSelect={() => setShowLevelFilter(true)} disabled={showLevelFilter}>Level</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setShowNvrFilter(true)} disabled={showNvrFilter}>NVR</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setShowModelFilter(true)} disabled={showModelFilter}>Model</DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+
                                     {isAnyCameraFilterActive && (
-                                        <Button variant="ghost" onClick={() => { setCameraSearchTerm(''); setLevelFilter(''); setNvrFilter(''); setModelFilter('');}}>Clear Filters</Button>
+                                        <Button variant="ghost" onClick={handleClearFilters}>Clear Filters</Button>
                                     )}
                                   </div>
                                   {numSelected > 0 && (
@@ -526,8 +582,9 @@ export default function SiteDetailPage() {
                                       </Button>
                                   )}
                                 </div>
+                                <CardDescription>Total cameras matching filters: {filteredCameras.length}</CardDescription>
                                 {areCamerasLoading ? (
-                                    <Skeleton className="h-48 w-full" />
+                                    <Skeleton className="h-48 w-full mt-4" />
                                 ) : (
                                     <Table>
                                         <TableHeader>
