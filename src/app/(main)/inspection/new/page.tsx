@@ -77,8 +77,7 @@ export default function NewInspectionPage() {
   });
 
   const amcType = form.watch('inspectionType');
-  const selectedAmcId = form.watch('siteId');
-  const mccId = form.watch('mccId');
+  const selectedMccId = form.watch('mccId');
   
   const mccIdOptions = useMemo(() => {
     if (!amcs) return [];
@@ -88,14 +87,26 @@ export default function NewInspectionPage() {
     return [...new Set(ids)];
   }, [amcs]);
 
-
   useEffect(() => {
     if (amcType !== 'ADMCC') {
         form.setValue('siteId', '');
         form.setValue('mccId', '');
     }
-    form.setValue('title', '');
+     // When switching to ADMCC, if a manual title was present, clear it 
+    if (amcType === 'ADMCC' && !form.getValues('siteId')) {
+       form.setValue('title', '');
+    }
   }, [amcType, form]);
+
+  useEffect(() => {
+    if (amcType === 'ADMCC' && selectedMccId) {
+        const amc = amcs?.find(a => a.mccId === selectedMccId);
+        if(amc && amc.id !== form.getValues('siteId')) {
+          form.setValue('title', amc.name);
+          form.setValue('siteId', amc.id);
+        }
+    }
+  }, [selectedMccId, amcType, amcs, form]);
 
   function onSubmit(values: z.infer<typeof inspectionSchema>) {
     if (!firestore || !profile) {
@@ -187,7 +198,7 @@ export default function NewInspectionPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                       <div className={cn("grid grid-cols-1 gap-4", amcType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                       <div className={cn("grid grid-cols-1 gap-4 items-start", amcType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                             <FormField
                                 control={form.control}
                                 name="title"
@@ -227,7 +238,7 @@ export default function NewInspectionPage() {
                                                                         setOpenAmcPopover(false)
                                                                     }}
                                                                 >
-                                                                    <Check className={cn("mr-2 h-4 w-4", amc.id === selectedAmcId ? "opacity-100" : "opacity-0")} />
+                                                                    <Check className={cn("mr-2 h-4 w-4", amc.id === form.getValues('siteId') ? "opacity-100" : "opacity-0")} />
                                                                     {amc.name}
                                                                 </CommandItem>
                                                             ))}
