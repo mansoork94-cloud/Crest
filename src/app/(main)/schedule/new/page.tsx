@@ -10,7 +10,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember, GeneralTask } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
@@ -50,6 +50,7 @@ export default function CreateSchedulePage() {
     troubleshootings,
     meetings,
     scheduledGeneralTasksForDate,
+    scheduledInspectionsForDate,
   } = useScheduleReportData(date);
 
   const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
@@ -89,7 +90,8 @@ export default function CreateSchedulePage() {
     (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
     (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate]);
+    (scheduledInspectionsForDate.length > 0 ? 'inspections' : undefined),
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
   const isDirty = useMemo(() => {
     const isDateChanged = date !== initialDate;
@@ -333,6 +335,33 @@ export default function CreateSchedulePage() {
       updateDocumentNonBlocking(taskRef, updateData);
       toast({
           title: "Task Reassigned",
+      });
+  };
+
+  const handleInspectionDateChange = (inspectionId: string, newDate: string) => {
+    if (!firestore) return;
+    const inspectionRef = doc(firestore, 'inspections', inspectionId);
+    updateDocumentNonBlocking(inspectionRef, { date: newDate, updatedAt: new Date().toISOString() });
+    toast({
+        title: "Inspection Rescheduled",
+        description: `The inspection has been moved to ${newDate}.`,
+    });
+  };
+
+  const handleInspectionAssignmentChange = (inspectionId: string, newAssigneeId: string) => {
+      if (!firestore || !staffUsers) return;
+      const inspectionRef = doc(firestore, 'inspections', inspectionId);
+      const assignedUser = staffUsers.find(u => u.uid === newAssigneeId);
+
+      const updateData = {
+          inspectorUid: newAssigneeId,
+          inspectorName: assignedUser?.displayName || assignedUser?.email || '',
+          updatedAt: new Date().toISOString(),
+      };
+
+      updateDocumentNonBlocking(inspectionRef, updateData);
+      toast({
+          title: "Inspection Reassigned",
       });
   };
 
@@ -816,6 +845,66 @@ export default function CreateSchedulePage() {
                           </Table>
                       ) : (
                            <p className="text-muted-foreground text-center py-8">No general tasks scheduled for this date.</p>
+                      )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
+
+              <Card>
+                <AccordionItem value="inspections" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                     <div className="flex items-center gap-3">
+                      <ClipboardCheck className="h-5 w-5 text-muted-foreground"/>
+                      <span>Inspections</span>
+                      <Badge variant="secondary">{scheduledInspectionsForDate.length}</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                      {scheduledInspectionsForDate.length > 0 ? (
+                          <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead>Title</TableHead>
+                                      <TableHead>Site</TableHead>
+                                      <TableHead>Inspector</TableHead>
+                                      <TableHead>Date</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                              {scheduledInspectionsForDate.map(inspection => (
+                                  <TableRow key={inspection.id}>
+                                      <TableCell className="font-medium">{inspection.title}</TableCell>
+                                      <TableCell>{inspection.siteName}</TableCell>
+                                      <TableCell>
+                                          <Select
+                                              value={inspection.inspectorUid}
+                                              onValueChange={(value) => handleInspectionAssignmentChange(inspection.id, value)}
+                                              disabled={isUsersLoading}
+                                          >
+                                              <SelectTrigger className="w-[180px]">
+                                                  <SelectValue placeholder="Unassigned" />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                  {staffUsers.map(user => (
+                                                      <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                  ))}
+                                              </SelectContent>
+                                          </Select>
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              type="date"
+                                              value={inspection.date || ''}
+                                              onChange={(e) => handleInspectionDateChange(inspection.id, e.target.value)}
+                                              className="w-fit"
+                                          />
+                                      </TableCell>
+                                  </TableRow>
+                              ))}
+                              </TableBody>
+                          </Table>
+                      ) : (
+                           <p className="text-muted-foreground text-center py-8">No inspections scheduled for this date.</p>
                       )}
                   </AccordionContent>
                 </AccordionItem>

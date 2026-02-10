@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask, Inspection } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -49,6 +49,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
   const { data: generalTasks, isLoading: areGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
 
+  const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
+  const { data: inspections, isLoading: areInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
+
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date || !allUsers) return [];
     
@@ -57,6 +60,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const sortedAmcVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
         
         sortedAmcVisits.forEach((visit, index) => {
+            const isOnDate = visit.scheduledDate === date;
             const isOngoing = visit.status === 'Scheduled';
             const isAfterStartDate = date >= visit.scheduledDate;
 
@@ -188,6 +192,20 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     return filteredTasks;
   }, [generalTasks, date, filterUnassigned]);
   
+  const scheduledInspectionsForDate = useMemo(() => {
+    if (!inspections || !date || !allUsers) return [];
+    let inspectionsForDate = inspections.filter(inspection => {
+        const isOnDate = inspection.date === date;
+        const isOngoing = inspection.status === 'Scheduled' || inspection.status === 'In Progress';
+        return isOnDate && isOngoing;
+    });
+
+    if (filterUnassigned) {
+        return inspectionsForDate.filter(i => i.inspectorUid);
+    }
+    return inspectionsForDate;
+  }, [inspections, date, allUsers, filterUnassigned]);
+
   const activeProjects = useMemo(() => {
     if (!projects || !allHandovers) return [];
     return projects.filter(project => {
@@ -243,7 +261,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
   }, [activeProjects, allUsers, filterUnassigned]);
 
-  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading;
+  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading;
 
   return {
     isLoading,
@@ -251,6 +269,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     activeProjects,
     scheduledVisitsForDate,
     scheduledAppointmentsForDate,
+    scheduledMeetingsForDate,
     scheduledSiteVisitsForDate,
     scheduledTicketsForDate,
     scheduledTasksByProject,
@@ -262,5 +281,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     scheduledTroubleshootingsForDate,
     scheduledMeetingsForDate,
     scheduledGeneralTasksForDate,
+    scheduledInspectionsForDate,
   };
 }

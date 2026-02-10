@@ -28,6 +28,7 @@ function ScheduleReportContent() {
         scheduledTasksByProject,
         scheduledTroubleshootingsForDate,
         scheduledGeneralTasksForDate,
+        scheduledInspectionsForDate,
     } = useScheduleReportData(date, true);
 
     if (isLoading) {
@@ -158,6 +159,20 @@ function ScheduleReportContent() {
                         <li key={task.id}>
                             <p><span className="font-semibold">{task.title}</span></p>
                             <p className="text-sm text-muted-foreground pl-2">Assigned To: {task.assignedToName || 'Unassigned'}</p>
+                        </li>
+                    ))}
+                </ul>
+            )
+        },
+        scheduledInspectionsForDate.length > 0 && {
+            key: 'inspections',
+            title: 'Inspections',
+            content: (
+                <ul className="space-y-3">
+                    {scheduledInspectionsForDate.map(inspection => (
+                        <li key={inspection.id}>
+                            <p><span className="font-semibold">{inspection.siteName}:</span> {inspection.title}</p>
+                            <p className="text-sm text-muted-foreground pl-2">Inspector: {inspection.inspectorName || 'N/A'}</p>
                         </li>
                     ))}
                 </ul>
