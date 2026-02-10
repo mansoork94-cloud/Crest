@@ -120,12 +120,15 @@
       "properties": {
         "id": { "type": "string" },
         "nvrNumber": { "type": "string", "description": "The NVR number (e.g., NVR01)." },
+        "totalChannels": { "type": "number", "description": "Total number of camera channels on the NVR." },
         "brand": { "type": "string", "description": "The brand of the NVR." },
         "model": { "type": "string", "description": "The model of the NVR." },
         "firmwareVersion": { "type": "string", "description": "The firmware version of the NVR." },
         "ipAddress": { "type": "string", "description": "The IP address of the NVR." },
         "username": { "type": "string", "description": "Username for NVR access." },
-        "password": { "type": "string", "description": "Password for NVR access." }
+        "password": { "type": "string", "description": "Password for NVR access." },
+        "hddCount": { "type": "number", "description": "The number of HDDs installed." },
+        "hddSize": { "type": "string", "description": "The size of each HDD (e.g., '4TB')." }
       },
       "required": ["nvrNumber", "ipAddress"]
     },

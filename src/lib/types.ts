@@ -21,6 +21,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -524,12 +525,15 @@ export type CameraBrand = {
 export type NVR = {
   id: string;
   nvrNumber: string;
+  totalChannels?: number;
   brand?: string;
   model?: string;
   firmwareVersion?: string;
   ipAddress: string;
   username?: string;
   password?: string;
+  hddCount?: number;
+  hddSize?: string;
 };
 
 export type NVRBrand = {

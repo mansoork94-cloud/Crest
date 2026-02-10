@@ -38,12 +38,15 @@ import {
 
 const nvrSchema = z.object({
   nvrNumber: z.string().min(1, 'NVR Number is required'),
+  totalChannels: z.coerce.number().optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
   firmwareVersion: z.string().optional(),
   ipAddress: z.string().min(1, 'IP Address is required'),
   username: z.string().optional(),
   password: z.string().optional(),
+  hddCount: z.coerce.number().optional(),
+  hddSize: z.string().optional(),
 });
 
 export default function NewNvrPage() {
@@ -94,6 +97,9 @@ export default function NewNvrPage() {
       ipAddress: '',
       username: '',
       password: '',
+      totalChannels: undefined,
+      hddCount: undefined,
+      hddSize: '',
     },
   });
 
@@ -247,11 +253,19 @@ export default function NewNvrPage() {
                             </FormItem>
                             )}
                         />
-                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
-                            <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                         <FormField control={form.control} name="totalChannels" render={({ field }) => (
+                            <FormItem><FormLabel>Total Camera Number</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="ipAddress" render={({ field }) => (
+                            <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="firmwareVersion" render={({ field }) => (
+                            <FormItem><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="brand"
@@ -358,10 +372,18 @@ export default function NewNvrPage() {
                             </FormItem>
                             )}
                         />
-                        <FormField control={form.control} name="firmwareVersion" render={({ field }) => (
-                            <FormItem><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                        )} />
                     </div>
+                    <Card>
+                        <CardHeader><CardTitle className="text-lg">Storage</CardTitle></CardHeader>
+                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                             <FormField control={form.control} name="hddCount" render={({ field }) => (
+                                <FormItem><FormLabel>HDD Count</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="hddSize" render={({ field }) => (
+                                <FormItem><FormLabel>HDD Size (e.g. 4TB)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                        </CardContent>
+                    </Card>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField control={form.control} name="username" render={({ field }) => (
                             <FormItem><FormLabel>Username</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
