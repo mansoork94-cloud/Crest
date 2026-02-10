@@ -15,49 +15,22 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, InspectionStatus, SiteDetail, InspectionItemStatus } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useMemo } from 'react';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
-
-const inspectionCategories = {
-  'Cameras': [
-    'Check camera is online',
-    'Check camera view/focus',
-    'Clean camera lens and housing',
-    'Check for physical damage or corrosion',
-    'Check camera wiring and connections',
-    'The camera lens is clear and clean',
-    'The number of cameras matches the number approved',
-    'Field of view of the cameras are adjusted correctly',
-    'There is no obstacle to the cameras’ field of view',
-  ],
-  'Storage And Accessibility': [
-    'The recording status is up and running',
-    'Check hard disk status',
-    'Check time and date settings',
-    'Check for physical damage',
-    'Clean NVR/DVR unit',
-  ],
-  'System & Software': [
-    'Check remote viewing access',
-    'Check for software/firmware updates',
-    'Backup system configuration',
-  ],
-};
+import { Table, TableBody, TableCell, TableHeader, TableRow } from '@/components/ui/table';
 
 const inspectionItemSchema = z.object({
-  id: z.string(),
-  category: z.string(),
-  item: z.string(),
+  category: z.string().min(1, { message: 'Category is required.' }),
+  item: z.string().min(1, { message: 'Item description is required.' }),
   status: z.enum(['OK', 'Needs Repair', 'Needs Replacement', 'N/A']),
   comment: z.string().optional(),
 });
@@ -100,35 +73,16 @@ export default function NewInspectionPage() {
       inspectorUid: '',
       status: 'Scheduled',
       summary: '',
-      items: Object.entries(inspectionCategories).flatMap(([category, items]) =>
-        items.map(item => ({
-          id: `item-${category.replace(/\s/g, '-')}-${item.replace(/\s/g, '-')}`,
-          category,
-          item,
-          status: 'N/A' as const,
-          comment: '',
-        }))
-      ),
+      items: [],
     },
   });
 
-  const { fields } = useFieldArray({
+  const { fields, append, remove } = useFieldArray({
     control: form.control,
     name: 'items',
   });
 
   useLeavePrompt(form.formState.isDirty);
-
-  const groupedItems = useMemo(() => {
-    return fields.reduce((acc, field, index) => {
-      const category = field.category;
-      if (!acc[category]) {
-        acc[category] = [];
-      }
-      acc[category].push({ ...field, originalIndex: index });
-      return acc;
-    }, {} as Record<string, (typeof fields[0] & { originalIndex: number })[]>);
-  }, [fields]);
 
   function onSubmit(values: z.infer<typeof inspectionSchema>) {
     if (!firestore || !profile) {
@@ -152,6 +106,10 @@ export default function NewInspectionPage() {
     
     const newInspectionData = {
       ...values,
+      items: values.items.map(item => ({
+        ...item,
+        id: `item-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      })),
       siteName: selectedSite.name,
       inspectorName: inspector.displayName || inspector.email,
       createdAt: now,
@@ -289,51 +247,63 @@ export default function NewInspectionPage() {
                     </CardContent>
                 </Card>
 
-                 {Object.entries(groupedItems).map(([category, items]) => (
-                    <Card key={category}>
-                        <CardHeader>
-                            <CardTitle>{category}</CardTitle>
-                        </CardHeader>
-                        <CardContent>
-                            <Table>
-                            <TableBody>
-                                {items.map((field) => (
-                                <TableRow key={field.id}>
-                                    <TableCell className="font-medium w-1/3">{field.item}</TableCell>
-                                    <TableCell>
-                                    <FormField
-                                        control={form.control}
-                                        name={`items.${field.originalIndex}.status`}
-                                        render={({ field: selectField }) => (
-                                            <Select onValueChange={selectField.onChange} defaultValue={selectField.value}>
-                                                <FormControl>
-                                                    <SelectTrigger>
-                                                        <SelectValue />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    {itemStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                                </SelectContent>
-                                            </Select>
-                                        )}
-                                        />
-                                    </TableCell>
-                                    <TableCell>
-                                    <FormField
-                                        control={form.control}
-                                        name={`items.${field.originalIndex}.comment`}
-                                        render={({ field: inputField }) => (
-                                            <Input {...inputField} placeholder="Add a comment..."/>
-                                        )}
-                                    />
-                                    </TableCell>
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Inspection Checklist</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Category</TableHead>
+                                    <TableHead>Item</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Comment</TableHead>
+                                    <TableHead className="w-[50px]"></TableHead>
                                 </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {fields.map((field, index) => (
+                                    <TableRow key={field.id}>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`items.${index}.category`} render={({ field }) => (<Input {...field} placeholder="e.g. Cameras" />)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`items.${index}.item`} render={({ field }) => (<Input {...field} placeholder="e.g. Check camera view/focus" />)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`items.${index}.status`} render={({ field }) => (
+                                                <Select onValueChange={field.onChange} defaultValue="N/A">
+                                                    <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                                    <SelectContent>{itemStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+                                                </Select>
+                                            )} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`items.${index}.comment`} render={({ field }) => (<Input {...field} placeholder="Add a comment..." />)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Button type="button" variant="ghost" size="icon" onClick={() => remove(index)}>
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
                                 ))}
                             </TableBody>
-                            </Table>
-                        </CardContent>
-                    </Card>
-                ))}
+                        </Table>
+                         <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="mt-4"
+                            onClick={() => append({ category: '', item: '', status: 'N/A', comment: '' })}
+                        >
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Item
+                        </Button>
+                    </CardContent>
+                </Card>
+
                 <Card>
                     <CardHeader>
                         <CardTitle>Summary</CardTitle>

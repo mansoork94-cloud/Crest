@@ -26,6 +26,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -233,7 +234,7 @@ export type InspectionItem = {
     category: string;
     item: string;
     status: InspectionItemStatus;
-    comment: string;
+    comment?: string;
 };
 
 export type PPMReport = {
@@ -602,3 +603,4 @@ export type GeneralTask = {
   createdAt: string;
   updatedAt: string;
 };
+
