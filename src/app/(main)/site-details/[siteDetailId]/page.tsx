@@ -477,21 +477,21 @@ export default function SiteDetailPage() {
                                         className="pl-8"
                                       />
                                     </div>
-                                    <Select value={levelFilter} onValueChange={setLevelFilter}>
+                                    <Select value={levelFilter} onValueChange={(value) => setLevelFilter(value === 'all' ? '' : value)}>
                                         <SelectTrigger className="w-[180px]">
                                             <SelectValue placeholder="Filter by Level" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All Levels</SelectItem>
+                                            <SelectItem value="all">All Levels</SelectItem>
                                             {cameraLevels.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
-                                    <Select value={nvrFilter} onValueChange={setNvrFilter} disabled={nvrOptions.length === 0}>
+                                    <Select value={nvrFilter} onValueChange={(value) => setNvrFilter(value === 'all' ? '' : value)} disabled={nvrOptions.length === 0}>
                                         <SelectTrigger className="w-[180px]">
                                             <SelectValue placeholder="Filter by NVR" />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="">All NVRs</SelectItem>
+                                            <SelectItem value="all">All NVRs</SelectItem>
                                             {nvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
