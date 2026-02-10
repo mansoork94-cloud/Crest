@@ -15,7 +15,7 @@ import {
 interface UnsavedChangesContextType {
   isDirty: boolean;
   setIsDirty: (isDirty: boolean) => void;
-  prompt: () => Promise<boolean>;
+  showPrompt: (onConfirm: () => void) => void;
 }
 
 const UnsavedChangesContext = createContext<UnsavedChangesContextType | undefined>(undefined);
@@ -31,30 +31,30 @@ export function useUnsavedChanges() {
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const [isDirty, setIsDirty] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
-  const [resolver, setResolver] = useState<(confirmed: boolean) => void>(() => {});
+  const [onConfirmCallback, setOnConfirmCallback] = useState<(() => void) | null>(null);
 
-  const prompt = useCallback(() => {
-    if (!isDirty) {
-      return Promise.resolve(true);
-    }
-    return new Promise<boolean>((resolve) => {
-      setShowDialog(true);
-      setResolver(() => resolve);
-    });
-  }, [isDirty]);
+  const showPrompt = useCallback((onConfirm: () => void) => {
+    setShowDialog(true);
+    setOnConfirmCallback(() => onConfirm);
+  }, []);
 
   const handleConfirm = () => {
     setShowDialog(false);
-    resolver(true);
+    if (onConfirmCallback) {
+      onConfirmCallback();
+      setOnConfirmCallback(null);
+    }
   };
 
   const handleCancel = () => {
     setShowDialog(false);
-    resolver(false);
+    setOnConfirmCallback(null);
   };
 
+  const value = { isDirty, setIsDirty, showPrompt };
+
   return (
-    <UnsavedChangesContext.Provider value={{ isDirty, setIsDirty, prompt }}>
+    <UnsavedChangesContext.Provider value={value}>
       {children}
       <AlertDialog open={showDialog} onOpenChange={setShowDialog}>
         <AlertDialogContent>

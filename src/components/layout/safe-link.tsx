@@ -7,19 +7,23 @@ import React from 'react';
 type SafeLinkProps = Omit<React.ComponentProps<'a'>, 'href'> & LinkProps;
 
 export const SafeLink = ({ href, onClick, ...props }: SafeLinkProps) => {
-  const { isDirty, prompt, setIsDirty } = useUnsavedChanges();
+  const { isDirty, setIsDirty, showPrompt } = useUnsavedChanges();
   const router = useRouter();
 
-  const handleClick = async (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (isDirty) {
       e.preventDefault();
-      const confirmed = await prompt();
-      if (confirmed) {
+      
+      const onConfirm = () => {
         setIsDirty(false);
+        if (onClick) onClick(e);
         router.push(href.toString());
-      }
+      };
+      
+      showPrompt(onConfirm);
+      
     } else {
-        onClick?.(e);
+      if (onClick) onClick(e);
     }
   };
 
