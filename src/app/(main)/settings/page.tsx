@@ -1,9 +1,9 @@
 'use client';
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ChevronRight, Wifi, UserCheck } from 'lucide-react';
+import { ChevronRight, Wifi, UserCheck, Database } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -81,6 +81,24 @@ export default function SettingsPage() {
                     <Button asChild>
                         <Link href="/settings/company-profile">
                             Manage Profile <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Device Database</CardTitle>
+                    <CardDescription>
+                        Manage brands and models for cameras and NVRs.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground">Centralize your device hardware information.</p>
+                </CardContent>
+                <CardFooter>
+                    <Button asChild>
+                        <Link href="/settings/devices">
+                            Manage Devices <ChevronRight className="ml-2 h-4 w-4" />
                         </Link>
                     </Button>
                 </CardFooter>

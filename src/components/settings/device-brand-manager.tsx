@@ -1,0 +1,225 @@
+'use client';
+
+import { useState } from 'react';
+import type { CameraBrand, NVRBrand } from '@/lib/types';
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { PlusCircle, Edit, Trash2 } from 'lucide-react';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogContent as DialogContentComponent,
+  DialogHeader as DialogHeaderComponent,
+  DialogTitle as DialogTitleComponent,
+  DialogDescription as DialogDescriptionComponent,
+  DialogFooter as DialogFooterComponent,
+  DialogClose,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { useToast } from '@/hooks/use-toast';
+import { useFirestore } from '@/firebase';
+import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+
+type Brand = CameraBrand | NVRBrand;
+
+interface DeviceBrandManagerProps {
+    title: string;
+    collectionName: 'cameraBrands' | 'nvrBrands';
+    brands: Brand[];
+}
+
+export default function DeviceBrandManager({ title, collectionName, brands }: DeviceBrandManagerProps) {
+    const firestore = useFirestore();
+    const { toast } = useToast();
+    const [showAddBrandDialog, setShowAddBrandDialog] = useState(false);
+    const [newBrandName, setNewBrandName] = useState('');
+    const [brandToEdit, setBrandToEdit] = useState<Brand | null>(null);
+    const [editedBrandName, setEditedBrandName] = useState('');
+    const [brandToDelete, setBrandToDelete] = useState<Brand | null>(null);
+    const [modelToAction, setModelToAction] = useState<{ brand: Brand, modelName: string | null } | null>(null);
+    const [showAddModelDialog, setShowAddModelDialog] = useState(false);
+    const [newModelName, setNewModelName] = useState('');
+
+    const handleAddBrand = async () => {
+        if (!firestore || !newBrandName.trim()) return;
+        try {
+            await addDoc(collection(firestore, collectionName), { name: newBrandName.trim(), models: [] });
+            toast({ title: 'Brand added successfully' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error adding brand', description: error.message });
+        }
+        setShowAddBrandDialog(false);
+        setNewBrandName('');
+    };
+    
+    const handleUpdateBrand = async () => {
+        if (!firestore || !brandToEdit || !editedBrandName.trim()) return;
+        try {
+            await updateDoc(doc(firestore, collectionName, brandToEdit.id), { name: editedBrandName.trim() });
+            toast({ title: 'Brand updated successfully' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error updating brand', description: error.message });
+        }
+        setBrandToEdit(null);
+        setEditedBrandName('');
+    };
+
+    const handleDeleteBrand = async () => {
+        if (!firestore || !brandToDelete) return;
+        try {
+            await deleteDoc(doc(firestore, collectionName, brandToDelete.id));
+            toast({ title: 'Brand deleted successfully' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error deleting brand', description: error.message });
+        }
+        setBrandToDelete(null);
+    };
+
+    const handleAddModel = async () => {
+        if (!firestore || !modelToAction || !modelToAction.brand || !newModelName.trim()) return;
+        const brand = modelToAction.brand;
+        try {
+            const updatedModels = [...(brand.models || []), newModelName.trim()];
+            await updateDoc(doc(firestore, collectionName, brand.id), { models: updatedModels });
+            toast({ title: 'Model added successfully' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error adding model', description: error.message });
+        }
+        setShowAddModelDialog(false);
+        setNewModelName('');
+    };
+
+    const handleDeleteModel = async (brand: Brand, modelToDelete: string) => {
+        if (!firestore) return;
+        try {
+            const updatedModels = brand.models.filter(m => m !== modelToDelete);
+            await updateDoc(doc(firestore, collectionName, brand.id), { models: updatedModels });
+            toast({ title: 'Model deleted successfully' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error deleting model', description: error.message });
+        }
+    };
+
+
+    return (
+        <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+                <CardTitle>{title}</CardTitle>
+                <Button onClick={() => setShowAddBrandDialog(true)}><PlusCircle className="mr-2 h-4 w-4"/>Add Brand</Button>
+            </CardHeader>
+            <CardContent>
+                <Accordion type="multiple" className="w-full">
+                    {brands.map(brand => (
+                        <AccordionItem value={brand.id} key={brand.id}>
+                            <AccordionTrigger>
+                                <div className="flex justify-between items-center w-full pr-4">
+                                    <span>{brand.name}</span>
+                                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                                        <Button variant="ghost" size="icon" onClick={() => { setBrandToEdit(brand); setEditedBrandName(brand.name); }}>
+                                            <Edit className="h-4 w-4"/>
+                                        </Button>
+                                         <Button variant="ghost" size="icon" onClick={() => setBrandToDelete(brand)}>
+                                            <Trash2 className="h-4 w-4 text-destructive"/>
+                                        </Button>
+                                    </div>
+                                </div>
+                            </AccordionTrigger>
+                            <AccordionContent>
+                                <div className="pl-4 pr-8">
+                                    <div className="flex justify-between items-center mb-2">
+                                        <h4 className="font-semibold">Models</h4>
+                                        <Button size="sm" variant="outline" onClick={() => { setModelToAction({ brand, modelName: '' }); setShowAddModelDialog(true); }}>
+                                            <PlusCircle className="mr-2 h-4 w-4"/>Add Model
+                                        </Button>
+                                    </div>
+                                     {brand.models && brand.models.length > 0 ? (
+                                        <ul className="space-y-1 list-disc list-inside">
+                                            {brand.models.map(model => (
+                                                <li key={model} className="flex justify-between items-center">
+                                                    <span>{model}</span>
+                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteModel(brand, model)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive"/>
+                                                    </Button>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    ) : (
+                                        <p className="text-muted-foreground text-sm">No models added for this brand yet.</p>
+                                    )}
+                                </div>
+                            </AccordionContent>
+                        </AccordionItem>
+                    ))}
+                </Accordion>
+            </CardContent>
+
+             {/* Add Brand Dialog */}
+            <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
+                 <DialogContentComponent>
+                    <DialogHeaderComponent>
+                        <DialogTitleComponent>Add New Brand</DialogTitleComponent>
+                    </DialogHeaderComponent>
+                    <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name"/>
+                    <DialogFooterComponent>
+                        <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
+                        <Button onClick={handleAddBrand}>Add</Button>
+                    </DialogFooterComponent>
+                </DialogContentComponent>
+            </Dialog>
+
+             {/* Edit Brand Dialog */}
+            <Dialog open={!!brandToEdit} onOpenChange={() => setBrandToEdit(null)}>
+                <DialogContentComponent>
+                    <DialogHeaderComponent>
+                        <DialogTitleComponent>Edit Brand</DialogTitleComponent>
+                    </DialogHeaderComponent>
+                    <Input value={editedBrandName} onChange={(e) => setEditedBrandName(e.target.value)} placeholder="Brand Name"/>
+                    <DialogFooterComponent>
+                        <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
+                        <Button onClick={handleUpdateBrand}>Save</Button>
+                    </DialogFooterComponent>
+                </DialogContentComponent>
+            </Dialog>
+
+            {/* Delete Brand Alert */}
+            <AlertDialog open={!!brandToDelete} onOpenChange={() => setBrandToDelete(null)}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete the brand "{brandToDelete?.name}" and all its models. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDeleteBrand} className={buttonVariants({variant: "destructive"})}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            
+            {/* Add Model Dialog */}
+            <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
+                <DialogContentComponent>
+                    <DialogHeaderComponent>
+                        <DialogTitleComponent>Add New Model to {modelToAction?.brand?.name}</DialogTitleComponent>
+                    </DialogHeaderComponent>
+                    <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Name"/>
+                    <DialogFooterComponent>
+                        <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
+                        <Button onClick={handleAddModel}>Add</Button>
+                    </DialogFooterComponent>
+                </DialogContentComponent>
+            </Dialog>
+        </Card>
+    );
+}
