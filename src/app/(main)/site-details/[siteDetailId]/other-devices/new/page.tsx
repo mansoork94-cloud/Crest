@@ -157,8 +157,12 @@ export default function NewOtherDevicePage() {
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
     if (!firestore || !siteDetailId) return;
 
+    const dataToSubmit = Object.fromEntries(
+      Object.entries(values).filter(([, value]) => value !== undefined)
+    );
+
     const otherDevicesCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'otherDevices');
-    addDocumentNonBlocking(otherDevicesCollectionRef, values);
+    addDocumentNonBlocking(otherDevicesCollectionRef, dataToSubmit);
     
     toast({
       title: 'Device Added',

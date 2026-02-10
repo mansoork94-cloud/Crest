@@ -167,7 +167,11 @@ export default function EditOtherDevicePage() {
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
     if (!firestore || !deviceRef) return;
 
-    updateDocumentNonBlocking(deviceRef, values);
+    const dataToSubmit = Object.fromEntries(
+      Object.entries(values).filter(([, value]) => value !== undefined)
+    );
+
+    updateDocumentNonBlocking(deviceRef, dataToSubmit);
     
     toast({
       title: 'Device Updated',
