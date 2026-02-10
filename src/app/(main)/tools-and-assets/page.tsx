@@ -147,8 +147,6 @@ export default function ToolsAndAssetsPage() {
         );
     };
 
-    let lastUserId: string | null | undefined = null;
-
     return (
         <Table>
             <TableHeader>
@@ -174,13 +172,6 @@ export default function ToolsAndAssetsPage() {
                 {sortedData.length > 0 ? (
                     sortedData.map(tool => {
                         const isPersonal = type === 'personal';
-                        let showUser = false;
-                        if (isPersonal) {
-                            if (tool.assignedToUid !== lastUserId) {
-                                showUser = true;
-                                lastUserId = tool.assignedToUid;
-                            }
-                        }
                         
                         return (
                         <TableRow 
@@ -200,7 +191,7 @@ export default function ToolsAndAssetsPage() {
                             )}
                             {isPersonal && (
                                 <TableCell className="font-medium">
-                                    {showUser ? tool.assignedToName || '-' : ''}
+                                    {tool.assignedToName || '-'}
                                 </TableCell>
                             )}
                             <TableCell className="font-medium">{tool.assetType}</TableCell>
