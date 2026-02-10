@@ -19,6 +19,7 @@ import { useProjects } from '@/context/projects-context';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -90,6 +91,13 @@ export default function CreateSchedulePage() {
     (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
   ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate]);
 
+  const isDirty = useMemo(() => {
+    const isDateChanged = date !== initialDate;
+    // We could add more complex checks here if needed
+    return isDateChanged;
+  }, [date, initialDate]);
+
+  useLeavePrompt(isDirty);
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
     if (!firestore || !amcs) return;
@@ -582,7 +590,7 @@ export default function CreateSchedulePage() {
                                     .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
                                     .filter(t => t.dueDate === date);
                                 
-                                const nonAdminMembers = (project.members || []).filter(member => {
+                                const nonAdminMembers = (project.members || []).filter((member: ProjectMember) => {
                                     const userProfile = allUsers?.find(u => u.uid === member.uid);
                                     return userProfile?.role !== 'admin';
                                 });
@@ -764,7 +772,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Title</TableHead>
                                       <TableHead>Assigned To</TableHead>
                                       <TableHead>Priority</TableHead>
-                                      <TableHead>Date</TableHead>
+                                      <TableHead>Due Date</TableHead>
                                   </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -824,5 +832,3 @@ export default function CreateSchedulePage() {
     </>
   );
 }
-
-    
