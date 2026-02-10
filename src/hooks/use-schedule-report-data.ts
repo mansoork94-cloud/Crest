@@ -66,13 +66,15 @@ export function useScheduleReportData(date: string | null) {
                     return userProfile?.role !== 'admin';
                 });
 
-                visitsForDate.push({
-                    ...visit,
-                    members: nonAdminMembers,
-                    amcId: amc.id,
-                    clientName: amc.clientName,
-                    title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
-                });
+                if (nonAdminMembers && nonAdminMembers.length > 0) {
+                    visitsForDate.push({
+                        ...visit,
+                        members: nonAdminMembers,
+                        amcId: amc.id,
+                        clientName: amc.clientName,
+                        title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
+                    });
+                }
             }
         });
     });
@@ -88,7 +90,7 @@ export function useScheduleReportData(date: string | null) {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-    }));
+    })).filter(appointment => appointment.members.length > 0);
   }, [appointments, date, allUsers]);
 
   const scheduledMeetingsForDate = useMemo(() => {
@@ -105,7 +107,8 @@ export function useScheduleReportData(date: string | null) {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-      }));
+      }))
+      .filter(meeting => meeting.members.length > 0);
   }, [meetings, date, allUsers]);
 
   const scheduledSiteVisitsForDate = useMemo(() => {
@@ -116,12 +119,12 @@ export function useScheduleReportData(date: string | null) {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-    }));
+    })).filter(visit => visit.members.length > 0);
   }, [siteVisits, date, allUsers]);
 
   const scheduledTicketsForDate = useMemo(() => {
     if (!tickets || !date) return [];
-    return tickets.filter(ticket => ticket.scheduledDate === date);
+    return tickets.filter(ticket => ticket.scheduledDate === date && ticket.assignedToUid);
   }, [tickets, date]);
   
   const scheduledTroubleshootingsForDate = useMemo(() => {
@@ -130,7 +133,6 @@ export function useScheduleReportData(date: string | null) {
     return troubleshootings
       .filter(troubleshooting => {
         const isOngoing = troubleshooting.status === 'Pending' || troubleshooting.status === 'In Progress';
-        // string comparison '2024-07-26' >= '2024-07-25' works for YYYY-MM-DD
         const isAfterStartDate = date >= troubleshooting.date;
 
         return isOngoing && isAfterStartDate;
@@ -141,7 +143,8 @@ export function useScheduleReportData(date: string | null) {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-      }));
+      }))
+      .filter(session => (session.members && session.members.length > 0) || session.assistanceUid);
   }, [troubleshootings, date, allUsers]);
 
   const scheduledGeneralTasksForDate = useMemo(() => {
@@ -187,21 +190,23 @@ export function useScheduleReportData(date: string | null) {
     if (!activeProjects || !allUsers) return {};
     return activeProjects.reduce((acc, project) => {
       const projectId = project.id;
-      if (!acc[projectId]) {
-        acc[projectId] = {
-          projectName: project.name,
-          clientName: project.clientName,
-          projectMembers: [],
-          tasks: [],
-        };
-      }
       
       const nonAdminMembers = (project.members || []).filter((member: ProjectMember) => {
         const userProfile = allUsers.find(u => u.uid === member.uid);
         return userProfile?.role !== 'admin';
       });
 
-      acc[projectId].projectMembers = nonAdminMembers;
+      if (nonAdminMembers.length > 0) {
+        if (!acc[projectId]) {
+          acc[projectId] = {
+            projectName: project.name,
+            clientName: project.clientName,
+            projectMembers: [],
+            tasks: [],
+          };
+        }
+        acc[projectId].projectMembers = nonAdminMembers;
+      }
       return acc;
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
   }, [activeProjects, allUsers]);
