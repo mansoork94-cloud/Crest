@@ -2,7 +2,10 @@
 
 import { useState } from 'react';
 import type { CameraBrand, NVRBrand, OtherDeviceBrand } from '@/lib/types';
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
+import { Accordion, AccordionContent, AccordionItem } from '@/components/ui/accordion';
+import * as AccordionPrimitive from "@radix-ui/react-accordion"
+import { ChevronDown } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { PlusCircle, Edit, Trash2 } from 'lucide-react';
@@ -121,19 +124,25 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                 <Accordion type="multiple" className="w-full">
                     {brands.map(brand => (
                         <AccordionItem value={brand.id} key={brand.id}>
-                            <AccordionTrigger>
-                                <div className="flex justify-between items-center w-full pr-4">
+                             <AccordionPrimitive.Header className="flex items-center">
+                                <AccordionPrimitive.Trigger
+                                className={cn(
+                                    "flex flex-1 items-center justify-between py-4 font-medium transition-all hover:underline [&[data-state=open]>svg]:rotate-180",
+                                    "px-4"
+                                )}
+                                >
                                     <span>{brand.name}</span>
-                                    <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
-                                        <Button variant="ghost" size="icon" onClick={() => { setBrandToEdit(brand); setEditedBrandName(brand.name); }}>
-                                            <Edit className="h-4 w-4"/>
-                                        </Button>
-                                         <Button variant="ghost" size="icon" onClick={() => setBrandToDelete(brand)}>
-                                            <Trash2 className="h-4 w-4 text-destructive"/>
-                                        </Button>
-                                    </div>
+                                    <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
+                                </AccordionPrimitive.Trigger>
+                                <div className="flex items-center gap-2 pr-4">
+                                    <Button variant="ghost" size="icon" onClick={() => { setBrandToEdit(brand); setEditedBrandName(brand.name); }}>
+                                        <Edit className="h-4 w-4"/>
+                                    </Button>
+                                     <Button variant="ghost" size="icon" onClick={() => setBrandToDelete(brand)}>
+                                        <Trash2 className="h-4 w-4 text-destructive"/>
+                                    </Button>
                                 </div>
-                            </AccordionTrigger>
+                            </AccordionPrimitive.Header>
                             <AccordionContent>
                                 <div className="pl-4 pr-8">
                                     <div className="flex justify-between items-center mb-2">
