@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode, useCallback } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useCallback, useRef } from 'react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -31,24 +31,24 @@ export function useUnsavedChanges() {
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const [isDirty, setIsDirty] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
-  const [onConfirmCallback, setOnConfirmCallback] = useState<(() => void) | null>(null);
+  const confirmCallbackRef = useRef<(() => void) | null>(null);
 
   const showPrompt = useCallback((onConfirm: () => void) => {
+    confirmCallbackRef.current = onConfirm;
     setShowDialog(true);
-    setOnConfirmCallback(() => onConfirm);
   }, []);
 
   const handleConfirm = () => {
     setShowDialog(false);
-    if (onConfirmCallback) {
-      onConfirmCallback();
-      setOnConfirmCallback(null);
+    if (confirmCallbackRef.current) {
+      confirmCallbackRef.current();
+      confirmCallbackRef.current = null;
     }
   };
 
   const handleCancel = () => {
     setShowDialog(false);
-    setOnConfirmCallback(null);
+    confirmCallbackRef.current = null;
   };
 
   const value = { isDirty, setIsDirty, showPrompt };
