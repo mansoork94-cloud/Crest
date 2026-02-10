@@ -148,10 +148,41 @@ export default function NewInspectionPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="font-headline text-2xl">New Inspection</CardTitle>
-                        <CardDescription>
-                            Fill out the form to create a new inspection.
-                        </CardDescription>
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <CardTitle className="font-headline text-2xl">New Inspection</CardTitle>
+                                <CardDescription>
+                                    Fill out the form to create a new inspection.
+                                </CardDescription>
+                            </div>
+                             <FormField
+                                control={form.control}
+                                name="inspectionType"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex items-center space-x-4"
+                                        >
+                                            {inspectionTypes.map((type) => (
+                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                    <FormControl>
+                                                        <RadioGroupItem value={type} />
+                                                    </FormControl>
+                                                    <FormLabel className="font-normal">
+                                                        {type}
+                                                    </FormLabel>
+                                                </FormItem>
+                                            ))}
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
                         <FormField
@@ -248,34 +279,6 @@ export default function NewInspectionPage() {
                                 )}
                             />
                         </div>
-                        <FormField
-                            control={form.control}
-                            name="inspectionType"
-                            render={({ field }) => (
-                            <FormItem className="space-y-3">
-                                <FormLabel>Inspection Type (Optional)</FormLabel>
-                                <FormControl>
-                                    <RadioGroup
-                                        onValueChange={field.onChange}
-                                        value={field.value}
-                                        className="flex items-center space-x-4 pt-2"
-                                    >
-                                        {inspectionTypes.map((type) => (
-                                            <FormItem key={type} className="flex items-center space-x-2 space-y-0">
-                                                <FormControl>
-                                                    <RadioGroupItem value={type} />
-                                                </FormControl>
-                                                <FormLabel className="font-normal">
-                                                    {type}
-                                                </FormLabel>
-                                            </FormItem>
-                                        ))}
-                                    </RadioGroup>
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
                     </CardContent>
                 </Card>
 
