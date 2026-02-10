@@ -23,6 +23,7 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const leaveRequestSchema = z.object({
   startDate: z.string().min(1, { message: 'Please select a start date.' }),
@@ -54,6 +55,8 @@ export default function RequestLeavePage() {
     },
   });
 
+  useLeavePrompt(form.formState.isDirty);
+
   function onSubmit(values: z.infer<typeof leaveRequestSchema>) {
     if (!firestore || !profile) {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to submit a request.' });
@@ -80,6 +83,7 @@ export default function RequestLeavePage() {
       title: 'Leave Request Submitted',
       description: 'Your request has been submitted for approval.',
     });
+    form.reset({}, { keepValues: true });
     router.push('/attendance');
   }
 

@@ -39,6 +39,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 
 const amcSchema = z.object({
@@ -99,6 +100,8 @@ export default function NewAmcPage() {
     },
   });
 
+  useLeavePrompt(form.formState.isDirty);
+
   const amcType = form.watch('amcType');
   
   const proceedWithSubmit = (values: z.infer<typeof amcSchema>) => {
@@ -137,6 +140,7 @@ export default function NewAmcPage() {
       title: 'AMC Created',
       description: `A new AMC for ${selectedClient.name} has been created.`,
     });
+    form.reset({}, { keepValues: true });
     router.push('/amc');
   };
 

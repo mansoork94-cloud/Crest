@@ -46,6 +46,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -111,6 +112,8 @@ export default function EditClientPage() {
     },
   });
   
+  useLeavePrompt(form.formState.isDirty);
+  
   useEffect(() => {
     if (client) {
       form.reset({
@@ -143,6 +146,7 @@ export default function EditClientPage() {
       title: 'Client Updated',
       description: 'The client details have been saved.',
     });
+    form.reset({}, { keepValues: true });
     router.push('/clients');
   };
 

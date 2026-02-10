@@ -30,6 +30,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import AppointmentMembers from '@/components/appointments/appointment-members';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const appointmentSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -120,6 +121,8 @@ export default function EditAppointmentPage() {
     },
   });
   
+  useLeavePrompt(form.formState.isDirty);
+
   const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
 
@@ -189,6 +192,7 @@ export default function EditAppointmentPage() {
       title: 'Appointment Updated',
       description: `The appointment details have been updated.`,
     });
+    form.reset({}, { keepValues: true });
     router.push('/appointment');
   }
 

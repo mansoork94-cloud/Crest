@@ -40,6 +40,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const amcSchema = z.object({
   name: z.string().min(1, { message: 'Please enter an AMC name.' }),
@@ -111,6 +112,8 @@ export default function EditAmcPage() {
     },
   });
   
+  useLeavePrompt(form.formState.isDirty);
+  
   const amcType = form.watch('amcType');
 
   useEffect(() => {
@@ -180,6 +183,7 @@ export default function EditAmcPage() {
       title: 'AMC Updated',
       description: `The AMC for ${selectedClient.name} has been updated.`,
     });
+    form.reset({}, { keepValues: true });
     router.push(`/amc/${amcId}`);
   };
   

@@ -13,7 +13,7 @@ import {
   SidebarMenuSubItem,
   SidebarMenuSubButton,
 } from '@/components/ui/sidebar';
-import Link from 'next/link';
+import { SafeLink } from './safe-link';
 import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList, Package, Video } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -32,12 +32,12 @@ export default function AppSidebar() {
     <Sidebar className="print:hidden">
       <SidebarHeader>
         <div className="flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-3">
+          <SafeLink href="/" className="flex items-center gap-3">
              <div className="bg-primary p-1.5 rounded-lg flex items-center justify-center">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
             </div>
             <span className="font-headline text-2xl font-bold">Crest</span>
-          </Link>
+          </SafeLink>
         </div>
       </SidebarHeader>
       <SidebarContent>
@@ -51,10 +51,10 @@ export default function AppSidebar() {
                         isActive={pathname.includes('/dashboard')}
                         tooltip="Dashboard"
                     >
-                        <Link href="/dashboard">
+                        <SafeLink href="/dashboard">
                             <LayoutDashboard />
                             <span>Dashboard</span>
-                        </Link>
+                        </SafeLink>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
 
@@ -66,10 +66,10 @@ export default function AppSidebar() {
                           isActive={pathname.startsWith('/clients')}
                           tooltip="Clients"
                       >
-                          <Link href="/clients">
+                          <SafeLink href="/clients">
                               <Building />
                               <span>Clients</span>
-                          </Link>
+                          </SafeLink>
                       </SidebarMenuButton>
                   </SidebarMenuItem>
                 )}
@@ -82,10 +82,10 @@ export default function AppSidebar() {
                           isActive={pathname.startsWith('/schedule')}
                           tooltip="Schedule"
                       >
-                          <Link href="/schedule">
+                          <SafeLink href="/schedule">
                               <Calendar />
                               <span>Schedule</span>
-                          </Link>
+                          </SafeLink>
                       </SidebarMenuButton>
                   </SidebarMenuItem>
                 )}
@@ -98,10 +98,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/projects')}
                             tooltip="Projects"
                         >
-                            <Link href="/projects">
+                            <SafeLink href="/projects">
                                 <FolderKanban />
                                 <span>Projects</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -114,10 +114,10 @@ export default function AppSidebar() {
                           isActive={pathname.startsWith('/tickets')}
                           tooltip="Support Tickets"
                       >
-                          <Link href="/tickets">
+                          <SafeLink href="/tickets">
                               <LifeBuoy />
                               <span>Tickets</span>
-                          </Link>
+                          </SafeLink>
                       </SidebarMenuButton>
                   </SidebarMenuItem>
                 )}
@@ -130,10 +130,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/amc')}
                             tooltip="AMC"
                         >
-                            <Link href="/amc">
+                            <SafeLink href="/amc">
                                 <Wrench />
                                 <span>AMC</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -146,10 +146,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/troubleshooting')}
                             tooltip="Troubleshooting"
                         >
-                            <Link href="/troubleshooting">
+                            <SafeLink href="/troubleshooting">
                                 <ShieldQuestion />
                                 <span>Troubleshooting</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -162,10 +162,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/tools-and-assets')}
                             tooltip="Tools & Assets"
                         >
-                            <Link href="/tools-and-assets">
+                            <SafeLink href="/tools-and-assets">
                                 <Package />
                                 <span>Tools & Assets</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -178,10 +178,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/appointment')}
                             tooltip="Appointment"
                         >
-                            <Link href="/appointment">
+                            <SafeLink href="/appointment">
                                 <CalendarPlus />
                                 <span>Appointment</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -194,10 +194,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/meeting')}
                             tooltip="Meeting"
                         >
-                            <Link href="/meeting">
+                            <SafeLink href="/meeting">
                                 <Video />
                                 <span>Meeting</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -210,10 +210,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/site-visit')}
                             tooltip="Site Visit"
                         >
-                            <Link href="/site-visit">
+                            <SafeLink href="/site-visit">
                                 <MapPin />
                                 <span>Site Visit</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -226,10 +226,10 @@ export default function AppSidebar() {
                       isActive={pathname.startsWith("/site-details")}
                       tooltip="Site Details"
                     >
-                      <Link href="/site-details">
+                      <SafeLink href="/site-details">
                         <ClipboardList />
                         <span>Site Details</span>
-                      </Link>
+                      </SafeLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 )}
@@ -242,10 +242,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/purchase-request')}
                             tooltip="Purchase Request"
                         >
-                            <Link href="/purchase-request">
+                            <SafeLink href="/purchase-request">
                                 <ShoppingBasket />
                                 <span>Purchase Request</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -258,10 +258,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/reports')}
                             tooltip="Reports"
                         >
-                            <Link href="/reports">
+                            <SafeLink href="/reports">
                                 <FileText />
                                 <span>Reports</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -274,10 +274,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/users')}
                             tooltip="Users"
                         >
-                            <Link href="/users">
+                            <SafeLink href="/users">
                                 <Users />
                                 <span>Users</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -290,10 +290,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/attendance')}
                             tooltip="Attendance"
                         >
-                            <Link href="/attendance">
+                            <SafeLink href="/attendance">
                                 <Clock />
                                 <span>Attendance</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
@@ -306,10 +306,10 @@ export default function AppSidebar() {
                             isActive={pathname.startsWith('/settings')}
                             tooltip="Settings"
                         >
-                            <Link href="/settings">
+                            <SafeLink href="/settings">
                                 <Settings />
                                 <span>Settings</span>
-                            </Link>
+                            </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}

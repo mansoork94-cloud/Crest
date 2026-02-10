@@ -45,6 +45,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 
 const clientSchema = z.object({
@@ -96,6 +97,8 @@ export default function NewClientPage() {
     },
   });
 
+  useLeavePrompt(form.formState.isDirty);
+
   const proceedWithSubmit = (values: z.infer<typeof clientSchema>) => {
     if (!firestore) return;
     const clientsCollectionRef = collection(firestore, 'clients');
@@ -106,6 +109,7 @@ export default function NewClientPage() {
       title: 'Client Added',
       description: `${values.name} has been added to the client list.`,
     });
+    form.reset({}, { keepValues: true });
     router.push('/clients');
   };
   
