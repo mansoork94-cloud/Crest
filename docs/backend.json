@@ -1102,6 +1102,30 @@
         }
       },
       "required": ["endpoint", "keys"]
+    },
+    "GeneralTask": {
+      "title": "General Task",
+      "description": "Represents a standalone task not associated with a specific project.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["To-do", "In Progress", "Done"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Low", "Medium", "High"]
+        },
+        "dueDate": { "type": "string", "format": "date" },
+        "assignedToUid": { "type": "string" },
+        "assignedToName": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "status", "priority", "dueDate", "assignedToUid", "assignedToName", "createdAt", "updatedAt"]
     }
   },
   "auth": {
@@ -1237,6 +1261,10 @@
         "$ref": "#/backend/entities/GeneralTool"
       },
       "description": "Collection of general tools and assets."
+    },
+    "/generalTasks/{taskId}": {
+      "schema": { "$ref": "#/backend/entities/GeneralTask" },
+      "description": "Collection of standalone general tasks."
     }
   }
 }

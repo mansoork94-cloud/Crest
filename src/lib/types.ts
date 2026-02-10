@@ -24,6 +24,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -569,4 +570,17 @@ export type GeneralTool = {
   toolType?: 'general' | 'personal';
   assignedToUid?: string;
   assignedToName?: string;
+};
+
+export type GeneralTask = {
+  id: string;
+  title: string;
+  description: string;
+  status: TaskStatus;
+  priority: TaskPriority;
+  dueDate: string;
+  assignedToUid: string;
+  assignedToName: string;
+  createdAt: string;
+  updatedAt: string;
 };

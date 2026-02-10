@@ -1,0 +1,240 @@
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import type { UserProfile, TaskPriority, TaskStatus } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { useMemo } from 'react';
+
+const generalTaskSchema = z.object({
+  title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
+  description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
+  priority: z.enum(['Low', 'Medium', 'High']),
+  dueDate: z.string().min(1, { message: 'Due date is required.' }),
+  assignedToUid: z.string().min(1, { message: 'Please assign the task to a user.' }),
+});
+
+const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
+
+export default function NewGeneralTaskPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
+    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
+  ), [allUsers]);
+
+  const form = useForm<z.infer<typeof generalTaskSchema>>({
+    resolver: zodResolver(generalTaskSchema),
+    defaultValues: {
+      title: '',
+      description: '',
+      priority: 'Medium',
+      dueDate: '',
+      assignedToUid: '',
+    },
+  });
+
+  useLeavePrompt(form.formState.isDirty);
+
+  function onSubmit(values: z.infer<typeof generalTaskSchema>) {
+    if (!firestore || !profile) {
+      toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a task.' });
+      return;
+    }
+    
+    const assignedUser = staffAndUsers.find(u => u.uid === values.assignedToUid);
+    if (!assignedUser) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Invalid user selected.' });
+        return;
+    }
+
+    const generalTasksCollectionRef = collection(firestore, 'generalTasks');
+    const now = new Date().toISOString();
+    
+    const newGeneralTaskData = {
+      ...values,
+      status: 'To-do' as TaskStatus,
+      assignedToName: assignedUser.displayName || assignedUser.email,
+      createdAt: now,
+      updatedAt: now,
+    };
+    
+    addDocumentNonBlocking(generalTasksCollectionRef, newGeneralTaskData);
+    
+    toast({
+      title: 'General Task Created',
+      description: `A new task "${values.title}" has been created.`,
+    });
+    form.reset({}, { keepValues: true });
+    router.push('/general-tasks');
+  }
+
+  const isLoading = isAuthLoading || isUsersLoading;
+
+  if (isLoading) {
+    return (
+      <div>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/general-tasks">
+                <ArrowLeft />
+                Back to General Tasks
+            </Link>
+        </Button>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-6 pt-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-24 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/general-tasks">
+                <ArrowLeft />
+                Back to General Tasks
+            </Link>
+        </Button>
+        <Card>
+            <CardHeader>
+                <CardTitle className="font-headline text-2xl">Create New General Task</CardTitle>
+                <CardDescription>
+                    Fill out the form to create a new standalone task.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                        <FormField
+                            control={form.control}
+                            name="title"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Title</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="e.g., Organize office supplies" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="description"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Description</FormLabel>
+                                <FormControl>
+                                    <Textarea placeholder="Please provide details about the task..." {...field} rows={6} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="assignedToUid"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Assign To</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isUsersLoading}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                        <SelectValue placeholder={isUsersLoading ? "Loading users..." : "Select a user"} />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {staffAndUsers.map(user => (
+                                            <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="priority"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Priority</FormLabel>
+                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                        <SelectValue />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {priorities.map(p => (
+                                            <SelectItem key={p} value={p}>{p}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="dueDate"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Due Date</FormLabel>
+                                    <FormControl>
+                                        <Input type="date" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Creating...' : 'Create Task'}
+                            </Button>
+                        </div>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
+    </>
+  );
+}

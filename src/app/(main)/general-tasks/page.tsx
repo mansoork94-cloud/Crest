@@ -1,24 +1,296 @@
 'use client';
 
+import { useState, useMemo } from 'react';
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Edit } from "lucide-react";
+import Link from 'next/link';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
+import type { GeneralTask, TaskStatus, TaskPriority } from '@/lib/types';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from "@/components/ui/badge";
+import { useRouter } from "next/navigation";
+import { Checkbox } from '@/components/ui/checkbox';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
+import { Input } from '@/components/ui/input';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+
+const priorityStyles: Record<TaskPriority, string> = {
+  High: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+  Medium: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+  Low: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+};
+
+const statusStyles: Record<TaskStatus, string> = {
+  'Done': 'bg-primary/10 text-primary',
+  'In Progress': 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+  'To-do': 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+};
 
 export default function GeneralTasksPage() {
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+  const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
+  const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
+  
+  type SortableKey = keyof GeneralTask;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+
+  const generalTasksCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'generalTasks');
+  }, [firestore]);
+
+  const { data: tasks, isLoading: isTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
+  
+  const filteredTasks = useMemo(() => {
+    if (!tasks) return [];
+    if (!searchTerm) return tasks;
+
+    const lowercasedFilter = searchTerm.toLowerCase();
+
+    return tasks.filter(task => {
+      return (
+        task.title?.toLowerCase().includes(lowercasedFilter) ||
+        task.description?.toLowerCase().includes(lowercasedFilter) ||
+        task.assignedToName?.toLowerCase().includes(lowercasedFilter)
+      );
+    });
+  }, [tasks, searchTerm]);
+  
+  const sortedTasks = useMemo(() => {
+    let sortableItems = [...filteredTasks];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        const aValue = a[sortConfig.key] || '';
+        const bValue = b[sortConfig.key] || '';
+        if (aValue < bValue) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredTasks, sortConfig]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+  
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) {
+        return null;
+    }
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  }
+
+  const isLoading = isTasksLoading || isAuthLoading;
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
+
+  const handleBatchDelete = async () => {
+    if (!firestore || selectedTaskIds.length === 0) return;
+
+    const batch = writeBatch(firestore);
+    selectedTaskIds.forEach(taskId => {
+        const taskDocRef = doc(firestore, 'generalTasks', taskId);
+        batch.delete(taskDocRef);
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Delete Successful',
+            description: `${selectedTaskIds.length} task(s) have been deleted.`
+        });
+        setSelectedTaskIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Batch Delete Failed',
+            description: error.message,
+        });
+    }
+    setShowBatchDeleteConfirm(false);
+  };
+
+  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+    if (checked === true) {
+      setSelectedTaskIds(sortedTasks?.map(t => t.id) || []);
+    } else {
+      setSelectedTaskIds([]);
+    }
+  };
+
+  const handleSelect = (taskId: string, checked: boolean) => {
+    setSelectedTaskIds(prev =>
+      checked ? [...prev, taskId] : prev.filter(id => id !== taskId)
+    );
+  };
+
+  const numSelected = selectedTaskIds.length;
+  const allSelected = sortedTasks && sortedTasks.length > 0 && numSelected === sortedTasks.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (sortedTasks?.length || 0);
+
   return (
     <div>
-      <h1 className="text-3xl font-headline font-bold mb-6">General Tasks</h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-headline font-bold">General Tasks</h1>
+        {canManage && (
+          <Button asChild>
+            <Link href="/general-tasks/new">
+              <PlusCircle />
+              Create General Task
+            </Link>
+          </Button>
+        )}
+      </div>
+
+      {canManage && numSelected > 0 && (
+        <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
+            <span className="text-sm font-medium pl-2">{numSelected} task{numSelected > 1 ? 's' : ''} selected</span>
+            <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                <Trash2 className="mr-2 h-4 w-4" />
+                Delete Selected
+            </Button>
+        </div>
+      )}
+
       <Card>
         <CardHeader>
-          <CardTitle>General Task Management</CardTitle>
+          <CardTitle>Task Management</CardTitle>
           <CardDescription>
-            This section is for managing general tasks not assigned to a project.
+            Manage all general tasks not assigned to a project.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <p className="text-muted-foreground">
-            Future general task management features will be available here.
-          </p>
+          {isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          ) : (
+            <>
+              <div className="flex items-center py-4">
+                  <div className="relative w-full max-w-sm">
+                      <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                      <Input
+                          placeholder="Search by title, description, or assignee..."
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          className="pl-8"
+                      />
+                  </div>
+              </div>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {canManage && (
+                      <TableHead className="w-[50px] px-4">
+                        <Checkbox
+                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                          onCheckedChange={handleSelectAll}
+                          aria-label="Select all tasks"
+                        />
+                      </TableHead>
+                    )}
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('assignedToName')}>Assigned To {getSortIndicator('assignedToName')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                    {canManage && <TableHead className="text-right">Actions</TableHead>}
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedTasks && sortedTasks.length > 0 ? (
+                    sortedTasks.map(task => (
+                      <TableRow 
+                        key={task.id} 
+                        data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
+                      >
+                        {canManage && (
+                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                              checked={selectedTaskIds.includes(task.id)}
+                              onCheckedChange={(checked) => handleSelect(task.id, !!checked)}
+                              aria-label={`Select task ${task.title}`}
+                            />
+                          </TableCell>
+                        )}
+                        <TableCell className="font-medium">{task.title}</TableCell>
+                        <TableCell>{task.assignedToName}</TableCell>
+                        <TableCell>{format(new Date(task.dueDate), 'PPP')}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className={cn(statusStyles[task.status])}>{task.status}</Badge>
+                        </TableCell>
+                        {canManage && (
+                          <TableCell className="text-right">
+                              <Button variant="ghost" size="icon" asChild>
+                                  <Link href={`/general-tasks/${task.id}/edit`}>
+                                      <Edit className="h-4 w-4" />
+                                  </Link>
+                              </Button>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    ))
+                  ) : (
+                    <TableRow>
+                      <TableCell colSpan={canManage ? 7 : 6} className="text-center h-24">
+                        No general tasks found.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
+            </>
+          )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently delete the {numSelected} selected task(s). This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: "destructive" })}>
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
