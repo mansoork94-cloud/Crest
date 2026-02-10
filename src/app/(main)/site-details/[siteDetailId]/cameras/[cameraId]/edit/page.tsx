@@ -13,8 +13,8 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection, addDocumentNonBlocking } from '@/firebase';
-import { doc, collection, arrayUnion } from 'firebase/firestore';
+import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, collection, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
@@ -134,43 +134,73 @@ export default function EditCameraPage() {
       }
   }, [camera, form]);
 
-  const handleAddNewBrand = () => {
+  const handleAddNewBrand = async () => {
     if (!firestore || !newBrandName.trim()) return;
     const newBrand = {
       name: newBrandName.trim(),
       models: [],
     };
-    addDocumentNonBlocking(collection(firestore, 'cameraBrands'), newBrand);
-    form.setValue('brand', newBrand.name);
-    setShowAddBrandDialog(false);
-    setNewBrandName('');
-    toast({ title: 'Brand added' });
+    try {
+      await addDoc(collection(firestore, 'cameraBrands'), newBrand);
+      form.setValue('brand', newBrand.name);
+      toast({ title: 'Brand added' });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error adding brand',
+        description: error.message,
+      });
+    } finally {
+      setShowAddBrandDialog(false);
+      setNewBrandName('');
+    }
   };
 
-  const handleAddNewModel = () => {
+  const handleAddNewModel = async () => {
     if (!firestore || !newModelName.trim() || !selectedBrandName || !cameraBrands) return;
     const brandDoc = cameraBrands.find(b => b.name === selectedBrandName);
-    if (!brandDoc) return;
+    if (!brandDoc) {
+      toast({
+        variant: 'destructive',
+        title: 'Please wait',
+        description: 'The new brand is still being saved. Please try again in a moment.',
+      });
+      return;
+    }
 
     const brandRef = doc(firestore, 'cameraBrands', brandDoc.id);
-    updateDocumentNonBlocking(brandRef, { models: arrayUnion(newModelName.trim()) });
-
-    form.setValue('model', newModelName.trim());
-    setShowAddModelDialog(false);
-    setNewModelName('');
-    toast({ title: 'Model added' });
+    try {
+      await updateDoc(brandRef, { models: arrayUnion(newModelName.trim()) });
+      form.setValue('model', newModelName.trim());
+      toast({ title: 'Model added' });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error adding model',
+        description: error.message,
+      });
+    } finally {
+        setShowAddModelDialog(false);
+        setNewModelName('');
+    }
   };
 
   function onSubmit(values: z.infer<typeof cameraSchema>) {
     if (!firestore || !cameraRef) return;
 
-    updateDocumentNonBlocking(cameraRef, values);
-    
-    toast({
-      title: 'Camera Updated',
-      description: `The camera details have been updated.`,
-    });
-    router.push(`/site-details/${siteDetailId}`);
+    updateDoc(cameraRef, values).then(() => {
+        toast({
+          title: 'Camera Updated',
+          description: `The camera details have been updated.`,
+        });
+        router.push(`/site-details/${siteDetailId}`);
+    }).catch(error => {
+        toast({
+            variant: 'destructive',
+            title: 'Update Failed',
+            description: error.message,
+        });
+    })
   }
 
   const isLoading = isCameraLoading || isSiteDetailLoading || areBrandsLoading;
@@ -577,8 +607,8 @@ export default function EditCameraPage() {
             </DialogHeader>
             <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
             <DialogFooter>
-                <DialogClose asChild><Button variant="outline" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
-                <Button onClick={handleAddNewBrand}>Add Brand</Button>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewBrand}>Add Brand</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
@@ -591,8 +621,8 @@ export default function EditCameraPage() {
             </DialogHeader>
             <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" />
             <DialogFooter>
-                <DialogClose asChild><Button variant="outline" onClick={() => setNewModelName('')}>Cancel</Button></DialogClose>
-                <Button onClick={handleAddNewModel}>Add Model</Button>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')}>Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewModel}>Add Model</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
