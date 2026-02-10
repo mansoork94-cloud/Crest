@@ -129,6 +129,30 @@
       },
       "required": ["nvrNumber", "ipAddress"]
     },
+    "NVRBrand": {
+      "title": "NVR Brand",
+      "description": "Represents a brand of NVR equipment.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the brand."
+        },
+        "models": {
+          "type": "array",
+          "description": "A list of model numbers for this brand.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
     "OtherDevice": {
       "title": "Other Device",
       "description": "Represents other miscellaneous devices at a site.",
@@ -1119,6 +1143,12 @@
         "$ref": "#/backend/entities/CameraBrand"
       },
       "description": "Collection of camera brands and their models."
+    },
+    "/nvrBrands/{brandId}": {
+      "schema": {
+        "$ref": "#/backend/entities/NVRBrand"
+      },
+      "description": "Collection of NVR brands and their models."
     },
     "/ai-schedules/{scheduleId}": {
       "schema": { "$ref": "#/backend/entities/WorkSchedule" },

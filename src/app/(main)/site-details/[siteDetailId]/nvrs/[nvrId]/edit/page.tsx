@@ -14,18 +14,27 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { NVR, SiteDetail } from '@/lib/types';
+import type { NVR, SiteDetail, NVRBrand } from '@/lib/types';
 import { useEffect, useState, useMemo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogClose,
+} from '@/components/ui/dialog';
 
 const nvrSchema = z.object({
   nvrNumber: z.string().min(1, 'NVR Number is required'),
@@ -44,6 +53,12 @@ export default function EditNvrPage() {
   const { siteDetailId, nvrId } = params;
   const { toast } = useToast();
   const [openNvrNumberPopover, setOpenNvrNumberPopover] = useState(false);
+  const [openBrandPopover, setOpenBrandPopover] = useState(false);
+  const [openModelPopover, setOpenModelPopover] = useState(false);
+  const [showAddBrandDialog, setShowAddBrandDialog] = useState(false);
+  const [showAddModelDialog, setShowAddModelDialog] = useState(false);
+  const [newBrandName, setNewBrandName] = useState('');
+  const [newModelName, setNewModelName] = useState('');
 
   const nvrRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -63,6 +78,9 @@ export default function EditNvrPage() {
   }, [siteDetailRef]);
   const { data: existingNvrs, isLoading: areNvrsLoading } = useCollection<NVR>(nvrsCollectionRef);
 
+  const brandsCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'nvrBrands') : null), [firestore]);
+  const { data: nvrBrands, isLoading: areBrandsLoading } = useCollection<NVRBrand>(brandsCollectionRef);
+
   const nvrOptions = useMemo(() => {
       if (!siteDetail?.totalNvrs || siteDetail.totalNvrs <= 0) {
           return [];
@@ -76,12 +94,83 @@ export default function EditNvrPage() {
     resolver: zodResolver(nvrSchema),
     defaultValues: {},
   });
+
+  const selectedBrandName = form.watch('brand');
+  const modelsForSelectedBrand = useMemo(() => {
+    if (!selectedBrandName || !nvrBrands) return [];
+    const brand = nvrBrands.find(b => b.name === selectedBrandName);
+    return brand?.models || [];
+  }, [selectedBrandName, nvrBrands]);
+
+  useEffect(() => {
+    if (nvr && form.getValues('brand') !== selectedBrandName) {
+      form.setValue('model', '');
+    }
+  }, [selectedBrandName, form, nvr]);
   
   useEffect(() => {
       if (nvr) {
-          form.reset(nvr);
+          form.reset({
+              ...nvr,
+              brand: nvr.brand || '',
+              model: nvr.model || '',
+              firmwareVersion: nvr.firmwareVersion || '',
+              username: nvr.username || '',
+              password: nvr.password || '',
+          });
       }
   }, [nvr, form]);
+
+  const handleAddNewBrand = async () => {
+    if (!firestore || !newBrandName.trim()) return;
+    const newBrand = {
+      name: newBrandName.trim(),
+      models: [],
+    };
+    try {
+      await addDoc(collection(firestore, 'nvrBrands'), newBrand);
+      form.setValue('brand', newBrand.name);
+      toast({ title: 'Brand added' });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error adding brand',
+        description: error.message,
+      });
+    } finally {
+      setShowAddBrandDialog(false);
+      setNewBrandName('');
+    }
+  };
+
+  const handleAddNewModel = async () => {
+    if (!firestore || !newModelName.trim() || !selectedBrandName || !nvrBrands) return;
+    const brandDoc = nvrBrands.find(b => b.name === selectedBrandName);
+    if (!brandDoc) {
+      toast({
+        variant: 'destructive',
+        title: 'Please wait',
+        description: 'The new brand is still being saved. Please try again in a moment.',
+      });
+      return;
+    }
+
+    const brandRef = doc(firestore, 'nvrBrands', brandDoc.id);
+    try {
+      await updateDoc(brandRef, { models: arrayUnion(newModelName.trim()) });
+      form.setValue('model', newModelName.trim());
+      toast({ title: 'Model added' });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error adding model',
+        description: error.message,
+      });
+    } finally {
+        setShowAddModelDialog(false);
+        setNewModelName('');
+    }
+  };
 
   function onSubmit(values: z.infer<typeof nvrSchema>) {
     if (!firestore || !nvrRef) return;
@@ -95,7 +184,7 @@ export default function EditNvrPage() {
     router.push(`/site-details/${siteDetailId}`);
   }
 
-  const isLoading = isNvrLoading || isSiteDetailLoading || areNvrsLoading;
+  const isLoading = isNvrLoading || isSiteDetailLoading || areNvrsLoading || areBrandsLoading;
 
   if (isLoading) {
       return <Skeleton className="h-screen w-full" />
@@ -106,6 +195,7 @@ export default function EditNvrPage() {
   }
 
   return (
+    <>
     <Form {...form}>
         <Button variant="ghost" asChild className="mb-6">
             <Link href={`/site-details/${siteDetailId}`}>
@@ -178,22 +268,122 @@ export default function EditNvrPage() {
                         )} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <FormField control={form.control} name="brand" render={({ field }) => (
-                            <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="model" render={({ field }) => (
-                            <FormItem><FormLabel>Model</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
+                        <FormField
+                            control={form.control}
+                            name="brand"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Brand</FormLabel>
+                                <div className="flex items-center gap-2">
+                                    <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    disabled={areBrandsLoading}
+                                                >
+                                                    {field.value || (areBrandsLoading ? "Loading brands..." : "Select brand")}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search brand..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No brand found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {nvrBrands?.map((brand) => (
+                                                            <CommandItem
+                                                                value={brand.name}
+                                                                key={brand.id}
+                                                                onSelect={() => {
+                                                                    form.setValue("brand", brand.name === field.value ? "" : brand.name)
+                                                                    setOpenBrandPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", brand.name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                {brand.name}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}>
+                                        <PlusCircle className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="model"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Model</FormLabel>
+                                <div className="flex items-center gap-2">
+                                    <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    disabled={!selectedBrandName}
+                                                >
+                                                    {field.value || "Select model"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search model..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No model found for this brand.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {modelsForSelectedBrand.map((model) => (
+                                                            <CommandItem
+                                                                value={model}
+                                                                key={model}
+                                                                onSelect={() => {
+                                                                    form.setValue("model", model === field.value ? "" : model)
+                                                                    setOpenModelPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", model === field.value ? "opacity-100" : "opacity-0")} />
+                                                                {model}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}>
+                                        <PlusCircle className="h-4 w-4" />
+                                    </Button>
+                                </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <FormField control={form.control} name="firmwareVersion" render={({ field }) => (
-                            <FormItem><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField control={form.control} name="username" render={({ field }) => (
-                            <FormItem><FormLabel>Username</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Username</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="password" render={({ field }) => (
-                            <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="text" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <div className="flex justify-end pt-4">
@@ -205,5 +395,33 @@ export default function EditNvrPage() {
             </CardContent>
         </Card>
     </Form>
+    <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Add New NVR Brand</DialogTitle>
+                <DialogDescription>Enter the name of the new NVR brand.</DialogDescription>
+            </DialogHeader>
+            <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
+            <DialogFooter>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewBrand}>Add Brand</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Add New Model for {selectedBrandName}</DialogTitle>
+                <DialogDescription>Enter the new model number.</DialogDescription>
+            </DialogHeader>
+            <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" />
+            <DialogFooter>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')}>Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewModel}>Add Model</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
