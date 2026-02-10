@@ -261,7 +261,7 @@ export default function NewAmcPage() {
                             control={form.control}
                             name="clientId"
                             render={({ field }) => (
-                            <FormItem className="flex flex-col">
+                            <FormItem>
                                 <FormLabel>Client</FormLabel>
                                 <div className="flex items-center gap-2">
                                     <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -367,7 +367,7 @@ export default function NewAmcPage() {
                                 control={form.control}
                                 name="entityStatus"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
+                                <FormItem>
                                     <FormLabel>Entity Status</FormLabel>
                                     <Popover open={openEntityStatusPopover} onOpenChange={setOpenEntityStatusPopover}>
                                         <PopoverTrigger asChild>
