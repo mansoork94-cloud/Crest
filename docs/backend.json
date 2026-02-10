@@ -201,6 +201,10 @@
           "type": "string",
           "description": "The name of the brand."
         },
+        "deviceType": {
+          "type": "string",
+          "description": "The type of device this brand is associated with."
+        },
         "models": {
           "type": "array",
           "description": "A list of model numbers for this brand.",
@@ -210,7 +214,8 @@
         }
       },
       "required": [
-        "name"
+        "name",
+        "deviceType"
       ]
     },
     "SiteDetail": {

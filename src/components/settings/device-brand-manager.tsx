@@ -32,6 +32,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore } from '@/firebase';
 import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type Brand = CameraBrand | NVRBrand | OtherDeviceBrand;
 
@@ -41,11 +42,14 @@ interface DeviceBrandManagerProps {
     brands: Brand[];
 }
 
+const deviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack", "Screen", "VMS"];
+
 export default function DeviceBrandManager({ title, collectionName, brands }: DeviceBrandManagerProps) {
     const firestore = useFirestore();
     const { toast } = useToast();
     const [showAddBrandDialog, setShowAddBrandDialog] = useState(false);
     const [newBrandName, setNewBrandName] = useState('');
+    const [newDeviceType, setNewDeviceType] = useState('');
     const [brandToEdit, setBrandToEdit] = useState<Brand | null>(null);
     const [editedBrandName, setEditedBrandName] = useState('');
     const [brandToDelete, setBrandToDelete] = useState<Brand | null>(null);
@@ -55,14 +59,26 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
 
     const handleAddBrand = async () => {
         if (!firestore || !newBrandName.trim()) return;
+        
+        const brandData: any = { name: newBrandName.trim(), models: [] };
+
+        if (collectionName === 'otherDeviceBrands') {
+            if (!newDeviceType) {
+                toast({ variant: 'destructive', title: 'Device Type Required', description: 'Please select a device type for the brand.' });
+                return;
+            }
+            brandData.deviceType = newDeviceType;
+        }
+
         try {
-            await addDoc(collection(firestore, collectionName), { name: newBrandName.trim(), models: [] });
+            await addDoc(collection(firestore, collectionName), brandData);
             toast({ title: 'Brand added successfully' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error adding brand', description: error.message });
         }
         setShowAddBrandDialog(false);
         setNewBrandName('');
+        setNewDeviceType('');
     };
     
     const handleUpdateBrand = async () => {
@@ -131,7 +147,7 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                                     "px-4"
                                 )}
                                 >
-                                    <span>{brand.name}</span>
+                                    <span>{brand.name} {collectionName === 'otherDeviceBrands' && (brand as OtherDeviceBrand).deviceType && `(${(brand as OtherDeviceBrand).deviceType})`}</span>
                                     <ChevronDown className="h-4 w-4 shrink-0 transition-transform duration-200" />
                                 </AccordionPrimitive.Trigger>
                                 <div className="flex items-center gap-2 pr-4">
@@ -178,7 +194,21 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                     <DialogHeaderComponent>
                         <DialogTitleComponent>Add New Brand</DialogTitleComponent>
                     </DialogHeaderComponent>
-                    <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name"/>
+                    <div className="space-y-4 py-2">
+                         {collectionName === 'otherDeviceBrands' && (
+                            <Select value={newDeviceType} onValueChange={setNewDeviceType}>
+                                <SelectTrigger>
+                                    <SelectValue placeholder="Select a device type" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {deviceOptions.map(option => (
+                                        <SelectItem key={option} value={option}>{option}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        )}
+                        <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name"/>
+                    </div>
                     <DialogFooterComponent>
                         <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
                         <Button onClick={handleAddBrand}>Add</Button>

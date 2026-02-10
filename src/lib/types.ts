@@ -23,6 +23,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -547,6 +548,7 @@ export type OtherDeviceBrand = {
   id: string;
   name: string;
   models: string[];
+  deviceType?: string;
 };
 
 export type OtherDevice = {

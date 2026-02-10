@@ -82,21 +82,32 @@ export default function NewOtherDevicePage() {
     }
   }, [device, form]);
 
-  const modelsForSelectedBrand = useMemo(() => {
-    if (!selectedBrandName || !otherDeviceBrands) return [];
-    const brand = otherDeviceBrands.find(b => b.name === selectedBrandName);
-    return brand?.models || [];
-  }, [selectedBrandName, otherDeviceBrands]);
-
   useEffect(() => {
+    form.setValue('brand', '');
     form.setValue('model', '');
-  }, [selectedBrandName, form]);
+  }, [device, form]);
+
+  const filteredBrands = useMemo(() => {
+      if (!otherDeviceBrands || !device) return [];
+      return otherDeviceBrands.filter(brand => brand.deviceType === device);
+  }, [otherDeviceBrands, device]);
+
+  const modelsForSelectedBrand = useMemo(() => {
+    if (!selectedBrandName || !filteredBrands) return [];
+    const brand = filteredBrands.find(b => b.name === selectedBrandName);
+    return brand?.models || [];
+  }, [selectedBrandName, filteredBrands]);
 
   const handleAddNewBrand = async () => {
     if (!firestore || !newBrandName.trim()) return;
+    if (!device) {
+        toast({ variant: 'destructive', title: 'Device Type Required', description: 'Please select a device type before adding a brand.' });
+        return;
+    }
     const newBrand = {
       name: newBrandName.trim(),
       models: [],
+      deviceType: device,
     };
     try {
       await addDoc(collection(firestore, 'otherDeviceBrands'), newBrand);
@@ -237,7 +248,7 @@ export default function NewOtherDevicePage() {
                                     <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")} disabled={areBrandsLoading}>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")} disabled={areBrandsLoading || !device}>
                                                     {field.value || (areBrandsLoading ? "Loading..." : "Select brand")}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -247,9 +258,9 @@ export default function NewOtherDevicePage() {
                                             <Command>
                                                 <CommandInput placeholder="Search brand..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No brand found.</CommandEmpty>
+                                                    <CommandEmpty>No brand found for this device type.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {otherDeviceBrands?.map((brand) => (
+                                                        {filteredBrands?.map((brand) => (
                                                             <CommandItem value={brand.name} key={brand.id} onSelect={() => {
                                                                     form.setValue("brand", brand.name === field.value ? "" : brand.name)
                                                                     setOpenBrandPopover(false)
@@ -332,12 +343,12 @@ export default function NewOtherDevicePage() {
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>Add New Brand</DialogTitle>
-                <DialogDescription>Enter the name of the new device brand.</DialogDescription>
+                <DialogDescription>Enter the name of the new brand for {device || 'the selected device'}.</DialogDescription>
             </DialogHeader>
             <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
             <DialogFooter>
                 <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewBrand}>Add Brand</Button>
+                <Button type="button" onClick={handleAddNewBrand} disabled={!device}>Add Brand</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
