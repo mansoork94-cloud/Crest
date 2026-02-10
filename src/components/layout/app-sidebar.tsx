@@ -44,7 +44,7 @@ export default function AppSidebar() {
         <SidebarGroup>
             <SidebarGroupLabel>Menu</SidebarGroupLabel>
             <SidebarMenu>
-                {/* Dashboard - All users */}
+                {/* 1. Dashboard - All users */}
                 <SidebarMenuItem>
                     <SidebarMenuButton 
                         asChild
@@ -58,7 +58,7 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
 
-                {/* Clients - Admin, Manager */}
+                {/* 2. Clients - Admin, Manager */}
                 {(isAdmin || isManager) && (
                   <SidebarMenuItem>
                       <SidebarMenuButton
@@ -74,7 +74,7 @@ export default function AppSidebar() {
                   </SidebarMenuItem>
                 )}
 
-                {/* Schedule - Admin, Manager, Staff */}
+                {/* 3. Schedule - Admin, Manager, Staff */}
                 {(isAdmin || isManager || isStaff) && (
                   <SidebarMenuItem>
                       <SidebarMenuButton
@@ -90,7 +90,7 @@ export default function AppSidebar() {
                   </SidebarMenuItem>
                 )}
 
-                {/* Projects - Admin, Manager, Staff, Client */}
+                {/* 4. Projects - Admin, Manager, Staff, Client */}
                 {(isAdmin || isManager || isStaff || isClient) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton 
@@ -106,23 +106,7 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* Tickets - Client, Admin, Manager, Staff */}
-                {(isClient || isAdmin || isManager || isStaff) && (
-                  <SidebarMenuItem>
-                      <SidebarMenuButton 
-                          asChild
-                          isActive={pathname.startsWith('/tickets')}
-                          tooltip="Support Tickets"
-                      >
-                          <SafeLink href="/tickets">
-                              <LifeBuoy />
-                              <span>Tickets</span>
-                          </SafeLink>
-                      </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-                
-                {/* AMC - Admin, Manager, Staff */}
+                {/* 5. AMC - Admin, Manager, Staff */}
                 {(isAdmin || isManager || isStaff) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -138,7 +122,7 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* Troubleshooting - All except Client */}
+                {/* 6. Troubleshooting - All except Client */}
                 {!isClient && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -154,39 +138,7 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* General Tasks - All except Client */}
-                {!isClient && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/general-tasks')}
-                            tooltip="General Tasks"
-                        >
-                            <SafeLink href="/general-tasks">
-                                <ClipboardList />
-                                <span>General Tasks</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-
-                {/* Tools & Assets - All except Client */}
-                {!isClient && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/tools-and-assets')}
-                            tooltip="Tools & Assets"
-                        >
-                            <SafeLink href="/tools-and-assets">
-                                <Package />
-                                <span>Tools & Assets</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-
-                {/* Appointment - All except Client and Staff */}
+                {/* 7. Appointment - All except Client and Staff */}
                 {!isClient && !isStaff && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -202,7 +154,7 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* Meeting - All except Client */}
+                {/* 8. Meeting - All except Client */}
                 {!isClient && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -217,8 +169,40 @@ export default function AppSidebar() {
                         </SidebarMenuButton>
                     </SidebarMenuItem>
                 )}
+                
+                {/* 9. General Tasks - All except Client */}
+                {!isClient && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/general-tasks')}
+                            tooltip="General Tasks"
+                        >
+                            <SafeLink href="/general-tasks">
+                                <ClipboardList />
+                                <span>General Tasks</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
 
-                {/* Site Visit - Admin, Manager, Staff */}
+                {/* 10. Tickets - Client, Admin, Manager, Staff */}
+                {(isClient || isAdmin || isManager || isStaff) && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton 
+                          asChild
+                          isActive={pathname.startsWith('/tickets')}
+                          tooltip="Support Tickets"
+                      >
+                          <SafeLink href="/tickets">
+                              <LifeBuoy />
+                              <span>Tickets</span>
+                          </SafeLink>
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+
+                {/* 11. Site Visit - Admin, Manager, Staff */}
                 {(isAdmin || isManager || isStaff) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -234,23 +218,7 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* Site Details - Admin, Manager, Staff */}
-                {(isAdmin || isManager || isStaff) && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={pathname.startsWith("/site-details")}
-                      tooltip="Site Details"
-                    >
-                      <SafeLink href="/site-details">
-                        <ClipboardList />
-                        <span>Site Details</span>
-                      </SafeLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-
-                {/* Inspection - Admin, Manager, Staff */}
+                {/* 12. Inspection - Admin, Manager, Staff */}
                 {(isAdmin || isManager || isStaff) && (
                   <SidebarMenuItem>
                     <SidebarMenuButton
@@ -266,7 +234,55 @@ export default function AppSidebar() {
                   </SidebarMenuItem>
                 )}
 
-                {/* Purchase Request - Admin, Manager, Staff */}
+                {/* 13. Users - Admin */}
+                {isAdmin && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/users')}
+                            tooltip="Users"
+                        >
+                            <SafeLink href="/users">
+                                <Users />
+                                <span>Users</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+
+                {/* 14. Tools & Assets - All except Client */}
+                {!isClient && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/tools-and-assets')}
+                            tooltip="Tools & Assets"
+                        >
+                            <SafeLink href="/tools-and-assets">
+                                <Package />
+                                <span>Tools & Assets</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+
+                {/* 15. Site Details - Admin, Manager, Staff */}
+                {(isAdmin || isManager || isStaff) && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname.startsWith("/site-details")}
+                      tooltip="Site Details"
+                    >
+                      <SafeLink href="/site-details">
+                        <ClipboardList />
+                        <span>Site Details</span>
+                      </SafeLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+
+                {/* 16. Purchase Request - Admin, Manager, Staff */}
                 {(isAdmin || isManager || isStaff) && (
                      <SidebarMenuItem>
                         <SidebarMenuButton
@@ -282,39 +298,7 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* Reports - Admin */}
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/reports')}
-                            tooltip="Reports"
-                        >
-                            <SafeLink href="/reports">
-                                <FileText />
-                                <span>Reports</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-
-                {/* Users - Admin */}
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/users')}
-                            tooltip="Users"
-                        >
-                            <SafeLink href="/users">
-                                <Users />
-                                <span>Users</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-                
-                {/* Attendance & Leave Management */}
+                {/* 17. Attendance & Leave Management */}
                 {!isClient && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -330,7 +314,7 @@ export default function AppSidebar() {
                     </SidebarMenuItem>
                 )}
 
-                {/* Settings - Admin, Manager */}
+                {/* 18. Settings - Admin, Manager */}
                 {(isAdmin || isManager) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
