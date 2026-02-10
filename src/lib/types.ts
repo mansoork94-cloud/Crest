@@ -28,6 +28,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -605,3 +606,4 @@ export type GeneralTask = {
   createdAt: string;
   updatedAt: string;
 };
+
