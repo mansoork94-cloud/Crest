@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -45,6 +45,9 @@ export function useScheduleReportData(date: string | null) {
   
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+
+  const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+  const { data: generalTasks, isLoading: areGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
 
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date || !allUsers) return [];
@@ -122,6 +125,11 @@ export function useScheduleReportData(date: string | null) {
         })
     }));
   }, [troubleshootings, date, allUsers]);
+
+  const scheduledGeneralTasksForDate = useMemo(() => {
+    if (!generalTasks || !date) return [];
+    return generalTasks.filter(task => task.dueDate === date);
+  }, [generalTasks, date]);
   
   const activeProjects = useMemo(() => {
     if (!projects || !allHandovers) return [];
@@ -174,7 +182,7 @@ export function useScheduleReportData(date: string | null) {
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
   }, [activeProjects, allUsers]);
 
-  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading;
+  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading;
 
   return {
     isLoading,
@@ -192,5 +200,8 @@ export function useScheduleReportData(date: string | null) {
     troubleshootings,
     scheduledTroubleshootingsForDate,
     scheduledMeetingsForDate,
+    scheduledGeneralTasksForDate,
   };
 }
+
+    

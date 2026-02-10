@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember } from '@/lib/types';
+import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember, GeneralTask } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -48,6 +48,7 @@ export default function CreateSchedulePage() {
     siteVisits,
     troubleshootings,
     meetings,
+    scheduledGeneralTasksForDate,
   } = useScheduleReportData(date);
 
   const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
@@ -86,7 +87,8 @@ export default function CreateSchedulePage() {
     (activeProjects.length > 0 ? 'projects' : undefined),
     (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate]);
+    (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate]);
 
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -297,6 +299,33 @@ export default function CreateSchedulePage() {
     toast({
       title: 'Project Members Updated',
     });
+  };
+
+  const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
+    if (!firestore) return;
+    const taskRef = doc(firestore, 'generalTasks', taskId);
+    updateDocumentNonBlocking(taskRef, { dueDate: newDate, updatedAt: new Date().toISOString() });
+    toast({
+        title: "Task Rescheduled",
+        description: `The task has been moved to ${newDate}.`,
+    });
+  };
+
+  const handleGeneralTaskAssignmentChange = (taskId: string, newAssigneeId: string) => {
+      if (!firestore || !staffUsers) return;
+      const taskRef = doc(firestore, 'generalTasks', taskId);
+      const assignedUser = staffUsers.find(u => u.uid === newAssigneeId);
+
+      const updateData = {
+          assignedToUid: newAssigneeId,
+          assignedToName: assignedUser?.displayName || assignedUser?.email || '',
+          updatedAt: new Date().toISOString(),
+      };
+
+      updateDocumentNonBlocking(taskRef, updateData);
+      toast({
+          title: "Task Reassigned",
+      });
   };
 
   const handleSaveOrUpdate = () => {
@@ -718,6 +747,72 @@ export default function CreateSchedulePage() {
                 </AccordionItem>
               </Card>
 
+              <Card>
+                <AccordionItem value="general-tasks" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                     <div className="flex items-center gap-3">
+                      <ClipboardList className="h-5 w-5 text-muted-foreground"/>
+                      <span>General Tasks</span>
+                      <Badge variant="secondary">{scheduledGeneralTasksForDate.length}</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                      {scheduledGeneralTasksForDate.length > 0 ? (
+                          <Table>
+                              <TableHeader>
+                                  <TableRow>
+                                      <TableHead>Title</TableHead>
+                                      <TableHead>Assigned To</TableHead>
+                                      <TableHead>Priority</TableHead>
+                                      <TableHead>Date</TableHead>
+                                  </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                              {scheduledGeneralTasksForDate.map(task => (
+                                  <TableRow key={task.id}>
+                                      <TableCell className="font-medium">
+                                          <Link href={`/general-tasks/${task.id}/edit`} className="hover:underline">
+                                              {task.title}
+                                          </Link>
+                                      </TableCell>
+                                      <TableCell>
+                                          <Select
+                                              value={task.assignedToUid}
+                                              onValueChange={(value) => handleGeneralTaskAssignmentChange(task.id, value)}
+                                              disabled={isUsersLoading}
+                                          >
+                                              <SelectTrigger className="w-[180px]">
+                                                  <SelectValue placeholder="Unassigned" />
+                                              </SelectTrigger>
+                                              <SelectContent>
+                                                  {staffUsers.map(user => (
+                                                      <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                  ))}
+                                              </SelectContent>
+                                          </Select>
+                                      </TableCell>
+                                      <TableCell>
+                                        <Badge variant="outline">{task.priority}</Badge>
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              type="date"
+                                              value={task.dueDate || ''}
+                                              onChange={(e) => handleGeneralTaskDateChange(task.id, e.target.value)}
+                                              className="w-fit"
+                                          />
+                                      </TableCell>
+                                  </TableRow>
+                              ))}
+                              </TableBody>
+                          </Table>
+                      ) : (
+                           <p className="text-muted-foreground text-center py-8">No general tasks scheduled for this date.</p>
+                      )}
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
+
             </Accordion>
         </CardContent>
         <CardFooter className="justify-end space-x-2">
@@ -729,3 +824,5 @@ export default function CreateSchedulePage() {
     </>
   );
 }
+
+    
