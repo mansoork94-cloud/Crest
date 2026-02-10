@@ -29,7 +29,134 @@ function ScheduleReportContent() {
         scheduledTroubleshootingsForDate,
         scheduledGeneralTasksForDate,
         scheduledInspectionsForDate,
+        allUsers,
     } = useScheduleReportData(date, true);
+
+    const activitiesByMember = React.useMemo(() => {
+        if (!date || !allUsers) return [];
+        const members: Record<string, { userName: string; photoURL: string | null; activities: any[] }> = {};
+
+        const addUserActivity = (userId: string, userName: string | null, activity: any) => {
+            if (!userName) return;
+            const userProfile = allUsers.find(u => u.uid === userId);
+            if (!members[userId]) {
+                members[userId] = { userName, photoURL: userProfile?.photoURL || null, activities: [] };
+            }
+            members[userId].activities.push(activity);
+        };
+
+        // PPM Visits
+        scheduledVisitsForDate.forEach(visit => {
+            visit.members?.forEach(member => {
+                addUserActivity(member.uid, member.displayName, {
+                    type: 'PPM Visit',
+                    title: `${visit.clientName}: ${visit.title}`,
+                });
+            });
+        });
+
+        // Appointments
+        scheduledAppointmentsForDate.forEach(appt => {
+            appt.members?.forEach(member => {
+                addUserActivity(member.uid, member.displayName, {
+                    type: 'Appointment',
+                    title: `${appt.clientName || 'Internal'}: ${appt.title}`,
+                });
+            });
+        });
+
+        // Meetings
+        scheduledMeetingsForDate.forEach(meeting => {
+            meeting.members?.forEach(member => {
+                addUserActivity(member.uid, member.displayName, {
+                    type: 'Meeting',
+                    title: `${meeting.clientName || 'Internal'}: ${meeting.title}`,
+                });
+            });
+        });
+        
+        // Site Visits
+        scheduledSiteVisitsForDate.forEach(visit => {
+            visit.members?.forEach(member => {
+                addUserActivity(member.uid, member.displayName, {
+                    type: 'Site Visit',
+                    title: `${visit.clientName || 'Internal'}: ${visit.title}`,
+                });
+            });
+        });
+
+        // Tickets
+        scheduledTicketsForDate.forEach(ticket => {
+            if (ticket.assignedToUid && ticket.assignedToName) {
+                addUserActivity(ticket.assignedToUid, ticket.assignedToName, {
+                    type: 'Ticket',
+                    title: `${ticket.clientName}: ${ticket.title}`,
+                });
+            }
+        });
+
+        // Troubleshooting
+        scheduledTroubleshootingsForDate.forEach(session => {
+            session.members?.forEach(member => {
+                 addUserActivity(member.uid, member.displayName, {
+                    type: 'Troubleshooting',
+                    title: `${session.clientName || 'Internal'}: ${session.title}`,
+                });
+            });
+            if(session.assistanceUid && session.assistanceName) {
+                 addUserActivity(session.assistanceUid, session.assistanceName, {
+                    type: 'Troubleshooting',
+                    title: `Assistance for ${session.title}`,
+                });
+            }
+        });
+
+        // General Tasks
+        scheduledGeneralTasksForDate.forEach(task => {
+            if (task.assignedToUid && task.assignedToName) {
+                addUserActivity(task.assignedToUid, task.assignedToName, {
+                    type: 'General Task',
+                    title: task.title,
+                });
+            }
+        });
+
+        // Inspections
+        scheduledInspectionsForDate.forEach(inspection => {
+            if (inspection.inspectorUid && inspection.inspectorName) {
+                addUserActivity(inspection.inspectorUid, inspection.inspectorName, {
+                    type: 'Inspection',
+                    title: `${inspection.siteName}: ${inspection.title}`,
+                });
+            }
+        });
+
+        // Projects
+        Object.values(scheduledTasksByProject).forEach(data => {
+            data.projectMembers.forEach(member => {
+                addUserActivity(member.uid, member.displayName, {
+                    type: 'Project',
+                    title: `Work on ${data.projectName}`,
+                });
+            });
+        });
+
+
+        return Object.values(members).sort((a,b) => a.userName.localeCompare(b.userName));
+
+    }, [
+        date,
+        allUsers,
+        scheduledVisitsForDate, 
+        scheduledAppointmentsForDate,
+        scheduledMeetingsForDate,
+        scheduledSiteVisitsForDate,
+        scheduledTicketsForDate, 
+        scheduledTasksByProject,
+        scheduledTroubleshootingsForDate,
+        scheduledGeneralTasksForDate,
+        scheduledInspectionsForDate,
+    ]);
 
     if (isLoading) {
         return <Skeleton className="h-[500px] w-full" />;
@@ -47,140 +174,7 @@ function ScheduleReportContent() {
     
     const reportDate = format(new Date(date), 'PPP');
 
-    const sections = [
-        scheduledVisitsForDate.length > 0 && {
-            key: 'ppm',
-            title: 'PPM Visits',
-            content: (
-                <ul className="space-y-3">
-                    {scheduledVisitsForDate.map(visit => (
-                        <li key={visit.id}>
-                            <p><span className="font-semibold">{visit.clientName}:</span> {visit.title}</p>
-                            <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-        scheduledAppointmentsForDate.length > 0 && {
-            key: 'appointments',
-            title: 'Appointments',
-            content: (
-                <ul className="space-y-3">
-                    {scheduledAppointmentsForDate.map(appt => (
-                        <li key={appt.id}>
-                            <p><span className="font-semibold">{appt.clientName || 'Internal'}:</span> {appt.title}</p>
-                            <p className="text-sm text-muted-foreground pl-2">Members: {appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-        scheduledMeetingsForDate.length > 0 && {
-            key: 'meetings',
-            title: 'Meetings',
-            content: (
-                <ul className="space-y-3">
-                    {scheduledMeetingsForDate.map(meeting => (
-                        <li key={meeting.id}>
-                            <p><span className="font-semibold">{meeting.clientName || 'Internal'}:</span> {meeting.title}</p>
-                            <p className="text-sm text-muted-foreground pl-2">Members: {meeting.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-        scheduledSiteVisitsForDate.length > 0 && {
-            key: 'site-visits',
-            title: 'Site Visits',
-            content: (
-                 <ul className="space-y-3">
-                    {scheduledSiteVisitsForDate.map(visit => (
-                        <li key={visit.id}>
-                            <p><span className="font-semibold">{visit.clientName || 'Internal'}:</span> {visit.title}</p>
-                            <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-        Object.keys(scheduledTasksByProject).length > 0 && {
-            key: 'projects',
-            title: 'Projects',
-            content: (
-                <ul className="space-y-4">
-                    {Object.entries(scheduledTasksByProject).map(([projectId, data]) => (
-                        <li key={projectId}>
-                            <p className="font-semibold">{data.projectName} <span className="font-normal text-muted-foreground">({data.clientName})</span></p>
-                            <div className="pl-4 mt-2">
-                                <p className="text-sm font-medium">Members:</p>
-                                <p className="text-sm text-muted-foreground pl-2 mb-2">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-        scheduledTicketsForDate.length > 0 && {
-            key: 'tickets',
-            title: 'Tickets',
-            content: (
-                <ul className="space-y-3">
-                    {scheduledTicketsForDate.map(ticket => (
-                        <li key={ticket.id}>
-                            <p><span className="font-semibold">{ticket.clientName}:</span> {ticket.title}</p>
-                            <p className="text-sm text-muted-foreground pl-2">Assigned To: {ticket.assignedToName || 'Unassigned'}</p>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-        scheduledTroubleshootingsForDate.length > 0 && {
-            key: 'troubleshooting',
-            title: 'Troubleshooting',
-            content: (
-                <ul className="space-y-3">
-                    {scheduledTroubleshootingsForDate.map(session => (
-                        <li key={session.id}>
-                            <p><span className="font-semibold">{session.clientName || 'Internal'}:</span> {session.title}</p>
-                            <p className="text-sm text-muted-foreground pl-2">Members: {session.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                            <p className="text-sm text-muted-foreground pl-2">Assistance: {session.assistanceName || 'N/A'}</p>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-        scheduledGeneralTasksForDate.length > 0 && {
-            key: 'general-tasks',
-            title: 'General Tasks',
-            content: (
-                <ul className="space-y-3">
-                    {scheduledGeneralTasksForDate.map(task => (
-                        <li key={task.id}>
-                            <p><span className="font-semibold">{task.title}</span></p>
-                            <p className="text-sm text-muted-foreground pl-2">Assigned To: {task.assignedToName || 'Unassigned'}</p>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-        scheduledInspectionsForDate.length > 0 && {
-            key: 'inspections',
-            title: 'Inspections',
-            content: (
-                <ul className="space-y-3">
-                    {scheduledInspectionsForDate.map(inspection => (
-                        <li key={inspection.id}>
-                            <p><span className="font-semibold">{inspection.siteName}:</span> {inspection.title}</p>
-                            <p className="text-sm text-muted-foreground pl-2">Inspector: {inspection.inspectorName || 'N/A'}</p>
-                        </li>
-                    ))}
-                </ul>
-            )
-        },
-    ].filter(Boolean) as { key: string; title: string; content: JSX.Element }[];
-
-    const hasContent = sections.length > 0;
+    const hasContent = activitiesByMember.length > 0;
 
     return (
         <>
@@ -202,6 +196,7 @@ function ScheduleReportContent() {
                     @page { size: auto;  margin: 20mm; }
                     body { -webkit-print-color-adjust: exact; }
                     main { overflow: visible !important; }
+                    section { break-inside: avoid; }
                 `}
                 </style>
 
@@ -233,16 +228,25 @@ function ScheduleReportContent() {
                 </Card>
 
                 <Card className="print:shadow-none print:border-none">
-                    <CardContent className={cn("p-6 print:p-0", !hasContent && "text-center py-12")}>
+                     <CardContent className={cn("p-6 print:p-0", !hasContent && "text-center py-12")}>
                         {hasContent ? (
-                             sections.map((section, index) => (
-                                <React.Fragment key={section.key}>
-                                    <section>
-                                        <h2 className="text-xl font-semibold mb-3 border-b pb-2">{section.title}</h2>
-                                        {section.content}
-                                    </section>
-                                    {index < sections.length - 1 && <Separator className="my-6" />}
-                                </React.Fragment>
+                             activitiesByMember.map(memberData => (
+                                <section key={memberData.userName} className="mb-6">
+                                    <h2 className="text-xl font-semibold mb-4 border-b pb-2 flex items-center gap-3">
+                                        <Avatar className="h-8 w-8">
+                                            <AvatarImage src={memberData.photoURL || undefined} alt={memberData.userName} />
+                                            <AvatarFallback>{memberData.userName.charAt(0)}</AvatarFallback>
+                                        </Avatar>
+                                        {memberData.userName}
+                                    </h2>
+                                    <ul className="space-y-3 pl-4">
+                                        {memberData.activities.map((activity, index) => (
+                                            <li key={index}>
+                                                <p><span className="font-semibold">{activity.type}:</span> {activity.title}</p>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </section>
                             ))
                         ) : (
                             <p className="text-muted-foreground">No activities scheduled for {reportDate}.</p>

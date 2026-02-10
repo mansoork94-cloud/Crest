@@ -265,6 +265,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
   return {
     isLoading,
+    allUsers,
     companyProfile,
     activeProjects,
     scheduledVisitsForDate,
