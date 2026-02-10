@@ -117,13 +117,22 @@ export function useScheduleReportData(date: string | null) {
   
   const scheduledTroubleshootingsForDate = useMemo(() => {
     if (!troubleshootings || !date || !allUsers) return [];
-    return troubleshootings.filter(troubleshooting => troubleshooting.date === date).map(troubleshooting => ({
+
+    return troubleshootings
+      .filter(troubleshooting => {
+        const isOngoing = troubleshooting.status === 'Pending' || troubleshooting.status === 'In Progress';
+        // string comparison '2024-07-26' >= '2024-07-25' works for YYYY-MM-DD
+        const isAfterStartDate = date >= troubleshooting.date;
+
+        return isOngoing && isAfterStartDate;
+      })
+      .map(troubleshooting => ({
         ...troubleshooting,
         members: troubleshooting.members.filter(member => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-    }));
+      }));
   }, [troubleshootings, date, allUsers]);
 
   const scheduledGeneralTasksForDate = useMemo(() => {
@@ -203,5 +212,3 @@ export function useScheduleReportData(date: string | null) {
     scheduledGeneralTasksForDate,
   };
 }
-
-    
