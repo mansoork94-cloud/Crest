@@ -177,7 +177,7 @@ export default function NewInspectionPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                       <div className={cn("grid grid-cols-1 gap-4", amcType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                             <FormField
                                 control={form.control}
                                 name="title"
@@ -235,6 +235,16 @@ export default function NewInspectionPage() {
                                 </FormItem>
                                 )}
                             />
+                            {amcType === 'ADMCC' && (
+                                <div className="grid gap-2">
+                                  {selectedAmcId && (
+                                    <>
+                                      <Label htmlFor="mccId">MCC ID</Label>
+                                      <Input id="mccId" value={mccId} disabled />
+                                    </>
+                                  )}
+                                </div>
+                            )}
                             <FormField
                                 control={form.control}
                                 name="inspectorUid"
@@ -258,14 +268,6 @@ export default function NewInspectionPage() {
                                 )}
                             />
                         </div>
-                        {amcType === 'ADMCC' && selectedAmcId && (
-                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                               <div className="grid gap-2">
-                                   <Label htmlFor="mccId">MCC ID</Label>
-                                   <Input id="mccId" value={mccId} disabled />
-                               </div>
-                           </div>
-                        )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <FormField
                                 control={form.control}
