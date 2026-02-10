@@ -13,20 +13,28 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase } from '@/firebase';
-import { doc } from 'firebase/firestore';
+import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection, addDocumentNonBlocking } from '@/firebase';
+import { doc, collection, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { OtherDevice } from '@/lib/types';
-import { useEffect, useState } from 'react';
+import type { OtherDevice, OtherDeviceBrand } from '@/lib/types';
+import { useEffect, useState, useMemo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogClose,
+} from '@/components/ui/dialog';
 
 const otherDeviceSchema = z.object({
   device: z.string().min(1, 'Device name is required'),
@@ -38,7 +46,6 @@ const otherDeviceSchema = z.object({
 
 const deviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack", "Screen", "VMS"];
 
-
 export default function EditOtherDevicePage() {
   const firestore = useFirestore();
   const router = useRouter();
@@ -46,6 +53,12 @@ export default function EditOtherDevicePage() {
   const { siteDetailId, deviceId } = params;
   const { toast } = useToast();
   const [openDevicePopover, setOpenDevicePopover] = useState(false);
+  const [openBrandPopover, setOpenBrandPopover] = useState(false);
+  const [openModelPopover, setOpenModelPopover] = useState(false);
+  const [showAddBrandDialog, setShowAddBrandDialog] = useState(false);
+  const [showAddModelDialog, setShowAddModelDialog] = useState(false);
+  const [newBrandName, setNewBrandName] = useState('');
+  const [newModelName, setNewModelName] = useState('');
 
   const deviceRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -53,12 +66,16 @@ export default function EditOtherDevicePage() {
   }, [firestore, siteDetailId, deviceId]);
   const { data: deviceData, isLoading: isDeviceLoading } = useDoc<OtherDevice>(deviceRef);
 
+  const brandsCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceBrands') : null), [firestore]);
+  const { data: otherDeviceBrands, isLoading: areBrandsLoading } = useCollection<OtherDeviceBrand>(brandsCollectionRef);
+
   const form = useForm<z.infer<typeof otherDeviceSchema>>({
     resolver: zodResolver(otherDeviceSchema),
     defaultValues: {},
   });
   
   const device = form.watch('device');
+  const selectedBrandName = form.watch('brand');
 
   useEffect(() => {
     if (device === 'VMS') {
@@ -72,6 +89,70 @@ export default function EditOtherDevicePage() {
       }
   }, [deviceData, form]);
 
+  const modelsForSelectedBrand = useMemo(() => {
+    if (!selectedBrandName || !otherDeviceBrands) return [];
+    const brand = otherDeviceBrands.find(b => b.name === selectedBrandName);
+    return brand?.models || [];
+  }, [selectedBrandName, otherDeviceBrands]);
+
+  useEffect(() => {
+    if (deviceData && form.getValues('brand') !== selectedBrandName) {
+      form.setValue('model', '');
+    }
+  }, [selectedBrandName, form, deviceData]);
+
+  const handleAddNewBrand = async () => {
+    if (!firestore || !newBrandName.trim()) return;
+    const newBrand = {
+      name: newBrandName.trim(),
+      models: [],
+    };
+    try {
+      await addDoc(collection(firestore, 'otherDeviceBrands'), newBrand);
+      form.setValue('brand', newBrand.name);
+      toast({ title: 'Brand added' });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error adding brand',
+        description: error.message,
+      });
+    } finally {
+      setShowAddBrandDialog(false);
+      setNewBrandName('');
+    }
+  };
+
+  const handleAddNewModel = async () => {
+    if (!firestore || !newModelName.trim() || !selectedBrandName || !otherDeviceBrands) return;
+    const brandDoc = otherDeviceBrands.find(b => b.name === selectedBrandName);
+    if (!brandDoc) {
+      toast({
+        variant: 'destructive',
+        title: 'Please wait',
+        description: 'The new brand is still being saved. Please try again in a moment.',
+      });
+      return;
+    }
+
+    const brandRef = doc(firestore, 'otherDeviceBrands', brandDoc.id);
+    try {
+      await updateDoc(brandRef, { models: arrayUnion(newModelName.trim()) });
+      form.setValue('model', newModelName.trim());
+      toast({ title: 'Model added' });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error adding model',
+        description: error.message,
+      });
+    } finally {
+        setShowAddModelDialog(false);
+        setNewModelName('');
+    }
+  };
+
+
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
     if (!firestore || !deviceRef) return;
 
@@ -84,7 +165,7 @@ export default function EditOtherDevicePage() {
     router.push(`/site-details/${siteDetailId}`);
   }
 
-  if (isDeviceLoading) {
+  if (isDeviceLoading || areBrandsLoading) {
       return <Skeleton className="h-screen w-full" />
   }
 
@@ -93,6 +174,7 @@ export default function EditOtherDevicePage() {
   }
 
   return (
+    <>
     <Form {...form}>
         <Button variant="ghost" asChild className="mb-6">
             <Link href={`/site-details/${siteDetailId}`}>
@@ -109,12 +191,12 @@ export default function EditOtherDevicePage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                    <div className="grid grid-cols-1 md:grid-cols-9 gap-4">
+                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="device"
                             render={({ field }) => (
-                            <FormItem className="flex flex-col md:col-span-2">
+                            <FormItem className="flex flex-col">
                                 <FormLabel>Device</FormLabel>
                                 <Popover open={openDevicePopover} onOpenChange={setOpenDevicePopover}>
                                     <PopoverTrigger asChild>
@@ -169,22 +251,102 @@ export default function EditOtherDevicePage() {
                             )}
                         />
                         <FormField control={form.control} name="quantity" render={({ field }) => (
-                            <FormItem className="md:col-span-1"><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} disabled={device === 'VMS'} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                         <FormField control={form.control} name="brand" render={({ field }) => (
-                            <FormItem className="md:col-span-2"><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="model" render={({ field }) => (
-                            <FormItem className="md:col-span-2"><FormLabel>Model</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
-                        )} />
-                        <FormField control={form.control} name="firmware" render={({ field }) => (
-                            <FormItem className="md:col-span-2">
-                                <FormLabel>{device === 'Rack' ? 'Size by U' : device === 'Screen' ? 'Screen Size' : 'Firmware Version'}</FormLabel>
-                                <FormControl><Input {...field} placeholder={device === 'Rack' ? 'e.g. 42' : device === 'Screen' ? 'e.g. 55"' : ''} /></FormControl>
-                                <FormMessage />
-                            </FormItem>
+                            <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} disabled={device === 'VMS'} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FormField
+                            control={form.control}
+                            name="brand"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Brand</FormLabel>
+                                <div className="flex items-center gap-2">
+                                    <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")} disabled={areBrandsLoading}>
+                                                    {field.value || (areBrandsLoading ? "Loading..." : "Select brand")}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search brand..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No brand found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {otherDeviceBrands?.map((brand) => (
+                                                            <CommandItem value={brand.name} key={brand.id} onSelect={() => {
+                                                                    form.setValue("brand", brand.name === field.value ? "" : brand.name)
+                                                                    setOpenBrandPopover(false)
+                                                                }}>
+                                                                <Check className={cn("mr-2 h-4 w-4", brand.name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                {brand.name}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}><PlusCircle className="h-4 w-4" /></Button>
+                                </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="model"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Model</FormLabel>
+                                <div className="flex items-center gap-2">
+                                    <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")} disabled={!selectedBrandName}>
+                                                    {field.value || "Select model"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search model..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No models for this brand.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {modelsForSelectedBrand.map((model) => (
+                                                            <CommandItem value={model} key={model} onSelect={() => {
+                                                                    form.setValue("model", model === field.value ? "" : model)
+                                                                    setOpenModelPopover(false)
+                                                                }}>
+                                                                <Check className={cn("mr-2 h-4 w-4", model === field.value ? "opacity-100" : "opacity-0")} />
+                                                                {model}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}><PlusCircle className="h-4 w-4" /></Button>
+                                </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
+                    <FormField control={form.control} name="firmware" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>{device === 'Rack' ? 'Size by U' : device === 'Screen' ? 'Screen Size' : 'Firmware Version'}</FormLabel>
+                            <FormControl><Input {...field} value={field.value ?? ''} placeholder={device === 'Rack' ? 'e.g. 42' : device === 'Screen' ? 'e.g. 55"' : ''} /></FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
                             {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
@@ -194,5 +356,33 @@ export default function EditOtherDevicePage() {
             </CardContent>
         </Card>
     </Form>
+    <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Add New Brand</DialogTitle>
+                <DialogDescription>Enter the name of the new device brand.</DialogDescription>
+            </DialogHeader>
+            <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
+            <DialogFooter>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewBrand}>Add Brand</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
+    <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Add New Model for {selectedBrandName}</DialogTitle>
+                <DialogDescription>Enter the new model number.</DialogDescription>
+            </DialogHeader>
+            <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" />
+            <DialogFooter>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewModelName('')}>Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewModel}>Add Model</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+    </>
   );
 }
