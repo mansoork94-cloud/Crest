@@ -57,7 +57,10 @@ export function useScheduleReportData(date: string | null) {
         const sortedAmcVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
         
         sortedAmcVisits.forEach((visit, index) => {
-            if (visit.scheduledDate === date) {
+            const isOngoing = visit.status === 'Scheduled';
+            const isAfterStartDate = date >= visit.scheduledDate;
+
+            if (isOngoing && isAfterStartDate) {
                 const nonAdminMembers = visit.members?.filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
                     return userProfile?.role !== 'admin';
