@@ -29,6 +29,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
 
 const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
+const encodingOptions = ["H264", "H264+", "H265", "H265+"];
 
 export default function SiteDetailPage() {
     const firestore = useFirestore();
@@ -47,10 +48,16 @@ export default function SiteDetailPage() {
     const [levelFilter, setLevelFilter] = useState('');
     const [nvrFilter, setNvrFilter] = useState('');
     const [modelFilter, setModelFilter] = useState('');
+    const [brandFilter, setBrandFilter] = useState('');
+    const [encodingFilter, setEncodingFilter] = useState('');
+    const [resolutionFilter, setResolutionFilter] = useState('');
 
     const [showLevelFilter, setShowLevelFilter] = useState(false);
     const [showNvrFilter, setShowNvrFilter] = useState(false);
     const [showModelFilter, setShowModelFilter] = useState(false);
+    const [showBrandFilter, setShowBrandFilter] = useState(false);
+    const [showEncodingFilter, setShowEncodingFilter] = useState(false);
+    const [showResolutionFilter, setShowResolutionFilter] = useState(false);
 
     const siteDetailRef = useMemoFirebase(() => {
         if (!firestore || !siteDetailId) return null;
@@ -88,6 +95,18 @@ export default function SiteDetailPage() {
         const models = cameras.map(camera => camera.model).filter((model): model is string => !!model);
         return [...new Set(models)];
     }, [cameras]);
+    
+    const cameraBrands = useMemo(() => {
+        if (!cameras) return [];
+        const brands = cameras.map(camera => camera.brand).filter((brand): brand is string => !!brand);
+        return [...new Set(brands)];
+    }, [cameras]);
+
+    const cameraResolutions = useMemo(() => {
+        if (!cameras) return [];
+        const resolutions = cameras.map(camera => camera.resolution).filter((res): res is string => !!res);
+        return [...new Set(resolutions)];
+    }, [cameras]);
 
     const filteredCameras = useMemo(() => {
         if (!cameras) return [];
@@ -102,6 +121,15 @@ export default function SiteDetailPage() {
         if (modelFilter) {
             filtered = filtered.filter(camera => camera.model === modelFilter);
         }
+        if (brandFilter) {
+            filtered = filtered.filter(camera => camera.brand === brandFilter);
+        }
+        if (encodingFilter) {
+            filtered = filtered.filter(camera => camera.encoding === encodingFilter);
+        }
+        if (resolutionFilter) {
+            filtered = filtered.filter(camera => camera.resolution === resolutionFilter);
+        }
 
         if (cameraSearchTerm) {
             const lowercasedFilter = cameraSearchTerm.toLowerCase();
@@ -114,7 +142,7 @@ export default function SiteDetailPage() {
             );
         }
         return filtered;
-    }, [cameras, cameraSearchTerm, levelFilter, nvrFilter, modelFilter]);
+    }, [cameras, cameraSearchTerm, levelFilter, nvrFilter, modelFilter, brandFilter, encodingFilter, resolutionFilter]);
 
 
     const handleBatchDelete = async () => {
@@ -249,16 +277,23 @@ export default function SiteDetailPage() {
     const allOtherDeviceSelected = otherDevices && otherDevices.length > 0 && numOtherDeviceSelected === otherDevices.length;
     const isOtherDeviceIndeterminate = numOtherDeviceSelected > 0 && numOtherDeviceSelected < (otherDevices?.length || 0);
 
-    const isAnyCameraFilterActive = !!cameraSearchTerm || !!levelFilter || !!nvrFilter || !!modelFilter;
+    const isAnyCameraFilterActive = !!cameraSearchTerm || !!levelFilter || !!nvrFilter || !!modelFilter || !!brandFilter || !!encodingFilter || !!resolutionFilter;
 
     const handleClearFilters = () => {
         setCameraSearchTerm('');
         setLevelFilter('');
         setNvrFilter('');
         setModelFilter('');
+        setBrandFilter('');
+        setEncodingFilter('');
+        setResolutionFilter('');
+        
         setShowLevelFilter(false);
         setShowNvrFilter(false);
         setShowModelFilter(false);
+        setShowBrandFilter(false);
+        setShowEncodingFilter(false);
+        setShowResolutionFilter(false);
     };
 
     if (isSiteDetailLoading) {
@@ -538,6 +573,24 @@ export default function SiteDetailPage() {
                                             </Button>
                                         </div>
                                     )}
+                                    
+                                    {showBrandFilter && (
+                                        <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
+                                            <span className="text-sm font-medium text-muted-foreground pl-2">Brand:</span>
+                                            <Select value={brandFilter} onValueChange={(value) => setBrandFilter(value === 'all' ? '' : value)}>
+                                                <SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0">
+                                                    <SelectValue placeholder="Any" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">Any</SelectItem>
+                                                    {cameraBrands.map(brand => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowBrandFilter(false); setBrandFilter(''); }}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
 
                                     {showModelFilter && (
                                         <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
@@ -557,6 +610,42 @@ export default function SiteDetailPage() {
                                         </div>
                                     )}
 
+                                    {showEncodingFilter && (
+                                        <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
+                                            <span className="text-sm font-medium text-muted-foreground pl-2">Encoding:</span>
+                                            <Select value={encodingFilter} onValueChange={(value) => setEncodingFilter(value === 'all' ? '' : value)}>
+                                                <SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0">
+                                                    <SelectValue placeholder="Any" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">Any</SelectItem>
+                                                    {encodingOptions.map(encoding => <SelectItem key={encoding} value={encoding}>{encoding}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowEncodingFilter(false); setEncodingFilter(''); }}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
+
+                                    {showResolutionFilter && (
+                                        <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
+                                            <span className="text-sm font-medium text-muted-foreground pl-2">Resolution:</span>
+                                            <Select value={resolutionFilter} onValueChange={(value) => setResolutionFilter(value === 'all' ? '' : value)}>
+                                                <SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0">
+                                                    <SelectValue placeholder="Any" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">Any</SelectItem>
+                                                    {cameraResolutions.map(res => <SelectItem key={res} value={res}>{res}</SelectItem>)}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowResolutionFilter(false); setResolutionFilter(''); }}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
+
                                     <DropdownMenu>
                                       <DropdownMenuTrigger asChild>
                                         <Button variant="outline" size="sm">
@@ -567,7 +656,10 @@ export default function SiteDetailPage() {
                                       <DropdownMenuContent>
                                         <DropdownMenuItem onSelect={() => setShowLevelFilter(true)} disabled={showLevelFilter}>Level</DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => setShowNvrFilter(true)} disabled={showNvrFilter}>NVR</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setShowBrandFilter(true)} disabled={showBrandFilter}>Brand</DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => setShowModelFilter(true)} disabled={showModelFilter}>Model</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setShowEncodingFilter(true)} disabled={showEncodingFilter}>Encoding</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setShowResolutionFilter(true)} disabled={showResolutionFilter}>Resolution</DropdownMenuItem>
                                       </DropdownMenuContent>
                                     </DropdownMenu>
 
@@ -601,6 +693,8 @@ export default function SiteDetailPage() {
                                                 <TableHead>Model</TableHead>
                                                 <TableHead>IP Address</TableHead>
                                                 <TableHead>Location</TableHead>
+                                                <TableHead>Encoding</TableHead>
+                                                <TableHead>Resolution</TableHead>
                                                 <TableHead className="text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -619,6 +713,8 @@ export default function SiteDetailPage() {
                                                         <TableCell>{camera.model || 'N/A'}</TableCell>
                                                         <TableCell>{camera.ipAddress}</TableCell>
                                                         <TableCell>{camera.location || 'N/A'}</TableCell>
+                                                        <TableCell>{camera.encoding || 'N/A'}</TableCell>
+                                                        <TableCell>{camera.resolution || 'N/A'}</TableCell>
                                                         <TableCell className="text-right">
                                                             <Button variant="ghost" size="icon" asChild>
                                                                 <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
@@ -630,7 +726,7 @@ export default function SiteDetailPage() {
                                                 ))
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={7} className="text-center h-24">
+                                                    <TableCell colSpan={9} className="text-center h-24">
                                                         {isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}
                                                     </TableCell>
                                                 </TableRow>
