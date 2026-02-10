@@ -45,6 +45,7 @@ export default function SiteDetailPage() {
     const [cameraSearchTerm, setCameraSearchTerm] = useState('');
     const [levelFilter, setLevelFilter] = useState('');
     const [nvrFilter, setNvrFilter] = useState('');
+    const [modelFilter, setModelFilter] = useState('');
 
     const siteDetailRef = useMemoFirebase(() => {
         if (!firestore || !siteDetailId) return null;
@@ -77,6 +78,12 @@ export default function SiteDetailPage() {
         return Array.from({ length: siteDetail.totalNvrs }, (_, i) => `NVR${(i + 1).toString().padStart(2, '0')}`);
     }, [siteDetail?.totalNvrs]);
 
+    const cameraModels = useMemo(() => {
+        if (!cameras) return [];
+        const models = cameras.map(camera => camera.model).filter((model): model is string => !!model);
+        return [...new Set(models)];
+    }, [cameras]);
+
     const filteredCameras = useMemo(() => {
         if (!cameras) return [];
         let filtered = cameras;
@@ -86,6 +93,9 @@ export default function SiteDetailPage() {
         }
         if (nvrFilter) {
             filtered = filtered.filter(camera => camera.nvr === nvrFilter);
+        }
+        if (modelFilter) {
+            filtered = filtered.filter(camera => camera.model === modelFilter);
         }
 
         if (cameraSearchTerm) {
@@ -99,7 +109,7 @@ export default function SiteDetailPage() {
             );
         }
         return filtered;
-    }, [cameras, cameraSearchTerm, levelFilter, nvrFilter]);
+    }, [cameras, cameraSearchTerm, levelFilter, nvrFilter, modelFilter]);
 
 
     const handleBatchDelete = async () => {
@@ -234,7 +244,7 @@ export default function SiteDetailPage() {
     const allOtherDeviceSelected = otherDevices && otherDevices.length > 0 && numOtherDeviceSelected === otherDevices.length;
     const isOtherDeviceIndeterminate = numOtherDeviceSelected > 0 && numOtherDeviceSelected < (otherDevices?.length || 0);
 
-    const isAnyCameraFilterActive = !!cameraSearchTerm || !!levelFilter || !!nvrFilter;
+    const isAnyCameraFilterActive = !!cameraSearchTerm || !!levelFilter || !!nvrFilter || !!modelFilter;
 
     if (isSiteDetailLoading) {
         return (
@@ -466,6 +476,7 @@ export default function SiteDetailPage() {
                         <TabsContent value="cameras">
                              {siteDetail.siteType === 'CCTV' ? (
                                 <>
+                                <CardDescription className="mb-4">Total cameras matching filters: {filteredCameras.length}</CardDescription>
                                 <div className="flex items-center justify-between mb-4">
                                   <div className="flex items-center gap-2">
                                     <div className="relative w-full max-w-xs">
@@ -495,8 +506,17 @@ export default function SiteDetailPage() {
                                             {nvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
+                                    <Select value={modelFilter} onValueChange={(value) => setModelFilter(value === 'all' ? '' : value)}>
+                                        <SelectTrigger className="w-[180px]">
+                                            <SelectValue placeholder="Filter by Model" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="all">All Models</SelectItem>
+                                            {cameraModels.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
                                     {isAnyCameraFilterActive && (
-                                        <Button variant="ghost" onClick={() => { setCameraSearchTerm(''); setLevelFilter(''); setNvrFilter('')}}>Clear Filters</Button>
+                                        <Button variant="ghost" onClick={() => { setCameraSearchTerm(''); setLevelFilter(''); setNvrFilter(''); setModelFilter('');}}>Clear Filters</Button>
                                     )}
                                   </div>
                                   {numSelected > 0 && (
