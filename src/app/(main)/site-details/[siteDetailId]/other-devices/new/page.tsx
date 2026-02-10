@@ -34,6 +34,17 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import type { OtherDeviceBrand } from '@/lib/types';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+} from '@/components/ui/alert-dialog';
+
 
 const otherDeviceSchema = z.object({
   device: z.string().min(1, 'Device name is required'),
@@ -58,6 +69,8 @@ export default function NewOtherDevicePage() {
   const [showAddModelDialog, setShowAddModelDialog] = useState(false);
   const [newBrandName, setNewBrandName] = useState('');
   const [newModelName, setNewModelName] = useState('');
+  const [showWarning, setShowWarning] = useState(false);
+  const [pendingData, setPendingData] = useState<z.infer<typeof otherDeviceSchema> | null>(null);
 
   const brandsCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceBrands') : null), [firestore]);
   const { data: otherDeviceBrands, isLoading: areBrandsLoading } = useCollection<OtherDeviceBrand>(brandsCollectionRef);
@@ -154,12 +167,19 @@ export default function NewOtherDevicePage() {
     }
   };
 
-  function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
+  const proceedWithSubmit = (values: z.infer<typeof otherDeviceSchema>) => {
     if (!firestore || !siteDetailId) return;
 
-    const dataToSubmit = Object.fromEntries(
-      Object.entries(values).filter(([, value]) => value !== undefined)
-    );
+    const dataToSubmit: { [key: string]: any } = {
+        device: values.device,
+    };
+    if (values.brand) dataToSubmit.brand = values.brand;
+    if (values.model) dataToSubmit.model = values.model;
+    if (values.firmware) dataToSubmit.firmware = values.firmware;
+
+    if (values.device !== 'VMS') {
+        dataToSubmit.quantity = values.quantity ?? 0;
+    }
 
     const otherDevicesCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'otherDevices');
     addDocumentNonBlocking(otherDevicesCollectionRef, dataToSubmit);
@@ -169,6 +189,25 @@ export default function NewOtherDevicePage() {
       description: `A new device has been added to the site.`,
     });
     router.push(`/site-details/${siteDetailId}`);
+  };
+
+  function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
+    const optionalFields: (keyof z.infer<typeof otherDeviceSchema>)[] = ['brand', 'model', 'firmware'];
+    if (values.device !== 'VMS') {
+        optionalFields.push('quantity');
+    }
+
+    const hasEmptyFields = optionalFields.some(field => {
+        const value = values[field];
+        return value === undefined || value === '' || value === null;
+    });
+
+    if(hasEmptyFields) {
+        setPendingData(values);
+        setShowWarning(true);
+    } else {
+        proceedWithSubmit(values);
+    }
   }
 
   return (
@@ -372,6 +411,27 @@ export default function NewOtherDevicePage() {
             </DialogFooter>
         </DialogContent>
     </Dialog>
-    </>
+
+    <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Incomplete Fields</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Some optional fields are empty. Are you sure you want to continue?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => {
+                    if (pendingData) {
+                        proceedWithSubmit(pendingData);
+                    }
+                }}>
+                    Continue
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+  </>
   );
 }
