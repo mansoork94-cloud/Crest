@@ -89,6 +89,30 @@
         "ipAddress"
       ]
     },
+    "CameraBrand": {
+      "title": "Camera Brand",
+      "description": "Represents a brand of camera equipment.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the brand."
+        },
+        "models": {
+          "type": "array",
+          "description": "A list of model numbers for this brand.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "name"
+      ]
+    },
     "NVR": {
       "title": "NVR",
       "description": "Represents a Network Video Recorder at a site.",
@@ -1089,6 +1113,12 @@
         "$ref": "#/backend/entities/OtherDevice"
       },
       "description": "Sub-collection of other devices for a specific site."
+    },
+    "/cameraBrands/{brandId}": {
+      "schema": {
+        "$ref": "#/backend/entities/CameraBrand"
+      },
+      "description": "Collection of camera brands and their models."
     },
     "/ai-schedules/{scheduleId}": {
       "schema": { "$ref": "#/backend/entities/WorkSchedule" },

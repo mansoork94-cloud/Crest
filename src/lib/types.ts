@@ -19,6 +19,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -511,6 +512,12 @@ export type Camera = {
   location?: string;
   username?: string;
   password?: string;
+};
+
+export type CameraBrand = {
+  id: string;
+  name: string;
+  models: string[];
 };
 
 export type NVR = {
