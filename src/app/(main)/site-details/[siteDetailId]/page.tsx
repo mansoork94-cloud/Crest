@@ -51,6 +51,8 @@ export default function SiteDetailPage() {
     const [brandFilter, setBrandFilter] = useState('');
     const [encodingFilter, setEncodingFilter] = useState('');
     const [resolutionFilter, setResolutionFilter] = useState('');
+    const [drawingNumberFilter, setDrawingNumberFilter] = useState('');
+    const [frameRateFilter, setFrameRateFilter] = useState('');
 
     const [showLevelFilter, setShowLevelFilter] = useState(false);
     const [showNvrFilter, setShowNvrFilter] = useState(false);
@@ -58,6 +60,8 @@ export default function SiteDetailPage() {
     const [showBrandFilter, setShowBrandFilter] = useState(false);
     const [showEncodingFilter, setShowEncodingFilter] = useState(false);
     const [showResolutionFilter, setShowResolutionFilter] = useState(false);
+    const [showDrawingNumberFilter, setShowDrawingNumberFilter] = useState(false);
+    const [showFrameRateFilter, setShowFrameRateFilter] = useState(false);
 
     const siteDetailRef = useMemoFirebase(() => {
         if (!firestore || !siteDetailId) return null;
@@ -130,7 +134,15 @@ export default function SiteDetailPage() {
         if (resolutionFilter) {
             filtered = filtered.filter(camera => camera.resolution === resolutionFilter);
         }
-
+        if (drawingNumberFilter) {
+            filtered = filtered.filter(camera => camera.drawingNumber?.toLowerCase().includes(drawingNumberFilter.toLowerCase()));
+        }
+        if (frameRateFilter) {
+            const rate = parseInt(frameRateFilter, 10);
+            if (!isNaN(rate)) {
+                filtered = filtered.filter(camera => camera.frameRate === rate);
+            }
+        }
         if (cameraSearchTerm) {
             const lowercasedFilter = cameraSearchTerm.toLowerCase();
             filtered = filtered.filter(camera => 
@@ -142,7 +154,7 @@ export default function SiteDetailPage() {
             );
         }
         return filtered;
-    }, [cameras, cameraSearchTerm, levelFilter, nvrFilter, modelFilter, brandFilter, encodingFilter, resolutionFilter]);
+    }, [cameras, cameraSearchTerm, levelFilter, nvrFilter, modelFilter, brandFilter, encodingFilter, resolutionFilter, drawingNumberFilter, frameRateFilter]);
 
 
     const handleBatchDelete = async () => {
@@ -277,7 +289,7 @@ export default function SiteDetailPage() {
     const allOtherDeviceSelected = otherDevices && otherDevices.length > 0 && numOtherDeviceSelected === otherDevices.length;
     const isOtherDeviceIndeterminate = numOtherDeviceSelected > 0 && numOtherDeviceSelected < (otherDevices?.length || 0);
 
-    const isAnyCameraFilterActive = !!cameraSearchTerm || !!levelFilter || !!nvrFilter || !!modelFilter || !!brandFilter || !!encodingFilter || !!resolutionFilter;
+    const isAnyCameraFilterActive = !!cameraSearchTerm || !!levelFilter || !!nvrFilter || !!modelFilter || !!brandFilter || !!encodingFilter || !!resolutionFilter || !!drawingNumberFilter || !!frameRateFilter;
 
     const handleClearFilters = () => {
         setCameraSearchTerm('');
@@ -287,6 +299,8 @@ export default function SiteDetailPage() {
         setBrandFilter('');
         setEncodingFilter('');
         setResolutionFilter('');
+        setDrawingNumberFilter('');
+        setFrameRateFilter('');
         
         setShowLevelFilter(false);
         setShowNvrFilter(false);
@@ -294,6 +308,8 @@ export default function SiteDetailPage() {
         setShowBrandFilter(false);
         setShowEncodingFilter(false);
         setShowResolutionFilter(false);
+        setShowDrawingNumberFilter(false);
+        setShowFrameRateFilter(false);
     };
 
     if (isSiteDetailLoading) {
@@ -645,6 +661,35 @@ export default function SiteDetailPage() {
                                             </Button>
                                         </div>
                                     )}
+                                    {showDrawingNumberFilter && (
+                                        <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
+                                            <span className="text-sm font-medium text-muted-foreground pl-2">Drawing No:</span>
+                                            <Input
+                                                placeholder="Search..."
+                                                value={drawingNumberFilter}
+                                                onChange={(e) => setDrawingNumberFilter(e.target.value)}
+                                                className="h-8"
+                                            />
+                                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowDrawingNumberFilter(false); setDrawingNumberFilter(''); }}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
+                                    {showFrameRateFilter && (
+                                        <div className="flex items-center gap-1 p-1 border rounded-md bg-background">
+                                            <span className="text-sm font-medium text-muted-foreground pl-2">Frame Rate:</span>
+                                            <Input
+                                                type="number"
+                                                placeholder="e.g. 25"
+                                                value={frameRateFilter}
+                                                onChange={(e) => setFrameRateFilter(e.target.value)}
+                                                className="h-8 w-24"
+                                            />
+                                            <Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowFrameRateFilter(false); setFrameRateFilter(''); }}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    )}
 
                                     <DropdownMenu>
                                       <DropdownMenuTrigger asChild>
@@ -660,6 +705,8 @@ export default function SiteDetailPage() {
                                         <DropdownMenuItem onSelect={() => setShowModelFilter(true)} disabled={showModelFilter}>Model</DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => setShowEncodingFilter(true)} disabled={showEncodingFilter}>Encoding</DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => setShowResolutionFilter(true)} disabled={showResolutionFilter}>Resolution</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setShowDrawingNumberFilter(true)} disabled={showDrawingNumberFilter}>Drawing Number</DropdownMenuItem>
+                                        <DropdownMenuItem onSelect={() => setShowFrameRateFilter(true)} disabled={showFrameRateFilter}>Frame Rate</DropdownMenuItem>
                                       </DropdownMenuContent>
                                     </DropdownMenu>
 
@@ -691,6 +738,8 @@ export default function SiteDetailPage() {
                                                 <TableHead>Name</TableHead>
                                                 <TableHead>Brand</TableHead>
                                                 <TableHead>Model</TableHead>
+                                                <TableHead>Drawing No.</TableHead>
+                                                <TableHead>Frame Rate</TableHead>
                                                 <TableHead>IP Address</TableHead>
                                                 <TableHead>Location</TableHead>
                                                 <TableHead>Encoding</TableHead>
@@ -711,6 +760,8 @@ export default function SiteDetailPage() {
                                                         <TableCell className="font-medium">{camera.name}</TableCell>
                                                         <TableCell>{camera.brand || 'N/A'}</TableCell>
                                                         <TableCell>{camera.model || 'N/A'}</TableCell>
+                                                        <TableCell>{camera.drawingNumber || 'N/A'}</TableCell>
+                                                        <TableCell>{camera.frameRate ?? 'N/A'}</TableCell>
                                                         <TableCell>{camera.ipAddress}</TableCell>
                                                         <TableCell>{camera.location || 'N/A'}</TableCell>
                                                         <TableCell>{camera.encoding || 'N/A'}</TableCell>
@@ -726,7 +777,7 @@ export default function SiteDetailPage() {
                                                 ))
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={9} className="text-center h-24">
+                                                    <TableCell colSpan={11} className="text-center h-24">
                                                         {isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}
                                                     </TableCell>
                                                 </TableRow>
