@@ -78,6 +78,7 @@ export default function NewInspectionPage() {
 
   const amcType = form.watch('inspectionType');
   const selectedMccId = form.watch('mccId');
+  const selectedSiteId = form.watch('siteId');
   
   const mccIdOptions = useMemo(() => {
     if (!amcs) return [];
@@ -107,6 +108,16 @@ export default function NewInspectionPage() {
         }
     }
   }, [selectedMccId, amcType, amcs, form]);
+
+  useEffect(() => {
+    if (amcType === 'ADMCC' && selectedSiteId) {
+        const amc = amcs?.find(a => a.id === selectedSiteId);
+        if (amc && amc.mccId !== form.getValues('mccId')) {
+            form.setValue('mccId', amc.mccId || '');
+        }
+    }
+  }, [selectedSiteId, amcType, amcs, form]);
+
 
   function onSubmit(values: z.infer<typeof inspectionSchema>) {
     if (!firestore || !profile) {
@@ -215,7 +226,7 @@ export default function NewInspectionPage() {
                                                         className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
-                                                            ? field.value
+                                                            ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name
                                                             : "Select an ADMCC contract"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
@@ -234,7 +245,6 @@ export default function NewInspectionPage() {
                                                                     onSelect={() => {
                                                                         form.setValue("title", amc.name)
                                                                         form.setValue("siteId", amc.id)
-                                                                        form.setValue("mccId", amc.mccId || '')
                                                                         setOpenAmcPopover(false)
                                                                     }}
                                                                 >
@@ -261,7 +271,7 @@ export default function NewInspectionPage() {
                                     control={form.control}
                                     name="mccId"
                                     render={({ field }) => (
-                                    <FormItem className="flex flex-col">
+                                    <FormItem>
                                         <FormLabel>MCC ID</FormLabel>
                                         <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
                                             <PopoverTrigger asChild>
