@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -93,13 +94,19 @@ export function useScheduleReportData(date: string | null) {
 
   const scheduledMeetingsForDate = useMemo(() => {
     if (!meetings || !date || !allUsers) return [];
-    return meetings.filter(meeting => meeting.date === date).map(meeting => ({
+    return meetings
+      .filter(meeting => {
+        const isOngoing = meeting.status === 'unattended' || meeting.status === 'postponed';
+        const isAfterStartDate = date >= meeting.date;
+        return isOngoing && isAfterStartDate;
+      })
+      .map(meeting => ({
         ...meeting,
         members: meeting.members.filter(member => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin';
         })
-    }));
+      }));
   }, [meetings, date, allUsers]);
 
   const scheduledSiteVisitsForDate = useMemo(() => {
