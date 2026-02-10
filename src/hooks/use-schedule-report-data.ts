@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -147,7 +146,11 @@ export function useScheduleReportData(date: string | null) {
 
   const scheduledGeneralTasksForDate = useMemo(() => {
     if (!generalTasks || !date) return [];
-    return generalTasks.filter(task => task.dueDate === date);
+    return generalTasks.filter(task => {
+        const isOngoing = task.status !== 'Done';
+        const isAfterDueDate = date >= task.dueDate;
+        return isOngoing && isAfterDueDate;
+    });
   }, [generalTasks, date]);
   
   const activeProjects = useMemo(() => {
