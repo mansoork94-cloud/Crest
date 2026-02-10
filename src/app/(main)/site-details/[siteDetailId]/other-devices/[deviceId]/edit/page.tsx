@@ -42,6 +42,7 @@ import {
   AlertDialogContent,
   AlertDialogHeader,
   AlertDialogTitle,
+  AlertDialogDescription,
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
 
