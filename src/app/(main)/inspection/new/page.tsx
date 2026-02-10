@@ -57,6 +57,7 @@ export default function NewInspectionPage() {
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
   
   const [openAmcPopover, setOpenAmcPopover] = useState(false);
+  const [openMccIdPopover, setOpenMccIdPopover] = useState(false);
 
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
@@ -78,6 +79,15 @@ export default function NewInspectionPage() {
   const amcType = form.watch('inspectionType');
   const selectedAmcId = form.watch('siteId');
   const mccId = form.watch('mccId');
+  
+  const mccIdOptions = useMemo(() => {
+    if (!amcs) return [];
+    const ids = amcs
+        .filter(amc => amc.amcType === 'ADMCC' && amc.mccId)
+        .map(amc => amc.mccId!);
+    return [...new Set(ids)];
+  }, [amcs]);
+
 
   useEffect(() => {
     if (amcType !== 'ADMCC') {
@@ -236,14 +246,45 @@ export default function NewInspectionPage() {
                                 )}
                             />
                             {amcType === 'ADMCC' && (
-                                <div className="grid gap-2">
-                                  {selectedAmcId && (
-                                    <>
-                                      <Label htmlFor="mccId">MCC ID</Label>
-                                      <Input id="mccId" value={mccId} disabled />
-                                    </>
-                                  )}
-                                </div>
+                                <FormField
+                                    control={form.control}
+                                    name="mccId"
+                                    render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>MCC ID</FormLabel>
+                                        <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                        {field.value || "Select MCC ID"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search MCC ID..." />
+                                                    <CommandList>
+                                                        <CommandEmpty>No MCC ID found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {mccIdOptions.map(id => (
+                                                                <CommandItem value={id} key={id} onSelect={() => {
+                                                                        form.setValue("mccId", id === field.value ? "" : id)
+                                                                        setOpenMccIdPopover(false)
+                                                                    }}>
+                                                                    <Check className={cn("mr-2 h-4 w-4", id === field.value ? "opacity-100" : "opacity-0")} />
+                                                                    {id}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                             )}
                             <FormField
                                 control={form.control}
