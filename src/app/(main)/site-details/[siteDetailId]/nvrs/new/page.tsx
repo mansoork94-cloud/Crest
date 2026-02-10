@@ -376,11 +376,11 @@ export default function NewNvrPage() {
                     <Card>
                         <CardHeader><CardTitle className="text-lg">Storage</CardTitle></CardHeader>
                         <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                             <FormField control={form.control} name="hddCount" render={({ field }) => (
-                                <FormItem><FormLabel>HDD Count</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="hddSize" render={({ field }) => (
+                             <FormField control={form.control} name="hddSize" render={({ field }) => (
                                 <FormItem><FormLabel>HDD Size (e.g. 4TB)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            )} />
+                            <FormField control={form.control} name="hddCount" render={({ field }) => (
+                                <FormItem><FormLabel>HDD Count</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                         </CardContent>
                     </Card>
