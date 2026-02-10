@@ -148,8 +148,10 @@ export function useScheduleReportData(date: string | null) {
     if (!generalTasks || !date) return [];
     return generalTasks.filter(task => {
         const isOngoing = task.status !== 'Done';
-        const isAfterDueDate = date >= task.dueDate;
-        return isOngoing && isAfterDueDate;
+        if (!task.createdAt) return false;
+        const taskCreationDate = task.createdAt.split('T')[0];
+        const isAfterCreationDate = date >= taskCreationDate;
+        return isOngoing && isAfterCreationDate;
     });
   }, [generalTasks, date]);
   
