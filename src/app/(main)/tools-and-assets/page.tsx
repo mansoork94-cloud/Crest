@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, Edit } from "lucide-react";
+import { PlusCircle, Trash2, Search, Edit, ChevronDown, ChevronRight } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -26,6 +26,7 @@ import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import React from 'react';
 
 
 export default function ToolsAndAssetsPage() {
@@ -38,6 +39,7 @@ export default function ToolsAndAssetsPage() {
   const [toolToDelete, setToolToDelete] = useState<GeneralTool | null>(null);
   const [selectedToolIds, setSelectedToolIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const [expandedUserIds, setExpandedUserIds] = useState<string[]>([]);
 
   const toolsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -121,17 +123,130 @@ export default function ToolsAndAssetsPage() {
   };
 
   const numSelected = selectedToolIds.length;
+
+  const toggleExpandUser = (userId: string) => {
+    setExpandedUserIds(prev => 
+      prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]
+    );
+  };
+  
+  const handleSelect = (toolId: string, checked: boolean) => {
+    setSelectedToolIds(prev =>
+      checked ? [...prev, toolId] : prev.filter(id => id !== toolId)
+    );
+  };
   
   const renderToolsTable = (data: GeneralTool[], type: 'general' | 'personal') => {
+    if (type === 'personal') {
+      const personalAssetsByUser = data.reduce((acc, asset) => {
+        const userId = asset.assignedToUid || 'unassigned';
+        if (!acc[userId]) {
+          acc[userId] = {
+            userName: asset.assignedToName || 'Unassigned',
+            assets: []
+          };
+        }
+        acc[userId].assets.push(asset);
+        return acc;
+      }, {} as Record<string, { userName: string; assets: GeneralTool[] }>);
+
+      const sortedUsers = Object.entries(personalAssetsByUser).sort((a, b) => a[1].userName.localeCompare(b[1].userName));
+
+      return (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[50px] px-2"></TableHead>
+              <TableHead>Assigned To</TableHead>
+              <TableHead>Total Assets</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {sortedUsers.length > 0 ? (
+              sortedUsers.map(([userId, { userName, assets }]) => {
+                const isExpanded = expandedUserIds.includes(userId);
+                return (
+                  <React.Fragment key={userId}>
+                    <TableRow onClick={() => toggleExpandUser(userId)} className="cursor-pointer">
+                      <TableCell className="px-2">
+                        <Button variant="ghost" size="icon">
+                          {isExpanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                        </Button>
+                      </TableCell>
+                      <TableCell className="font-medium">{userName}</TableCell>
+                      <TableCell>{assets.length}</TableCell>
+                    </TableRow>
+                    {isExpanded && (
+                      <TableRow>
+                        <TableCell colSpan={3} className="p-0 bg-muted/50">
+                          <div className="p-4">
+                            <h4 className="font-semibold mb-2">Assets for {userName}</h4>
+                            <div className="rounded-md border bg-card">
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    {canManage && <TableHead className="w-[50px] px-4"></TableHead>}
+                                    <TableHead>Asset Type</TableHead>
+                                    <TableHead>Brand</TableHead>
+                                    <TableHead>Model Number</TableHead>
+                                    {canManage && <TableHead className="text-right">Actions</TableHead>}
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {assets.map(asset => (
+                                    <TableRow key={asset.id} data-state={selectedToolIds.includes(asset.id) ? "selected" : ""}>
+                                      {canManage && (
+                                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                                          <Checkbox
+                                            checked={selectedToolIds.includes(asset.id)}
+                                            onCheckedChange={(checked) => handleSelect(asset.id, !!checked)}
+                                          />
+                                        </TableCell>
+                                      )}
+                                      <TableCell>{asset.assetType}</TableCell>
+                                      <TableCell>{asset.brand || '-'}</TableCell>
+                                      <TableCell>{asset.modelNumber || '-'}</TableCell>
+                                      {canManage && (
+                                        <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                          <div className="flex justify-end">
+                                            <Button variant="ghost" size="icon" asChild>
+                                              <Link href={`/tools-and-assets/${asset.id}/edit`}>
+                                                <Edit className="h-4 w-4" />
+                                              </Link>
+                                            </Button>
+                                            <Button variant="ghost" size="icon" onClick={() => setToolToDelete(asset)}>
+                                              <Trash2 className="text-destructive h-4 w-4" />
+                                            </Button>
+                                          </div>
+                                        </TableCell>
+                                      )}
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </React.Fragment>
+                )
+              })
+            ) : (
+                <TableRow>
+                    <TableCell colSpan={3} className="text-center h-24">
+                        {searchTerm ? 'No results found.' : `No personal assets have been created yet.`}
+                    </TableCell>
+                </TableRow>
+            )}
+          </TableBody>
+        </Table>
+      )
+    }
+
     const allSelectedInTab = data.length > 0 && data.every(t => selectedToolIds.includes(t.id));
     const isIndeterminateInTab = data.some(t => selectedToolIds.includes(t.id)) && !allSelectedInTab;
     
-    const sortedData = type === 'personal' 
-        ? [...data].sort((a, b) => (a.assignedToName || '').localeCompare(b.assignedToName || '')) 
-        : data;
-    
-    const colSpan = (canManage ? 1 : 0) + (type === 'personal' ? 5 : 4) + (canManage ? 1 : 0);
-
     const handleSelectAllInTab = (checked: boolean | 'indeterminate') => {
         const ids = data.map(t => t.id);
         if (checked) {
@@ -140,12 +255,8 @@ export default function ToolsAndAssetsPage() {
             setSelectedToolIds(prev => prev.filter(id => !ids.includes(id)));
         }
     };
-
-    const handleSelect = (toolId: string, checked: boolean) => {
-        setSelectedToolIds(prev =>
-        checked ? [...prev, toolId] : prev.filter(id => id !== toolId)
-        );
-    };
+    
+    const colSpan = (canManage ? 1 : 0) + 4 + (canManage ? 1 : 0);
 
     return (
         <Table>
@@ -160,7 +271,6 @@ export default function ToolsAndAssetsPage() {
                             />
                         </TableHead>
                     )}
-                    {type === 'personal' && <TableHead>Assigned To</TableHead>}
                     <TableHead>Asset Type</TableHead>
                     <TableHead>Brand</TableHead>
                     <TableHead>Model Number</TableHead>
@@ -169,11 +279,8 @@ export default function ToolsAndAssetsPage() {
                 </TableRow>
             </TableHeader>
             <TableBody>
-                {sortedData.length > 0 ? (
-                    sortedData.map(tool => {
-                        const isPersonal = type === 'personal';
-                        
-                        return (
+                {data.length > 0 ? (
+                    data.map(tool => (
                         <TableRow 
                             key={tool.id} 
                             data-state={selectedToolIds.includes(tool.id) ? "selected" : ""}
@@ -187,11 +294,6 @@ export default function ToolsAndAssetsPage() {
                                         onCheckedChange={(checked) => handleSelect(tool.id, !!checked)}
                                         aria-label={`Select tool ${tool.assetType}`}
                                     />
-                                </TableCell>
-                            )}
-                            {isPersonal && (
-                                <TableCell className="font-medium">
-                                    {tool.assignedToName || '-'}
                                 </TableCell>
                             )}
                             <TableCell className="font-medium">{tool.assetType}</TableCell>
@@ -213,7 +315,7 @@ export default function ToolsAndAssetsPage() {
                                 </TableCell>
                             }
                         </TableRow>
-                    )})
+                    ))
                 ) : (
                     <TableRow>
                         <TableCell colSpan={colSpan} className="text-center h-24">
