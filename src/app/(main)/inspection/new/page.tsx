@@ -14,17 +14,20 @@ import {
   FormMessage,
 } from '@/components/ui/form';
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, query, where } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, InspectionStatus, SiteDetail, AMCType, AMC } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMemo, useState } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
+import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 
 const inspectionSchema = z.object({
@@ -33,6 +36,7 @@ const inspectionSchema = z.object({
   inspectorUid: z.string().min(1, 'Please select an inspector.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
+  siteId: z.string().optional(),
 });
 
 const statuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
@@ -46,6 +50,11 @@ export default function NewInspectionPage() {
   
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+  
+  const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+  const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+  
+  const [openAmcPopover, setOpenAmcPopover] = useState(false);
 
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
@@ -61,6 +70,9 @@ export default function NewInspectionPage() {
       inspectionType: undefined,
     },
   });
+
+  const amcType = form.watch('inspectionType');
+  const selectedAmcId = form.watch('title');
 
   function onSubmit(values: z.infer<typeof inspectionSchema>) {
     if (!firestore || !profile) {
@@ -80,7 +92,7 @@ export default function NewInspectionPage() {
     const newInspectionData = {
       ...values,
       items: [],
-      siteId: values.title, // Using title as siteId for simplicity
+      siteId: values.siteId || values.title,
       siteName: values.title,
       inspectorName: inspector.displayName || inspector.email,
       createdAt: now,
@@ -97,7 +109,7 @@ export default function NewInspectionPage() {
     router.push('/inspection');
   }
 
-  const isLoading = isAuthLoading || isUsersLoading;
+  const isLoading = isAuthLoading || isUsersLoading || isAmcsLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
@@ -152,20 +164,63 @@ export default function NewInspectionPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                       <FormField
-                            control={form.control}
-                            name="title"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Inspection Site</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="e.g., Quarterly Site Check or Contract Name" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="title"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Inspection Site</FormLabel>
+                                    {amcType === 'ADMCC' ? (
+                                        <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value
+                                                            ? amcs?.find(amc => amc.id === field.value)?.name
+                                                            : "Select an ADMCC contract"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search contracts..." />
+                                                    <CommandList>
+                                                        <CommandEmpty>No ADMCC contracts found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                            {amcs?.filter(amc => amc.amcType === 'ADMCC').map(amc => (
+                                                                <CommandItem
+                                                                    value={amc.name}
+                                                                    key={amc.id}
+                                                                    onSelect={() => {
+                                                                        form.setValue("title", amc.name)
+                                                                        form.setValue("siteId", amc.id)
+                                                                        setOpenAmcPopover(false)
+                                                                    }}
+                                                                >
+                                                                    <Check className={cn("mr-2 h-4 w-4", amc.id === selectedAmcId ? "opacity-100" : "opacity-0")} />
+                                                                    {amc.name}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                    ) : (
+                                        <FormControl>
+                                            <Input placeholder="e.g., Quarterly Site Check or Contract Name" {...field} />
+                                        </FormControl>
+                                    )}
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="inspectorUid"
@@ -175,7 +230,7 @@ export default function NewInspectionPage() {
                                     <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
                                     <FormControl>
                                         <SelectTrigger>
-                                        <SelectValue placeholder={isUsersLoading ? "Loading users..." : "Select an inspector"} />
+                                        <SelectValue placeholder={isUsersLoading ? "Loading users..." : "Just select"} />
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
@@ -188,6 +243,8 @@ export default function NewInspectionPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <FormField
                                 control={form.control}
                                 name="date"
