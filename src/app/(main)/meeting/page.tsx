@@ -46,6 +46,7 @@ export default function MeetingPage() {
 
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
+    meetingType: true,
     rescheduledTo: false,
     status: true,
   });
@@ -154,7 +155,7 @@ export default function MeetingPage() {
   };
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = canManageGlobal ? 2 + visibleColumns.length : 1 + visibleColumns.length;
+  const colSpan = (canManageGlobal ? 2 : 1) + visibleColumns.length;
 
   return (
     <div>
@@ -244,6 +245,7 @@ export default function MeetingPage() {
                     )}
                     <TableHead>Title</TableHead>
                     {columnVisibility.client && <TableHead>Client</TableHead>}
+                    {columnVisibility.meetingType && <TableHead>Type</TableHead>}
                     <TableHead>Date & Time</TableHead>
                     {columnVisibility.rescheduledTo && <TableHead>Rescheduled To</TableHead>}
                     {columnVisibility.status && <TableHead>Status</TableHead>}
@@ -272,6 +274,7 @@ export default function MeetingPage() {
                         )}
                         <TableCell className="font-medium">{meeting.title}</TableCell>
                         {columnVisibility.client && <TableCell>{meeting.clientName || 'N/A'}</TableCell>}
+                        {columnVisibility.meetingType && <TableCell>{meeting.meetingType || 'Offline'}</TableCell>}
                         <TableCell>{meeting.date ? `${format(new Date(meeting.date), 'MMM dd, yyyy')}, ${meeting.time}` : 'N/A'}</TableCell>
                         {columnVisibility.rescheduledTo && 
                           <TableCell>

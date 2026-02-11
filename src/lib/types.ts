@@ -29,6 +29,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -296,6 +297,7 @@ export type Appointment = {
 
 export type MeetingStatus = 'attended' | 'unattended' | 'postponed';
 export type MeetingRole = 'owner' | 'editor' | 'viewer';
+export type MeetingType = 'Online' | 'Offline';
 
 export type MeetingMember = {
   uid: string;
@@ -319,6 +321,7 @@ export type Meeting = {
   memberUids: string[];
   rescheduledDate?: string;
   rescheduledTime?: string;
+  meetingType?: MeetingType;
 };
 
 export type SiteVisitStatus = 'planned' | 'completed' | 'cancelled';
@@ -606,4 +609,3 @@ export type GeneralTask = {
   createdAt: string;
   updatedAt: string;
 };
-

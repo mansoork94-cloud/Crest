@@ -24,11 +24,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, MeetingStatus, UserProfile, MeetingMember } from '@/lib/types';
+import type { Client, MeetingStatus, UserProfile, MeetingMember, MeetingType } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -38,6 +39,7 @@ const meetingSchema = z.object({
   time: z.string().min(1, { message: 'Please select a time.' }),
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
+  meetingType: z.enum(['Online', 'Offline']).optional(),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
   rescheduledDate: z.string().optional(),
   rescheduledTime: z.string().optional(),
@@ -53,6 +55,7 @@ const meetingSchema = z.object({
 
 
 const meetingStatuses: MeetingStatus[] = ['attended', 'unattended', 'postponed'];
+const meetingTypes: MeetingType[] = ['Online', 'Offline'];
 
 export default function NewMeetingPage() {
   const firestore = useFirestore();
@@ -107,6 +110,7 @@ export default function NewMeetingPage() {
       time: '',
       notes: '',
       status: 'unattended',
+      meetingType: 'Offline',
       memberUids: profile ? [profile.uid] : [],
       rescheduledDate: '',
       rescheduledTime: '',
@@ -176,6 +180,7 @@ export default function NewMeetingPage() {
       notes: values.notes,
       createdAt: new Date().toISOString(),
       status: values.status,
+      meetingType: values.meetingType,
       members: members,
       memberUids: values.memberUids,
       rescheduledDate: values.status === 'postponed' ? values.rescheduledDate : '',
@@ -393,6 +398,32 @@ export default function NewMeetingPage() {
                                     <FormLabel>Time</FormLabel>
                                     <FormControl>
                                         <Input type="time" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                             <FormField
+                                control={form.control}
+                                name="meetingType"
+                                render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Meeting Type</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex items-center space-x-4 pt-2"
+                                        >
+                                            {meetingTypes.map((type) => (
+                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                    <FormControl>
+                                                        <RadioGroupItem value={type} />
+                                                    </FormControl>
+                                                    <FormLabel className="font-normal">{type}</FormLabel>
+                                                </FormItem>
+                                            ))}
+                                        </RadioGroup>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
