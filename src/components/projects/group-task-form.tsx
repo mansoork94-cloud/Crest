@@ -13,11 +13,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, PlusCircle, Trash2, ChevronDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 
 interface GroupTaskFormProps {
   project: Project;
@@ -28,6 +29,11 @@ interface GroupTaskFormProps {
 }
 
 type LoggedTaskEntry = Partial<LoggedTask> & { localId: string };
+
+const quickSetOptions = [
+    { label: 'Complete', value: 'complete' },
+    { label: 'Incomplete', value: 'incomplete' }
+];
 
 export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEmbedded = false, initialUserIds }: GroupTaskFormProps) {
   const { updateProject } = useProjects();
@@ -52,6 +58,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   );
   
   const [userSearch, setUserSearch] = useState('');
+  const [openComboboxId, setOpenComboboxId] = useState<string | null>(null);
 
   const usersQuery = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -168,6 +175,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         const maxForThisInput = (selectedTaskFromProject.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
 
         handleLoggedTaskChange(localId, 'quantityDone', maxForThisInput < 0 ? 0 : maxForThisInput);
+    } else {
+        handleLoggedTaskChange(localId, 'quantityDone', 1);
     }
   }
 
@@ -353,7 +362,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             <Label>Tasks</Label>
             {loggedTasks.map((loggedTask) => {
                 const selectedTask = allProjectTasks.find(t => t.id === loggedTask.taskId);
-                const remainingQty = (selectedTask?.quantity || 0) - (selectedTask?.quantityDone || 0);
+                const remainingQty = selectedTask?.quantity != null && selectedTask?.quantityDone != null
+                    ? selectedTask.quantity - selectedTask.quantityDone
+                    : selectedTask?.quantity || 0;
+
                 return (
                     <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
                         <div className="grid gap-2 flex-1">
@@ -414,27 +426,47 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 id={`quantity-${loggedTask.localId}`}
                                 type="number"
                                 placeholder="0"
-                                value={loggedTask.quantityDone ?? 0}
-                                onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value === '' ? 0 : Number(e.target.value))}
+                                value={loggedTask.quantityDone ?? ''}
+                                onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value)}
                                 className="w-24"
                                 disabled={!loggedTask.taskId}
                             />
                         </div>
 
                         <div className="grid gap-2">
-                            <Label htmlFor={`status-select-${loggedTask.localId}`}>Quick Set</Label>
-                            <Select
-                                onValueChange={(value) => handleStatusChange(loggedTask.localId, value as 'complete' | 'incomplete')}
-                                disabled={!loggedTask.taskId || selectedTask?.quantity == null}
-                            >
-                                <SelectTrigger id={`status-select-${loggedTask.localId}`} className="w-32">
-                                    <SelectValue placeholder="Set Status" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="complete">Complete</SelectItem>
-                                    <SelectItem value="incomplete">Incomplete</SelectItem>
-                                </SelectContent>
-                            </Select>
+                            <Label>Quick Set</Label>
+                            <Popover open={openComboboxId === loggedTask.localId} onOpenChange={(open) => setOpenComboboxId(open ? loggedTask.localId : null)}>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        role="combobox"
+                                        className="w-32 justify-between"
+                                        disabled={!loggedTask.taskId}
+                                    >
+                                        Set Status
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-32 p-0">
+                                    <Command>
+                                        <CommandList>
+                                            <CommandGroup>
+                                                {quickSetOptions.map((option) => (
+                                                    <CommandItem
+                                                        key={option.value}
+                                                        onSelect={() => {
+                                                            handleStatusChange(loggedTask.localId, option.value as 'complete' | 'incomplete');
+                                                            setOpenComboboxId(null);
+                                                        }}
+                                                    >
+                                                        {option.label}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
                         </div>
 
                         <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1}>
@@ -449,7 +481,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             </Button>
         </div>
       </div>
-    );
+  );
 
     if (isEmbedded) {
         return (
@@ -487,4 +519,3 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         </div>
     );
 }
-    
