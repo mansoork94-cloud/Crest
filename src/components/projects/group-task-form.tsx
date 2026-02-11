@@ -137,6 +137,40 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     });
   };
 
+  const handleStatusChange = (localId: string, value: 'complete' | 'incomplete') => {
+    const taskIndex = loggedTasks.findIndex(t => t.localId === localId);
+    if (taskIndex === -1) return;
+
+    const loggedTask = loggedTasks[taskIndex];
+    if (!loggedTask.taskId) return;
+
+    if (value === 'incomplete') {
+        handleLoggedTaskChange(localId, 'quantityDone', 0);
+        return;
+    }
+
+    // if 'complete'
+    const selectedTaskFromProject = allProjectTasks.find(t => t.id === loggedTask.taskId);
+    if (selectedTaskFromProject && selectedTaskFromProject.quantity != null) {
+        let originalTotalInThisLog = 0;
+        if (groupWorkLog) {
+            groupWorkLog.loggedTasks
+                .filter(lt => lt.taskId === selectedTaskFromProject.id)
+                .forEach(lt => originalTotalInThisLog += (lt.quantityDone || 0));
+        }
+
+        const otherEntriesInFormTotal = loggedTasks
+            .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id)
+            .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
+        
+        const quantityDoneOutsideThisLog = (selectedTaskFromProject.quantityDone || 0) - originalTotalInThisLog;
+
+        const maxForThisInput = (selectedTaskFromProject.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
+
+        handleLoggedTaskChange(localId, 'quantityDone', maxForThisInput < 0 ? 0 : maxForThisInput);
+    }
+  }
+
   const handleAddLoggedTask = () => {
     setLoggedTasks(currentTasks => [
       ...currentTasks, 
@@ -385,6 +419,22 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 className="w-24"
                                 disabled={!loggedTask.taskId}
                             />
+                        </div>
+
+                        <div className="grid gap-2">
+                            <Label htmlFor={`status-select-${loggedTask.localId}`}>Quick Set</Label>
+                            <Select
+                                onValueChange={(value) => handleStatusChange(loggedTask.localId, value as 'complete' | 'incomplete')}
+                                disabled={!loggedTask.taskId || selectedTask?.quantity == null}
+                            >
+                                <SelectTrigger id={`status-select-${loggedTask.localId}`} className="w-32">
+                                    <SelectValue placeholder="Set Status" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="complete">Complete</SelectItem>
+                                    <SelectItem value="incomplete">Incomplete</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1}>
