@@ -27,6 +27,7 @@ import { format } from 'date-fns';
 import { useAuth } from '@/firebase';
 import Link from 'next/link';
 import { Checkbox } from '@/components/ui/checkbox';
+import { useRouter } from 'next/navigation';
 
 interface GroupTaskHistoryProps {
   project: Project;
@@ -38,6 +39,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   const [logToDelete, setLogToDelete] = useState<GroupWorkLog | null>(null);
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+  const router = useRouter();
 
   const allProjectTasks = useMemo(() => 
     project.workScopes.flatMap(ws => 
@@ -174,9 +176,14 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 const totalQtyDone = log.loggedTasks.reduce((acc, loggedTask) => acc + (loggedTask.quantityDone || 0), 0);
 
                 return (
-                    <TableRow key={log.id} data-state={selectedLogIds.includes(log.id) ? "selected" : ""}>
+                    <TableRow 
+                        key={log.id} 
+                        data-state={selectedLogIds.includes(log.id) ? "selected" : ""}
+                        onClick={() => canManage && router.push(`/projects/${project.id}/group-tasks/${log.id}/edit`)}
+                        className={canManage ? "cursor-pointer" : ""}
+                    >
                         {canDelete && (
-                          <TableCell className="px-4">
+                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selectedLogIds.includes(log.id)}
                               onCheckedChange={(checked) => handleSelect(log.id, !!checked)}
