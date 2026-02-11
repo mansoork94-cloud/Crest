@@ -451,7 +451,7 @@ export default function NewMeetingPage() {
                                 />
                             )}
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="status"
@@ -507,31 +507,6 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-
-                            {isManagerOrAdmin && (
-                                <div className="md:col-span-2">
-                                <FormField
-                                    control={form.control}
-                                    name="memberUids"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Assign Members</FormLabel>
-                                        <FormControl>
-                                            <MultiSelect
-                                                options={userOptions}
-                                                selected={field.value}
-                                                onChange={field.onChange}
-                                                placeholder="Select users..."
-                                                className="w-full"
-                                                disabled={isUsersLoading}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                </div>
-                            )}
                             {status === 'postponed' && (
                                 <FormField
                                         control={form.control}
@@ -547,22 +522,42 @@ export default function NewMeetingPage() {
                                         )}
                                     />
                             )}
-                            <div className="md:col-span-2">
+                        </div>
+                        {isManagerOrAdmin && (
                             <FormField
                                 control={form.control}
-                                name="notes"
+                                name="memberUids"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Notes (Optional)</FormLabel>
+                                    <FormLabel>Assign Members</FormLabel>
                                     <FormControl>
-                                        <Textarea placeholder="Enter any notes for the meeting..." {...field} value={field.value ?? ''} />
+                                        <MultiSelect
+                                            options={userOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder="Select users..."
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                            </div>
-                        </div>
+                        )}
+                        <FormField
+                            control={form.control}
+                            name="notes"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Notes (Optional)</FormLabel>
+                                <FormControl>
+                                    <Textarea placeholder="Enter any notes for the meeting..." {...field} value={field.value ?? ''} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting ? 'Creating...' : 'Create Meeting'}
