@@ -31,6 +31,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -83,6 +84,8 @@ export type WorkLogUser = {
     displayName: string;
 };
 
+export type LoggedTaskStatus = 'Complete' | 'Incomplete';
+
 export type WorkLog = {
     id: string;
     groupWorkLogId?: string;
@@ -91,6 +94,7 @@ export type WorkLog = {
     timeOut: string;
     hours: number;
     quantityDone?: number | null;
+    logStatus?: LoggedTaskStatus;
     description?: string | null;
     users: WorkLogUser[];
 };
@@ -99,6 +103,7 @@ export type LoggedTask = {
     taskId: string;
     workScopeId: string;
     quantityDone: number;
+    logStatus?: LoggedTaskStatus;
 };
 
 export type GroupWorkLog = {

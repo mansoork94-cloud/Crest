@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
-import type { Project, LoggedTask, UserProfile, GroupWorkLog, WorkLog } from '@/lib/types';
+import type { Project, LoggedTask, UserProfile, GroupWorkLog, WorkLog, LoggedTaskStatus, Task } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -30,9 +30,9 @@ interface GroupTaskFormProps {
 
 type LoggedTaskEntry = Partial<LoggedTask> & { localId: string };
 
-const quickSetOptions = [
-    { label: 'Complete', value: 'complete' },
-    { label: 'Incomplete', value: 'incomplete' }
+const logStatusOptions = [
+    { label: 'Complete', value: 'Complete' },
+    { label: 'Incomplete', value: 'Incomplete' }
 ];
 
 export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEmbedded = false, initialUserIds }: GroupTaskFormProps) {
@@ -53,8 +53,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   });
   
   const [loggedTasks, setLoggedTasks] = useState<LoggedTaskEntry[]>(
-    groupWorkLog?.loggedTasks.map(t => ({ ...t, localId: `lt-${Math.random()}` })) || 
-    [{ taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Math.random()}` }]
+    groupWorkLog?.loggedTasks.map(t => ({ ...t, localId: `lt-${Math.random()}`, logStatus: t.logStatus || 'Complete' })) || 
+    [{ taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Math.random()}`, logStatus: 'Complete' }]
   );
   
   const [userSearch, setUserSearch] = useState('');
@@ -86,7 +86,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   };
   const hours = calculateHours(timeIn, timeOut);
 
-  const handleLoggedTaskChange = (localId: string, field: keyof LoggedTask, value: any) => {
+  const handleLoggedTaskChange = (localId: string, field: keyof LoggedTaskEntry, value: any) => {
     setLoggedTasks(currentTasks => {
       const newTasks = [...currentTasks];
       const taskIndex = newTasks.findIndex(t => t.localId === localId);
@@ -102,19 +102,22 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 let originalTotalInThisLog = 0;
                 if (groupWorkLog) {
                     groupWorkLog.loggedTasks
-                        .filter(lt => lt.taskId === selectedTaskFromProject.id)
-                        .forEach(lt => originalTotalInThisLog += (lt.quantityDone || 0));
+                        .filter(lt => lt.taskId === selectedTaskFromProject.id && lt.logStatus === 'Complete')
+                        .forEach(lt => {
+                            originalTotalInThisLog += (lt.quantityDone || 0)
+                        });
                 }
 
-                // Total quantity from other entries for this task in the current form state
+                // Total quantity from other entries for this task in the current form state, that are marked complete
                 const otherEntriesInFormTotal = currentTasks
-                    .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id)
+                    .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id && t.logStatus === 'Complete')
                     .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
 
                 // Task's quantity done outside of this specific group log
-                const quantityDoneOutsideThisLog = (selectedTaskFromProject.quantityDone || 0) - originalTotalInThisLog;
+                const quantityDoneOutsideThisLog = (selectedTaskFromProject.workLogs || [])
+                    .filter(wl => wl.groupWorkLogId !== groupWorkLog?.id && wl.logStatus === 'Complete')
+                    .reduce((acc, log) => acc + (log.quantityDone || 0), 0);
 
-                // Max value allowed for the current input field
                 const maxForThisInput = (selectedTaskFromProject.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
 
                 if (numericValue > maxForThisInput) {
@@ -132,10 +135,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             }
           } else if (field === 'taskId') {
              // when task is changed, reset quantity done
-             updatedTaskInForm = {...updatedTaskInForm, quantityDone: 0}
+             updatedTaskInForm = {...updatedTaskInForm, quantityDone: 0, logStatus: 'Complete'}
           } else if (field === 'workScopeId') {
             // when scope changes, reset task and quantity
-            updatedTaskInForm = {...updatedTaskInForm, taskId: '', quantityDone: 0}
+            updatedTaskInForm = {...updatedTaskInForm, taskId: '', quantityDone: 0, logStatus: 'Complete'}
           }
           
           newTasks[taskIndex] = updatedTaskInForm;
@@ -144,46 +147,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     });
   };
 
-  const handleStatusChange = (localId: string, value: 'complete' | 'incomplete') => {
-    const taskIndex = loggedTasks.findIndex(t => t.localId === localId);
-    if (taskIndex === -1) return;
-
-    const loggedTask = loggedTasks[taskIndex];
-    if (!loggedTask.taskId) return;
-
-    if (value === 'incomplete') {
-        handleLoggedTaskChange(localId, 'quantityDone', 0);
-        return;
-    }
-
-    // if 'complete'
-    const selectedTaskFromProject = allProjectTasks.find(t => t.id === loggedTask.taskId);
-    if (selectedTaskFromProject && selectedTaskFromProject.quantity != null) {
-        let originalTotalInThisLog = 0;
-        if (groupWorkLog) {
-            groupWorkLog.loggedTasks
-                .filter(lt => lt.taskId === selectedTaskFromProject.id)
-                .forEach(lt => originalTotalInThisLog += (lt.quantityDone || 0));
-        }
-
-        const otherEntriesInFormTotal = loggedTasks
-            .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id)
-            .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
-        
-        const quantityDoneOutsideThisLog = (selectedTaskFromProject.quantityDone || 0) - originalTotalInThisLog;
-
-        const maxForThisInput = (selectedTaskFromProject.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
-
-        handleLoggedTaskChange(localId, 'quantityDone', maxForThisInput < 0 ? 0 : maxForThisInput);
-    } else {
-        handleLoggedTaskChange(localId, 'quantityDone', 1);
-    }
-  }
-
   const handleAddLoggedTask = () => {
     setLoggedTasks(currentTasks => [
       ...currentTasks, 
-      { taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Date.now()}-${Math.random()}` }
+      { taskId: '', workScopeId: '', quantityDone: 0, localId: `lt-${Date.now()}-${Math.random()}`, logStatus: 'Complete' }
     ]);
   };
   
@@ -205,7 +172,12 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       return;
     }
 
-    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ taskId: lt.taskId!, workScopeId: lt.workScopeId!, quantityDone: Number(lt.quantityDone) || 0 }) as LoggedTask);
+    const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ 
+        taskId: lt.taskId!, 
+        workScopeId: lt.workScopeId!, 
+        quantityDone: Number(lt.quantityDone) || 0,
+        logStatus: lt.logStatus || 'Complete'
+    }) as LoggedTask);
 
     const updatedProject = { ...project };
     const groupLogId = groupWorkLog?.id || `gwl-${Date.now()}`;
@@ -214,14 +186,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     if (groupWorkLog) {
       updatedProject.workScopes.forEach(ws => {
         ws.tasks.forEach(task => {
-          const initialWorkLogsLength = task.workLogs?.length || 0;
           task.workLogs = (task.workLogs || []).filter(wl => wl.groupWorkLogId !== groupWorkLog.id);
-
-          if ((task.workLogs?.length || 0) < initialWorkLogsLength) {
-            // Recalculate progress from remaining logs
-            task.loggedHours = task.workLogs.reduce((acc, log) => acc + (log.hours || 0), 0);
-            task.quantityDone = task.workLogs.reduce((acc, log) => acc + (log.quantityDone || 0), 0);
-          }
         });
       });
     }
@@ -240,6 +205,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 timeOut,
                 hours,
                 quantityDone: loggedTask.quantityDone,
+                logStatus: loggedTask.logStatus,
                 users,
                 description: `From group log on ${date}`,
             };
@@ -248,8 +214,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             task.workLogs.push(newWorkLog);
             
             // Recalculate totals for the task
-            task.loggedHours = task.workLogs.reduce((acc, log) => acc + (log.hours || 0), 0);
-            task.quantityDone = task.workLogs.reduce((acc, log) => acc + (log.quantityDone || 0), 0);
+            task.loggedHours = task.workLogs.reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
+            task.quantityDone = task.workLogs.filter(log => log.logStatus === 'Complete').reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
 
             // Update task status
             if (!task.startDate && task.workLogs.length > 0) {
@@ -432,10 +398,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 disabled={!loggedTask.taskId}
                             />
                         </div>
-
-                        <div className="grid gap-2">
-                            <Label>Quick Set</Label>
-                            <Popover open={openComboboxId === loggedTask.localId} onOpenChange={(open) => setOpenComboboxId(open ? loggedTask.localId : null)}>
+                        
+                         <div className="grid gap-2">
+                            <Label>Status</Label>
+                             <Popover open={openComboboxId === loggedTask.localId} onOpenChange={(open) => setOpenComboboxId(open ? loggedTask.localId : null)}>
                                 <PopoverTrigger asChild>
                                     <Button
                                         variant="outline"
@@ -443,7 +409,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                         className="w-32 justify-between"
                                         disabled={!loggedTask.taskId}
                                     >
-                                        Set Status
+                                        {loggedTask.logStatus || 'Select...'}
                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                     </Button>
                                 </PopoverTrigger>
@@ -451,11 +417,11 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                     <Command>
                                         <CommandList>
                                             <CommandGroup>
-                                                {quickSetOptions.map((option) => (
+                                                {logStatusOptions.map((option) => (
                                                     <CommandItem
                                                         key={option.value}
                                                         onSelect={() => {
-                                                            handleStatusChange(loggedTask.localId, option.value as 'complete' | 'incomplete');
+                                                            handleLoggedTaskChange(loggedTask.localId, 'logStatus', option.value as LoggedTaskStatus);
                                                             setOpenComboboxId(null);
                                                         }}
                                                     >
