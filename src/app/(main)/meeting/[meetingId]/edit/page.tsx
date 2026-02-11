@@ -35,21 +35,19 @@ const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
   clientId: z.string().optional(),
   projectId: z.string().optional(),
-  date: z.string().min(1, { message: 'Please select a date.' }),
-  time: z.string().min(1, { message: 'Please select a time.' }),
+  dateTime: z.string().min(1, { message: 'Please select a date and time.' }),
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
-  rescheduledDate: z.string().optional(),
-  rescheduledTime: z.string().optional(),
+  rescheduledDateTime: z.string().optional(),
 }).refine(data => {
     if (data.status === 'postponed') {
-        return !!data.rescheduledDate && !!data.rescheduledTime;
+        return !!data.rescheduledDateTime;
     }
     return true;
 }, {
     message: 'Rescheduled date and time are required when status is Postponed.',
-    path: ['rescheduledDate'],
+    path: ['rescheduledDateTime'],
 });
 
 const meetingStatuses: MeetingStatus[] = ['attended', 'unattended', 'postponed'];
@@ -113,13 +111,11 @@ export default function EditMeetingPage() {
       title: '',
       clientId: '',
       projectId: '',
-      date: '',
-      time: '',
+      dateTime: '',
       notes: '',
       status: 'unattended',
       meetingType: 'Offline',
-      rescheduledDate: '',
-      rescheduledTime: '',
+      rescheduledDateTime: '',
     },
   });
   
@@ -142,13 +138,11 @@ export default function EditMeetingPage() {
         title: meeting.title,
         clientId: meeting.clientId,
         projectId: meeting.projectId,
-        date: meeting.date,
-        time: meeting.time,
+        dateTime: meeting.date && meeting.time ? `${meeting.date}T${meeting.time}` : '',
         notes: meeting.notes || '',
         status: meeting.status || 'unattended',
         meetingType: meeting.meetingType || 'Offline',
-        rescheduledDate: meeting.rescheduledDate || '',
-        rescheduledTime: meeting.rescheduledTime || '',
+        rescheduledDateTime: meeting.rescheduledDate && meeting.rescheduledTime ? `${meeting.rescheduledDate}T${meeting.rescheduledTime}` : '',
       });
     }
   }, [meeting, form]);
@@ -173,19 +167,25 @@ export default function EditMeetingPage() {
 
     const meetingDocRef = doc(firestore, 'meetings', meeting.id);
     
+    const [date, time] = values.dateTime.split('T');
+    let rescheduledDate, rescheduledTime;
+    if (values.rescheduledDateTime) {
+        [rescheduledDate, rescheduledTime] = values.rescheduledDateTime.split('T');
+    }
+    
     const updatedMeetingData = {
         title: values.title,
         clientId: values.clientId || '',
         clientName: selectedClient?.name || '',
         projectId: values.projectId || '',
         projectName: selectedProject?.name || '',
-        date: values.date,
-        time: values.time,
+        date: date,
+        time: time,
         notes: values.notes,
         status: values.status,
         meetingType: values.meetingType,
-        rescheduledDate: values.status === 'postponed' ? values.rescheduledDate : '',
-        rescheduledTime: values.status === 'postponed' ? values.rescheduledTime : '',
+        rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
+        rescheduledTime: values.status === 'postponed' ? rescheduledTime : '',
     };
     
     updateDocumentNonBlocking(meetingDocRef, updatedMeetingData);
@@ -383,27 +383,14 @@ export default function EditMeetingPage() {
                                         )}
                                     />
                                 ) : <div />}
-                               <FormField
+                                <FormField
                                     control={form.control}
-                                    name="date"
+                                    name="dateTime"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Date</FormLabel>
+                                        <FormLabel>Date & Time</FormLabel>
                                         <FormControl>
-                                            <Input type="date" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                 <FormField
-                                    control={form.control}
-                                    name="time"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time</FormLabel>
-                                        <FormControl>
-                                            <Input type="time" {...field} />
+                                            <Input type="datetime-local" {...field} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -493,34 +480,19 @@ export default function EditMeetingPage() {
                                     )}
                                 />
                                 {status === 'postponed' && (
-                                    <>
-                                        <FormField
-                                                control={form.control}
-                                                name="rescheduledDate"
-                                                render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>Rescheduled Date</FormLabel>
-                                                    <FormControl>
-                                                        <Input type="date" {...field} value={field.value ?? ''} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                                )}
-                                            />
-                                            <FormField
-                                                control={form.control}
-                                                name="rescheduledTime"
-                                                render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>Rescheduled Time</FormLabel>
-                                                    <FormControl>
-                                                        <Input type="time" {...field} value={field.value ?? ''} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                                )}
-                                            />
-                                    </>
+                                    <FormField
+                                            control={form.control}
+                                            name="rescheduledDateTime"
+                                            render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Rescheduled Date & Time</FormLabel>
+                                                <FormControl>
+                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                            )}
+                                        />
                                 )}
                                 <div className="md:col-span-2">
                                 <FormField
