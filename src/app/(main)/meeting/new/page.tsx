@@ -30,6 +30,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -112,6 +113,8 @@ export default function NewMeetingPage() {
       rescheduledDateTime: '',
     },
   });
+  
+  useLeavePrompt(form.formState.isDirty);
   
   const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
@@ -379,12 +382,12 @@ export default function NewMeetingPage() {
                                     )}
                                 />
                             ) : <div />}
-                            <FormField
+                             <FormField
                                 control={form.control}
                                 name="dateTime"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Date & Time</FormLabel>
+                                    <FormLabel>Date &amp; Time</FormLabel>
                                     <FormControl>
                                         <Input type="datetime-local" {...field} />
                                     </FormControl>
@@ -392,9 +395,7 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                             <FormField
+                            <FormField
                                 control={form.control}
                                 name="meetingType"
                                 render={({ field }) => (
@@ -420,6 +421,8 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
                                 name="status"
@@ -506,7 +509,7 @@ export default function NewMeetingPage() {
                                         name="rescheduledDateTime"
                                         render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Rescheduled Date & Time</FormLabel>
+                                            <FormLabel>Rescheduled Date &amp; Time</FormLabel>
                                             <FormControl>
                                                 <Input type="datetime-local" {...field} />
                                             </FormControl>
