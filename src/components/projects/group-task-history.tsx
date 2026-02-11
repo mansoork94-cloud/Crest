@@ -198,10 +198,10 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                         <TableCell>{totalQtyDone}</TableCell>
                         <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
                         <TableCell>
-                          {log.loggedTasks.map(loggedTask => {
+                          {log.loggedTasks.map((loggedTask, index) => {
                             const task = allProjectTasks.find(t => t.id === loggedTask.taskId);
                             return (
-                                <div key={loggedTask.taskId}>
+                                <div key={`${loggedTask.taskId}-${index}`}>
                                     <Link href={`/projects/${project.id}/work-scopes/${loggedTask.workScopeId}/tasks/${loggedTask.taskId}`} className="text-xs hover:underline">
                                         {task?.name || 'Unknown Task'}
                                     </Link>
