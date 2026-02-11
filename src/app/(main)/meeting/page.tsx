@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, Columns, ExternalLink } from "lucide-react";
+import { PlusCircle, Trash2, Search, Columns, ExternalLink, MapPin } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -48,6 +48,7 @@ export default function MeetingPage() {
     client: true,
     meetingType: true,
     meetingLink: true,
+    mapLocation: true,
     rescheduledTo: false,
     status: true,
   });
@@ -156,7 +157,7 @@ export default function MeetingPage() {
   };
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canManageGlobal ? 2 : 1) + visibleColumns.length;
+  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
 
   return (
     <div>
@@ -248,6 +249,7 @@ export default function MeetingPage() {
                     {columnVisibility.client && <TableHead>Client</TableHead>}
                     {columnVisibility.meetingType && <TableHead>Type</TableHead>}
                     {columnVisibility.meetingLink && <TableHead>Link</TableHead>}
+                    {columnVisibility.mapLocation && <TableHead>Location</TableHead>}
                     <TableHead>Date & Time</TableHead>
                     {columnVisibility.rescheduledTo && <TableHead>Rescheduled To</TableHead>}
                     {columnVisibility.status && <TableHead>Status</TableHead>}
@@ -282,6 +284,17 @@ export default function MeetingPage() {
                                 {meeting.meetingType === 'Online' && meeting.meetingLink ? (
                                 <a href={meeting.meetingLink} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
                                     <ExternalLink className="h-4 w-4" />
+                                </a>
+                                ) : (
+                                'N/A'
+                                )}
+                            </TableCell>
+                        )}
+                        {columnVisibility.mapLocation && (
+                            <TableCell>
+                                {meeting.meetingType === 'Offline' && meeting.mapLocation ? (
+                                <a href={meeting.mapLocation} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
+                                    <MapPin className="h-4 w-4" />
                                 </a>
                                 ) : (
                                 'N/A'

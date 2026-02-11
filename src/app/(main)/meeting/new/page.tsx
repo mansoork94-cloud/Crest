@@ -41,6 +41,7 @@ const meetingSchema = z.object({
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
   rescheduledDateTime: z.string().optional(),
 }).refine(data => {
@@ -119,6 +120,7 @@ export default function NewMeetingPage() {
       status: 'unattended',
       meetingType: 'Offline',
       meetingLink: '',
+      mapLocation: '',
       memberUids: profile ? [profile.uid] : [],
       rescheduledDateTime: '',
     },
@@ -198,6 +200,7 @@ export default function NewMeetingPage() {
       status: values.status,
       meetingType: values.meetingType,
       meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
+      mapLocation: values.meetingType === 'Offline' ? values.mapLocation : '',
       members: members,
       memberUids: values.memberUids,
       rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
@@ -444,6 +447,21 @@ export default function NewMeetingPage() {
                                         <FormLabel>Meeting Link</FormLabel>
                                         <FormControl>
                                             <Input placeholder="https://meet.google.com/..." {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
+                            {meetingType === 'Offline' && (
+                                <FormField
+                                    control={form.control}
+                                    name="mapLocation"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Map Location URL</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

@@ -41,6 +41,7 @@ const meetingSchema = z.object({
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
   rescheduledDateTime: z.string().optional(),
 }).refine(data => {
     if (data.status === 'postponed') {
@@ -126,6 +127,7 @@ export default function EditMeetingPage() {
       status: 'unattended',
       meetingType: 'Offline',
       meetingLink: '',
+      mapLocation: '',
       rescheduledDateTime: '',
     },
   });
@@ -157,6 +159,7 @@ export default function EditMeetingPage() {
         status: meeting.status || 'unattended',
         meetingType: meeting.meetingType || 'Offline',
         meetingLink: meeting.meetingLink || '',
+        mapLocation: meeting.mapLocation || '',
         rescheduledDateTime: meeting.rescheduledDate && meeting.rescheduledTime ? `${meeting.rescheduledDate}T${meeting.rescheduledTime}` : '',
       });
     }
@@ -200,6 +203,7 @@ export default function EditMeetingPage() {
         status: values.status,
         meetingType: values.meetingType,
         meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
+        mapLocation: values.meetingType === 'Offline' ? values.mapLocation : '',
         rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
         rescheduledTime: values.status === 'postponed' ? rescheduledTime : '',
     };
@@ -450,6 +454,21 @@ export default function EditMeetingPage() {
                                             <FormLabel>Meeting Link</FormLabel>
                                             <FormControl>
                                                 <Input placeholder="https://meet.google.com/..." {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                )}
+                                {meetingType === 'Offline' && (
+                                    <FormField
+                                        control={form.control}
+                                        name="mapLocation"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Map Location URL</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>

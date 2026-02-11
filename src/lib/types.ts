@@ -30,6 +30,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -323,6 +324,7 @@ export type Meeting = {
   rescheduledTime?: string;
   meetingType?: MeetingType;
   meetingLink?: string;
+  mapLocation?: string;
 };
 
 export type SiteVisitStatus = 'planned' | 'completed' | 'cancelled';
