@@ -40,6 +40,7 @@ const meetingSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
+  meetingLink: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
   rescheduledDateTime: z.string().optional(),
 }).refine(data => {
@@ -50,6 +51,14 @@ const meetingSchema = z.object({
 }, {
     message: 'Rescheduled date and time are required when status is Postponed.',
     path: ['rescheduledDateTime'],
+}).refine(data => {
+    if (data.meetingType === 'Online') {
+        return !!data.meetingLink && data.meetingLink.length > 0;
+    }
+    return true;
+}, {
+    message: 'Meeting link is required for Online meetings.',
+    path: ['meetingLink'],
 });
 
 
@@ -109,6 +118,7 @@ export default function NewMeetingPage() {
       notes: '',
       status: 'unattended',
       meetingType: 'Offline',
+      meetingLink: '',
       memberUids: profile ? [profile.uid] : [],
       rescheduledDateTime: '',
     },
@@ -118,6 +128,7 @@ export default function NewMeetingPage() {
   
   const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
+  const meetingType = form.watch('meetingType');
 
   const clientProjects = useMemo(() => {
       if (!selectedClientId || isProjectsLoading) return [];
@@ -186,6 +197,7 @@ export default function NewMeetingPage() {
       createdAt: new Date().toISOString(),
       status: values.status,
       meetingType: values.meetingType,
+      meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
       members: members,
       memberUids: values.memberUids,
       rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
@@ -245,7 +257,7 @@ export default function NewMeetingPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="title"
@@ -324,7 +336,7 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                            {clientProjects.length > 0 ? (
+                            {clientProjects.length > 0 && (
                                 <FormField
                                     control={form.control}
                                     name="projectId"
@@ -381,7 +393,9 @@ export default function NewMeetingPage() {
                                     </FormItem>
                                     )}
                                 />
-                            ) : <div />}
+                            )}
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                              <FormField
                                 control={form.control}
                                 name="dateTime"
@@ -421,6 +435,21 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
+                            {meetingType === 'Online' && (
+                                <FormField
+                                    control={form.control}
+                                    name="meetingLink"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Meeting Link</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="https://meet.google.com/..." {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField

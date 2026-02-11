@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, Columns } from "lucide-react";
+import { PlusCircle, Trash2, Search, Columns, ExternalLink } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -47,6 +47,7 @@ export default function MeetingPage() {
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
     meetingType: true,
+    meetingLink: true,
     rescheduledTo: false,
     status: true,
   });
@@ -246,6 +247,7 @@ export default function MeetingPage() {
                     <TableHead>Title</TableHead>
                     {columnVisibility.client && <TableHead>Client</TableHead>}
                     {columnVisibility.meetingType && <TableHead>Type</TableHead>}
+                    {columnVisibility.meetingLink && <TableHead>Link</TableHead>}
                     <TableHead>Date & Time</TableHead>
                     {columnVisibility.rescheduledTo && <TableHead>Rescheduled To</TableHead>}
                     {columnVisibility.status && <TableHead>Status</TableHead>}
@@ -275,6 +277,17 @@ export default function MeetingPage() {
                         <TableCell className="font-medium">{meeting.title}</TableCell>
                         {columnVisibility.client && <TableCell>{meeting.clientName || 'N/A'}</TableCell>}
                         {columnVisibility.meetingType && <TableCell>{meeting.meetingType || 'Offline'}</TableCell>}
+                        {columnVisibility.meetingLink && (
+                            <TableCell>
+                                {meeting.meetingType === 'Online' && meeting.meetingLink ? (
+                                <a href={meeting.meetingLink} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
+                                    <ExternalLink className="h-4 w-4" />
+                                </a>
+                                ) : (
+                                'N/A'
+                                )}
+                            </TableCell>
+                        )}
                         <TableCell>{meeting.date ? `${format(new Date(meeting.date), 'MMM dd, yyyy')}, ${meeting.time}` : 'N/A'}</TableCell>
                         {columnVisibility.rescheduledTo && 
                           <TableCell>

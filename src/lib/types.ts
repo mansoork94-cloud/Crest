@@ -322,6 +322,7 @@ export type Meeting = {
   rescheduledDate?: string;
   rescheduledTime?: string;
   meetingType?: MeetingType;
+  meetingLink?: string;
 };
 
 export type SiteVisitStatus = 'planned' | 'completed' | 'cancelled';

@@ -40,6 +40,7 @@ const meetingSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
+  meetingLink: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
   rescheduledDateTime: z.string().optional(),
 }).refine(data => {
     if (data.status === 'postponed') {
@@ -49,6 +50,14 @@ const meetingSchema = z.object({
 }, {
     message: 'Rescheduled date and time are required when status is Postponed.',
     path: ['rescheduledDateTime'],
+}).refine(data => {
+    if (data.meetingType === 'Online') {
+        return !!data.meetingLink && data.meetingLink.length > 0;
+    }
+    return true;
+}, {
+    message: 'Meeting link is required for Online meetings.',
+    path: ['meetingLink'],
 });
 
 const meetingStatuses: MeetingStatus[] = ['attended', 'unattended', 'postponed'];
@@ -116,6 +125,7 @@ export default function EditMeetingPage() {
       notes: '',
       status: 'unattended',
       meetingType: 'Offline',
+      meetingLink: '',
       rescheduledDateTime: '',
     },
   });
@@ -124,6 +134,7 @@ export default function EditMeetingPage() {
   
   const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
+  const meetingType = form.watch('meetingType');
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || isProjectsLoading) return [];
@@ -145,6 +156,7 @@ export default function EditMeetingPage() {
         notes: meeting.notes || '',
         status: meeting.status || 'unattended',
         meetingType: meeting.meetingType || 'Offline',
+        meetingLink: meeting.meetingLink || '',
         rescheduledDateTime: meeting.rescheduledDate && meeting.rescheduledTime ? `${meeting.rescheduledDate}T${meeting.rescheduledTime}` : '',
       });
     }
@@ -187,6 +199,7 @@ export default function EditMeetingPage() {
         notes: values.notes,
         status: values.status,
         meetingType: values.meetingType,
+        meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
         rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
         rescheduledTime: values.status === 'postponed' ? rescheduledTime : '',
     };
@@ -250,7 +263,7 @@ export default function EditMeetingPage() {
                 <CardContent>
                     <Form {...form}>
                         <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                 <FormField
                                     control={form.control}
                                     name="title"
@@ -387,6 +400,8 @@ export default function EditMeetingPage() {
                                         )}
                                     />
                                 ) : <div />}
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                                 <FormField
                                     control={form.control}
                                     name="dateTime"
@@ -426,6 +441,21 @@ export default function EditMeetingPage() {
                                     </FormItem>
                                     )}
                                 />
+                                {meetingType === 'Online' && (
+                                    <FormField
+                                        control={form.control}
+                                        name="meetingLink"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Meeting Link</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="https://meet.google.com/..." {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                )}
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <FormField
