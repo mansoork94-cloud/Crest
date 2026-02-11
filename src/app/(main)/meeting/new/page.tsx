@@ -240,7 +240,7 @@ export default function NewMeetingPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="title"
@@ -319,7 +319,7 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                            {clientProjects.length > 0 && (
+                            {clientProjects.length > 0 ? (
                                 <FormField
                                     control={form.control}
                                     name="projectId"
@@ -376,7 +376,7 @@ export default function NewMeetingPage() {
                                     </FormItem>
                                     )}
                                 />
-                            )}
+                            ) : <div />}
                             <FormField
                                 control={form.control}
                                 name="date"
@@ -403,6 +403,8 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                              <FormField
                                 control={form.control}
                                 name="meetingType"
