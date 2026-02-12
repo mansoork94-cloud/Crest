@@ -3,10 +3,10 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType, Meeting } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -26,6 +26,8 @@ import { Switch } from '@/components/ui/switch';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
+import AdminHandoverNotification from '../dashboard/admin-handover-notification';
+import DeclinedHandoverNotification from '../dashboard/declined-handover-notification';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -149,11 +151,17 @@ export default function DashboardPage() {
   }, [firestore]);
   const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
 
+  const meetingsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'meetings');
+  }, [firestore]);
+  const { data: meetings, isLoading: isMeetingsLoading } = useCollection<Meeting>(meetingsCollection);
+
   const siteVisitsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'site-visits');
   }, [firestore]);
-  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(allSiteVisitsCollection);
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
   
   const ticketsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -183,6 +191,12 @@ export default function DashboardPage() {
     if (!profile) return false;
     return profile.role === 'admin';
   }, [profile]);
+  
+  const isManager = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'manager';
+  }, [profile]);
+
 
   const handoversQuery = useMemoFirebase(() => {
     if (!firestore || !profile || profile.role !== 'client') return null;
@@ -195,6 +209,14 @@ export default function DashboardPage() {
     return collection(firestore, 'handovers');
   }, [firestore, isAdmin]);
   const { data: allHandoversData, isLoading: isAllHandoversLoading } = useCollection<ProjectHandover>(allHandoversQuery);
+
+  const acceptedHandovers = useMemo(() => {
+    return (allHandoversData || []).filter(h => h.status === 'accepted');
+  }, [allHandoversData]);
+
+  const declinedHandovers = useMemo(() => {
+    return (allHandoversData || []).filter(h => h.status === 'declined');
+  }, [allHandoversData]);
 
   const adminRecentActivities = useMemo(() => {
     const activities: any[] = [];
@@ -259,7 +281,7 @@ export default function DashboardPage() {
       .slice(0, 7); // Show top 7 recent activities
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp, isAdmin]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading;
 
   const liveFeedActivities = useMemo(() => {
     if (isLoading || !isAdmin) return [];
@@ -307,6 +329,21 @@ export default function DashboardPage() {
                 timestamp: a.createdAt,
                 link: `/appointment/${a.id}/edit`,
                 icon: <CalendarPlus className="h-4 w-4 text-purple-500"/>
+            });
+        }
+    });
+
+    // Meetings
+    (meetings || []).forEach(m => {
+        if (m.createdAt && new Date(m.createdAt) > twentyFourHoursAgo) {
+            activities.push({
+                id: `meeting-new-${m.id}`,
+                type: 'New Meeting',
+                title: `Meeting created: ${m.title}`,
+                description: `With ${m.clientName || 'internal'}`,
+                timestamp: m.createdAt,
+                link: `/meeting/${m.id}/edit`,
+                icon: <Video className="h-4 w-4 text-cyan-500"/>
             });
         }
     });
@@ -379,7 +416,7 @@ export default function DashboardPage() {
 
     return activities.sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
-  }, [isLoading, isAdmin, projects, amcs, appointments, allSiteVisits, tickets, allUsers]);
+  }, [isLoading, isAdmin, projects, amcs, appointments, allSiteVisits, tickets, allUsers, meetings]);
 
   const allTasks = useMemo(() => {
     if (!projects) return [];
@@ -406,7 +443,7 @@ export default function DashboardPage() {
     if (!appointments || !profile) return [];
     const today = new Date();
 
-    const userAppointments = isAdmin
+    const userAppointments = (isAdmin || isManager)
         ? appointments
         : appointments.filter(appt => appt.memberUids?.includes(profile.uid));
 
@@ -416,7 +453,7 @@ export default function DashboardPage() {
           return apptDate >= today && appt.status === 'unattended';
       })
       .sort((a, b) => new Date(`${a.date}T${a.time}`).getTime() - new Date(`${b.date}T${b.time}`).getTime());
-  }, [appointments, profile, isAdmin]);
+  }, [appointments, profile, isAdmin, isManager]);
 
   const totalHoursLogged = useMemo(() => {
     if (!projects) return 0;
@@ -471,7 +508,7 @@ export default function DashboardPage() {
                                 type: 'Task',
                                 title: task.name,
                                 context: project.name,
-                                link: `/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`,
+                                link: `/projects/${project.id}`,
                                 sortDate: dueDate,
                             });
                         }
@@ -768,8 +805,8 @@ export default function DashboardPage() {
 
   if (isLoading) {
     return (
-        <div className="space-y-6">
-            <h1 className="text-3xl font-headline font-bold mb-6">Dashboard</h1>
+        <div className="space-y-4">
+            <h1 className="text-xl font-headline font-bold mb-6">Dashboard</h1>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Skeleton className="h-28 w-full" />
                 <Skeleton className="h-28 w-full" />
@@ -872,7 +909,7 @@ export default function DashboardPage() {
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <div>
-                            <CardTitle className="text-lg">Recent Activity</CardTitle>
+                            <CardTitle className="text-base">Recent Activity</CardTitle>
                             <CardDescription className="text-xs">An overview of recent events across the system.</CardDescription>
                         </div>
                         <Button variant="ghost" size="sm" onClick={handleClearActivity}>Clear</Button>
@@ -911,7 +948,7 @@ export default function DashboardPage() {
         { id: 'upcomingSchedule', show: dashboardSettings.showUpcomingSchedule, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle className="text-lg">Upcoming Schedule</CardTitle>
+                    <CardTitle className="text-base">Upcoming Schedule</CardTitle>
                     <CardDescription className="text-xs">What's next on the agenda.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 flex-1">
@@ -942,7 +979,7 @@ export default function DashboardPage() {
         { id: 'activeProjects', show: dashboardSettings.showActiveProjects, content: (
              <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle className="text-lg">Active Projects</CardTitle>
+                    <CardTitle className="text-base">Active Projects</CardTitle>
                      <CardDescription className="text-xs">A summary of ongoing projects.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1">
@@ -1003,7 +1040,7 @@ export default function DashboardPage() {
         { id: 'allTickets', show: dashboardSettings.showAllTickets, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle className="text-lg">Tickets</CardTitle>
+                    <CardTitle className="text-base">Tickets</CardTitle>
                      <CardDescription className="text-xs">An overview of the most recently updated support tickets.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1">
@@ -1049,7 +1086,7 @@ export default function DashboardPage() {
         { id: 'recentRequests', show: dashboardSettings.showRecentRequests, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle className="text-lg">Recent Requests</CardTitle>
+                    <CardTitle className="text-base">Recent Requests</CardTitle>
                     <CardDescription className="text-xs">An overview of recent signups, leave, and purchase requests.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
@@ -1147,7 +1184,7 @@ export default function DashboardPage() {
         { id: 'liveFeed', show: dashboardSettings.showLiveFeed, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle className="text-lg">Live Feed</CardTitle>
+                    <CardTitle className="text-base">Live Feed</CardTitle>
                     <CardDescription className="text-xs">A live stream of all application updates in the last 24 hours.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
@@ -1203,14 +1240,14 @@ export default function DashboardPage() {
     ]
 
     return (
-        <div className="space-y-6">
-            <div className={cn("relative flex w-full overflow-x-hidden border-y bg-primary/10 py-2 text-primary", open && "hidden")}>
+        <div className="space-y-4">
+            <div className={cn("relative flex w-full overflow-x-hidden border-y bg-primary/10 py-1.5 text-primary", open && "hidden")}>
                 {marqueeItems.length > 0 && (
                     <>
                         <div className="flex animate-marquee whitespace-nowrap">
                             {marqueeItems}
                         </div>
-                        <div className="absolute top-0 flex animate-marquee2 whitespace-nowrap py-2">
+                        <div className="absolute top-0 flex animate-marquee2 whitespace-nowrap py-1.5">
                             {marqueeItems}
                         </div>
                     </>
@@ -1219,13 +1256,13 @@ export default function DashboardPage() {
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-4">
                   {companyProfile?.logoUrl && (
-                      <Avatar className="h-32 w-32 hidden sm:flex">
+                      <Avatar className="h-24 w-24 hidden sm:flex">
                           <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                           <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                       </Avatar>
                   )}
                   <div>
-                      <h1 className="text-xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                      <h1 className="text-lg font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
                       {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
                   </div>
               </div>
@@ -1256,6 +1293,8 @@ export default function DashboardPage() {
                 </Button>
               </div>
             </div>
+            <AdminHandoverNotification handovers={acceptedHandovers} />
+            <DeclinedHandoverNotification handovers={declinedHandovers} />
             <ResponsiveGridLayout
                 layouts={currentLayouts || defaultLayouts}
                 breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
@@ -1343,23 +1382,23 @@ export default function DashboardPage() {
     <div>
         <div className="flex items-center gap-4 mb-6">
             {companyProfile?.logoUrl && (
-                <Avatar className="h-32 w-32 hidden sm:flex">
+                <Avatar className="h-24 w-24 hidden sm:flex">
                     <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                     <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                 </Avatar>
             )}
             <div>
-                <h1 className="text-xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                <h1 className="text-lg font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
                 {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
             </div>
         </div>
         
         <HandoverNotification handovers={pendingHandovers || []} />
         
-        <div className="grid gap-8">
+        <div className="grid gap-6">
             {profile?.role !== 'client' && (
             <section>
-              <h2 className="text-lg font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
+              <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
               <Card>
                 <CardContent className="p-0">
                   <Table>
@@ -1412,7 +1451,7 @@ export default function DashboardPage() {
 
             {profile?.role === 'client' && (
               <section>
-                <h2 className="text-lg font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
+                <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
                 <Card>
                   <CardContent className="p-6">
                     {clientRecentActivities.length > 0 ? (
@@ -1440,9 +1479,9 @@ export default function DashboardPage() {
               </section>
             )}
 
-            {profile?.role !== 'sales' && (
+            {(profile?.role === 'manager' || profile?.role === 'staff') && (
                 <section>
-                    <h2 className="text-lg font-headline font-semibold mb-4">Your Overview</h2>
+                    <h2 className="text-md font-headline font-semibold mb-4">Your Overview</h2>
                     <div className={`grid gap-4 md:grid-cols-2 ${profile?.role !== 'client' ? 'lg:grid-cols-3' : ''}`}>
                       {(profile?.role === 'staff' || profile?.role === 'manager') && 
                         <Card>
