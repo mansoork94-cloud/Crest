@@ -429,25 +429,18 @@ export default function NewSiteVisitPage() {
                                         )}
                                     />
                                 )}
-                                <div>
-                                    <FormField
-                                        control={form.control}
-                                        name="mapLocation"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Map Location URL (Optional)</FormLabel>
-                                            <FormControl>
-                                                <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                    <div className="flex items-center gap-4 mt-2">
-                                        <Button variant="outline" type="button" onClick={handlePinLocation}>
-                                            <MapPin className="mr-2 h-4 w-4" />
-                                            Pin Current Location
-                                        </Button>
+                                <FormField
+                                    control={form.control}
+                                    name="mapLocation"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Map Location URL (Optional)</FormLabel>
+                                        <div className="flex items-center gap-2">
+                                            <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
+                                            <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">
+                                                <MapPin className="h-4 w-4" />
+                                            </Button>
+                                        </div>
                                         {latitude && longitude && (
                                             <div className="text-sm text-muted-foreground flex items-center gap-2">
                                                 <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
@@ -459,8 +452,10 @@ export default function NewSiteVisitPage() {
                                                 </Button>
                                             </div>
                                         )}
-                                    </div>
-                                </div>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                                 </div>
 
                                 {isManagerOrAdmin && (

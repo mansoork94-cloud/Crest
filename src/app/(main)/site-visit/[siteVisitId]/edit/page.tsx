@@ -267,7 +267,7 @@ export default function EditSiteVisitPage() {
                          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                                 <div className="lg:col-span-2 space-y-6">
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                         <FormField
                                             control={form.control}
                                             name="title"
@@ -346,8 +346,6 @@ export default function EditSiteVisitPage() {
                                             </FormItem>
                                             )}
                                         />
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <FormField
                                             control={form.control}
                                             name="dateTime"
@@ -361,6 +359,8 @@ export default function EditSiteVisitPage() {
                                             </FormItem>
                                             )}
                                         />
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <FormField
                                             control={form.control}
                                             name="status"
@@ -383,8 +383,6 @@ export default function EditSiteVisitPage() {
                                             </FormItem>
                                             )}
                                         />
-                                    </div>
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         {clientProjects.length > 0 && (
                                             <FormField
                                                 control={form.control}
@@ -443,34 +441,34 @@ export default function EditSiteVisitPage() {
                                                 )}
                                             />
                                         )}
-                                        <FormField
-                                            control={form.control}
-                                            name="mapLocation"
-                                            render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Map Location URL (Optional)</FormLabel>
-                                                <div className="flex items-center gap-2">
-                                                    <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
-                                                    <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">
-                                                        <MapPin className="h-4 w-4" />
+                                    </div>
+                                    <FormField
+                                        control={form.control}
+                                        name="mapLocation"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Map Location URL (Optional)</FormLabel>
+                                            <div className="flex items-center gap-2">
+                                                <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
+                                                <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">
+                                                    <MapPin className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                                {latitude && longitude && (
+                                                <div className="text-sm text-muted-foreground flex items-center gap-2">
+                                                    <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                                    <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
+                                                        form.setValue('latitude', undefined);
+                                                        form.setValue('longitude', undefined);
+                                                    }}>
+                                                        <X className="h-4 w-4"/>
                                                     </Button>
                                                 </div>
-                                                {latitude && longitude && (
-                                                    <div className="text-sm text-muted-foreground flex items-center gap-2">
-                                                        <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
-                                                        <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
-                                                            form.setValue('latitude', undefined);
-                                                            form.setValue('longitude', undefined);
-                                                        }}>
-                                                            <X className="h-4 w-4"/>
-                                                        </Button>
-                                                    </div>
-                                                )}
-                                                <FormMessage />
-                                            </FormItem>
                                             )}
-                                        />
-                                    </div>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
                                 </div>
                                 <div className="lg:col-span-1">
                                      <FormField
