@@ -3,7 +3,7 @@
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ChevronRight, Wifi, UserCheck, Database } from 'lucide-react';
+import { ChevronRight, Wifi, UserCheck, Database, ClipboardList } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -99,6 +99,24 @@ export default function SettingsPage() {
                     <Button asChild>
                         <Link href="/settings/devices">
                             Manage Devices <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+             <Card>
+                <CardHeader>
+                    <CardTitle>Work Scope Templates</CardTitle>
+                    <CardDescription>
+                        Manage reusable work scope templates for projects.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground">Create and edit a central library of work scopes.</p>
+                </CardContent>
+                <CardFooter>
+                    <Button asChild>
+                        <Link href="/settings/work-scopes">
+                            Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
                         </Link>
                     </Button>
                 </CardFooter>
