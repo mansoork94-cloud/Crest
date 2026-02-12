@@ -18,14 +18,19 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { doc, collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { GeneralTask, TaskPriority, TaskStatus, UserProfile } from '@/lib/types';
-import { useEffect, useMemo } from 'react';
+import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client, Project } from '@/lib/types';
+import { useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { useProjects } from '@/context/projects-context';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+
 
 const generalTaskSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
@@ -34,6 +39,8 @@ const generalTaskSchema = z.object({
   status: z.enum(['To-do', 'In Progress', 'Done']),
   dueDate: z.string().min(1, { message: 'Due date is required.' }),
   assignedToUid: z.string().min(1, { message: 'Please assign the task to a user.' }),
+  clientId: z.string().optional(),
+  projectId: z.string().optional(),
 });
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
@@ -46,6 +53,9 @@ export default function EditGeneralTaskPage() {
   const params = useParams<{ taskId: string }>();
   const { taskId } = params;
   const { toast } = useToast();
+  const { projects, isLoading: isProjectsLoading } = useProjects();
+  const [openClientPopover, setOpenClientPopover] = useState(false);
+  const [openProjectPopover, setOpenProjectPopover] = useState(false);
 
   const taskRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -59,6 +69,9 @@ export default function EditGeneralTaskPage() {
   }, [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
+  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
   ), [allUsers]);
@@ -68,6 +81,13 @@ export default function EditGeneralTaskPage() {
     defaultValues: {},
   });
   
+  const selectedClientId = form.watch('clientId');
+
+  const clientProjects = useMemo(() => {
+    if (!selectedClientId) return [];
+    return projects.filter(p => p.clientId === selectedClientId);
+  }, [projects, selectedClientId]);
+
   useLeavePrompt(form.formState.isDirty);
   
   useEffect(() => {
@@ -78,10 +98,19 @@ export default function EditGeneralTaskPage() {
             priority: task.priority,
             status: task.status,
             dueDate: task.dueDate,
-            assignedToUid: task.assignedToUid
+            assignedToUid: task.assignedToUid,
+            clientId: task.clientId,
+            projectId: task.projectId,
           });
       }
   }, [task, form]);
+
+  useEffect(() => {
+    if (selectedClientId !== task?.clientId) {
+      form.setValue('projectId', '');
+    }
+  }, [selectedClientId, task, form]);
+
 
   function onSubmit(values: z.infer<typeof generalTaskSchema>) {
     if (!firestore || !taskRef) return;
@@ -91,9 +120,16 @@ export default function EditGeneralTaskPage() {
         toast({ variant: 'destructive', title: 'Error', description: 'Invalid user selected.' });
         return;
     }
+    
+    const selectedClient = clients?.find(c => c.id === values.clientId);
+    const selectedProject = projects.find(p => p.id === values.projectId);
 
     const dataToUpdate = {
         ...values,
+        clientId: selectedClient?.id || '',
+        clientName: selectedClient?.name || '',
+        projectId: selectedProject?.id || '',
+        projectName: selectedProject?.name || '',
         assignedToName: assignedUser.displayName || assignedUser.email,
         updatedAt: new Date().toISOString()
     };
@@ -108,7 +144,7 @@ export default function EditGeneralTaskPage() {
     router.push(`/general-tasks`);
   }
 
-  const isLoading = isTaskLoading || isUsersLoading;
+  const isLoading = isTaskLoading || isUsersLoading || isClientsLoading || isProjectsLoading;
 
   if (isLoading) {
       return (
@@ -181,6 +217,121 @@ export default function EditGeneralTaskPage() {
                         </FormItem>
                         )}
                     />
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="clientId"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Client (Optional)</FormLabel>
+                                <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value
+                                                    ? clients?.find(client => client.id === field.value)?.name
+                                                    : "Select a client"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search clients..." />
+                                            <CommandList>
+                                                <CommandEmpty>No client found.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {clients?.map(client => (
+                                                        <CommandItem
+                                                            value={client.name}
+                                                            key={client.id}
+                                                            onSelect={() => {
+                                                                form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                setOpenClientPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    client.id === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {client.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="projectId"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Project (Optional)</FormLabel>
+                                <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                disabled={!selectedClientId || clientProjects.length === 0}
+                                            >
+                                                {field.value
+                                                    ? clientProjects.find(project => project.id === field.value)?.name
+                                                    : "Select a project"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search projects..." />
+                                            <CommandList>
+                                                <CommandEmpty>No projects for this client.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {clientProjects.map(project => (
+                                                        <CommandItem
+                                                            value={project.name}
+                                                            key={project.id}
+                                                            onSelect={() => {
+                                                                form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                setOpenProjectPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    project.id === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {project.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                         <FormField
                             control={form.control}

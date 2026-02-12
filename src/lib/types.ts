@@ -35,6 +35,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -616,6 +617,10 @@ export type GeneralTask = {
   id: string;
   title: string;
   description: string;
+  clientId?: string;
+  clientName?: string;
+  projectId?: string;
+  projectName?: string;
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;

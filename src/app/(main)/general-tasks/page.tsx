@@ -69,7 +69,9 @@ export default function GeneralTasksPage() {
       return (
         task.title?.toLowerCase().includes(lowercasedFilter) ||
         task.description?.toLowerCase().includes(lowercasedFilter) ||
-        task.assignedToName?.toLowerCase().includes(lowercasedFilter)
+        task.assignedToName?.toLowerCase().includes(lowercasedFilter) ||
+        (task.clientName || '').toLowerCase().includes(lowercasedFilter) ||
+        (task.projectName || '').toLowerCase().includes(lowercasedFilter)
       );
     });
   }, [tasks, searchTerm]);
@@ -154,6 +156,8 @@ export default function GeneralTasksPage() {
   const allSelected = sortedTasks && sortedTasks.length > 0 && numSelected === sortedTasks.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedTasks?.length || 0);
 
+  const colSpan = canManage ? 9 : 7;
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -198,7 +202,7 @@ export default function GeneralTasksPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by title, description, or assignee..."
+                          placeholder="Search by title, assignee, client, project..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -218,6 +222,8 @@ export default function GeneralTasksPage() {
                       </TableHead>
                     )}
                     <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('assignedToName')}>Assigned To {getSortIndicator('assignedToName')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
@@ -242,6 +248,8 @@ export default function GeneralTasksPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{task.title}</TableCell>
+                        <TableCell>{task.clientName || 'N/A'}</TableCell>
+                        <TableCell>{task.projectName || 'N/A'}</TableCell>
                         <TableCell>{task.assignedToName}</TableCell>
                         <TableCell>{format(new Date(task.dueDate), 'PPP')}</TableCell>
                         <TableCell>
@@ -263,7 +271,7 @@ export default function GeneralTasksPage() {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManage ? 7 : 6} className="text-center h-24">
+                      <TableCell colSpan={colSpan} className="text-center h-24">
                         No general tasks found.
                       </TableCell>
                     </TableRow>
