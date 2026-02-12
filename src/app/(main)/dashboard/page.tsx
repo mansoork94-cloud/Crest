@@ -808,11 +808,11 @@ export default function DashboardPage() {
         { id: 'totalProjects', show: dashboardSettings.showTotalProjects, content: (
             <Card className="h-full">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Total Projects</CardTitle>
+                    <CardTitle className="text-xs font-medium">Total Projects</CardTitle>
                     <FolderKanban className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                    <div className="text-xl font-bold">{projects?.length || 0}</div>
                     <p className="text-xs text-muted-foreground">
                         {activeProjects.length} active projects
                     </p>
@@ -822,11 +822,11 @@ export default function DashboardPage() {
         { id: 'clients', show: dashboardSettings.showClients, content: (
              <Card className="h-full">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Clients</CardTitle>
+                    <CardTitle className="text-xs font-medium">Clients</CardTitle>
                     <Building className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold">{clients?.length || 0}</div>
+                    <div className="text-xl font-bold">{clients?.length || 0}</div>
                     <Link href="/clients" className="text-xs text-muted-foreground hover:underline">Manage clients</Link>
                 </CardContent>
             </Card>
@@ -834,11 +834,11 @@ export default function DashboardPage() {
         { id: 'overdueTasks', show: dashboardSettings.showOverdueTasks, content: (
             <Card className="h-full">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
+                    <CardTitle className="text-xs font-medium">Overdue Tasks</CardTitle>
                     <AlertTriangle className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className={`text-2xl font-bold ${overdueTasks > 0 ? 'text-destructive' : ''}`}>{overdueTasks}</div>
+                    <div className={`text-xl font-bold ${overdueTasks > 0 ? 'text-destructive' : ''}`}>{overdueTasks}</div>
                     <Link href="/reports" className="text-xs text-muted-foreground hover:underline">View report</Link>
                 </CardContent>
             </Card>
@@ -846,11 +846,11 @@ export default function DashboardPage() {
         { id: 'openTickets', show: dashboardSettings.showOpenTickets, content: (
             <Card className="h-full">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Open Tickets</CardTitle>
+                    <CardTitle className="text-xs font-medium">Open Tickets</CardTitle>
                     <LifeBuoy className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold">{openTickets.length}</div>
+                    <div className="text-xl font-bold">{openTickets.length}</div>
                     <Link href ="/tickets" className="text-xs text-muted-foreground hover:underline">Manage tickets</Link>
                 </CardContent>
             </Card>
@@ -858,11 +858,11 @@ export default function DashboardPage() {
         { id: 'hoursLogged', show: dashboardSettings.showHoursLogged, content: (
             <Card className="h-full">
                 <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                    <CardTitle className="text-sm font-medium">Hours Logged</CardTitle>
+                    <CardTitle className="text-xs font-medium">Hours Logged</CardTitle>
                     <Clock className="h-4 w-4 text-muted-foreground" />
                 </CardHeader>
                 <CardContent>
-                    <div className="text-2xl font-bold">{totalHoursLogged.toFixed(2)}</div>
+                    <div className="text-xl font-bold">{totalHoursLogged.toFixed(2)}</div>
                     <p className="text-xs text-muted-foreground">
                         Across all projects
                     </p>
@@ -874,15 +874,15 @@ export default function DashboardPage() {
                 <CardHeader>
                     <div className="flex justify-between items-center">
                         <div>
-                            <CardTitle>Recent Activity</CardTitle>
-                            <CardDescription>An overview of recent events across the system.</CardDescription>
+                            <CardTitle className="text-lg">Recent Activity</CardTitle>
+                            <CardDescription className="text-xs">An overview of recent events across the system.</CardDescription>
                         </div>
                         <Button variant="ghost" size="sm" onClick={handleClearActivity}>Clear</Button>
                     </div>
                 </CardHeader>
                 <CardContent className="space-y-4 flex-1">
                     {adminRecentActivities.length === 0 ? (
-                       <p className="text-sm text-muted-foreground text-center py-4">No recent activity.</p>
+                       <p className="text-xs text-muted-foreground text-center py-4">No recent activity.</p>
                     ) : (
                         adminRecentActivities.map(item => (
                         <div key={item.id} className="flex items-center gap-4">
@@ -892,7 +892,7 @@ export default function DashboardPage() {
                             { item.type === 'Ticket' && <div className="p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-full"><LifeBuoy className="h-4 w-4 text-yellow-500"/></div>}
                             
                             <div className="flex-1">
-                                <p className="text-sm font-medium">
+                                <p className="text-xs font-medium">
                                     {item.title}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
@@ -913,16 +913,16 @@ export default function DashboardPage() {
         { id: 'upcomingSchedule', show: dashboardSettings.showUpcomingSchedule, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle>Upcoming Schedule</CardTitle>
-                    <CardDescription>What's next on the agenda.</CardDescription>
+                    <CardTitle className="text-lg">Upcoming Schedule</CardTitle>
+                    <CardDescription className="text-xs">What's next on the agenda.</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4 flex-1">
-                     {scheduleItems.length === 0 ? <p className="text-sm text-muted-foreground text-center py-4">Nothing scheduled.</p> :
+                     {scheduleItems.length === 0 ? <p className="text-xs text-muted-foreground text-center py-4">Nothing scheduled.</p> :
                         scheduleItems.slice(0, 5).map(item => (
                            <div key={item.key} className="flex items-center gap-4">
                                {item.icon}
                                <div className="flex-1">
-                                    <p className="text-sm font-medium">{item.title}</p>
+                                    <p className="text-xs font-medium">{item.title}</p>
                                     <p className="text-xs text-muted-foreground">
                                       {format(item.sortDate, 'MMM dd, yyyy, p')}
                                     </p>
@@ -944,20 +944,20 @@ export default function DashboardPage() {
         { id: 'activeProjects', show: dashboardSettings.showActiveProjects, content: (
              <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle>Active Projects</CardTitle>
-                     <CardDescription>A summary of ongoing projects.</CardDescription>
+                    <CardTitle className="text-lg">Active Projects</CardTitle>
+                     <CardDescription className="text-xs">A summary of ongoing projects.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1">
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Project</TableHead>
-                                <TableHead>Client</TableHead>
-                                <TableHead>Members</TableHead>
-                                <TableHead className="w-[200px]">Progress</TableHead>
+                                <TableHead className="text-xs">Project</TableHead>
+                                <TableHead className="text-xs">Client</TableHead>
+                                <TableHead className="text-xs">Members</TableHead>
+                                <TableHead className="w-[200px] text-xs">Progress</TableHead>
                             </TableRow>
                         </TableHeader>
-                        <TableBody>
+                        <TableBody className="text-xs">
                             {activeProjects.length > 0 ? activeProjects.slice(0, 5).map(project => {
                                 const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
                                 const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
@@ -990,7 +990,7 @@ export default function DashboardPage() {
                                 </TableRow>
                                 )
                             }) : (
-                                <TableRow><TableCell colSpan={4} className="text-center h-24">No active projects.</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={4} className="text-center h-24 text-xs">No active projects.</TableCell></TableRow>
                             )}
                         </TableBody>
                     </Table>
@@ -1005,21 +1005,21 @@ export default function DashboardPage() {
         { id: 'allTickets', show: dashboardSettings.showAllTickets, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle>Tickets</CardTitle>
-                     <CardDescription>An overview of the most recently updated support tickets.</CardDescription>
+                    <CardTitle className="text-lg">Tickets</CardTitle>
+                     <CardDescription className="text-xs">An overview of the most recently updated support tickets.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1">
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead>Title</TableHead>
-                                <TableHead>Client</TableHead>
-                                <TableHead>Status</TableHead>
-                                <TableHead>Priority</TableHead>
-                                <TableHead>Last Updated</TableHead>
+                                <TableHead className="text-xs">Title</TableHead>
+                                <TableHead className="text-xs">Client</TableHead>
+                                <TableHead className="text-xs">Status</TableHead>
+                                <TableHead className="text-xs">Priority</TableHead>
+                                <TableHead className="text-xs">Last Updated</TableHead>
                             </TableRow>
                         </TableHeader>
-                        <TableBody>
+                        <TableBody className="text-xs">
                             {tickets && tickets.length > 0 ? tickets
                                 .sort((a,b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
                                 .slice(0, 5) // Show latest 5
@@ -1036,7 +1036,7 @@ export default function DashboardPage() {
                                 </TableRow>
                                 )
                             }) : (
-                                <TableRow><TableCell colSpan={5} className="text-center h-24">No tickets found.</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={5} className="text-center h-24 text-xs">No tickets found.</TableCell></TableRow>
                             )}
                         </TableBody>
                     </Table>
@@ -1051,22 +1051,22 @@ export default function DashboardPage() {
         { id: 'recentRequests', show: dashboardSettings.showRecentRequests, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle>Recent Requests</CardTitle>
-                    <CardDescription>An overview of recent signups, leave, and purchase requests.</CardDescription>
+                    <CardTitle className="text-lg">Recent Requests</CardTitle>
+                    <CardDescription className="text-xs">An overview of recent signups, leave, and purchase requests.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
                     <div className={getAnimationClass('recentRequests')}>
                         <Table>
                             <TableHeader>
-                                <TableRow>
-                                    <TableHead>Type</TableHead>
-                                    <TableHead>Details</TableHead>
-                                    <TableHead>Requested By</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Date</TableHead>
+                                 <TableRow>
+                                    <TableHead className="text-xs">Type</TableHead>
+                                    <TableHead className="text-xs">Details</TableHead>
+                                    <TableHead className="text-xs">Requested By</TableHead>
+                                    <TableHead className="text-xs">Status</TableHead>
+                                    <TableHead className="text-xs">Date</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
+                            <TableBody className="text-xs">
                                 {recentRequests && recentRequests.length > 0 ? recentRequests.map(req => {
                                 let statusBadge;
                                 switch(req.type) {
@@ -1095,7 +1095,7 @@ export default function DashboardPage() {
                                 </TableRow>
                                 )
                             }) : (
-                                <TableRow><TableCell colSpan={5} className="text-center h-24">No recent requests.</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={5} className="text-center h-24 text-xs">No recent requests.</TableCell></TableRow>
                             )}
                             </TableBody>
                         </Table>
@@ -1109,7 +1109,7 @@ export default function DashboardPage() {
                                     <TableHead>Date</TableHead>
                                 </TableRow>
                             </TableHeader>
-                            <TableBody>
+                            <TableBody className="text-xs">
                                 {recentRequests && recentRequests.length > 0 ? recentRequests.map(req => {
                                 let statusBadge;
                                 switch(req.type) {
@@ -1138,7 +1138,7 @@ export default function DashboardPage() {
                                 </TableRow>
                                 )
                             }) : (
-                                <TableRow><TableCell colSpan={5} className="text-center h-24">No recent requests.</TableCell></TableRow>
+                                <TableRow><TableCell colSpan={5} className="text-center h-24 text-xs">No recent requests.</TableCell></TableRow>
                             )}
                             </TableBody>
                         </Table>
@@ -1149,12 +1149,12 @@ export default function DashboardPage() {
         { id: 'liveFeed', show: dashboardSettings.showLiveFeed, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
-                    <CardTitle>Live Feed</CardTitle>
-                    <CardDescription>A live stream of all application updates in the last 24 hours.</CardDescription>
+                    <CardTitle className="text-lg">Live Feed</CardTitle>
+                    <CardDescription className="text-xs">A live stream of all application updates in the last 24 hours.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
                     {liveFeedActivities.length === 0 ? (
-                       <p className="text-sm text-muted-foreground text-center py-4">No recent updates in the last 24 hours.</p>
+                       <p className="text-xs text-muted-foreground text-center py-4">No recent updates in the last 24 hours.</p>
                     ) : (
                         <div className={getAnimationClass('liveFeed')}>
                             <div className="space-y-4 p-6">
@@ -1162,7 +1162,7 @@ export default function DashboardPage() {
                                 <div key={`${item.id}-1`} className="flex items-center gap-4">
                                     {item.icon && <div className="p-2 bg-muted rounded-full">{item.icon}</div>}
                                     <div className="flex-1">
-                                        <p className="text-sm font-medium">
+                                        <p className="text-xs font-medium">
                                             {item.title}
                                         </p>
                                         <p className="text-xs text-muted-foreground">
@@ -1182,7 +1182,7 @@ export default function DashboardPage() {
                                 <div key={`${item.id}-2`} className="flex items-center gap-4">
                                     {item.icon && <div className="p-2 bg-muted rounded-full">{item.icon}</div>}
                                     <div className="flex-1">
-                                        <p className="text-sm font-medium">
+                                        <p className="text-xs font-medium">
                                             {item.title}
                                         </p>
                                         <p className="text-xs text-muted-foreground">
@@ -1227,8 +1227,8 @@ export default function DashboardPage() {
                       </Avatar>
                   )}
                   <div>
-                      <h1 className="text-2xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
-                      {companyProfile?.name && <p className="text-muted-foreground">Dashboard</p>}
+                      <h1 className="text-xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                      {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
                   </div>
               </div>
               <div className="flex items-center gap-2">
@@ -1351,8 +1351,8 @@ export default function DashboardPage() {
                 </Avatar>
             )}
             <div>
-                <h1 className="text-2xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
-                {companyProfile?.name && <p className="text-muted-foreground">Dashboard</p>}
+                <h1 className="text-xl font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
             </div>
         </div>
         
@@ -1361,20 +1361,20 @@ export default function DashboardPage() {
         <div className="grid gap-8">
             {profile?.role !== 'client' && (
             <section>
-              <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
+              <h2 className="text-lg font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
               <Card>
                 <CardContent className="p-0">
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Date</TableHead>
-                        <TableHead>Type</TableHead>
-                        <TableHead>Title</TableHead>
-                        <TableHead>Context</TableHead>
-                        <TableHead className="text-right">Action</TableHead>
+                        <TableHead className="text-xs">Date</TableHead>
+                        <TableHead className="text-xs">Type</TableHead>
+                        <TableHead className="text-xs">Title</TableHead>
+                        <TableHead className="text-xs">Context</TableHead>
+                        <TableHead className="text-right text-xs">Action</TableHead>
                       </TableRow>
                     </TableHeader>
-                    <TableBody>
+                    <TableBody className="text-xs">
                       {scheduleItems.length > 0 ? (
                         scheduleItems.slice(0, 10).map(item => (
                           <TableRow key={item.key}>
@@ -1414,7 +1414,7 @@ export default function DashboardPage() {
 
             {profile?.role === 'client' && (
               <section>
-                <h2 className="text-xl font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
+                <h2 className="text-lg font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
                 <Card>
                   <CardContent className="p-6">
                     {clientRecentActivities.length > 0 ? (
@@ -1422,8 +1422,8 @@ export default function DashboardPage() {
                         {clientRecentActivities.map(activity => (
                           <div key={activity.id} className="flex items-start justify-between gap-4">
                             <div>
-                              <p className="font-medium text-sm leading-tight">{activity.title}</p>
-                              <p className="text-sm text-muted-foreground mt-1">{activity.description}</p>
+                              <p className="font-medium text-xs leading-tight">{activity.title}</p>
+                              <p className="text-xs text-muted-foreground mt-1">{activity.description}</p>
                               <p className="text-xs text-muted-foreground mt-1">
                                 {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
                               </p>
@@ -1444,38 +1444,38 @@ export default function DashboardPage() {
 
             {profile?.role !== 'sales' && (
                 <section>
-                    <h2 className="text-xl font-headline font-semibold mb-4">Your Overview</h2>
+                    <h2 className="text-lg font-headline font-semibold mb-4">Your Overview</h2>
                     <div className={`grid gap-4 md:grid-cols-2 ${profile?.role !== 'client' ? 'lg:grid-cols-3' : ''}`}>
                       {profile?.role === 'staff' && 
                         <Card>
                           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
+                            <CardTitle className="text-xs font-medium">Your Projects</CardTitle>
                             <FolderKanban className="h-4 w-4 text-muted-foreground" />
                           </CardHeader>
                           <CardContent>
-                            <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                            <div className="text-xl font-bold">{projects?.length || 0}</div>
                             <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View all your projects</Link>
                           </CardContent>
                         </Card>
                       }
                       <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
+                          <CardTitle className="text-xs font-medium">Task Completion</CardTitle>
                           <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                          <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
+                          <div className="text-xl font-bold">{completedTasks} / {totalTasks}</div>
                           <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
                           <Progress value={completionPercentage} className="mt-2 h-2" />
                         </CardContent>
                       </Card>
                       <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
+                          <CardTitle className="text-xs font-medium">Overdue Tasks</CardTitle>
                           <AlertTriangle className="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                          <div className="text-2xl font-bold">{overdueTasks}</div>
+                          <div className="text-xl font-bold">{overdueTasks}</div>
                           <p className="text-xs text-muted-foreground">tasks are past their due date</p>
                         </CardContent>
                       </Card>
@@ -1486,7 +1486,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
-    
-
-    
