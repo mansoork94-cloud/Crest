@@ -1,6 +1,7 @@
 
 'use client';
 
+import { useState, useMemo, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -25,13 +26,12 @@ import type { TaskPriority, TaskStatus, WorkScope, WorkScopeTemplate, TaskTempla
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { useState, useMemo, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
 import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, addDoc } from 'firebase/firestore';
 import { Label } from '@/components/ui/label';
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
@@ -94,7 +94,7 @@ export default function NewWorkScopePage() {
 
   const filteredTaskTemplates = useMemo(() => {
     if (!taskTemplates || !workScopeName) {
-        return taskTemplates || []; 
+        return [];
     }
     return taskTemplates.filter(t => t.workScopeTemplateName === workScopeName);
   }, [taskTemplates, workScopeName]);
