@@ -1,49 +1,54 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect } from 'react';
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Button } from '@/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import type { WorkScope, Project, WorkScopeTemplate } from '@/lib/types';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
 import { useProjects } from '@/context/projects-context';
-import { useParams, useRouter } from 'next/navigation';
+import { useRouter, useParams } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Edit } from 'lucide-react';
-import { Skeleton } from '@/components/ui/skeleton';
 import { useToast } from '@/hooks/use-toast';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { cn } from '@/lib/utils';
-import {
-  Dialog,
-  DialogContent as DialogContentComponent,
-  DialogHeader as DialogHeaderComponent,
-  DialogTitle as DialogTitleComponent,
-  DialogDescription as DialogDescriptionComponent,
-  DialogFooter as DialogFooterComponent,
-  DialogClose,
-  DialogTrigger,
-} from '@/components/ui/dialog';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
-import { addDoc, collection, doc, writeBatch } from 'firebase/firestore';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+import type { TaskPriority, TaskStatus, WorkScope, Task } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+
+const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
+const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
+
+const taskSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1, 'Task name is required.'),
+  priority: z.enum(priorities),
+  dueDate: z.string().min(1, 'Due date is required.'),
+  minutesPerQty: z.coerce.number().min(0, 'Must be a positive number.'),
+  quantity: z.coerce.number().optional(),
+  notes: z.string().optional(),
+  status: z.enum(statuses).optional(),
+  quantityDone: z.coerce.number().optional(),
+  loggedHours: z.coerce.number().optional(),
+  updatedAt: z.string().optional(),
+});
+
+
+const workScopeSchema = z.object({
+  name: z.string().min(1, 'Work scope name is required.'),
+  description: z.string().optional(),
+  tasks: z.array(taskSchema),
+});
 
 
 export default function EditWorkScopePage() {
@@ -51,232 +56,202 @@ export default function EditWorkScopePage() {
   const params = useParams<{ projectId: string; workScopeId: string }>();
   const { projectId, workScopeId } = params;
   
-  const { projects, isLoading, updateProject } = useProjects();
+  const { projects, updateProject, isLoading } = useProjects();
+  const project = projects.find(p => p.id === projectId);
+  const workScope = project?.workScopes.find(ws => ws.id === workScopeId);
+
   const { toast } = useToast();
-  const firestore = useFirestore();
-  
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [project, setProject] = useState<Project | null>(null);
-  const [workScope, setWorkScope] = useState<WorkScope | null>(null);
-  const [openPopover, setOpenPopover] = useState(false);
-  const [showAddScopeNameDialog, setShowAddScopeNameDialog] = useState(false);
-  const [newScopeName, setNewScopeName] = useState('');
-  const [scopeToEdit, setScopeToEdit] = useState<{oldName: string; newName: string} | null>(null);
 
-  const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
-  const { data: workScopeTemplates } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
+  const form = useForm<z.infer<typeof workScopeSchema>>({
+    resolver: zodResolver(workScopeSchema),
+    defaultValues: {
+      name: '',
+      description: '',
+      tasks: [],
+    },
+  });
 
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "tasks"
+  });
 
   useEffect(() => {
-    if (projects.length > 0) {
-      const currentProject = projects.find(p => p.id === projectId);
-      if (currentProject) {
-        setProject(currentProject);
-        const currentWorkScope = currentProject.workScopes.find(ws => ws.id === workScopeId);
-        if (currentWorkScope) {
-          setWorkScope(currentWorkScope);
-          setName(currentWorkScope.name);
-          setDescription(currentWorkScope.description);
-        }
-      }
+    if (workScope) {
+      form.reset({
+        name: workScope.name,
+        description: workScope.description,
+        tasks: workScope.tasks.map(t => ({
+          ...t,
+          minutesPerQty: t.minutesPerQty || 0, // ensure value is not null/undefined for form
+        })),
+      });
     }
-  }, [projects, projectId, workScopeId]);
+  }, [workScope, form]);
 
-  const handleSaveChanges = () => {
-    if (name && project && workScope) {
-      const updatedWorkScope = { ...workScope, name, description };
-      const newWorkScopes = project.workScopes.map(ws => ws.id === updatedWorkScope.id ? updatedWorkScope : ws);
-      const updatedProject = { ...project, workScopes: newWorkScopes };
-      updateProject(updatedProject);
-      toast({
-        title: "Work Scope Updated",
-        description: "The work scope has been saved."
-      })
-      router.push(`/projects/${projectId}`);
-    }
-  };
-  
-  const handleAddNewScopeName = async () => {
-    if (!firestore || !newScopeName.trim()) return;
+  useLeavePrompt(form.formState.isDirty);
 
-    try {
-        await addDoc(collection(firestore, 'workScopeTemplates'), {
-            name: newScopeName.trim(),
-            description: '',
-        });
-        setName(newScopeName.trim());
-        toast({ title: 'Work scope name added' });
-    } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Error', description: e.message });
-    }
-    
-    setShowAddScopeNameDialog(false);
-    setNewScopeName('');
-  };
 
-  const handleUpdateScopeName = async () => {
-    if (!firestore || !scopeToEdit || !projects || !workScopeTemplates) return;
+  function onSubmit(values: z.infer<typeof workScopeSchema>) {
+    if (!project || !workScope) return;
 
-    const newName = scopeToEdit.newName.trim();
-    if (newName.length < 2) {
-        toast({ variant: 'destructive', title: 'Invalid Name' });
-        return;
-    }
-
-    const batch = writeBatch(firestore);
-
-    // 1. Update the template
-    const templateToUpdate = workScopeTemplates.find(t => t.name === scopeToEdit.oldName);
-    if (templateToUpdate) {
-      const templateRef = doc(firestore, 'workScopeTemplates', templateToUpdate.id);
-      batch.update(templateRef, { name: newName });
-    }
-
-    // 2. Update all projects
-    projects.forEach(project => {
-        let projectWasModified = false;
-        const newWorkScopes = project.workScopes.map(ws => {
-            if (ws.name === scopeToEdit.oldName) {
-                projectWasModified = true;
-                return { ...ws, name: newName };
-            }
-            return ws;
-        });
-
-        if (projectWasModified) {
-            const projectRef = doc(firestore, 'projects', project.id);
-            batch.update(projectRef, { workScopes: newWorkScopes, updatedAt: new Date().toISOString() });
+    const updatedTasks = values.tasks.map(taskData => {
+        const existingTask = workScope.tasks.find(t => t.id === taskData.id);
+        if (existingTask) {
+            return {
+                ...existingTask,
+                ...taskData,
+                updatedAt: new Date().toISOString(),
+            };
+        } else {
+            return {
+                id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+                status: 'To-do' as TaskStatus,
+                quantityDone: 0,
+                ...taskData,
+                updatedAt: new Date().toISOString(),
+            };
         }
     });
 
-    try {
-        await batch.commit();
-        toast({ title: 'Work Scope Name Updated Globally' });
-        if (name === scopeToEdit.oldName) {
-            setName(newName);
-        }
-        setScopeToEdit(null);
-    } catch (e: any) {
-        toast({ variant: 'destructive', title: 'Update Failed', description: e.message });
-    }
-  };
+    const updatedWorkScope: WorkScope = {
+      ...workScope,
+      name: values.name,
+      description: values.description || '',
+      tasks: updatedTasks,
+    };
 
-  if (isLoading) {
-      return <Skeleton className="h-full w-full" />
+    const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScopeId ? updatedWorkScope : ws);
+    updateProject({ ...project, workScopes: updatedWorkScopes, updatedAt: new Date().toISOString() });
+    
+    toast({
+      title: 'Work Scope Updated',
+      description: `The work scope "${values.name}" has been updated.`,
+    });
+    router.push(`/projects/${projectId}`);
   }
-
-  if (!project || !workScope) {
-      return <div>Work scope not found.</div>
-  }
+  
+  if (isLoading) return <div>Loading...</div>;
+  if (!project) return <div>Project not found.</div>;
+  if (!workScope) return <div>Work scope not found.</div>;
 
   return (
-    <>
-      <div>
-          <Button variant="ghost" asChild className="mb-6">
-              <Link href={`/projects/${projectId}`}>
-                  <ArrowLeft />
-                  Back to {project.name}
-              </Link>
-          </Button>
-          <Card>
-              <CardHeader>
-                  <CardTitle className="font-headline text-2xl">Edit Work Scope</CardTitle>
-                  <CardDescription>Update details for {workScope.name}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                  <div className="space-y-4 py-4">
-                      <div className="grid gap-2">
-                        <Label htmlFor="ws-name">Work Scope Name</Label>
-                        <div className="flex items-center gap-2">
-                            <Popover open={openPopover} onOpenChange={setOpenPopover}>
-                                <PopoverTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        role="combobox"
-                                        className={cn("w-full justify-between", !name && "text-muted-foreground")}
-                                    >
-                                        {name || "Select a scope name"}
-                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                    </Button>
-                                </PopoverTrigger>
-                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
-                                    <Command>
-                                        <CommandInput placeholder="Search scope name..." />
-                                        <CommandList>
-                                            <CommandEmpty>No scope name found.</CommandEmpty>
-                                            <CommandGroup>
-                                                {workScopeTemplates?.map(template => (
-                                                    <CommandItem
-                                                        key={template.id}
-                                                        value={template.name}
-                                                        onSelect={(currentValue) => {
-                                                            setName(currentValue)
-                                                            setOpenPopover(false)
-                                                        }}
-                                                    >
-                                                        <Check className={cn("mr-2 h-4 w-4", template.name === name ? "opacity-100" : "opacity-0")} />
-                                                        <span>{template.name}</span>
-                                                    </CommandItem>
-                                                ))}
-                                            </CommandGroup>
-                                        </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
-                            <Dialog open={showAddScopeNameDialog} onOpenChange={setShowAddScopeNameDialog}>
-                                <DialogTrigger asChild>
-                                    <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
-                                </DialogTrigger>
-                                <DialogContentComponent>
-                                    <DialogHeaderComponent>
-                                        <DialogTitleComponent>Add New Scope Name</DialogTitleComponent>
-                                        <DialogDescriptionComponent>Enter the name for a new reusable work scope.</DialogDescriptionComponent>
-                                    </DialogHeaderComponent>
-                                    <Input value={newScopeName} onChange={(e) => setNewScopeName(e.target.value)} placeholder="New Scope Name" />
-                                    <DialogFooterComponent>
-                                        <DialogClose asChild>
-                                            <Button variant="outline" onClick={() => setNewScopeName('')}>Cancel</Button>
-                                        </DialogClose>
-                                        <Button onClick={handleAddNewScopeName}>Add</Button>
-                                    </DialogFooterComponent>
-                                </DialogContentComponent>
-                            </Dialog>
-                             <Button variant="outline" size="icon" type="button" onClick={() => setScopeToEdit({ oldName: name, newName: name })} disabled={!name}>
-                                <Edit className="h-4 w-4" />
-                            </Button>
-                        </div>
-                      </div>
-                      <div className="grid gap-2">
-                          <Label htmlFor="ws-description">Description</Label>
-                          <Textarea id="ws-description" value={description} onChange={e => setDescription(e.target.value)} />
-                      </div>
-                      <div className="flex justify-end pt-4">
-                          <Button onClick={handleSaveChanges} disabled={!name}>Save Changes</Button>
-                      </div>
-                  </div>
-              </CardContent>
-          </Card>
-      </div>
-       <AlertDialog open={!!scopeToEdit} onOpenChange={(isOpen) => !isOpen && setScopeToEdit(null)}>
-          <AlertDialogContent>
-              <AlertDialogHeader>
-                  <AlertDialogTitle>Edit Scope Name</AlertDialogTitle>
-                  <AlertDialogDescription>
-                      This will update the work scope name for all projects that use it.
-                  </AlertDialogDescription>
-              </AlertDialogHeader>
-              <Input
-                  value={scopeToEdit?.newName || ''}
-                  onChange={(e) => scopeToEdit && setScopeToEdit({ ...scopeToEdit, newName: e.target.value })}
-                  placeholder="New Scope Name"
-              />
-              <AlertDialogFooter>
-                  <AlertDialogCancel onClick={() => setScopeToEdit(null)}>Cancel</AlertDialogCancel>
-                  <AlertDialogAction onClick={handleUpdateScopeName}>Save</AlertDialogAction>
-              </AlertDialogFooter>
-          </AlertDialogContent>
-      </AlertDialog>
-    </>
-  );
+    <Form {...form}>
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href={`/projects/${projectId}`}>
+                <ArrowLeft />
+                Back to {project.name}
+            </Link>
+        </Button>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="font-headline text-2xl">Edit Work Scope</CardTitle>
+                    <CardDescription>Update details for {workScope.name}.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <FormField
+                        control={form.control}
+                        name="name"
+                        render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Work Scope Name</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="e.g. Electrical Works" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="description"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Description</FormLabel>
+                            <FormControl>
+                                <Textarea placeholder="Describe this scope of work..." {...field} value={field.value ?? ''} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </CardContent>
+            </Card>
+
+            <Card>
+                <CardHeader>
+                    <CardTitle>Tasks</CardTitle>
+                    <CardDescription>Add, edit, or remove tasks for this work scope.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>Task Name</TableHead>
+                                    <TableHead>Priority</TableHead>
+                                    <TableHead>Due Date</TableHead>
+                                    <TableHead>Minutes/Qty</TableHead>
+                                    <TableHead>Quantity</TableHead>
+                                    <TableHead className="w-[50px]"></TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {fields.map((field, index) => (
+                                    <TableRow key={field.id}>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`tasks.${index}.name`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                             <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
+                                                <FormItem>
+                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                                        <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                                                    </Select>
+                                                    <FormMessage />
+                                                </FormItem>
+                                            )} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
+                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </div>
+                     <div className="flex items-center gap-2 mt-4">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0 })}
+                        >
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Task
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+            
+            <div className="flex justify-end">
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                </Button>
+            </div>
+        </form>
+    </Form>
+  )
 }
