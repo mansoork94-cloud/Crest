@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -40,6 +41,7 @@ const siteVisitSchema = z.object({
   status: z.enum(['planned', 'completed', 'cancelled']),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
+  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
@@ -104,6 +106,7 @@ export default function EditSiteVisitPage() {
       status: 'planned',
       latitude: undefined,
       longitude: undefined,
+      mapLocation: '',
     },
   });
   
@@ -131,6 +134,7 @@ export default function EditSiteVisitPage() {
         status: siteVisit.status || 'planned',
         latitude: siteVisit.latitude,
         longitude: siteVisit.longitude,
+        mapLocation: siteVisit.mapLocation || '',
       });
     }
   }, [siteVisit, form]);
@@ -200,6 +204,7 @@ export default function EditSiteVisitPage() {
         status: values.status,
         latitude: values.latitude,
         longitude: values.longitude,
+        mapLocation: values.mapLocation,
     };
     
     updateDocumentNonBlocking(siteVisitDocRef, updatedSiteVisitData);
@@ -438,17 +443,22 @@ export default function EditSiteVisitPage() {
                                                 )}
                                             />
                                         )}
-                                        <div>
-                                            <FormLabel>Location</FormLabel>
-                                            <div className="flex items-center gap-4 mt-2">
-                                                <Button variant="outline" type="button" onClick={handlePinLocation}>
-                                                    <MapPin className="mr-2 h-4 w-4" />
-                                                    Pin Current Location
-                                                </Button>
+                                        <FormField
+                                            control={form.control}
+                                            name="mapLocation"
+                                            render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Map Location URL (Optional)</FormLabel>
+                                                <div className="flex items-center gap-2">
+                                                    <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
+                                                    <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">
+                                                        <MapPin className="h-4 w-4" />
+                                                    </Button>
+                                                </div>
                                                 {latitude && longitude && (
                                                     <div className="text-sm text-muted-foreground flex items-center gap-2">
                                                         <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
-                                                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => {
+                                                        <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
                                                             form.setValue('latitude', undefined);
                                                             form.setValue('longitude', undefined);
                                                         }}>
@@ -456,8 +466,10 @@ export default function EditSiteVisitPage() {
                                                         </Button>
                                                     </div>
                                                 )}
-                                            </div>
-                                        </div>
+                                                <FormMessage />
+                                            </FormItem>
+                                            )}
+                                        />
                                     </div>
                                 </div>
                                 <div className="lg:col-span-1">

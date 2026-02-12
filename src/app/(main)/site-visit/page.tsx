@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -282,24 +283,24 @@ export default function SiteVisitPage() {
                           </TableCell>
                         }
                         <TableCell>{visit.date ? `${format(new Date(visit.date), 'MMM dd, yyyy')}, ${visit.time}` : 'N/A'}</TableCell>
-                        {columnVisibility.location &&
-                          <TableCell>
-                              {visit.latitude && visit.longitude ? (
-                                  <a
-                                      href={`https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}`}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="flex items-center gap-1 text-primary hover:underline"
-                                      onClick={(e) => e.stopPropagation()}
-                                  >
-                                      <MapPin className="h-4 w-4" />
-                                      View Map
-                                  </a>
-                              ) : (
-                                  'N/A'
-                              )}
-                          </TableCell>
-                        }
+                        {columnVisibility.location && (
+                            <TableCell>
+                                {visit.latitude && visit.longitude ? (
+                                     <a
+                                        href={`https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}`}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex items-center gap-1 text-primary hover:underline"
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        <MapPin className="h-4 w-4" />
+                                        View Map
+                                    </a>
+                                ) : (
+                                    visit.mapLocation ? <a href={visit.mapLocation} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>View Link</a> : 'N/A'
+                                )}
+                            </TableCell>
+                        )}
                         {columnVisibility.status &&
                           <TableCell>
                             <Badge variant={visit.status === 'completed' ? 'default' : 'secondary'} className="capitalize">

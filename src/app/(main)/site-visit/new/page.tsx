@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -41,6 +42,7 @@ const siteVisitSchema = z.object({
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
+  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
@@ -94,6 +96,7 @@ export default function NewSiteVisitPage() {
       memberUids: profile ? [profile.uid] : [],
       latitude: undefined,
       longitude: undefined,
+      mapLocation: '',
     },
   });
 
@@ -192,6 +195,7 @@ export default function NewSiteVisitPage() {
       memberUids: values.memberUids,
       latitude: values.latitude,
       longitude: values.longitude,
+      mapLocation: values.mapLocation,
     };
     
     addDocumentNonBlocking(siteVisitsCollectionRef, newSiteVisitData);
@@ -366,6 +370,7 @@ export default function NewSiteVisitPage() {
                                         )}
                                     />
                                 </div>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 {clientProjects.length > 0 && (
                                     <FormField
                                         control={form.control}
@@ -424,6 +429,40 @@ export default function NewSiteVisitPage() {
                                         )}
                                     />
                                 )}
+                                <div>
+                                    <FormField
+                                        control={form.control}
+                                        name="mapLocation"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Map Location URL (Optional)</FormLabel>
+                                            <FormControl>
+                                                <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                    <div className="flex items-center gap-4 mt-2">
+                                        <Button variant="outline" type="button" onClick={handlePinLocation}>
+                                            <MapPin className="mr-2 h-4 w-4" />
+                                            Pin Current Location
+                                        </Button>
+                                        {latitude && longitude && (
+                                            <div className="text-sm text-muted-foreground flex items-center gap-2">
+                                                <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                                <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
+                                                    form.setValue('latitude', undefined);
+                                                    form.setValue('longitude', undefined);
+                                                }}>
+                                                    <X className="h-4 w-4"/>
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
+                                </div>
+
                                 {isManagerOrAdmin && (
                                     <div >
                                     <FormField
@@ -448,20 +487,6 @@ export default function NewSiteVisitPage() {
                                     />
                                     </div>
                                 )}
-                                <div>
-                                    <FormLabel>Location</FormLabel>
-                                    <div className="flex items-center gap-4 mt-2">
-                                        <Button variant="outline" type="button" onClick={handlePinLocation}>
-                                            <MapPin className="mr-2 h-4 w-4" />
-                                            Pin Current Location
-                                        </Button>
-                                        {latitude && longitude && (
-                                            <div className="text-sm text-muted-foreground">
-                                                Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
                             </div>
                             <div className="lg:col-span-1">
                                 <FormField
