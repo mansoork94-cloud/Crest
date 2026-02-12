@@ -1,53 +1,166 @@
 'use client';
 
-import type { Project, Task, WorkScope } from '@/lib/types';
-import TaskList from '../tasks/task-list';
-import AddTaskDialog from '../tasks/add-task-dialog';
+import { useState, useEffect } from 'react';
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import type { Project, WorkScope, Task, TaskPriority, TaskStatus, TaskTemplate } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
+import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { collection, doc, addDoc } from 'firebase/firestore';
+import { useRouter } from 'next/navigation';
+import { useToast } from '@/hooks/use-toast';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
-import { Button } from '../ui/button';
-import { ArrowLeft } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { Progress } from '../ui/progress';
-import { useAuth } from '@/firebase/auth/auth-provider';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 interface WorkScopeDashboardProps {
   project: Project;
   workScope: WorkScope;
 }
 
+const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
+const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
+
+const taskSchema = z.object({
+  id: z.string().optional(),
+  name: z.string().min(1, 'Task name is required.'),
+  priority: z.enum(priorities),
+  dueDate: z.string().min(1, 'Due date is required.'),
+  minutesPerQty: z.coerce.number().min(0, 'Must be a positive number.'),
+  quantity: z.coerce.number().optional(),
+  notes: z.string().optional(),
+  status: z.enum(statuses).optional(),
+  quantityDone: z.coerce.number().optional(),
+  loggedHours: z.coerce.number().optional(),
+  updatedAt: z.string().optional(),
+  workLogs: z.any().optional(),
+});
+
+const workScopeSchema = z.object({
+  tasks: z.array(taskSchema),
+});
+
 export default function WorkScopeDashboard({ project, workScope }: WorkScopeDashboardProps) {
+  const router = useRouter();
   const { updateProject } = useProjects();
+  const { toast } = useToast();
   const { profile } = useAuth();
-  
-  const handleAddTask = (newTaskData: Omit<Task, 'id' | 'quantityDone'>) => {
-    const newTask: Task = {
-        id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-        quantityDone: 0,
-        ...newTaskData,
-        updatedAt: new Date().toISOString(),
-    };
-    
-    const newWorkScope = { ...workScope, tasks: [...workScope.tasks, newTask] };
-    const newWorkScopes = project.workScopes.map(ws => ws.id === newWorkScope.id ? newWorkScope : ws);
-    const updatedProject = { ...project, workScopes: newWorkScopes };
-    updateProject(updatedProject);
-  };
-  
-  const handleDeleteMultipleTasks = (taskIds: string[]) => {
-    const newTasks = workScope.tasks.filter((task) => !taskIds.includes(task.id));
-    const newWorkScope = { ...workScope, tasks: newTasks };
-    const newWorkScopes = project.workScopes.map((ws) =>
-      ws.id === newWorkScope.id ? newWorkScope : ws
-    );
-    const updatedProject = { ...project, workScopes: newWorkScopes };
-    updateProject(updatedProject);
-  };
+  const firestore = useFirestore();
 
-  const completionPercentage = workScope.tasks.length > 0 ? (workScope.tasks.filter(t=>t.status === 'Done').length / workScope.tasks.length) * 100 : 0;
+  const [openTaskPopovers, setOpenTaskPopovers] = useState<Record<number, boolean>>({});
+  const [showAddTaskTemplateDialog, setShowAddTaskTemplateDialog] = useState(false);
+  const [newTaskTemplateName, setNewTaskTemplateName] = useState('');
+  const [newTaskTemplateMins, setNewTaskTemplateMins] = useState(0);
 
+  const taskTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'taskTemplates') : null), [firestore]);
+  const { data: taskTemplates, isLoading: areTaskTemplatesLoading } = useCollection<TaskTemplate>(taskTemplatesCollection);
+  
+  const form = useForm<z.infer<typeof workScopeSchema>>({
+    resolver: zodResolver(workScopeSchema),
+    defaultValues: {
+      tasks: [],
+    },
+  });
+
+  const { fields, append, remove, update } = useFieldArray({
+    control: form.control,
+    name: "tasks"
+  });
+
+  useEffect(() => {
+    if (workScope) {
+      form.reset({
+        tasks: workScope.tasks.map(t => ({
+          ...t,
+          minutesPerQty: t.minutesPerQty || 0,
+        })),
+      });
+    }
+  }, [workScope, form]);
+
+  useLeavePrompt(form.formState.isDirty);
+  
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canManageTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
+  const canManage = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
+
+  const handleTaskTemplateSelect = (index: number, template: TaskTemplate) => {
+    update(index, {
+        ...fields[index],
+        name: template.name,
+        minutesPerQty: template.defaultMinutesPerQty || 0,
+    });
+    setOpenTaskPopovers(prev => ({...prev, [index]: false}));
+  };
+
+  const handleAddNewTaskTemplate = async () => {
+      if (!firestore || !newTaskTemplateName.trim()) return;
+      try {
+        const newTemplate = { name: newTaskTemplateName.trim(), defaultMinutesPerQty: newTaskTemplateMins };
+        await addDoc(collection(firestore, 'taskTemplates'), newTemplate);
+        
+        const latestTaskIndex = fields.length - 1;
+        if (latestTaskIndex >= 0 && form.getValues(`tasks.${latestTaskIndex}.name`) === '') {
+            form.setValue(`tasks.${latestTaskIndex}.name`, newTemplate.name);
+            form.setValue(`tasks.${latestTaskIndex}.minutesPerQty`, newTemplate.defaultMinutesPerQty);
+        }
+
+        toast({ title: 'Task template added.' });
+        setShowAddTaskTemplateDialog(false);
+        setNewTaskTemplateName('');
+        setNewTaskTemplateMins(0);
+      } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+      }
+  };
+  
+  const onSubmit = (values: z.infer<typeof workScopeSchema>) => {
+    const updatedTasks = values.tasks.map(taskData => {
+        const existingTask = workScope.tasks.find(t => t.id === taskData.id);
+        if (existingTask) {
+            return {
+                ...existingTask,
+                ...taskData,
+                updatedAt: new Date().toISOString(),
+            };
+        }
+        return {
+            id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+            status: 'To-do' as TaskStatus,
+            quantityDone: 0,
+            ...taskData,
+            updatedAt: new Date().toISOString(),
+        };
+    });
+
+    const updatedWorkScope: WorkScope = {
+      ...workScope,
+      tasks: updatedTasks,
+    };
+
+    const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScope.id ? updatedWorkScope : ws);
+    updateProject({ ...project, workScopes: updatedWorkScopes, updatedAt: new Date().toISOString() });
+    
+    toast({
+      title: 'Tasks Updated',
+      description: `Tasks for "${workScope.name}" have been updated.`,
+    });
+    form.reset(values); // Re-set with the new values to clear dirty state
+  };
+
+  if (!project || !workScope) {
+      return <Skeleton className="h-full w-full" />
+  }
 
   return (
     <div className="flex flex-col h-full">
@@ -65,36 +178,160 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                     <p className="mt-1 text-muted-foreground max-w-2xl">{workScope.description}</p>
                 </div>
             </div>
-            <Card className="mt-4">
-              <CardHeader>
-                <CardTitle>Work Scope Progress</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Progress value={completionPercentage} className="h-4" />
-                <p className="text-sm text-muted-foreground mt-2">{completionPercentage.toFixed(0)}% of tasks completed.</p>
-              </CardContent>
-            </Card>
         </div>
       </header>
 
       <div className="flex-1 overflow-auto p-4 sm:p-6 bg-background/50">
-        <div className="max-w-7xl mx-auto">
-            <div className="mb-6">
-                <div className="flex justify-between items-center mb-4">
-                    <h2 className="text-2xl font-headline font-bold">Tasks</h2>
-                    <div className="flex items-center gap-2">
-                        {canManageTasks && <AddTaskDialog onAddTask={handleAddTask} />}
+        <Form {...form}>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <div className="max-w-7xl mx-auto">
+                <div className="mb-6">
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-2xl font-headline font-bold">Tasks</h2>
                     </div>
+                    <Card>
+                      <CardContent className="p-0">
+                         <div className="rounded-md border">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>Task Name</TableHead>
+                                        <TableHead>Priority</TableHead>
+                                        <TableHead>Due Date</TableHead>
+                                        <TableHead>Minutes/Qty</TableHead>
+                                        <TableHead>Quantity</TableHead>
+                                        {canManage && <TableHead className="w-[50px]"></TableHead>}
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {fields.map((field, index) => (
+                                        <TableRow key={field.id}>
+                                            <TableCell>
+                                                <FormField
+                                                    control={form.control}
+                                                    name={`tasks.${index}.name`}
+                                                    render={({ field: taskField }) => (
+                                                        <FormItem>
+                                                            <Popover open={openTaskPopovers[index]} onOpenChange={(open) => setOpenTaskPopovers(prev => ({...prev, [index]: open}))}>
+                                                            <PopoverTrigger asChild>
+                                                                <FormControl>
+                                                                <Button
+                                                                    variant="outline"
+                                                                    role="combobox"
+                                                                    className={cn("w-[200px] justify-between", !taskField.value && "text-muted-foreground")}
+                                                                    disabled={!canManage}
+                                                                >
+                                                                    {taskField.value || "Select task"}
+                                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                                </Button>
+                                                                </FormControl>
+                                                            </PopoverTrigger>
+                                                            <PopoverContent className="w-[200px] p-0">
+                                                                <Command>
+                                                                <CommandInput placeholder="Search task..." />
+                                                                <CommandList>
+                                                                    <CommandEmpty>No task template found.</CommandEmpty>
+                                                                    <CommandGroup>
+                                                                    {taskTemplates?.map(template => (
+                                                                        <CommandItem
+                                                                        key={template.id}
+                                                                        value={template.name}
+                                                                        onSelect={() => handleTaskTemplateSelect(index, template)}
+                                                                        >
+                                                                        <Check className={cn("mr-2 h-4 w-4", template.name === taskField.value ? "opacity-100" : "opacity-0")} />
+                                                                        {template.name}
+                                                                        </CommandItem>
+                                                                    ))}
+                                                                    </CommandGroup>
+                                                                </CommandList>
+                                                                </Command>
+                                                            </PopoverContent>
+                                                            </Popover>
+                                                            <FormMessage />
+                                                        </FormItem>
+                                                    )}
+                                                />
+                                            </TableCell>
+                                            <TableCell>
+                                                 <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
+                                                    <FormItem>
+                                                        <Select onValueChange={field.onChange} value={field.value} disabled={!canManage}>
+                                                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                                                            <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                                                        </Select>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )} />
+                                            </TableCell>
+                                            <TableCell>
+                                                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} disabled={!canManage} /></FormControl><FormMessage /></FormItem>)} />
+                                            </TableCell>
+                                            <TableCell>
+                                                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} disabled={!canManage} /></FormControl><FormMessage /></FormItem>)} />
+                                            </TableCell>
+                                            <TableCell>
+                                                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} value={field.value ?? ''} disabled={!canManage} /></FormControl><FormMessage /></FormItem>)} />
+                                            </TableCell>
+                                            {canManage && (
+                                                <TableCell>
+                                                    <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
+                                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                                    </Button>
+                                                </TableCell>
+                                            )}
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                         {canManage && (
+                            <div className="flex items-center gap-2 mt-4">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0 })}
+                                >
+                                    <PlusCircle className="mr-2 h-4 w-4" />
+                                    Add Task Row
+                                </Button>
+                                <Dialog open={showAddTaskTemplateDialog} onOpenChange={setShowAddTaskTemplateDialog}>
+                                    <DialogTrigger asChild>
+                                        <Button variant="outline" size="sm" type="button"><PlusCircle className="mr-2 h-4 w-4"/> New Template</Button>
+                                    </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogHeader>
+                                            <DialogTitle>Add New Task Template</DialogTitle>
+                                            <DialogDescription>Create a new reusable task template for your library.</DialogDescription>
+                                        </DialogHeader>
+                                        <div className="space-y-4 py-2">
+                                          <div className="grid gap-2">
+                                            <Label>Task Name</Label>
+                                            <Input value={newTaskTemplateName} onChange={(e) => setNewTaskTemplateName(e.target.value)} placeholder="e.g. Install Camera" />
+                                          </div>
+                                          <div className="grid gap-2">
+                                            <Label>Default Minutes per Quantity</Label>
+                                            <Input type="number" value={newTaskTemplateMins} onChange={(e) => setNewTaskTemplateMins(Number(e.target.value))} placeholder="e.g. 30" />
+                                          </div>
+                                        </div>
+                                        <DialogFooter>
+                                            <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                                            <Button onClick={handleAddNewTaskTemplate}>Add Template</Button>
+                                        </DialogFooter>
+                                    </DialogContent>
+                                </Dialog>
+                            </div>
+                        )}
+                      </CardContent>
+                    </Card>
+                     {canManage && (
+                      <div className="flex justify-end mt-6">
+                        <Button type="submit" disabled={!form.formState.isDirty}>Save Changes</Button>
+                      </div>
+                    )}
                 </div>
-                <TaskList
-                  tasks={workScope.tasks}
-                  projectId={project.id}
-                  workScopeId={workScope.id}
-                  onDeleteTasks={handleDeleteMultipleTasks}
-                  canManage={canManageTasks}
-                />
             </div>
-        </div>
+          </form>
+        </Form>
       </div>
     </div>
   );

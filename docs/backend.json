@@ -1,6 +1,17 @@
 
 {
   "entities": {
+    "TaskTemplate": {
+      "title": "Task Template",
+      "description": "A reusable template for a task, including a default time estimate.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "description": "The name of the task." },
+        "defaultMinutesPerQty": { "type": "number", "description": "Default minutes required per unit of quantity." }
+      },
+      "required": ["name"]
+    },
     "GeneralTool": {
       "title": "General Tool",
       "description": "Represents a general tool or asset. Can be a general tool or a personal asset assigned to a user.",
@@ -1189,6 +1200,10 @@
     "providers": ["password", "google.com"]
   },
   "firestore": {
+    "/taskTemplates/{templateId}": {
+      "schema": { "$ref": "#/backend/entities/TaskTemplate" },
+      "description": "Collection of reusable task templates."
+    },
     "/clients/{clientId}": {
       "schema": { "$ref": "#/backend/entities/Client" },
       "description": "Collection of clients."

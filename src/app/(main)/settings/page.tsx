@@ -122,6 +122,24 @@ export default function SettingsPage() {
                     </Button>
                 </CardFooter>
             </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Task Templates</CardTitle>
+                    <CardDescription>
+                        Manage reusable task templates.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground">Create and edit a central library of tasks to speed up project creation.</p>
+                </CardContent>
+                <CardFooter>
+                    <Button asChild>
+                        <Link href="/settings/task-templates">
+                            Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardFooter>
+            </Card>
           </div>
         </div>
         
