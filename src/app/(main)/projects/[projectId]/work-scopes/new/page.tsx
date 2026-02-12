@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -21,7 +20,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { TaskPriority, TaskStatus, WorkScope, WorkScopeTemplate } from '@/lib/types';
+import type { TaskPriority, TaskStatus, WorkScope, WorkScopeTemplate, TaskTemplate } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -65,10 +64,18 @@ export default function NewWorkScopePage() {
   const [openPopover, setOpenPopover] = useState(false);
   const [showAddScopeNameDialog, setShowAddScopeNameDialog] = useState(false);
   const [newScopeName, setNewScopeName] = useState('');
+  
+  const [openTaskPopovers, setOpenTaskPopovers] = useState<Record<number, boolean>>({});
+  const [showAddTaskTemplateDialog, setShowAddTaskTemplateDialog] = useState(false);
+  const [newTaskTemplateName, setNewTaskTemplateName] = useState('');
+  const [newTaskTemplateMins, setNewTaskTemplateMins] = useState('0');
+
 
   const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
   const { data: workScopeTemplates } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
 
+  const taskTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'taskTemplates') : null), [firestore]);
+  const { data: taskTemplates } = useCollection<TaskTemplate>(taskTemplatesCollection);
 
   const form = useForm<z.infer<typeof workScopeSchema>>({
     resolver: zodResolver(workScopeSchema),
@@ -130,6 +137,22 @@ export default function NewWorkScopePage() {
     
     setShowAddScopeNameDialog(false);
     setNewScopeName('');
+  };
+
+  const handleAddNewTaskTemplate = async () => {
+    if (!firestore || !newTaskTemplateName.trim()) return;
+    try {
+      await addDocumentNonBlocking(collection(firestore, 'taskTemplates'), {
+        name: newTaskTemplateName.trim(),
+        defaultMinutesPerQty: Number(newTaskTemplateMins),
+      });
+      toast({ title: 'Task template added' });
+    } catch (e: any) {
+      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    }
+    setShowAddTaskTemplateDialog(false);
+    setNewTaskTemplateName('');
+    setNewTaskTemplateMins('0');
   };
 
   if (isLoading) return <div>Loading...</div>;
@@ -272,7 +295,55 @@ export default function NewWorkScopePage() {
                                 {fields.map((field, index) => (
                                     <TableRow key={field.id}>
                                         <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.name`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField
+                                                control={form.control}
+                                                name={`tasks.${index}.name`}
+                                                render={({ field: taskField }) => (
+                                                <FormItem>
+                                                    <Popover open={openTaskPopovers[index]} onOpenChange={(open) => setOpenTaskPopovers(prev => ({...prev, [index]: open}))}>
+                                                    <PopoverTrigger asChild>
+                                                        <FormControl>
+                                                        <Button
+                                                            variant="outline"
+                                                            role="combobox"
+                                                            className={cn("w-[200px] justify-between", !taskField.value && "text-muted-foreground")}
+                                                        >
+                                                            {taskField.value || "Select task"}
+                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                        </FormControl>
+                                                    </PopoverTrigger>
+                                                    <PopoverContent className="w-[200px] p-0">
+                                                        <Command>
+                                                        <CommandInput placeholder="Search task..." />
+                                                        <CommandList>
+                                                            <CommandEmpty>No task template found.</CommandEmpty>
+                                                            <CommandGroup>
+                                                            {taskTemplates?.map(template => (
+                                                                <CommandItem
+                                                                key={template.id}
+                                                                value={template.name}
+                                                                onSelect={() => {
+                                                                    form.setValue(`tasks.${index}.name`, template.name);
+                                                                    if (template.defaultMinutesPerQty) {
+                                                                    form.setValue(`tasks.${index}.minutesPerQty`, template.defaultMinutesPerQty);
+                                                                    }
+                                                                    setOpenTaskPopovers(prev => ({...prev, [index]: false}));
+                                                                }}
+                                                                >
+                                                                <Check className={cn("mr-2 h-4 w-4", template.name === taskField.value ? "opacity-100" : "opacity-0")} />
+                                                                {template.name}
+                                                                </CommandItem>
+                                                            ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                        </Command>
+                                                    </PopoverContent>
+                                                    </Popover>
+                                                    <FormMessage />
+                                                </FormItem>
+                                                )}
+                                            />
                                         </TableCell>
                                         <TableCell>
                                              <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
@@ -295,7 +366,7 @@ export default function NewWorkScopePage() {
                                             <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length < 1}>
+                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>
                                         </TableCell>
@@ -304,15 +375,34 @@ export default function NewWorkScopePage() {
                             </TableBody>
                         </Table>
                     </div>
-                    <Button
-                        type="button"
-                        variant="outline"
-                        onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0 })}
-                        className="mt-4"
-                    >
-                        <PlusCircle className="mr-2 h-4 w-4" />
-                        Add Task
-                    </Button>
+                     <div className="flex items-center gap-2 mt-4">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => append({ name: '', priority: 'Medium', dueDate: '', minutesPerQty: 0 })}
+                        >
+                            <PlusCircle className="mr-2 h-4 w-4" />
+                            Add Task Row
+                        </Button>
+                        <Dialog open={showAddTaskTemplateDialog} onOpenChange={setShowAddTaskTemplateDialog}>
+                            <DialogTrigger asChild>
+                                <Button variant="outline" size="sm" type="button"><PlusCircle className="mr-2 h-4 w-4"/> New Template</Button>
+                            </DialogTrigger>
+                            <DialogContent>
+                                <DialogHeader>
+                                    <DialogTitle>Add New Task Template</DialogTitle>
+                                </DialogHeader>
+                                <div className="space-y-4">
+                                <Input value={newTaskTemplateName} onChange={(e) => setNewTaskTemplateName(e.target.value)} placeholder="Template Name" />
+                                <Input type="number" value={newTaskTemplateMins} onChange={(e) => setNewTaskTemplateMins(e.target.value)} placeholder="Default Minutes/Qty" />
+                                </div>
+                                <DialogFooter>
+                                    <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                                    <Button onClick={handleAddNewTaskTemplate}>Add</Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
+                    </div>
                 </CardContent>
             </Card>
             
