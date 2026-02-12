@@ -1,11 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import type { Project } from '@/lib/types';
+import type { Project, Task } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown, PlusCircle } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -24,6 +24,7 @@ import { Checkbox } from '../ui/checkbox';
 import TaskList from '../tasks/task-list';
 import { useProjects } from '@/context/projects-context';
 import { useRouter } from 'next/navigation';
+import AddTaskDialog from '../tasks/add-task-dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 interface WorkScopeListProps {
@@ -65,8 +66,8 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
             bValue = totalQuantityB > 0 ? (totalQuantityDoneB / totalQuantityB) * 100 : 0;
             break;
           default:
-            aValue = a[sortConfig.key];
-            bValue = b[sortConfig.key];
+            aValue = a[sortConfig.key as keyof typeof a];
+            bValue = b[sortConfig.key as keyof typeof b];
         }
 
         if (aValue < bValue) {
@@ -92,7 +93,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
   const getSortIndicator = (key: SortableKey) => {
     if (!sortConfig || sortConfig.key !== key) return null;
     return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
-  };
+  }
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -108,18 +109,29 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
     );
   };
   
-  const numSelected = selectedWorkScopeIds.length;
-  const allSelected = sortedWorkScopes && sortedWorkScopes.length > 0 && numSelected === sortedWorkScopes.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (sortedWorkScopes.length || 0);
+  const handleAddTask = (workScopeId: string, newTaskData: Omit<Task, 'id' | 'quantityDone'>) => {
+    const newTask: Task = {
+        id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
+        quantityDone: 0,
+        ...newTaskData,
+        updatedAt: new Date().toISOString(),
+    };
+    
+    const newWorkScopes = project.workScopes.map(ws => {
+        if (ws.id === workScopeId) {
+            return { ...ws, tasks: [...ws.tasks, newTask] };
+        }
+        return ws;
+    });
 
-  const toggleExpand = (workScopeId: string) => {
-    setExpandedScopeIds(prev =>
-      prev.includes(workScopeId)
-        ? prev.filter(id => id !== workScopeId)
-        : [...prev, workScopeId]
-    );
+    const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
+    updateProject(updatedProject);
   };
 
+  const numSelected = selectedWorkScopeIds.length;
+  const allSelected = sortedWorkScopes.length > 0 && numSelected === sortedWorkScopes.length;
+  const isIndeterminate = numSelected > 0 && numSelected < sortedWorkScopes.length;
+  
   const handleDeleteTasks = (workScopeId: string, taskIds: string[]) => {
     const newWorkScopes = project.workScopes.map(ws => {
       if (ws.id === workScopeId) {
@@ -256,7 +268,10 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                        <TableRow>
                          <TableCell colSpan={colSpan} className="p-0">
                            <div className="p-4 bg-muted/50">
-                             <h4 className="font-bold mb-4 ml-2">Tasks for {ws.name}</h4>
+                             <div className="flex justify-between items-center mb-4">
+                               <h4 className="font-bold ml-2">Tasks for {ws.name}</h4>
+                               {canManage && <AddTaskDialog onAddTask={(taskData) => handleAddTask(ws.id, taskData)} />}
+                             </div>
                              <TaskList
                                 tasks={ws.tasks}
                                 projectId={project.id}
