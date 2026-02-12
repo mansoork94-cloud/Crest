@@ -820,7 +820,17 @@
           "type": "array",
           "description": "A flat list of UIDs of meeting members, for querying.",
           "items": { "type": "string" }
-        }
+        },
+        "meetingType": {
+          "type": "string",
+          "enum": ["Online", "Offline"]
+        },
+        "meetingLink": { "type": "string", "format": "uri" },
+        "mapLocation": { "type": "string", "format": "uri" },
+        "concernPerson": { "type": "string", "description": "The person to meet with." },
+        "contactNumber": { "type": "string", "description": "The contact number of the person to meet with." },
+        "latitude": { "type": "number", "description": "Latitude of the meeting location." },
+        "longitude": { "type": "number", "description": "Longitude of the meeting location." }
       },
       "required": ["title", "date", "time", "createdAt", "status", "members", "memberUids"]
     },
