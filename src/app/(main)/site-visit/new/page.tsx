@@ -253,7 +253,7 @@ export default function NewSiteVisitPage() {
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                             <div className="lg:col-span-2 space-y-6">
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                     <FormField
                                         control={form.control}
                                         name="title"
@@ -370,7 +370,7 @@ export default function NewSiteVisitPage() {
                                         )}
                                     />
                                 </div>
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 {clientProjects.length > 0 && (
                                     <FormField
                                         control={form.control}
@@ -456,10 +456,7 @@ export default function NewSiteVisitPage() {
                                     </FormItem>
                                     )}
                                 />
-                                </div>
-
                                 {isManagerOrAdmin && (
-                                    <div >
                                     <FormField
                                         control={form.control}
                                         name="memberUids"
@@ -480,8 +477,8 @@ export default function NewSiteVisitPage() {
                                         </FormItem>
                                         )}
                                     />
-                                    </div>
                                 )}
+                                </div>
                             </div>
                             <div className="lg:col-span-1">
                                 <FormField
