@@ -4,10 +4,8 @@ import type { Project, ProjectHandover, WorkScope } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
-import { FolderKanban, ArrowLeft } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
-import AddWorkScopeDialog from '../work-scopes/add-work-scope-dialog';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
 import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
@@ -24,7 +22,6 @@ interface ProjectDashboardProps {
 export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const { updateProject } = useProjects();
   const { profile } = useAuth();
-  const [showAddWorkScopeDialog, setShowAddWorkScopeDialog] = useState(false);
   const [showHandoverDialog, setShowHandoverDialog] = useState(false);
   const firestore = useFirestore();
 
@@ -40,6 +37,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManageWorkScopes = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
+  const canManageProject = currentUserProjectRole === 'owner' || profile?.role === 'admin';
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
   const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager';
   const isClient = profile?.role === 'client';
@@ -61,16 +59,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         return allTasksDone ? 100 : 0;
     }
   }, [project.workScopes]);
-
-  const handleAddWorkScope = (workScopeData: Omit<WorkScope, 'id' | 'tasks'>) => {
-    const newWorkScope: WorkScope = {
-      id: `ws-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-      tasks: [],
-      ...workScopeData,
-    };
-    const updatedProject = { ...project, workScopes: [...(project.workScopes || []), newWorkScope] };
-    updateProject(updatedProject);
-  };
 
   const handleDeleteWorkScopes = (workScopeIds: string[]) => {
     const newWorkScopes = (project.workScopes || []).filter(ws => !workScopeIds.includes(ws.id));
@@ -102,6 +90,13 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               )}
             </div>
             <div className="flex items-center gap-4 flex-shrink-0">
+               {canManageProject && (
+                 <Button asChild variant="outline">
+                   <Link href={`/settings/projects/${project.id}/edit`}>
+                     <Edit className="mr-2 h-4 w-4" /> Edit Project
+                   </Link>
+                 </Button>
+               )}
                {completionPercentage >= 100 && !isClient && (
                  <Button onClick={() => setShowHandoverDialog(true)} disabled={isHandoverAccepted}>Hand over</Button>
                )}
@@ -124,7 +119,14 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
               <h2 className="text-2xl font-headline font-bold flex items-center gap-2">
                 <FolderKanban /> Work Scopes
               </h2>
-              {canManageWorkScopes && <Button onClick={() => setShowAddWorkScopeDialog(true)}>Add Work Scope</Button>}
+              {canManageWorkScopes && (
+                <Button asChild>
+                  <Link href={`/projects/${project.id}/work-scopes/new`}>
+                    <PlusCircle />
+                    Add Work Scope
+                  </Link>
+                </Button>
+              )}
             </div>
             <WorkScopeList 
               project={project}
@@ -146,12 +148,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
           <ProjectStats project={project} />
         </div>
       </div>
-
-      <AddWorkScopeDialog
-        open={showAddWorkScopeDialog}
-        onOpenChange={setShowAddWorkScopeDialog}
-        onAddWorkScope={handleAddWorkScope}
-      />
       <HandoverDialog
         project={project}
         open={showHandoverDialog}

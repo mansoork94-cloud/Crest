@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, ArrowRight, MoreHorizontal, Edit, Trash2, ArrowLeft } from 'lucide-react';
+import { PlusCircle, ArrowRight, MoreHorizontal, Trash2, ArrowLeft } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
@@ -33,7 +33,6 @@ export default function ManageProjectsPage() {
     if (projectToDelete) {
         deleteProject(projectToDelete.id);
         setProjectToDelete(null);
-        window.location.reload();
     }
   };
 
@@ -132,12 +131,6 @@ export default function ManageProjectsPage() {
                                                 <ArrowRight className="mr-2 h-4 w-4" />
                                                 View Project
                                             </Link>
-                                        </DropdownMenuItem>
-                                        <DropdownMenuItem asChild>
-                                          <Link href={`/settings/projects/${project.id}/edit`}>
-                                            <Edit className="mr-2 h-4 w-4" />
-                                            Edit
-                                          </Link>
                                         </DropdownMenuItem>
                                         <DropdownMenuItem onSelect={() => setProjectToDelete(project)} className="text-destructive focus:text-destructive">
                                             <Trash2 className="mr-2 h-4 w-4" />
