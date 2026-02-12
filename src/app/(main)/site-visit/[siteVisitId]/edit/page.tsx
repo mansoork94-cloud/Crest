@@ -29,6 +29,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import SiteVisitMembers from '@/components/site-visits/site-visit-members';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const siteVisitSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -53,7 +54,6 @@ export default function EditSiteVisitPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
-  const [openStatusPopover, setOpenStatusPopover] = useState(false);
 
   const siteVisitRef = useMemoFirebase(() => {
     if (!firestore || !siteVisitId) return null;
@@ -262,7 +262,7 @@ export default function EditSiteVisitPage() {
                          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
                                 <div className="lg:col-span-2 space-y-6">
-                                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <FormField
                                             control={form.control}
                                             name="title"
@@ -341,15 +341,39 @@ export default function EditSiteVisitPage() {
                                             </FormItem>
                                             )}
                                         />
+                                    </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <FormField
                                             control={form.control}
                                             name="dateTime"
                                             render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Date & Time</FormLabel>
+                                                <FormLabel>Date &amp; Time</FormLabel>
                                                 <FormControl>
                                                     <Input type="datetime-local" {...field} />
                                                 </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={form.control}
+                                            name="status"
+                                            render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Status</FormLabel>
+                                                <Select value={field.value} onValueChange={(value: SiteVisitStatus) => field.onChange(value)}>
+                                                <FormControl>
+                                                    <SelectTrigger>
+                                                    <SelectValue placeholder="Select a status" />
+                                                    </SelectTrigger>
+                                                </FormControl>
+                                                <SelectContent>
+                                                    {siteVisitStatuses.map(status => (
+                                                    <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                                </Select>
                                                 <FormMessage />
                                             </FormItem>
                                             )}
@@ -414,80 +438,25 @@ export default function EditSiteVisitPage() {
                                                 )}
                                             />
                                         )}
-                                        <FormField
-                                            control={form.control}
-                                            name="status"
-                                            render={({ field }) => (
-                                            <FormItem className="flex flex-col">
-                                                <FormLabel>Status</FormLabel>
-                                                <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
-                                                    <PopoverTrigger asChild>
-                                                        <FormControl>
-                                                            <Button
-                                                                variant="outline"
-                                                                role="combobox"
-                                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                            >
-                                                                {field.value
-                                                                    ? siteVisitStatusOptions.find(option => option.value === field.value)?.label
-                                                                    : "Select a status"}
-                                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                            </Button>
-                                                        </FormControl>
-                                                    </PopoverTrigger>
-                                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                        <Command>
-                                                            <CommandList>
-                                                                <CommandEmpty>No status found.</CommandEmpty>
-                                                                <CommandGroup>
-                                                                    {siteVisitStatusOptions.map(option => (
-                                                                        <CommandItem
-                                                                            value={option.label}
-                                                                            key={option.value}
-                                                                            onSelect={() => {
-                                                                                form.setValue("status", option.value)
-                                                                                setOpenStatusPopover(false)
-                                                                            }}
-                                                                        >
-                                                                            <Check
-                                                                                className={cn(
-                                                                                    "mr-2 h-4 w-4",
-                                                                                    option.value === field.value
-                                                                                        ? "opacity-100"
-                                                                                        : "opacity-0"
-                                                                                )}
-                                                                            />
-                                                                            {option.label}
-                                                                        </CommandItem>
-                                                                    ))}
-                                                                </CommandGroup>
-                                                            </CommandList>
-                                                        </Command>
-                                                    </PopoverContent>
-                                                </Popover>
-                                                <FormMessage />
-                                            </FormItem>
-                                            )}
-                                        />
-                                    </div>
-                                    <div>
-                                        <FormLabel>Location</FormLabel>
-                                        <div className="flex items-center gap-4 mt-2">
-                                            <Button variant="outline" type="button" onClick={handlePinLocation}>
-                                                <MapPin className="mr-2 h-4 w-4" />
-                                                Pin Current Location
-                                            </Button>
-                                            {latitude && longitude && (
-                                                <div className="text-sm text-muted-foreground flex items-center gap-2">
-                                                    <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
-                                                    <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => {
-                                                        form.setValue('latitude', undefined);
-                                                        form.setValue('longitude', undefined);
-                                                    }}>
-                                                        <X className="h-4 w-4"/>
-                                                    </Button>
-                                                </div>
-                                            )}
+                                        <div>
+                                            <FormLabel>Location</FormLabel>
+                                            <div className="flex items-center gap-4 mt-2">
+                                                <Button variant="outline" type="button" onClick={handlePinLocation}>
+                                                    <MapPin className="mr-2 h-4 w-4" />
+                                                    Pin Current Location
+                                                </Button>
+                                                {latitude && longitude && (
+                                                    <div className="text-sm text-muted-foreground flex items-center gap-2">
+                                                        <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                                        <Button variant="ghost" size="icon" className="h-6 w-6" onClick={() => {
+                                                            form.setValue('latitude', undefined);
+                                                            form.setValue('longitude', undefined);
+                                                        }}>
+                                                            <X className="h-4 w-4"/>
+                                                        </Button>
+                                                    </div>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 </div>
