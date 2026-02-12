@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -35,15 +35,9 @@ import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 
-const taskTemplateSchema = z.object({
-  name: z.string().min(1, 'Required'),
-  minutesPerQty: z.coerce.number().min(0),
-});
-
 const workScopeTemplateSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   description: z.string().optional(),
-  tasks: z.array(taskTemplateSchema).optional(),
 });
 
 export default function ManageWorkScopesPage() {
@@ -63,12 +57,7 @@ export default function ManageWorkScopesPage() {
 
   const form = useForm<z.infer<typeof workScopeTemplateSchema>>({
     resolver: zodResolver(workScopeTemplateSchema),
-    defaultValues: { name: '', description: '', tasks: [] }
-  });
-
-  const { fields, append, remove } = useFieldArray({
-    control: form.control,
-    name: "tasks"
+    defaultValues: { name: '', description: '' }
   });
 
   useEffect(() => {
@@ -76,15 +65,14 @@ export default function ManageWorkScopesPage() {
       form.reset({
         name: templateToEdit.name,
         description: templateToEdit.description || '',
-        tasks: templateToEdit.tasks || [],
       });
     } else {
-      form.reset({ name: '', description: '', tasks: [] });
+      form.reset({ name: '', description: '' });
     }
   }, [templateToEdit, form]);
 
   const handleOpenAddDialog = () => {
-    form.reset({ name: '', description: '', tasks: [{ name: '', minutesPerQty: 0}] });
+    form.reset({ name: '', description: '' });
     setShowAddDialog(true);
   }
   
@@ -115,7 +103,7 @@ export default function ManageWorkScopesPage() {
       }
       setShowAddDialog(false);
     }
-    form.reset({ name: '', description: '', tasks: [] });
+    form.reset({ name: '', description: '' });
   };
   
   const handleDeleteTemplate = async () => {
@@ -147,46 +135,6 @@ export default function ManageWorkScopesPage() {
             <FormMessage />
           </FormItem>
         )} />
-
-        <Card className="pt-4">
-          <CardHeader className="p-4">
-            <CardTitle className="text-base">Task Templates</CardTitle>
-          </CardHeader>
-          <CardContent className="p-4">
-            <div className="space-y-2">
-              {fields.map((field, index) => (
-                <div key={field.id} className="flex items-end gap-2">
-                  <FormField control={form.control} name={`tasks.${index}.name`} render={({ field }) => (
-                    <FormItem className="flex-1">
-                      {index === 0 && <FormLabel>Task Name</FormLabel>}
-                      <FormControl><Input {...field} /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (
-                    <FormItem>
-                      {index === 0 && <FormLabel>Mins/Qty</FormLabel>}
-                      <FormControl><Input type="number" {...field} className="w-24" /></FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )} />
-                  <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length <= 1}>
-                    <Trash2 className="h-4 w-4 text-destructive" />
-                  </Button>
-                </div>
-              ))}
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="mt-4"
-              onClick={() => append({ name: '', minutesPerQty: 0 })}
-            >
-              <PlusCircle className="mr-2 h-4 w-4" /> Add Task
-            </Button>
-          </CardContent>
-        </Card>
       </form>
     </Form>
   );
@@ -220,7 +168,7 @@ export default function ManageWorkScopesPage() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>Work Scope Templates</CardTitle>
-            <CardDescription>Manage reusable work scope templates and their default tasks.</CardDescription>
+            <CardDescription>Manage reusable work scope templates.</CardDescription>
           </div>
           <Button onClick={handleOpenAddDialog}>
             <PlusCircle className="mr-2 h-4 w-4" /> Add Template
@@ -232,7 +180,6 @@ export default function ManageWorkScopesPage() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Description</TableHead>
-                <TableHead>Tasks</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -242,7 +189,6 @@ export default function ManageWorkScopesPage() {
                   <TableRow key={template.id}>
                     <TableCell className="font-medium">{template.name}</TableCell>
                     <TableCell>{template.description || 'N/A'}</TableCell>
-                    <TableCell>{template.tasks?.length || 0}</TableCell>
                     <TableCell className="text-right">
                        <Button variant="ghost" size="icon" onClick={() => openEditDialog(template)}>
                         <Edit className="h-4 w-4" />
@@ -255,7 +201,7 @@ export default function ManageWorkScopesPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={4} className="text-center h-24">
+                  <TableCell colSpan={3} className="text-center h-24">
                     No work scope templates found.
                   </TableCell>
                 </TableRow>
@@ -266,7 +212,7 @@ export default function ManageWorkScopesPage() {
       </Card>
       
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContentComponent className="sm:max-w-xl">
+        <DialogContentComponent className="sm:max-w-md">
           <DialogHeaderComponent>
             <DialogTitleComponent>Add New Work Scope Template</DialogTitleComponent>
           </DialogHeaderComponent>
@@ -279,7 +225,7 @@ export default function ManageWorkScopesPage() {
       </Dialog>
       
       <Dialog open={!!templateToEdit} onOpenChange={(isOpen) => !isOpen && setTemplateToEdit(null)}>
-        <DialogContentComponent className="sm:max-w-xl">
+        <DialogContentComponent className="sm:max-w-md">
           <DialogHeaderComponent>
             <DialogTitleComponent>Edit Work Scope Template</DialogTitleComponent>
           </DialogHeaderComponent>
