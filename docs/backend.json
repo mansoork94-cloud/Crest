@@ -881,7 +881,8 @@
           "items": { "type": "string" }
         },
         "latitude": { "type": "number", "description": "Latitude of the site visit location." },
-        "longitude": { "type": "number", "description": "Longitude of the site visit location." }
+        "longitude": { "type": "number", "description": "Longitude of the site visit location." },
+        "mapLocation": { "type": "string", "format": "uri", "description": "A URL to the site visit location on a map." }
       },
       "required": ["title", "date", "time", "createdAt", "status", "members", "memberUids"]
     },

@@ -36,6 +36,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -365,6 +366,7 @@ export type SiteVisit = {
   memberUids: string[];
   latitude?: number;
   longitude?: number;
+  mapLocation?: string;
 };
 
 export type HandoverStatus = 'pending' | 'accepted' | 'declined' | 'acknowledged';
