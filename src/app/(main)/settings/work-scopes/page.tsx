@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -35,7 +34,6 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 
 const taskTemplateSchema = z.object({
   name: z.string().min(1, 'Required'),
@@ -268,7 +266,7 @@ export default function ManageWorkScopesPage() {
       </Card>
       
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
-        <DialogContentComponent>
+        <DialogContentComponent className="sm:max-w-xl">
           <DialogHeaderComponent>
             <DialogTitleComponent>Add New Work Scope Template</DialogTitleComponent>
           </DialogHeaderComponent>
@@ -281,7 +279,7 @@ export default function ManageWorkScopesPage() {
       </Dialog>
       
       <Dialog open={!!templateToEdit} onOpenChange={(isOpen) => !isOpen && setTemplateToEdit(null)}>
-        <DialogContentComponent>
+        <DialogContentComponent className="sm:max-w-xl">
           <DialogHeaderComponent>
             <DialogTitleComponent>Edit Work Scope Template</DialogTitleComponent>
           </DialogHeaderComponent>
