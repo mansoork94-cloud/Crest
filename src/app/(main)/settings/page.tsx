@@ -1,3 +1,4 @@
+
 'use client';
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
@@ -121,10 +122,28 @@ export default function SettingsPage() {
                     </Button>
                 </CardFooter>
             </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle>Task Templates</CardTitle>
+                    <CardDescription>
+                        Create and manage reusable task templates for projects.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <p className="text-muted-foreground">Define common tasks to speed up project setup.</p>
+                </CardContent>
+                <CardFooter>
+                    <Button asChild>
+                        <Link href="/settings/task-templates">
+                            Manage Tasks <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardFooter>
+            </Card>
           </div>
         </div>
         
-        <Separator />
+        <Separator className="my-8" />
         
         <div>
           <h2 className="text-2xl font-headline font-semibold mb-4">Troubleshooting</h2>
