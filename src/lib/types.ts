@@ -42,6 +42,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -142,15 +143,11 @@ export type Task = {
   workLogs?: WorkLog[];
 };
 
-export type EmbeddedTaskTemplate = {
-  name: string;
-  minutesPerQty: number;
-};
-
 export type TaskTemplate = {
   id: string;
   name: string;
   defaultMinutesPerQty?: number;
+  workScopeTemplateName?: string;
 };
 
 export type WorkScope = {
@@ -164,7 +161,6 @@ export type WorkScopeTemplate = {
   id: string;
   name: string;
   description?: string;
-  tasks?: EmbeddedTaskTemplate[];
 };
 
 export type ProjectMember = {

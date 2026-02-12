@@ -521,6 +521,18 @@
       },
       "required": ["name"]
     },
+    "TaskTemplate": {
+      "title": "Task Template",
+      "description": "Represents a reusable template for a task, associated with a work scope template.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string" },
+        "defaultMinutesPerQty": { "type": "number" },
+        "workScopeTemplateName": { "type": "string" }
+      },
+      "required": ["name", "workScopeTemplateName"]
+    },
     "Task": {
       "title": "Task",
       "type": "object",
@@ -1200,6 +1212,10 @@
     "/workScopeTemplates/{templateId}": {
       "schema": { "$ref": "#/backend/entities/WorkScopeTemplate" },
       "description": "Collection of reusable work scope templates."
+    },
+    "/taskTemplates/{templateId}": {
+      "schema": { "$ref": "#/backend/entities/TaskTemplate" },
+      "description": "Collection of reusable task templates, grouped by work scope template name."
     },
     "/handovers/{handoverId}": {
       "schema": { "$ref": "#/backend/entities/ProjectHandover" },
