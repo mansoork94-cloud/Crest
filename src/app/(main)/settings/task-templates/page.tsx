@@ -10,7 +10,7 @@ import { PlusCircle, Trash2, Edit, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import type { TaskTemplate } from '@/lib/types';
+import type { TaskTemplate, WorkScopeTemplate } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -34,9 +34,11 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const taskTemplateSchema = z.object({
   name: z.string().min(1, 'Name is required'),
+  workScopeTemplateName: z.string().min(1, 'Work scope is required'),
   defaultMinutesPerQty: z.coerce.number().min(0).optional(),
 });
 
@@ -49,21 +51,26 @@ export default function ManageTaskTemplatesPage() {
   const [templateToDelete, setTemplateToDelete] = useState<TaskTemplate | null>(null);
 
   const taskTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'taskTemplates') : null), [firestore]);
-  const { data: templates, isLoading } = useCollection<TaskTemplate>(taskTemplatesCollection);
+  const { data: templates, isLoading: isTemplatesLoading } = useCollection<TaskTemplate>(taskTemplatesCollection);
+  
+  const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
+  const { data: workScopeTemplates, isLoading: areWorkScopesLoading } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
+
 
   const form = useForm<z.infer<typeof taskTemplateSchema>>({
     resolver: zodResolver(taskTemplateSchema),
-    defaultValues: { name: '', defaultMinutesPerQty: 0 }
+    defaultValues: { name: '', workScopeTemplateName: '', defaultMinutesPerQty: 0 }
   });
 
   useEffect(() => {
     if (templateToEdit) {
       form.reset({
         name: templateToEdit.name,
+        workScopeTemplateName: templateToEdit.workScopeTemplateName,
         defaultMinutesPerQty: templateToEdit.defaultMinutesPerQty || 0,
       });
     } else {
-      form.reset({ name: '', defaultMinutesPerQty: 0 });
+      form.reset({ name: '', workScopeTemplateName: '', defaultMinutesPerQty: 0 });
     }
   }, [templateToEdit, form]);
 
@@ -90,7 +97,7 @@ export default function ManageTaskTemplatesPage() {
       }
       setShowAddDialog(false);
     }
-    form.reset({ name: '', defaultMinutesPerQty: 0 });
+    form.reset({ name: '', workScopeTemplateName: '', defaultMinutesPerQty: 0 });
   };
   
   const handleDeleteTemplate = async () => {
@@ -108,6 +115,28 @@ export default function ManageTaskTemplatesPage() {
   const renderFormContent = () => (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
+        <FormField
+            control={form.control}
+            name="workScopeTemplateName"
+            render={({ field }) => (
+                <FormItem>
+                    <FormLabel>Work Scope</FormLabel>
+                     <Select onValueChange={field.onChange} defaultValue={field.value} disabled={areWorkScopesLoading}>
+                        <FormControl>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Select a work scope" />
+                            </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                            {workScopeTemplates?.map(template => (
+                                <SelectItem key={template.id} value={template.name}>{template.name}</SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                    <FormMessage />
+                </FormItem>
+            )}
+        />
         <FormField control={form.control} name="name" render={({ field }) => (
           <FormItem>
             <FormLabel>Template Name</FormLabel>
@@ -125,6 +154,8 @@ export default function ManageTaskTemplatesPage() {
       </form>
     </Form>
   );
+
+  const isLoading = isTemplatesLoading || areWorkScopesLoading;
 
   if (isLoading) {
     return (
@@ -166,6 +197,7 @@ export default function ManageTaskTemplatesPage() {
             <TableHeader>
               <TableRow>
                 <TableHead>Name</TableHead>
+                <TableHead>Work Scope</TableHead>
                 <TableHead>Default Mins/Qty</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -175,6 +207,7 @@ export default function ManageTaskTemplatesPage() {
                 templates.map(template => (
                   <TableRow key={template.id}>
                     <TableCell className="font-medium">{template.name}</TableCell>
+                    <TableCell>{template.workScopeTemplateName}</TableCell>
                     <TableCell>{template.defaultMinutesPerQty || 'N/A'}</TableCell>
                     <TableCell className="text-right">
                        <Button variant="ghost" size="icon" onClick={() => setTemplateToEdit(template)}>
@@ -188,7 +221,7 @@ export default function ManageTaskTemplatesPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center h-24">
+                  <TableCell colSpan={4} className="text-center h-24">
                     No task templates found.
                   </TableCell>
                 </TableRow>
