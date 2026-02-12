@@ -510,6 +510,17 @@
       },
       "required": ["id", "name", "description", "tasks"]
     },
+    "WorkScopeTemplate": {
+      "title": "Work Scope Template",
+      "description": "Represents a reusable template for a work scope.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "description": "The name of the work scope." },
+        "description": { "type": "string", "description": "A default description for this work scope." }
+      },
+      "required": ["name"]
+    },
     "Task": {
       "title": "Task",
       "type": "object",
@@ -1185,6 +1196,10 @@
     "/projects/{projectId}": {
       "schema": { "$ref": "#/backend/entities/Project" },
       "description": "Collection of projects. Each document contains all data for a project, including tasks."
+    },
+    "/workScopeTemplates/{templateId}": {
+      "schema": { "$ref": "#/backend/entities/WorkScopeTemplate" },
+      "description": "Collection of reusable work scope templates."
     },
     "/handovers/{handoverId}": {
       "schema": { "$ref": "#/backend/entities/ProjectHandover" },

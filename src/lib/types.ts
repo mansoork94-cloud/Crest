@@ -38,6 +38,8 @@
 
 
 
+
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -143,6 +145,12 @@ export type WorkScope = {
   name: string;
   description: string;
   tasks: Task[];
+};
+
+export type WorkScopeTemplate = {
+  id: string;
+  name: string;
+  description?: string;
 };
 
 export type ProjectMember = {

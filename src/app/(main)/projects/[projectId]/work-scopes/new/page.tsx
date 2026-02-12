@@ -20,15 +20,17 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { TaskPriority, TaskStatus, WorkScope } from '@/lib/types';
+import type { TaskPriority, TaskStatus, WorkScope, WorkScopeTemplate } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useState, useMemo } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
 
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
@@ -57,16 +59,14 @@ export default function NewWorkScopePage() {
   const { projects, updateProject, isLoading } = useProjects();
   const project = projects.find(p => p.id === projectId);
   const { toast } = useToast();
+  const firestore = useFirestore();
 
   const [openPopover, setOpenPopover] = useState(false);
   const [showAddScopeNameDialog, setShowAddScopeNameDialog] = useState(false);
   const [newScopeName, setNewScopeName] = useState('');
 
-  const allWorkScopeNames = useMemo(() => {
-    if (!projects) return [];
-    const names = projects.flatMap(p => p.workScopes?.map(ws => ws.name) || []);
-    return [...new Set(names)];
-  }, [projects]);
+  const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
+  const { data: workScopeTemplates } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
 
 
   const form = useForm<z.infer<typeof workScopeSchema>>({
@@ -85,7 +85,7 @@ export default function NewWorkScopePage() {
 
   useLeavePrompt(form.formState.isDirty);
 
-  function onSubmit(values: z.infer<typeof workScopeSchema>) {
+  async function onSubmit(values: z.infer<typeof workScopeSchema>) {
     if (!project) return;
 
     const newWorkScope: WorkScope = {
@@ -108,15 +108,26 @@ export default function NewWorkScopePage() {
       title: 'Work Scope Created',
       description: `The work scope "${values.name}" with ${values.tasks.length} task(s) has been added.`,
     });
+    form.reset({}, { keepValues: true });
     router.push(`/projects/${projectId}`);
   }
 
-  const handleAddNewScopeName = () => {
-    if (newScopeName.trim()) {
-      form.setValue('name', newScopeName.trim());
-      setShowAddScopeNameDialog(false);
-      setNewScopeName('');
+  const handleAddNewScopeName = async () => {
+    if (!firestore || !newScopeName.trim()) return;
+
+    try {
+        await addDocumentNonBlocking(collection(firestore, 'workScopeTemplates'), {
+            name: newScopeName.trim(),
+            description: '',
+        });
+        form.setValue('name', newScopeName.trim());
+        toast({ title: 'Work scope name added' });
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
+    
+    setShowAddScopeNameDialog(false);
+    setNewScopeName('');
   };
 
   if (isLoading) return <div>Loading...</div>;
@@ -164,17 +175,20 @@ export default function NewWorkScopePage() {
                                                 <CommandList>
                                                     <CommandEmpty>No scope name found.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {allWorkScopeNames.map(scopeName => (
+                                                        {workScopeTemplates?.map(template => (
                                                             <CommandItem
-                                                                key={scopeName}
-                                                                value={scopeName}
+                                                                key={template.id}
+                                                                value={template.name}
                                                                 onSelect={() => {
-                                                                    form.setValue("name", scopeName);
+                                                                    form.setValue("name", template.name);
+                                                                    if (template.description) {
+                                                                        form.setValue("description", template.description);
+                                                                    }
                                                                     setOpenPopover(false);
                                                                 }}
                                                             >
-                                                                <Check className={cn("mr-2 h-4 w-4", scopeName === field.value ? "opacity-100" : "opacity-0")} />
-                                                                <span>{scopeName}</span>
+                                                                <Check className={cn("mr-2 h-4 w-4", template.name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                <span>{template.name}</span>
                                                             </CommandItem>
                                                         ))}
                                                     </CommandGroup>
