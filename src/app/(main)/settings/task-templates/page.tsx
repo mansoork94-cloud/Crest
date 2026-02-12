@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -11,7 +10,7 @@ import { PlusCircle, Trash2, Edit, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
-import type { TaskTemplate } from '@/lib/types';
+import type { TaskTemplate, WorkScopeTemplate } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
@@ -35,10 +34,13 @@ import {
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import React from 'react';
 
 const taskTemplateSchema = z.object({
   name: z.string().min(1, 'Name is required'),
   defaultMinutesPerQty: z.coerce.number().min(0).optional(),
+  workScopeTemplateName: z.string().min(1, 'Work scope is required'),
 });
 
 export default function ManageTaskTemplatesPage() {
@@ -49,12 +51,15 @@ export default function ManageTaskTemplatesPage() {
   const [templateToEdit, setTemplateToEdit] = useState<TaskTemplate | null>(null);
   const [templateToDelete, setTemplateToDelete] = useState<TaskTemplate | null>(null);
 
+  const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
+  const { data: workScopeTemplates, isLoading: areScopesLoading } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
+
   const taskTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'taskTemplates') : null), [firestore]);
   const { data: templates, isLoading } = useCollection<TaskTemplate>(taskTemplatesCollection);
 
   const form = useForm<z.infer<typeof taskTemplateSchema>>({
     resolver: zodResolver(taskTemplateSchema),
-    defaultValues: { name: '', defaultMinutesPerQty: 0 }
+    defaultValues: { name: '', defaultMinutesPerQty: 0, workScopeTemplateName: '' }
   });
 
   useEffect(() => {
@@ -62,9 +67,10 @@ export default function ManageTaskTemplatesPage() {
       form.reset({
         name: templateToEdit.name,
         defaultMinutesPerQty: templateToEdit.defaultMinutesPerQty || 0,
+        workScopeTemplateName: templateToEdit.workScopeTemplateName || '',
       });
     } else {
-      form.reset({ name: '', defaultMinutesPerQty: 0 });
+      form.reset({ name: '', defaultMinutesPerQty: 0, workScopeTemplateName: '' });
     }
   }, [templateToEdit, form]);
 
@@ -89,7 +95,7 @@ export default function ManageTaskTemplatesPage() {
       }
       setShowAddDialog(false);
     }
-    form.reset({ name: '', defaultMinutesPerQty: 0 });
+    form.reset({ name: '', defaultMinutesPerQty: 0, workScopeTemplateName: '' });
   };
   
   const handleDeleteTemplate = async () => {
@@ -103,10 +109,44 @@ export default function ManageTaskTemplatesPage() {
     }
     setTemplateToDelete(null);
   };
+  
+  const groupedTemplates = useMemo(() => {
+    if (!templates) return {};
+    return templates.reduce((acc, template) => {
+      const scopeName = template.workScopeTemplateName || 'Uncategorized';
+      if (!acc[scopeName]) {
+        acc[scopeName] = [];
+      }
+      acc[scopeName].push(template);
+      return acc;
+    }, {} as Record<string, TaskTemplate[]>);
+  }, [templates]);
 
   const renderFormContent = () => (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="workScopeTemplateName"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Work Scope</FormLabel>
+              <Select onValueChange={field.onChange} value={field.value} disabled={areScopesLoading}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder={areScopesLoading ? 'Loading scopes...' : 'Select a work scope'} />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {workScopeTemplates?.map(template => (
+                    <SelectItem key={template.id} value={template.name}>{template.name}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <FormField control={form.control} name="name" render={({ field }) => (
           <FormItem>
             <FormLabel>Template Name</FormLabel>
@@ -117,7 +157,7 @@ export default function ManageTaskTemplatesPage() {
         <FormField control={form.control} name="defaultMinutesPerQty" render={({ field }) => (
           <FormItem>
             <FormLabel>Default Minutes/Qty (Optional)</FormLabel>
-            <FormControl><Input type="number" {...field} /></FormControl>
+            <FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl>
             <FormMessage />
           </FormItem>
         )} />
@@ -151,26 +191,33 @@ export default function ManageTaskTemplatesPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
+                <TableHead>Task Name</TableHead>
                 <TableHead>Default Mins/Qty</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {templates && templates.length > 0 ? (
-                templates.map(template => (
-                  <TableRow key={template.id}>
-                    <TableCell className="font-medium">{template.name}</TableCell>
-                    <TableCell>{template.defaultMinutesPerQty ?? 'N/A'}</TableCell>
-                    <TableCell className="text-right">
-                       <Button variant="ghost" size="icon" onClick={() => { setTemplateToEdit(template); }}>
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="icon" onClick={() => setTemplateToDelete(template)}>
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
-                    </TableCell>
-                  </TableRow>
+              {groupedTemplates && Object.entries(groupedTemplates).length > 0 ? (
+                Object.entries(groupedTemplates).sort(([scopeA], [scopeB]) => scopeA.localeCompare(scopeB)).map(([scopeName, templates]) => (
+                  <React.Fragment key={scopeName}>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableCell colSpan={3} className="font-semibold">{scopeName}</TableCell>
+                    </TableRow>
+                    {templates.map(template => (
+                      <TableRow key={template.id}>
+                        <TableCell className="font-medium pl-8">{template.name}</TableCell>
+                        <TableCell>{template.defaultMinutesPerQty ?? 'N/A'}</TableCell>
+                        <TableCell className="text-right">
+                           <Button variant="ghost" size="icon" onClick={() => { setTemplateToEdit(template); }}>
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button variant="ghost" size="icon" onClick={() => setTemplateToDelete(template)}>
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </React.Fragment>
                 ))
               ) : (
                 <TableRow>
