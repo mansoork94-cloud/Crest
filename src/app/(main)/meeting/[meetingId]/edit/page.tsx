@@ -448,37 +448,36 @@ export default function EditMeetingPage() {
                                             )}
                                         />
                                     </div>
-                                    {meetingType === 'Online' && (
-                                        <FormField
-                                            control={form.control}
-                                            name="meetingLink"
-                                            render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Meeting Link</FormLabel>
-                                                <FormControl>
-                                                    <Input placeholder="https://meet.google.com/..." {...field} value={field.value ?? ''} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                            )}
-                                        />
-                                    )}
-                                    {meetingType === 'Offline' && (
-                                        <FormField
-                                            control={form.control}
-                                            name="mapLocation"
-                                            render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Map Location URL</FormLabel>
-                                                <FormControl>
-                                                    <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                            )}
-                                        />
-                                    )}
-                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div className={cn("grid grid-cols-1 gap-6", status === 'postponed' ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
+                                        {meetingType === 'Online' ? (
+                                            <FormField
+                                                control={form.control}
+                                                name="meetingLink"
+                                                render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Meeting Link</FormLabel>
+                                                    <FormControl>
+                                                        <Input placeholder="https://meet.google.com/..." {...field} value={field.value ?? ''} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                                )}
+                                            />
+                                        ) : (
+                                            <FormField
+                                                control={form.control}
+                                                name="mapLocation"
+                                                render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Map Location URL</FormLabel>
+                                                    <FormControl>
+                                                        <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                                )}
+                                            />
+                                        )}
                                         <FormField
                                             control={form.control}
                                             name="status"
