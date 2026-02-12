@@ -26,8 +26,8 @@ import { Switch } from '@/components/ui/switch';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
-import AdminHandoverNotification from '../dashboard/admin-handover-notification';
-import DeclinedHandoverNotification from '../dashboard/declined-handover-notification';
+import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
+import DeclinedHandoverNotification from '@/components/dashboard/declined-handover-notification';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -822,7 +822,7 @@ export default function DashboardPage() {
     )
   }
 
-  if (isAdmin) {
+  if (profile?.role === 'admin' || profile?.role === 'manager') {
     const defaultLayouts = {
       lg: [
         { i: 'totalProjects', x: 0, y: 0, w: 1, h: 2 },
@@ -1256,13 +1256,13 @@ export default function DashboardPage() {
             <div className="flex justify-between items-center">
               <div className="flex items-center gap-4">
                   {companyProfile?.logoUrl && (
-                      <Avatar className="h-24 w-24 hidden sm:flex">
+                      <Avatar className="h-16 w-16 hidden sm:flex">
                           <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                           <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                       </Avatar>
                   )}
                   <div>
-                      <h1 className="text-lg font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                      <h1 className="text-sm font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
                       {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
                   </div>
               </div>
@@ -1382,13 +1382,13 @@ export default function DashboardPage() {
     <div>
         <div className="flex items-center gap-4 mb-6">
             {companyProfile?.logoUrl && (
-                <Avatar className="h-24 w-24 hidden sm:flex">
+                <Avatar className="h-16 w-16 hidden sm:flex">
                     <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                     <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                 </Avatar>
             )}
             <div>
-                <h1 className="text-lg font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                <h1 className="text-sm font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
                 {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
             </div>
         </div>
