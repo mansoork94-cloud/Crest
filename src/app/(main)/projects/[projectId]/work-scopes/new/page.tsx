@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -119,6 +120,7 @@ export default function NewWorkScopePage() {
         await addDocumentNonBlocking(collection(firestore, 'workScopeTemplates'), {
             name: newScopeName.trim(),
             description: '',
+            tasks: [],
         });
         form.setValue('name', newScopeName.trim());
         toast({ title: 'Work scope name added' });
@@ -183,6 +185,19 @@ export default function NewWorkScopePage() {
                                                                     form.setValue("name", template.name);
                                                                     if (template.description) {
                                                                         form.setValue("description", template.description);
+                                                                    }
+                                                                    if (template.tasks && template.tasks.length > 0) {
+                                                                        const newTasks = template.tasks.map(t => ({
+                                                                            name: t.name,
+                                                                            minutesPerQty: t.minutesPerQty,
+                                                                            priority: 'Medium' as TaskPriority,
+                                                                            dueDate: '',
+                                                                            quantity: undefined,
+                                                                            notes: '',
+                                                                        }));
+                                                                        form.setValue('tasks', newTasks);
+                                                                    } else {
+                                                                        form.setValue('tasks', []);
                                                                     }
                                                                     setOpenPopover(false);
                                                                 }}
@@ -280,7 +295,7 @@ export default function NewWorkScopePage() {
                                             <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <Button variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 1}>
+                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length < 1}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>
                                         </TableCell>

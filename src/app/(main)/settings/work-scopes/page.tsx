@@ -1,13 +1,16 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useForm, useFieldArray } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { PlusCircle, Trash2, Edit, ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection, doc, writeBatch, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
+import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
 import type { WorkScopeTemplate } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -29,9 +32,21 @@ import {
   DialogFooter as DialogFooterComponent,
   DialogClose,
 } from '@/components/ui/dialog';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+
+const taskTemplateSchema = z.object({
+  name: z.string().min(1, 'Required'),
+  minutesPerQty: z.coerce.number().min(0),
+});
+
+const workScopeTemplateSchema = z.object({
+  name: z.string().min(1, 'Name is required'),
+  description: z.string().optional(),
+  tasks: z.array(taskTemplateSchema).optional(),
+});
 
 export default function ManageWorkScopesPage() {
   const firestore = useFirestore();
@@ -40,9 +55,6 @@ export default function ManageWorkScopesPage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [templateToEdit, setTemplateToEdit] = useState<WorkScopeTemplate | null>(null);
   const [templateToDelete, setTemplateToDelete] = useState<WorkScopeTemplate | null>(null);
-  
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
 
   const workScopeTemplatesCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -51,39 +63,63 @@ export default function ManageWorkScopesPage() {
 
   const { data: templates, isLoading } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
 
-  const handleAddTemplate = async () => {
-    if (!firestore || !name.trim()) {
-      toast({ variant: 'destructive', title: 'Name is required' });
-      return;
-    }
-    try {
-      await addDoc(collection(firestore, 'workScopeTemplates'), { name, description });
-      toast({ title: 'Template Added' });
-      setShowAddDialog(false);
-      setName('');
-      setDescription('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
-    }
-  };
+  const form = useForm<z.infer<typeof workScopeTemplateSchema>>({
+    resolver: zodResolver(workScopeTemplateSchema),
+    defaultValues: { name: '', description: '', tasks: [] }
+  });
 
-  const handleEditTemplate = async () => {
-    if (!firestore || !templateToEdit || !name.trim()) {
-      toast({ variant: 'destructive', title: 'Name is required' });
-      return;
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "tasks"
+  });
+
+  useEffect(() => {
+    if (templateToEdit) {
+      form.reset({
+        name: templateToEdit.name,
+        description: templateToEdit.description || '',
+        tasks: templateToEdit.tasks || [],
+      });
+    } else {
+      form.reset({ name: '', description: '', tasks: [] });
     }
-    try {
-      const templateRef = doc(firestore, 'workScopeTemplates', templateToEdit.id);
-      await updateDoc(templateRef, { name, description });
-      toast({ title: 'Template Updated' });
+  }, [templateToEdit, form]);
+
+  const handleOpenAddDialog = () => {
+    form.reset({ name: '', description: '', tasks: [{ name: '', minutesPerQty: 0}] });
+    setShowAddDialog(true);
+  }
+  
+  const openEditDialog = (template: WorkScopeTemplate) => {
+    setTemplateToEdit(template);
+  }
+
+  const handleFormSubmit = async (values: z.infer<typeof workScopeTemplateSchema>) => {
+    if (!firestore) return;
+    
+    if (templateToEdit) {
+      // Editing
+      try {
+        const templateRef = doc(firestore, 'workScopeTemplates', templateToEdit.id);
+        await updateDoc(templateRef, values);
+        toast({ title: 'Template Updated' });
+      } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+      }
       setTemplateToEdit(null);
-      setName('');
-      setDescription('');
-    } catch (e: any) {
-      toast({ variant: 'destructive', title: 'Error', description: e.message });
+    } else {
+      // Adding
+       try {
+        await addDoc(collection(firestore, 'workScopeTemplates'), values);
+        toast({ title: 'Template Added' });
+      } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+      }
+      setShowAddDialog(false);
     }
+    form.reset({ name: '', description: '', tasks: [] });
   };
-
+  
   const handleDeleteTemplate = async () => {
     if (!firestore || !templateToDelete) return;
     try {
@@ -95,12 +131,67 @@ export default function ManageWorkScopesPage() {
     }
     setTemplateToDelete(null);
   };
-  
-  const openEditDialog = (template: WorkScopeTemplate) => {
-    setTemplateToEdit(template);
-    setName(template.name);
-    setDescription(template.description || '');
-  }
+
+  const renderFormContent = () => (
+    <Form {...form}>
+      <form onSubmit={form.handleSubmit(handleFormSubmit)} className="space-y-4">
+        <FormField control={form.control} name="name" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Template Name</FormLabel>
+            <FormControl><Input {...field} /></FormControl>
+            <FormMessage />
+          </FormItem>
+        )} />
+        <FormField control={form.control} name="description" render={({ field }) => (
+          <FormItem>
+            <FormLabel>Default Description (Optional)</FormLabel>
+            <FormControl><Input {...field} /></FormControl>
+            <FormMessage />
+          </FormItem>
+        )} />
+
+        <Card className="pt-4">
+          <CardHeader className="p-4">
+            <CardTitle className="text-base">Task Templates</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4">
+            <div className="space-y-2">
+              {fields.map((field, index) => (
+                <div key={field.id} className="flex items-end gap-2">
+                  <FormField control={form.control} name={`tasks.${index}.name`} render={({ field }) => (
+                    <FormItem className="flex-1">
+                      {index === 0 && <FormLabel>Task Name</FormLabel>}
+                      <FormControl><Input {...field} /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (
+                    <FormItem>
+                      {index === 0 && <FormLabel>Mins/Qty</FormLabel>}
+                      <FormControl><Input type="number" {...field} className="w-24" /></FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )} />
+                  <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length <= 1}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="mt-4"
+              onClick={() => append({ name: '', minutesPerQty: 0 })}
+            >
+              <PlusCircle className="mr-2 h-4 w-4" /> Add Task
+            </Button>
+          </CardContent>
+        </Card>
+      </form>
+    </Form>
+  );
 
   if (isLoading) {
     return (
@@ -131,9 +222,9 @@ export default function ManageWorkScopesPage() {
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>Work Scope Templates</CardTitle>
-            <CardDescription>Manage reusable work scope templates.</CardDescription>
+            <CardDescription>Manage reusable work scope templates and their default tasks.</CardDescription>
           </div>
-          <Button onClick={() => setShowAddDialog(true)}>
+          <Button onClick={handleOpenAddDialog}>
             <PlusCircle className="mr-2 h-4 w-4" /> Add Template
           </Button>
         </CardHeader>
@@ -143,6 +234,7 @@ export default function ManageWorkScopesPage() {
               <TableRow>
                 <TableHead>Name</TableHead>
                 <TableHead>Description</TableHead>
+                <TableHead>Tasks</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -152,6 +244,7 @@ export default function ManageWorkScopesPage() {
                   <TableRow key={template.id}>
                     <TableCell className="font-medium">{template.name}</TableCell>
                     <TableCell>{template.description || 'N/A'}</TableCell>
+                    <TableCell>{template.tasks?.length || 0}</TableCell>
                     <TableCell className="text-right">
                        <Button variant="ghost" size="icon" onClick={() => openEditDialog(template)}>
                         <Edit className="h-4 w-4" />
@@ -164,7 +257,7 @@ export default function ManageWorkScopesPage() {
                 ))
               ) : (
                 <TableRow>
-                  <TableCell colSpan={3} className="text-center h-24">
+                  <TableCell colSpan={4} className="text-center h-24">
                     No work scope templates found.
                   </TableCell>
                 </TableRow>
@@ -173,53 +266,29 @@ export default function ManageWorkScopesPage() {
           </Table>
         </CardContent>
       </Card>
-
+      
       <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
         <DialogContentComponent>
           <DialogHeaderComponent>
             <DialogTitleComponent>Add New Work Scope Template</DialogTitleComponent>
           </DialogHeaderComponent>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="template-name">Template Name</Label>
-              <Input id="template-name" value={name} onChange={e => setName(e.target.value)} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="template-desc">Default Description (Optional)</Label>
-              <Input id="template-desc" value={description} onChange={e => setDescription(e.target.value)} />
-            </div>
-          </div>
+          {renderFormContent()}
           <DialogFooterComponent>
             <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-            <Button onClick={handleAddTemplate}>Add Template</Button>
+            <Button onClick={form.handleSubmit(handleFormSubmit)}>Add Template</Button>
           </DialogFooterComponent>
         </DialogContentComponent>
       </Dialog>
       
-      <Dialog open={!!templateToEdit} onOpenChange={(isOpen) => {
-          if (!isOpen) {
-            setTemplateToEdit(null);
-            setName('');
-            setDescription('');
-          }
-      }}>
+      <Dialog open={!!templateToEdit} onOpenChange={(isOpen) => !isOpen && setTemplateToEdit(null)}>
         <DialogContentComponent>
           <DialogHeaderComponent>
             <DialogTitleComponent>Edit Work Scope Template</DialogTitleComponent>
           </DialogHeaderComponent>
-          <div className="grid gap-4 py-4">
-            <div className="grid gap-2">
-              <Label htmlFor="edit-template-name">Template Name</Label>
-              <Input id="edit-template-name" value={name} onChange={e => setName(e.target.value)} />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="edit-template-desc">Default Description (Optional)</Label>
-              <Input id="edit-template-desc" value={description} onChange={e => setDescription(e.target.value)} />
-            </div>
-          </div>
+          {renderFormContent()}
           <DialogFooterComponent>
             <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-            <Button onClick={handleEditTemplate}>Save Changes</Button>
+            <Button onClick={form.handleSubmit(handleFormSubmit)}>Save Changes</Button>
           </DialogFooterComponent>
         </DialogContentComponent>
       </Dialog>
