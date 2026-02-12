@@ -49,7 +49,6 @@ export default function SiteVisitPage() {
     client: true,
     project: true,
     members: true,
-    time: true,
     location: false,
     status: true,
   });
@@ -237,8 +236,7 @@ export default function SiteVisitPage() {
                     {columnVisibility.client && <TableHead>Client</TableHead>}
                     {columnVisibility.project && <TableHead>Project</TableHead>}
                     {columnVisibility.members && <TableHead>Members</TableHead>}
-                    <TableHead>Date</TableHead>
-                    {columnVisibility.time && <TableHead>Time</TableHead>}
+                    <TableHead>Date & Time</TableHead>
                     {columnVisibility.location && <TableHead>Location</TableHead>}
                     {columnVisibility.status && <TableHead>Status</TableHead>}
                   </TableRow>
@@ -283,8 +281,7 @@ export default function SiteVisitPage() {
                             </div>
                           </TableCell>
                         }
-                        <TableCell>{visit.date ? format(new Date(visit.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                        {columnVisibility.time && <TableCell>{visit.time || 'N/A'}</TableCell>}
+                        <TableCell>{visit.date ? `${format(new Date(visit.date), 'MMM dd, yyyy')}, ${visit.time}` : 'N/A'}</TableCell>
                         {columnVisibility.location &&
                           <TableCell>
                               {visit.latitude && visit.longitude ? (

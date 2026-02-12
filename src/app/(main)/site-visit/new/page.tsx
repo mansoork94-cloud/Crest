@@ -35,8 +35,7 @@ const siteVisitSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
   clientId: z.string().optional(),
   projectId: z.string().optional(),
-  date: z.string().min(1, { message: 'Please select a date.' }),
-  time: z.string().min(1, { message: 'Please select a time.' }),
+  dateTime: z.string().min(1, { message: 'Please select a date and time.' }),
   notes: z.string().optional(),
   status: z.enum(['planned', 'completed', 'cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
@@ -89,8 +88,7 @@ export default function NewSiteVisitPage() {
       title: '',
       clientId: '',
       projectId: '',
-      date: '',
-      time: '',
+      dateTime: '',
       notes: '',
       status: 'planned',
       memberUids: profile ? [profile.uid] : [],
@@ -177,14 +175,16 @@ export default function NewSiteVisitPage() {
         values.memberUids.push(profile.uid);
     }
     
+    const [date, time] = values.dateTime.split('T');
+    
     const newSiteVisitData = {
       title: values.title,
       clientId: values.clientId || '',
       clientName: selectedClient?.name || '',
       projectId: values.projectId || '',
       projectName: selectedProject?.name || '',
-      date: values.date,
-      time: values.time,
+      date: date,
+      time: time,
       notes: values.notes,
       createdAt: new Date().toISOString(),
       status: values.status,
@@ -247,7 +247,7 @@ export default function NewSiteVisitPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="title"
@@ -326,6 +326,21 @@ export default function NewSiteVisitPage() {
                                 </FormItem>
                                 )}
                             />
+                            <FormField
+                                control={form.control}
+                                name="dateTime"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Date & Time</FormLabel>
+                                    <FormControl>
+                                        <Input type="datetime-local" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             {clientProjects.length > 0 && (
                                 <FormField
                                     control={form.control}
@@ -384,32 +399,6 @@ export default function NewSiteVisitPage() {
                                     )}
                                 />
                             )}
-                            <FormField
-                                control={form.control}
-                                name="date"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Date</FormLabel>
-                                    <FormControl>
-                                        <Input type="date" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="time"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Time</FormLabel>
-                                    <FormControl>
-                                        <Input type="time" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
                             <FormField
                                 control={form.control}
                                 name="status"
@@ -498,5 +487,3 @@ export default function NewSiteVisitPage() {
     </>
   );
 }
-
-    
