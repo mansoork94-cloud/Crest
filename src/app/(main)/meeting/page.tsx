@@ -47,8 +47,7 @@ export default function MeetingPage() {
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
     meetingType: true,
-    meetingLink: true,
-    mapLocation: true,
+    locationLink: true,
     rescheduledTo: false,
     status: true,
   });
@@ -248,8 +247,7 @@ export default function MeetingPage() {
                     <TableHead>Title</TableHead>
                     {columnVisibility.client && <TableHead>Client</TableHead>}
                     {columnVisibility.meetingType && <TableHead>Type</TableHead>}
-                    {columnVisibility.meetingLink && <TableHead>Link</TableHead>}
-                    {columnVisibility.mapLocation && <TableHead>Location</TableHead>}
+                    {columnVisibility.locationLink && <TableHead>Location/Link</TableHead>}
                     <TableHead>Date & Time</TableHead>
                     {columnVisibility.rescheduledTo && <TableHead>Rescheduled To</TableHead>}
                     {columnVisibility.status && <TableHead>Status</TableHead>}
@@ -279,23 +277,20 @@ export default function MeetingPage() {
                         <TableCell className="font-medium">{meeting.title}</TableCell>
                         {columnVisibility.client && <TableCell>{meeting.clientName || 'N/A'}</TableCell>}
                         {columnVisibility.meetingType && <TableCell>{meeting.meetingType || 'Offline'}</TableCell>}
-                        {columnVisibility.meetingLink && (
+                        {columnVisibility.locationLink && (
                             <TableCell>
-                                {meeting.meetingType === 'Online' && meeting.meetingLink ? (
+                                {meeting.latitude && meeting.longitude ? (
+                                     <a href={`https://www.google.com/maps/search/?api=1&query=${meeting.latitude},${meeting.longitude}`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
+                                        <MapPin className="h-4 w-4" />
+                                    </a>
+                                ) : meeting.meetingLink ? (
                                 <a href={meeting.meetingLink} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
                                     <ExternalLink className="h-4 w-4" />
                                 </a>
-                                ) : (
-                                'N/A'
-                                )}
-                            </TableCell>
-                        )}
-                        {columnVisibility.mapLocation && (
-                            <TableCell>
-                                {meeting.meetingType === 'Offline' && meeting.mapLocation ? (
-                                <a href={meeting.mapLocation} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
-                                    <MapPin className="h-4 w-4" />
-                                </a>
+                                ) : meeting.mapLocation ? (
+                                     <a href={meeting.mapLocation} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
+                                        <ExternalLink className="h-4 w-4" />
+                                    </a>
                                 ) : (
                                 'N/A'
                                 )}

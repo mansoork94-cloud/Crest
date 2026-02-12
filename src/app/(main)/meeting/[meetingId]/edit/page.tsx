@@ -21,7 +21,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Meeting, MeetingStatus, MeetingType } from '@/lib/types';
@@ -36,12 +36,16 @@ const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
   clientId: z.string().optional(),
   projectId: z.string().optional(),
+  concernPerson: z.string().optional(),
+  contactNumber: z.string().optional(),
   dateTime: z.string().min(1, { message: 'Please select a date and time.' }),
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  latitude: z.number().optional(),
+  longitude: z.number().optional(),
   rescheduledDateTime: z.string().optional(),
 }).refine(data => {
     if (data.status === 'postponed') {
@@ -122,6 +126,8 @@ export default function EditMeetingPage() {
       title: '',
       clientId: '',
       projectId: '',
+      concernPerson: '',
+      contactNumber: '',
       dateTime: '',
       notes: '',
       status: 'unattended',
@@ -154,12 +160,16 @@ export default function EditMeetingPage() {
         title: meeting.title,
         clientId: meeting.clientId,
         projectId: meeting.projectId,
+        concernPerson: meeting.concernPerson || '',
+        contactNumber: meeting.contactNumber || '',
         dateTime: meeting.date && meeting.time ? `${meeting.date}T${meeting.time}` : '',
         notes: meeting.notes || '',
         status: meeting.status || 'unattended',
         meetingType: meeting.meetingType || 'Offline',
         meetingLink: meeting.meetingLink || '',
         mapLocation: meeting.mapLocation || '',
+        latitude: meeting.latitude,
+        longitude: meeting.longitude,
         rescheduledDateTime: meeting.rescheduledDate && meeting.rescheduledTime ? `${meeting.rescheduledDate}T${meeting.rescheduledTime}` : '',
       });
     }
@@ -175,6 +185,38 @@ export default function EditMeetingPage() {
       form.setValue('projectId', '');
     }
   }, [selectedClientId, clientProjects, form]);
+  
+  const handlePinLocation = () => {
+    if (!navigator.geolocation) {
+        toast({
+            variant: 'destructive',
+            title: 'Geolocation not supported',
+            description: 'Your browser does not support geolocation.',
+        });
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const { latitude, longitude } = position.coords;
+            form.setValue('latitude', latitude);
+            form.setValue('longitude', longitude);
+            toast({
+                title: 'Location Pinned',
+                description: 'Your current location has been attached to the meeting.',
+            });
+        },
+        (error) => {
+            toast({
+                variant: 'destructive',
+                title: 'Location Error',
+                description: `Could not get location: ${error.message}. Please check your browser permissions.`,
+            });
+        }
+    );
+  };
+
+  const latitude = form.watch('latitude');
+  const longitude = form.watch('longitude');
 
 
   function onSubmit(values: z.infer<typeof meetingSchema>) {
@@ -197,6 +239,8 @@ export default function EditMeetingPage() {
         clientName: selectedClient?.name || '',
         projectId: values.projectId || '',
         projectName: selectedProject?.name || '',
+        concernPerson: values.concernPerson || '',
+        contactNumber: values.contactNumber || '',
         date: date,
         time: time,
         notes: values.notes,
@@ -204,6 +248,8 @@ export default function EditMeetingPage() {
         meetingType: values.meetingType,
         meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
         mapLocation: values.meetingType === 'Offline' ? values.mapLocation : '',
+        latitude: values.latitude,
+        longitude: values.longitude,
         rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
         rescheduledTime: values.status === 'postponed' ? rescheduledTime : '',
     };
@@ -349,6 +395,34 @@ export default function EditMeetingPage() {
                                             )}
                                         />
                                     </div>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <FormField
+                                            control={form.control}
+                                            name="concernPerson"
+                                            render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Met Person (Optional)</FormLabel>
+                                                <FormControl>
+                                                <Input placeholder="e.g. John Doe" {...field} value={field.value ?? ''} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                            )}
+                                        />
+                                        <FormField
+                                            control={form.control}
+                                            name="contactNumber"
+                                            render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Contact Number (Optional)</FormLabel>
+                                                <FormControl>
+                                                <Input placeholder="e.g. +971 50 123 4567" {...field} value={field.value ?? ''} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                            )}
+                                        />
+                                    </div>
                                     {clientProjects.length > 0 &&
                                         <FormField
                                             control={form.control}
@@ -448,7 +522,7 @@ export default function EditMeetingPage() {
                                             )}
                                         />
                                     </div>
-                                    <div className={cn("grid grid-cols-1 gap-6", status === 'postponed' ? 'md:grid-cols-3' : 'md:grid-cols-2')}>
+                                    <div className={cn("grid gap-6", status === 'postponed' ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2')}>
                                         {meetingType === 'Online' ? (
                                             <FormField
                                                 control={form.control}
@@ -470,9 +544,23 @@ export default function EditMeetingPage() {
                                                 render={({ field }) => (
                                                 <FormItem>
                                                     <FormLabel>Map Location URL</FormLabel>
-                                                    <FormControl>
+                                                    <div className="flex items-center gap-2">
                                                         <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
-                                                    </FormControl>
+                                                        <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">
+                                                            <MapPin className="h-4 w-4" />
+                                                        </Button>
+                                                    </div>
+                                                     {latitude && longitude && (
+                                                        <div className="text-sm text-muted-foreground flex items-center gap-2">
+                                                            <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                                            <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
+                                                                form.setValue('latitude', undefined);
+                                                                form.setValue('longitude', undefined);
+                                                            }}>
+                                                                <X className="h-4 w-4"/>
+                                                            </Button>
+                                                        </div>
+                                                    )}
                                                     <FormMessage />
                                                 </FormItem>
                                                 )}
