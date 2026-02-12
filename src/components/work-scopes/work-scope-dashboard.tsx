@@ -1,11 +1,10 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import type { Project, WorkScope, Task, TaskPriority, TaskStatus, TaskTemplate } from '@/lib/types';
+import type { Project, WorkScope, Task, TaskPriority, TaskStatus, TaskTemplate, WorkScopeTemplate } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
 import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc } from 'firebase/firestore';
@@ -64,9 +63,13 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   const [showAddTaskTemplateDialog, setShowAddTaskTemplateDialog] = useState(false);
   const [newTaskTemplateName, setNewTaskTemplateName] = useState('');
   const [newTaskTemplateMins, setNewTaskTemplateMins] = useState(0);
+  const [newTemplateWorkScope, setNewTemplateWorkScope] = useState('');
 
   const taskTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'taskTemplates') : null), [firestore]);
   const { data: taskTemplates, isLoading: areTaskTemplatesLoading } = useCollection<TaskTemplate>(taskTemplatesCollection);
+
+  const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
+  const { data: workScopeTemplates } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
   
   const form = useForm<z.infer<typeof workScopeSchema>>({
     resolver: zodResolver(workScopeSchema),
@@ -79,6 +82,12 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     control: form.control,
     name: "tasks"
   });
+
+  useEffect(() => {
+    if(showAddTaskTemplateDialog) {
+        setNewTemplateWorkScope(workScope.name);
+    }
+  }, [showAddTaskTemplateDialog, workScope.name]);
 
   useEffect(() => {
     if (workScope) {
@@ -96,6 +105,13 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
   const canManage = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
 
+  const filteredTaskTemplates = useMemo(() => {
+    if (!taskTemplates || !workScope.name) {
+        return [];
+    }
+    return taskTemplates.filter(t => t.workScopeTemplateName === workScope.name);
+  }, [taskTemplates, workScope.name]);
+
   const handleTaskTemplateSelect = (index: number, template: TaskTemplate) => {
     update(index, {
         ...fields[index],
@@ -107,8 +123,12 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
 
   const handleAddNewTaskTemplate = async () => {
       if (!firestore || !newTaskTemplateName.trim()) return;
+       if (!newTemplateWorkScope) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Please select a work scope for the template.' });
+        return;
+      }
       try {
-        const newTemplate = { name: newTaskTemplateName.trim(), defaultMinutesPerQty: newTaskTemplateMins };
+        const newTemplate = { name: newTaskTemplateName.trim(), defaultMinutesPerQty: newTaskTemplateMins, workScopeTemplateName: newTemplateWorkScope };
         await addDoc(collection(firestore, 'taskTemplates'), newTemplate);
         
         const latestTaskIndex = fields.length - 1;
@@ -121,6 +141,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
         setShowAddTaskTemplateDialog(false);
         setNewTaskTemplateName('');
         setNewTaskTemplateMins(0);
+        setNewTemplateWorkScope('');
       } catch (e: any) {
         toast({ variant: 'destructive', title: 'Error', description: e.message });
       }
@@ -234,7 +255,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                                                                 <CommandList>
                                                                     <CommandEmpty>No task template found.</CommandEmpty>
                                                                     <CommandGroup>
-                                                                    {taskTemplates?.map(template => (
+                                                                    {filteredTaskTemplates?.map(template => (
                                                                         <CommandItem
                                                                         key={template.id}
                                                                         value={template.name}
@@ -303,9 +324,22 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                                     <DialogContent>
                                         <DialogHeader>
                                             <DialogTitle>Add New Task Template</DialogTitle>
-                                            <DialogDescription>Create a new reusable task template for your library.</DialogDescription>
+                                            <DialogDescription>Create a new reusable task template.</DialogDescription>
                                         </DialogHeader>
                                         <div className="space-y-4 py-2">
+                                            <div className="grid gap-2">
+                                                <Label>Work Scope</Label>
+                                                <Select value={newTemplateWorkScope} onValueChange={setNewTemplateWorkScope}>
+                                                    <SelectTrigger>
+                                                        <SelectValue placeholder="Select a work scope" />
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        {workScopeTemplates?.map(template => (
+                                                            <SelectItem key={template.id} value={template.name}>{template.name}</SelectItem>
+                                                        ))}
+                                                    </SelectContent>
+                                                </Select>
+                                            </div>
                                           <div className="grid gap-2">
                                             <Label>Task Name</Label>
                                             <Input value={newTaskTemplateName} onChange={(e) => setNewTaskTemplateName(e.target.value)} placeholder="e.g. Install Camera" />

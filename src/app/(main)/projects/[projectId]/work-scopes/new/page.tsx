@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -69,6 +68,7 @@ export default function NewWorkScopePage() {
   const [showAddTaskTemplateDialog, setShowAddTaskTemplateDialog] = useState(false);
   const [newTaskTemplateName, setNewTaskTemplateName] = useState('');
   const [newTaskTemplateMins, setNewTaskTemplateMins] = useState(0);
+  const [newTemplateWorkScope, setNewTemplateWorkScope] = useState('');
 
   const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
   const { data: workScopeTemplates } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
@@ -91,6 +91,12 @@ export default function NewWorkScopePage() {
   });
 
   const workScopeName = form.watch('name');
+
+  useEffect(() => {
+    if(showAddTaskTemplateDialog) {
+        setNewTemplateWorkScope(workScopeName);
+    }
+  }, [showAddTaskTemplateDialog, workScopeName]);
 
   const filteredTaskTemplates = useMemo(() => {
     if (!taskTemplates || !workScopeName) {
@@ -157,12 +163,12 @@ export default function NewWorkScopePage() {
 
   const handleAddNewTaskTemplate = async () => {
       if (!firestore || !newTaskTemplateName.trim()) return;
-      if (!workScopeName) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Please select a work scope name first.' });
+      if (!newTemplateWorkScope) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Please select a work scope for the template.' });
         return;
       }
       try {
-        const newTemplate = { name: newTaskTemplateName.trim(), defaultMinutesPerQty: newTaskTemplateMins, workScopeTemplateName: workScopeName };
+        const newTemplate = { name: newTaskTemplateName.trim(), defaultMinutesPerQty: newTaskTemplateMins, workScopeTemplateName: newTemplateWorkScope };
         await addDoc(collection(firestore, 'taskTemplates'), newTemplate);
         
         const latestTaskIndex = fields.length - 1;
@@ -175,6 +181,7 @@ export default function NewWorkScopePage() {
         setShowAddTaskTemplateDialog(false);
         setNewTaskTemplateName('');
         setNewTaskTemplateMins(0);
+        setNewTemplateWorkScope('');
       } catch (e: any) {
         toast({ variant: 'destructive', title: 'Error', description: e.message });
       }
@@ -399,9 +406,22 @@ export default function NewWorkScopePage() {
                             <DialogContent>
                                 <DialogHeader>
                                     <DialogTitle>Add New Task Template</DialogTitle>
-                                    <DialogDescription>Create a new reusable task template for "{workScopeName}".</DialogDescription>
+                                    <DialogDescription>Create a new reusable task template.</DialogDescription>
                                 </DialogHeader>
                                 <div className="space-y-4 py-2">
+                                  <div className="grid gap-2">
+                                    <Label>Work Scope</Label>
+                                    <Select value={newTemplateWorkScope} onValueChange={setNewTemplateWorkScope}>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select a work scope" />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {workScopeTemplates?.map(template => (
+                                                <SelectItem key={template.id} value={template.name}>{template.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                  </div>
                                   <div className="grid gap-2">
                                     <Label>Task Name</Label>
                                     <Input value={newTaskTemplateName} onChange={(e) => setNewTaskTemplateName(e.target.value)} placeholder="e.g. Install Camera" />
