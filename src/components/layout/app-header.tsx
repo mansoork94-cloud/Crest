@@ -21,6 +21,7 @@ import { useSidebar } from '../ui/sidebar';
 import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { Separator } from '../ui/separator';
+import NotificationBell from './notification-bell';
 
 export default function AppHeader() {
   const { profile } = useAuth();
@@ -68,6 +69,7 @@ export default function AppHeader() {
                 </div>
             )}
             <ThemeToggle />
+            <NotificationBell />
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button variant="ghost" className="relative h-8 w-8 rounded-full">
