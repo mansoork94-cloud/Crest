@@ -242,7 +242,18 @@ export default function NewWorkScopePage() {
                                                                     if (template.description) {
                                                                         form.setValue("description", template.description);
                                                                     }
-                                                                    form.setValue('tasks', []);
+                                                                    const associatedTasks = taskTemplates
+                                                                        ?.filter(t => t.workScopeTemplateName === template.name)
+                                                                        .map(tt => ({
+                                                                            name: tt.name,
+                                                                            priority: 'Medium' as TaskPriority,
+                                                                            dueDate: '',
+                                                                            minutesPerQty: tt.defaultMinutesPerQty || 0,
+                                                                            quantity: undefined,
+                                                                            notes: '',
+                                                                        })) || [];
+                                                                    
+                                                                    form.setValue('tasks', associatedTasks);
                                                                     setOpenPopover(false);
                                                                 }}
                                                             >
