@@ -54,7 +54,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' &&
-    !['admin', 'client'].includes(user.role) &&
+    !['admin', 'client', 'sales'].includes(user.role) &&
     !members.some(member => member.uid === user.uid)
   ) || [];
 
