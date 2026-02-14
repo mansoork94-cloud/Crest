@@ -1413,7 +1413,7 @@ export default function DashboardPage() {
                     </TableHeader>
                     <TableBody className="text-xs">
                       {scheduleItems.length > 0 ? (
-                        scheduleItems.slice(0, 10).map(item => (
+                        scheduleItems.slice(0, 5).map(item => (
                           <TableRow key={item.key}>
                             <TableCell>{format(item.sortDate, 'MMM dd, yyyy')}</TableCell>
                             <TableCell>
