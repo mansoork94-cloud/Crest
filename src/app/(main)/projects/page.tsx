@@ -180,13 +180,13 @@ export default function ProjectsPage() {
         <TableHeader>
             <TableRow>
             <TableHead>Name</TableHead>
-            {isManagerOrAdmin && columnVisibility.members && <TableHead>Members</TableHead>}
-            {columnVisibility.category && <TableHead>Category</TableHead>}
+            {isManagerOrAdmin && columnVisibility.members && <TableHead className="hidden md:table-cell">Members</TableHead>}
+            {columnVisibility.category && <TableHead className="hidden md:table-cell">Category</TableHead>}
             {isManagerOrAdmin && columnVisibility.client && <TableHead>Client</TableHead>}
-            {columnVisibility.createdAt && <TableHead>Created At</TableHead>}
-            {columnVisibility.startDate && <TableHead>Start Date</TableHead>}
-            {columnVisibility.workScopes && <TableHead>Work Scopes</TableHead>}
-            {columnVisibility.tasks && <TableHead>Number of Tasks</TableHead>}
+            {columnVisibility.createdAt && <TableHead className="hidden md:table-cell">Created At</TableHead>}
+            {columnVisibility.startDate && <TableHead className="hidden md:table-cell">Start Date</TableHead>}
+            {columnVisibility.workScopes && <TableHead className="hidden lg:table-cell">Work Scopes</TableHead>}
+            {columnVisibility.tasks && <TableHead className="hidden lg:table-cell">Number of Tasks</TableHead>}
             <TableHead>Progress</TableHead>
             </TableRow>
         </TableHeader>
@@ -213,23 +213,23 @@ export default function ProjectsPage() {
                             {project.name}
                         </TableCell>
                         {isManagerOrAdmin && columnVisibility.members && (
-                          <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                          <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden md:table-cell">
                               {otherMembers.length > 0 ? otherMembers.map(m => m.displayName).join(', ') : 'No other members'}
                           </TableCell>
                         )}
-                        {columnVisibility.category && <TableCell>{project.category}</TableCell>}
+                        {columnVisibility.category && <TableCell className="hidden md:table-cell">{project.category}</TableCell>}
                         {isManagerOrAdmin && columnVisibility.client && <TableCell>{project.clientName || 'N/A'}</TableCell>}
-                        {columnVisibility.createdAt && <TableCell>{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
-                        {columnVisibility.startDate && <TableCell>{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                        {columnVisibility.createdAt && <TableCell className="hidden md:table-cell">{project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                        {columnVisibility.startDate && <TableCell className="hidden md:table-cell">{project.startDate ? format(new Date(project.startDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
                         {columnVisibility.workScopes && 
-                          <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
+                          <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden lg:table-cell">
                               {project.workScopes && project.workScopes.length > 0 
                               ? project.workScopes.map(ws => ws.name).join(', ') 
                               : 'No scopes'}
                           </TableCell>
                         }
                         {columnVisibility.tasks && 
-                          <TableCell>
+                          <TableCell className="hidden lg:table-cell">
                               {totalTasks}
                           </TableCell>
                         }
