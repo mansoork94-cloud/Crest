@@ -100,9 +100,17 @@ interface NotificationPayload {
 export async function sendNotification(userId: string, payload: NotificationPayload): Promise<{ error?: string }> {
   console.log(`Attempting to send notification to user ${userId} with payload:`, payload);
 
+  // Step 1: Check for VAPID public key. This is the first configuration step for the user.
+  if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) {
+    const missingKeyError = 'VAPID keys are not configured. Push notifications cannot be sent. Please run `npx web-push generate-vapid-keys` and add the public key to your .env file as NEXT_PUBLIC_VAPID_PUBLIC_KEY.';
+    console.error(missingKeyError);
+    return { error: missingKeyError };
+  }
+
+  // Step 2: Explain the need for a backend implementation.
   // This is a placeholder. In a real application, this function would not
   // contain the sending logic itself. Instead, it would securely call the
-  // `sendPushNotification` Cloud Function shown in the code comments.
+  // `sendPushNotification` Cloud Function shown in the code comments above.
   
   const backendNotImplementedMessage = 'Push notification sending is not implemented on the backend. A real backend (like a Firebase Cloud Function) is required to deliver the push message. This is a placeholder, and no notification was actually sent.';
   console.error(backendNotImplementedMessage);
