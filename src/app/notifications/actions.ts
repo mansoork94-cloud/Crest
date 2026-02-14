@@ -97,14 +97,14 @@ interface NotificationPayload {
     url: string;
 }
 
-export async function sendNotification(userId: string, payload: NotificationPayload) {
+export async function sendNotification(userId: string, payload: NotificationPayload): Promise<{ error?: string }> {
   console.log(`Attempting to send notification to user ${userId} with payload:`, payload);
 
   // This is a placeholder. In a real application, this function would not
   // contain the sending logic itself. Instead, it would securely call the
-  // `sendPushNotification` Cloud Function shown in the example above.
+  // `sendPushNotification` Cloud Function shown in the code comments.
   
-  const backendNotImplementedMessage = 'Push notification sending is not implemented on the backend. A real backend (like a Firebase Cloud Function, as shown in the code comments) is required to deliver the push message. This is a placeholder, and no notification was actually sent.';
+  const backendNotImplementedMessage = 'Push notification sending is not implemented on the backend. A real backend (like a Firebase Cloud Function) is required to deliver the push message. This is a placeholder, and no notification was actually sent.';
   console.error(backendNotImplementedMessage);
-  throw new Error(backendNotImplementedMessage);
+  return { error: backendNotImplementedMessage };
 }

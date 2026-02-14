@@ -256,25 +256,29 @@ export default function EditUserPage() {
   const handleSendTestNotification = async () => {
     if (!userToEdit) return;
     setIsSendingTest(true);
-    try {
-      await sendNotification(userToEdit.uid, {
-        title: 'Test Notification',
-        body: `Hi ${userToEdit.displayName || userToEdit.email}, this is a test notification from the admin panel.`,
-        url: '/profile',
+    
+    const result = await sendNotification(userToEdit.uid, {
+      title: 'Test Notification',
+      body: `Hi ${userToEdit.displayName || userToEdit.email}, this is a test notification from the admin panel.`,
+      url: '/profile',
+    });
+
+    if (result.error) {
+      toast({
+        variant: 'destructive',
+        title: 'Backend Not Implemented',
+        description: result.error,
+        duration: 10000,
       });
+    } else {
+      // This path will not be taken with the current placeholder, but is correct for a real implementation
       toast({
         title: 'Test Notification Sent',
         description: `A test notification has been sent to ${userToEdit.displayName || userToEdit.email}.`,
       });
-    } catch (error: any) {
-      toast({
-        variant: 'destructive',
-        title: 'Failed to Send Notification',
-        description: error.message,
-      });
-    } finally {
-      setIsSendingTest(false);
     }
+    
+    setIsSendingTest(false);
   };
 
   const isLoading = isAuthLoading || isUserLoading || isClientsLoading || isProjectsLoading;
