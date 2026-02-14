@@ -67,6 +67,7 @@ export default function EditUserPage() {
   const [clientId, setClientId] = useState('');
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSendingTest, setIsSendingTest] = useState(false);
 
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
@@ -252,6 +253,30 @@ export default function EditUserPage() {
     }
   };
 
+  const handleSendTestNotification = async () => {
+    if (!userToEdit) return;
+    setIsSendingTest(true);
+    try {
+      await sendNotification(userToEdit.uid, {
+        title: 'Test Notification',
+        body: `Hi ${userToEdit.displayName || userToEdit.email}, this is a test notification from the admin panel.`,
+        url: '/profile',
+      });
+      toast({
+        title: 'Test Notification Sent',
+        description: `A test notification has been sent to ${userToEdit.displayName || userToEdit.email}.`,
+      });
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Failed to Send Notification',
+        description: error.message,
+      });
+    } finally {
+      setIsSendingTest(false);
+    }
+  };
+
   const isLoading = isAuthLoading || isUserLoading || isClientsLoading || isProjectsLoading;
 
   if (isLoading || currentUserProfile?.role !== 'admin') {
@@ -433,15 +458,34 @@ export default function EditUserPage() {
 
                 <div className="space-y-6">
                     <h3 className="text-lg font-medium">Security</h3>
-                    <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
-                        <div>
-                            <p className="font-medium">Reset User Password</p>
-                            <p className="text-sm text-muted-foreground">Send a password reset link to the user's email.</p>
-                        </div>
-                        <Button variant="outline" type="button" onClick={handlePasswordReset}>
-                            Send Reset Link
-                        </Button>
-                    </div>
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Change Password</CardTitle>
+                            <CardDescription>Send a password reset link to the user's email.</CardDescription>
+                        </CardHeader>
+                        <CardFooter>
+                            <Button type="button" variant="outline" onClick={handlePasswordReset}>
+                                Send Reset Link
+                            </Button>
+                        </CardFooter>
+                    </Card>
+
+                    <Card>
+                        <CardHeader>
+                            <CardTitle>Test Push Notification</CardTitle>
+                            <CardDescription>Send a test notification to this user to confirm their device is set up correctly.</CardDescription>
+                        </CardHeader>
+                        <CardFooter>
+                            <Button 
+                                type="button" 
+                                variant="outline"
+                                onClick={handleSendTestNotification}
+                                disabled={isSendingTest}
+                            >
+                                {isSendingTest ? 'Sending...' : 'Send Test Notification'}
+                            </Button>
+                        </CardFooter>
+                    </Card>
                 </div>
 
             </CardContent>
