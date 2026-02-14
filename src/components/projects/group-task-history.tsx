@@ -216,7 +216,6 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 {columnVisibility.totalQtyDone && <TableHead>Total Qty Done</TableHead>}
                 {columnVisibility.users && <TableHead>Users</TableHead>}
                 <TableHead>Logged Tasks</TableHead>
-                {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -232,7 +231,12 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 const totalQtyDone = log.loggedTasks.reduce((acc, loggedTask) => acc + (loggedTask.quantityDone || 0), 0);
 
                 return (
-                    <TableRow key={log.id} data-state={selectedLogIds.includes(log.id) ? "selected" : ""}>
+                    <TableRow 
+                        key={log.id} 
+                        data-state={selectedLogIds.includes(log.id) ? "selected" : ""}
+                        onClick={() => canManage && router.push(`/projects/${project.id}/group-tasks/${log.id}/edit`)}
+                        className={canManage ? "cursor-pointer" : ""}
+                    >
                         {canDelete && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
@@ -253,7 +257,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                             const task = allProjectTasks.find(t => t.id === loggedTask.taskId);
                             return (
                                 <div key={`${loggedTask.taskId}-${index}`}>
-                                    <Link href={`/projects/${project.id}/work-scopes/${loggedTask.workScopeId}/tasks/${loggedTask.taskId}`} className="text-xs hover:underline">
+                                    <Link href={`/projects/${project.id}/work-scopes/${loggedTask.workScopeId}/tasks/${loggedTask.taskId}`} className="text-xs hover:underline" onClick={(e) => e.stopPropagation()}>
                                         {task?.name || 'Unknown Task'}
                                     </Link>
                                     <span className="text-xs text-muted-foreground">: {loggedTask.quantityDone}</span>
@@ -261,15 +265,6 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                             )
                           })}
                         </TableCell>
-                         {canManage && (
-                            <TableCell className="text-right">
-                                <Button variant="ghost" size="icon" asChild>
-                                    <Link href={`/projects/${project.id}/group-tasks/${log.id}/edit`}>
-                                        <Edit className="h-4 w-4" />
-                                    </Link>
-                                </Button>
-                            </TableCell>
-                        )}
                     </TableRow>
                 );
               })}
