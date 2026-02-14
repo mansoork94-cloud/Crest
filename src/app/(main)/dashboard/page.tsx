@@ -1398,58 +1398,54 @@ export default function DashboardPage() {
         
         <HandoverNotification handovers={pendingHandovers || []} />
         
-        <div className="grid gap-6">
-            {profile?.role !== 'client' && (
-            <section>
-              <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
-              <Card>
-                <CardContent className="p-0">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead className="text-xs">Date</TableHead>
-                        <TableHead className="text-xs">Type</TableHead>
-                        <TableHead className="text-xs">Title</TableHead>
-                        <TableHead className="text-xs">Context</TableHead>
-                        <TableHead className="text-right text-xs">Action</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody className="text-xs">
-                      {scheduleItems.length > 0 ? (
-                        scheduleItems.slice(0, 5).map(item => (
-                          <TableRow key={item.key}>
-                            <TableCell>{format(item.sortDate, 'MMM dd, yyyy')}</TableCell>
-                            <TableCell>
-                              <Badge variant="outline" className="flex items-center gap-1.5">
-                                {item.type === 'Project Tasks' && <FolderKanban className="h-3 w-3" />}
-                                {item.type === 'Appointment' && <CalendarPlus className="h-3 w-3" />}
-                                {item.type === 'Site Visit' && <MapPin className="h-3 w-3" />}
-                                <span>{item.type}</span>
-                              </Badge>
-                            </TableCell>
-                            <TableCell className="font-medium">{item.title}</TableCell>
-                            <TableCell>{item.context}</TableCell>
-                            <TableCell className="text-right">
-                              <Button variant="ghost" size="sm" asChild>
-                                <Link href={item.link}>
-                                  View Details
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {profile?.role !== 'client' && dashboardSettings.showUpcomingSchedule && (
+              <section>
+                <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
+                <Card>
+                  <CardContent className="p-0">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead className="text-xs">Date</TableHead>
+                          <TableHead className="text-xs">Type</TableHead>
+                          <TableHead className="text-xs">Title</TableHead>
+                          <TableHead className="text-xs">Context</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody className="text-xs">
+                        {scheduleItems.length > 0 ? (
+                          scheduleItems.slice(0, 5).map(item => (
+                            <TableRow key={item.key}>
+                              <TableCell>{format(item.sortDate, 'MMM dd, yyyy')}</TableCell>
+                              <TableCell>
+                                <Badge variant="outline" className="flex items-center gap-1.5">
+                                  {item.type === 'Project Tasks' && <FolderKanban className="h-3 w-3" />}
+                                  {item.type === 'Appointment' && <CalendarPlus className="h-3 w-3" />}
+                                  {item.type === 'Site Visit' && <MapPin className="h-3 w-3" />}
+                                  <span>{item.type}</span>
+                                </Badge>
+                              </TableCell>
+                              <TableCell className="font-medium">
+                                <Link href={item.link} className="hover:underline">
+                                    {item.title}
                                 </Link>
-                              </Button>
+                              </TableCell>
+                              <TableCell>{item.context}</TableCell>
+                            </TableRow>
+                          ))
+                        ) : (
+                          <TableRow>
+                            <TableCell colSpan={4} className="text-center h-24">
+                              You have no upcoming items on your schedule.
                             </TableCell>
                           </TableRow>
-                        ))
-                      ) : (
-                        <TableRow>
-                          <TableCell colSpan={5} className="text-center h-24">
-                            You have no upcoming items on your schedule.
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-            </section>
+                        )}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </section>
             )}
 
             {profile?.role === 'client' && (
@@ -1485,7 +1481,7 @@ export default function DashboardPage() {
             {(profile?.role === 'manager' || profile?.role === 'staff') && (
                 <section>
                     <h2 className="text-md font-headline font-semibold mb-4">Your Overview</h2>
-                    <div className={`grid gap-4 md:grid-cols-2 ${profile?.role !== 'client' ? 'lg:grid-cols-3' : ''}`}>
+                    <div className="grid gap-4 md:grid-cols-2">
                       {(profile?.role === 'staff' || profile?.role === 'manager') && 
                         <Card>
                           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
