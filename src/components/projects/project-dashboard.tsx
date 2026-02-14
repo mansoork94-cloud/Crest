@@ -39,7 +39,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   const canManageWorkScopes = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
   const canManageProject = currentUserProjectRole === 'owner' || profile?.role === 'admin';
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
-  const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager';
+  const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager' || currentUserProjectRole === 'owner';
   const isClient = profile?.role === 'client';
   
   const completionPercentage = useMemo(() => {
