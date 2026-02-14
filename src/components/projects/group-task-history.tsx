@@ -4,11 +4,13 @@ import type { Project, GroupWorkLog } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { MoreHorizontal, Edit, Trash2 } from 'lucide-react';
+import { Edit, Trash2, Columns } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuItem,
+  DropdownMenuCheckboxItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import {
@@ -40,6 +42,14 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const router = useRouter();
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    time: true,
+    hoursLogged: true,
+    totalHoursRequired: true,
+    totalQtyDone: true,
+    users: true,
+  });
 
   const allProjectTasks = useMemo(() => 
     project.workScopes.flatMap(ws => 
@@ -129,8 +139,35 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Daily Task History</CardTitle>
-          <CardDescription>Review and manage past daily work sessions.</CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+                <CardTitle>Daily Task History</CardTitle>
+                <CardDescription>Review and manage past daily work sessions.</CardDescription>
+            </div>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button variant="outline">
+                    Columns <Columns className="ml-2 h-4 w-4" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                    <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {Object.keys(columnVisibility).map((key) => (
+                    <DropdownMenuCheckboxItem
+                        key={key}
+                        className="capitalize"
+                        checked={columnVisibility[key as keyof typeof columnVisibility]}
+                        onCheckedChange={(value) =>
+                        setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                        }
+                    >
+                        {key.replace(/([A-Z])/g, ' $1')}
+                    </DropdownMenuCheckboxItem>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {canDelete && numSelected > 0 && (
@@ -148,18 +185,18 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                  {canDelete && (
                   <TableHead className="w-[50px] px-4">
                     <Checkbox
-                      checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                      checked={allSelected}
                       onCheckedChange={handleSelectAll}
                       aria-label="Select all logs"
                     />
                   </TableHead>
                 )}
                 <TableHead>Date</TableHead>
-                <TableHead>Time</TableHead>
-                <TableHead>Hours Logged</TableHead>
-                <TableHead>Total Hours Required</TableHead>
-                <TableHead>Total Qty Done</TableHead>
-                <TableHead>Users</TableHead>
+                {columnVisibility.time && <TableHead>Time</TableHead>}
+                {columnVisibility.hoursLogged && <TableHead>Hours Logged</TableHead>}
+                {columnVisibility.totalHoursRequired && <TableHead>Total Hours Required</TableHead>}
+                {columnVisibility.totalQtyDone && <TableHead>Total Qty Done</TableHead>}
+                {columnVisibility.users && <TableHead>Users</TableHead>}
                 <TableHead>Logged Tasks</TableHead>
               </TableRow>
             </TableHeader>
@@ -192,11 +229,11 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                           </TableCell>
                         )}
                         <TableCell>{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
-                        <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
-                        <TableCell>{log.hours.toFixed(2)}</TableCell>
-                        <TableCell>{totalHoursRequired.toFixed(2)}</TableCell>
-                        <TableCell>{totalQtyDone}</TableCell>
-                        <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
+                        {columnVisibility.time && <TableCell>{log.timeIn} - {log.timeOut}</TableCell>}
+                        {columnVisibility.hoursLogged && <TableCell>{log.hours.toFixed(2)}</TableCell>}
+                        {columnVisibility.totalHoursRequired && <TableCell>{totalHoursRequired.toFixed(2)}</TableCell>}
+                        {columnVisibility.totalQtyDone && <TableCell>{totalQtyDone}</TableCell>}
+                        {columnVisibility.users && <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>}
                         <TableCell>
                           {log.loggedTasks.map((loggedTask, index) => {
                             const task = allProjectTasks.find(t => t.id === loggedTask.taskId);
