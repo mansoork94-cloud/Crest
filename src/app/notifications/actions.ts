@@ -12,54 +12,27 @@ interface NotificationPayload {
 
 export async function sendNotification(userId: string, payload: NotificationPayload) {
   console.log(`Attempting to send notification to user ${userId} with payload:`, payload);
+  
+  // --- This is a placeholder for demonstration. ---
+  // In a real application, this logic must be moved to a secure backend environment
+  // like a Firebase Cloud Function. Exposing VAPID_PRIVATE_KEY on the client
+  // or in a Next.js Server Action is insecure.
+
+  if (!process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY || !process.env.VAPID_PRIVATE_KEY) {
+      const errorMessage = 'VAPID keys are not configured. Push notifications cannot be sent. Please generate them and add them to your .env file.';
+      console.error(errorMessage);
+      // In a real app, you might throw an error or return a specific failure response.
+      // For this placeholder, we will throw an error to be caught by the UI.
+      throw new Error(errorMessage);
+  }
 
   // --- Backend Implementation Required ---
-  // The following logic would need to be implemented in a secure server environment
-  // (e.g., a Firebase Cloud Function) using the Firebase Admin SDK.
-
-  /*
-  // 0. Install necessary packages: `npm install firebase-admin web-push`
-
-  // 1. Initialize Firebase Admin SDK
-  // Make sure you have service account credentials configured on your server.
-  const admin = require('firebase-admin');
-  if (!admin.apps.length) {
-    admin.initializeApp();
-  }
-
-  // 2. Fetch the user's push subscriptions from Firestore
-  const db = admin.firestore();
-  const subscriptionsSnapshot = await db.collection(`users/${userId}/pushSubscriptions`).get();
-
-  if (subscriptionsSnapshot.empty) {
-    console.log(`No push subscriptions found for user ${userId}.`);
-    return;
-  }
-
-  // 3. Use a library like 'web-push' to send the notification
-  const webpush = require('web-push');
-  webpush.setVapidDetails(
-    'mailto:your-email@example.com',
-    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY,
-    process.env.VAPID_PRIVATE_KEY
-  );
-
-  // 4. Send notification to each subscription
-  const notificationPromises = subscriptionsSnapshot.docs.map(doc => {
-    const subscription = doc.data();
-    return webpush.sendNotification(
-      subscription,
-      JSON.stringify(payload)
-    );
-  });
-
-  await Promise.all(notificationPromises);
-  */
-
+  // The following logic would need to be implemented in a secure server environment.
+  
   console.log(
-    'NOTE: Push notification sending is not implemented. This requires backend logic.'
+    'NOTE: Push notification sending is not implemented on the backend. This is a placeholder. A real backend (like a Firebase Cloud Function) is required to deliver the push message.'
   );
 
-  // For now, this is a no-op. The real implementation must be done on a server.
+  // For now, this is a no-op that simulates success.
   return Promise.resolve();
 }
