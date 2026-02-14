@@ -18,13 +18,19 @@ import {
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { TaskPriority, TaskStatus, WorkScope, Task } from '@/lib/types';
+import type { TaskPriority, TaskStatus, WorkScope, Task, WorkScopeTemplate } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
@@ -61,6 +67,14 @@ export default function EditWorkScopePage() {
   const workScope = project?.workScopes.find(ws => ws.id === workScopeId);
 
   const { toast } = useToast();
+  const firestore = useFirestore();
+
+  const [openPopover, setOpenPopover] = useState(false);
+  const [showAddScopeNameDialog, setShowAddScopeNameDialog] = useState(false);
+  const [newScopeName, setNewScopeName] = useState('');
+
+  const workScopeTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'workScopeTemplates') : null), [firestore]);
+  const { data: workScopeTemplates } = useCollection<WorkScopeTemplate>(workScopeTemplatesCollection);
 
   const form = useForm<z.infer<typeof workScopeSchema>>({
     resolver: zodResolver(workScopeSchema),
@@ -90,6 +104,24 @@ export default function EditWorkScopePage() {
   }, [workScope, form]);
 
   useLeavePrompt(form.formState.isDirty);
+
+  const handleAddNewScopeName = async () => {
+    if (!firestore || !newScopeName.trim()) return;
+
+    try {
+        await addDocumentNonBlocking(collection(firestore, 'workScopeTemplates'), {
+            name: newScopeName.trim(),
+            description: '',
+        });
+        form.setValue('name', newScopeName.trim());
+        toast({ title: 'Work scope name added' });
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+    }
+    
+    setShowAddScopeNameDialog(false);
+    setNewScopeName('');
+  };
 
 
   function onSubmit(values: z.infer<typeof workScopeSchema>) {
@@ -156,9 +188,67 @@ export default function EditWorkScopePage() {
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Work Scope Name</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="e.g. Electrical Works" {...field} />
-                                </FormControl>
+                                <div className="flex items-center gap-2">
+                                    <Popover open={openPopover} onOpenChange={setOpenPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value || "Select a scope name"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search scope name..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No scope name found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {workScopeTemplates?.map(template => (
+                                                            <CommandItem
+                                                                key={template.id}
+                                                                value={template.name}
+                                                                onSelect={() => {
+                                                                    form.setValue("name", template.name);
+                                                                    if (template.description) {
+                                                                        form.setValue("description", template.description);
+                                                                    }
+                                                                    form.setValue('tasks', []);
+                                                                    setOpenPopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", template.name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                <span>{template.name}</span>
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <Dialog open={showAddScopeNameDialog} onOpenChange={setShowAddScopeNameDialog}>
+                                        <DialogTrigger asChild>
+                                            <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
+                                        </DialogTrigger>
+                                        <DialogContent>
+                                            <DialogHeader>
+                                                <DialogTitle>Add New Scope Name</DialogTitle>
+                                                <DialogDescription>Enter the name for a new reusable work scope.</DialogDescription>
+                                            </DialogHeader>
+                                            <Input value={newScopeName} onChange={(e) => setNewScopeName(e.target.value)} placeholder="New Scope Name" />
+                                            <DialogFooter>
+                                                <DialogClose asChild>
+                                                    <Button variant="outline" onClick={() => setNewScopeName('')}>Cancel</Button>
+                                                </DialogClose>
+                                                <Button onClick={handleAddNewScopeName}>Add</Button>
+                                            </DialogFooter>
+                                        </DialogContent>
+                                    </Dialog>
+                                </div>
                                 <FormMessage />
                             </FormItem>
                         )}
@@ -253,5 +343,5 @@ export default function EditWorkScopePage() {
             </div>
         </form>
     </Form>
-  )
+  );
 }
