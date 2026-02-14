@@ -457,7 +457,7 @@ export default function EditUserPage() {
                 <Separator className="my-8" />
 
                 <div className="space-y-6">
-                    <h3 className="text-lg font-medium">Security</h3>
+                    <h3 className="text-lg font-medium">Security & Notifications</h3>
                     <Card>
                         <CardHeader>
                             <CardTitle>Change Password</CardTitle>
