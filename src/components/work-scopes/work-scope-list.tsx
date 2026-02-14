@@ -247,8 +247,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                                 <TableHeader>
                                   <TableRow>
                                     <TableHead>Task</TableHead>
-                                    <TableHead>Total Qty</TableHead>
-                                    <TableHead>Remaining</TableHead>
+                                    <TableHead>Quantity</TableHead>
                                     <TableHead>Priority</TableHead>
                                     <TableHead>Due Date</TableHead>
                                     <TableHead>Progress</TableHead>
@@ -257,12 +256,10 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                                 <TableBody>
                                   {ws.tasks.map(task => {
                                     const taskProgress = (task.quantity ?? 0) > 0 ? ((task.quantityDone ?? 0) / task.quantity!) * 100 : (task.status === 'Done' ? 100 : 0);
-                                    const remaining = (task.quantity || 0) - (task.quantityDone || 0);
                                     return (
                                         <TableRow key={task.id} onClick={(e) => { e.stopPropagation(); router.push(`/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`)}}>
                                             <TableCell>{task.name}</TableCell>
-                                            <TableCell>{task.quantity ?? 'N/A'}</TableCell>
-                                            <TableCell>{remaining < 0 ? 0 : remaining}</TableCell>
+                                            <TableCell>{`${task.quantityDone ?? 0} / ${task.quantity ?? 'N/A'}`}</TableCell>
                                             <TableCell>{task.priority}</TableCell>
                                             <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                                             <TableCell>
