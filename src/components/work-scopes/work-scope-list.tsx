@@ -126,7 +126,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
     );
   }
   
-  const colSpan = canManage ? 8 : 6;
+  const colSpan = canManage ? 7 : 5;
 
   return (
     <>
@@ -248,7 +248,6 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                                   <TableRow>
                                     <TableHead>Task</TableHead>
                                     <TableHead>Quantity</TableHead>
-                                    <TableHead>Priority</TableHead>
                                     <TableHead>Due Date</TableHead>
                                     <TableHead>Progress</TableHead>
                                   </TableRow>
@@ -260,7 +259,6 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                                         <TableRow key={task.id} onClick={(e) => { e.stopPropagation(); router.push(`/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`)}}>
                                             <TableCell>{task.name}</TableCell>
                                             <TableCell>{`${task.quantityDone ?? 0} / ${task.quantity ?? 'N/A'}`}</TableCell>
-                                            <TableCell>{task.priority}</TableCell>
                                             <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                                             <TableCell>
                                               <div className="flex items-center gap-2">
