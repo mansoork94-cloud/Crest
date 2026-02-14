@@ -468,6 +468,24 @@ export default function DashboardPage() {
     return tickets.filter(t => t.status === 'Open' || t.status === 'In Progress');
   }, [tickets, isAdmin]);
 
+  const myOpenTickets = useMemo(() => {
+    if (!tickets || !profile) return [];
+
+    let userTickets: Ticket[] = [];
+
+    if (profile.role === 'admin' || profile.role === 'manager') {
+      userTickets = tickets;
+    } else if (profile.role === 'client') {
+      if (profile.clientId) {
+        userTickets = tickets.filter(t => t.clientId === profile.clientId);
+      }
+    } else if (profile.role === 'staff' || profile.role === 'sales') {
+      userTickets = tickets.filter(t => t.assignedToUid === profile.uid);
+    }
+
+    return userTickets.filter(t => t.status === 'Open' || t.status === 'In Progress');
+  }, [tickets, profile]);
+
   const clientRecentActivities = useMemo(() => {
     if (!tickets || !profile || profile.role !== 'client' || !profile.clientId) return [];
     
@@ -1399,7 +1417,7 @@ export default function DashboardPage() {
         <HandoverNotification handovers={pendingHandovers || []} />
         
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {profile?.role !== 'client' && dashboardSettings.showUpcomingSchedule && (
+            {(profile?.role === 'staff' || profile?.role === 'manager') && dashboardSettings.showUpcomingSchedule && (
               <section>
                 <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
                 <Card>
@@ -1449,33 +1467,48 @@ export default function DashboardPage() {
             )}
 
             {profile?.role === 'client' && (
-              <section>
-                <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
-                <Card>
-                  <CardContent className="p-6">
-                    {clientRecentActivities.length > 0 ? (
-                      <div className="space-y-4">
-                        {clientRecentActivities.map(activity => (
-                          <div key={activity.id} className="flex items-start justify-between gap-4">
-                            <div>
-                              <p className="font-medium text-xs leading-tight">{activity.title}</p>
-                              <p className="text-xs text-muted-foreground mt-1">{activity.description}</p>
-                              <p className="text-xs text-muted-foreground mt-1">
-                                {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
-                              </p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:col-span-2">
+                <section>
+                  <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
+                  <Card>
+                    <CardContent className="p-6">
+                      {clientRecentActivities.length > 0 ? (
+                        <div className="space-y-4">
+                          {clientRecentActivities.map(activity => (
+                            <div key={activity.id} className="flex items-start justify-between gap-4">
+                              <div>
+                                <p className="font-medium text-xs leading-tight">{activity.title}</p>
+                                <p className="text-xs text-muted-foreground mt-1">{activity.description}</p>
+                                <p className="text-xs text-muted-foreground mt-1">
+                                  {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
+                                </p>
+                              </div>
+                              <Button asChild variant="secondary" size="sm" className="flex-shrink-0">
+                                <Link href={activity.link}>View</Link>
+                              </Button>
                             </div>
-                            <Button asChild variant="secondary" size="sm" className="flex-shrink-0">
-                              <Link href={activity.link}>View</Link>
-                            </Button>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-muted-foreground text-center">No recent activity.</p>
-                    )}
-                  </CardContent>
-                </Card>
-              </section>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-muted-foreground text-center">No recent activity.</p>
+                      )}
+                    </CardContent>
+                  </Card>
+                </section>
+                <section>
+                    <h2 className="text-md font-headline font-semibold mb-4 invisible">My Open Tickets</h2>
+                    <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
+                            <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{myOpenTickets.length}</div>
+                            <Link href="/tickets" className="text-xs text-muted-foreground hover:underline">View tickets</Link>
+                        </CardContent>
+                    </Card>
+                </section>
+              </div>
             )}
 
             {(profile?.role === 'manager' || profile?.role === 'staff') && (
@@ -1485,34 +1518,44 @@ export default function DashboardPage() {
                       {(profile?.role === 'staff' || profile?.role === 'manager') && 
                         <Card>
                           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-xs font-medium">Your Projects</CardTitle>
+                            <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
                             <FolderKanban className="h-4 w-4 text-muted-foreground" />
                           </CardHeader>
                           <CardContent>
-                            <div className="text-xl font-bold">{projects?.length || 0}</div>
-                            <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View all your projects</Link>
+                            <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                            <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View your projects</Link>
                           </CardContent>
                         </Card>
                       }
                       <Card>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-xs font-medium">Task Completion</CardTitle>
+                          <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
                           <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                          <div className="text-xl font-bold">{completedTasks} / {totalTasks}</div>
+                          <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
                           <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
                           <Progress value={completionPercentage} className="mt-2 h-2" />
                         </CardContent>
                       </Card>
                       <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
                         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-xs font-medium">Overdue Tasks</CardTitle>
+                          <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
                           <AlertTriangle className="h-4 w-4 text-muted-foreground" />
                         </CardHeader>
                         <CardContent>
-                          <div className="text-xl font-bold">{overdueTasks}</div>
+                          <div className="text-2xl font-bold">{overdueTasks}</div>
                           <p className="text-xs text-muted-foreground">tasks are past their due date</p>
+                        </CardContent>
+                      </Card>
+                      <Card>
+                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
+                            <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                        </CardHeader>
+                        <CardContent>
+                            <div className="text-2xl font-bold">{myOpenTickets.length}</div>
+                            <Link href="/tickets" className="text-xs text-muted-foreground hover:underline">View tickets</Link>
                         </CardContent>
                       </Card>
                     </div>
