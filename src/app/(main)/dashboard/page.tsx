@@ -145,29 +145,50 @@ export default function DashboardPage() {
   }, [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
-  const appointmentsCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'appointments');
-  }, [firestore]);
-  const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
+  const appointmentsQuery = useMemoFirebase(() => {
+    if (!firestore || !profile) return null;
+    const baseQuery = collection(firestore, 'appointments');
+    if (profile.role === 'admin' || profile.role === 'manager') {
+        return baseQuery;
+    }
+    return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
+  }, [firestore, profile]);
+  const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsQuery);
 
-  const meetingsCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'meetings');
-  }, [firestore]);
-  const { data: meetings, isLoading: isMeetingsLoading } = useCollection<Meeting>(meetingsCollection);
+  const meetingsQuery = useMemoFirebase(() => {
+    if (!firestore || !profile) return null;
+    const baseQuery = collection(firestore, 'meetings');
+    if (profile.role === 'admin' || profile.role === 'manager') {
+        return baseQuery;
+    }
+    return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
+  }, [firestore, profile]);
+  const { data: meetings, isLoading: isMeetingsLoading } = useCollection<Meeting>(meetingsQuery);
 
-  const siteVisitsCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'site-visits');
-  }, [firestore]);
-  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+  const siteVisitsQuery = useMemoFirebase(() => {
+    if (!firestore || !profile) return null;
+    const baseQuery = collection(firestore, 'site-visits');
+    if (profile.role === 'admin' || profile.role === 'manager') {
+        return baseQuery;
+    }
+    return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
+  }, [firestore, profile]);
+  const { data: allSiteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsQuery);
   
-  const ticketsCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'tickets');
-  }, [firestore]);
-  const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
+  const ticketsQuery = useMemoFirebase(() => {
+      if (!firestore || !profile) return null;
+      const baseQuery = collection(firestore, 'tickets');
+
+      if (profile.role === 'admin' || profile.role === 'manager') {
+          return baseQuery;
+      }
+      if (profile.role === 'client') {
+          if (!profile.clientId) return null;
+          return query(baseQuery, where('clientId', '==', profile.clientId));
+      }
+      return query(baseQuery, where('assignedToUid', '==', profile.uid));
+  }, [firestore, profile]);
+  const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsQuery);
   
   const purchaseRequestsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
