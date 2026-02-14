@@ -1,11 +1,11 @@
 'use client';
 
 import * as React from 'react';
-import type { Project, Task } from '@/lib/types';
+import type { Project, Task, WorkScope } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown, PlusCircle } from 'lucide-react';
+import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -19,12 +19,11 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { useState, useMemo } from 'react';
+import { format } from 'date-fns';
+import { useAuth } from '@/firebase';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Checkbox } from '../ui/checkbox';
-import TaskList from '../tasks/task-list';
-import { useProjects } from '@/context/projects-context';
 import { useRouter } from 'next/navigation';
-import AddTaskDialog from '../tasks/add-task-dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 interface WorkScopeListProps {
@@ -36,7 +35,7 @@ interface WorkScopeListProps {
 export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }: WorkScopeListProps) {
   const [selectedWorkScopeIds, setSelectedWorkScopeIds] = useState<string[]>([]);
   const [expandedScopeIds, setExpandedScopeIds] = useState<string[]>([]);
-  const { updateProject } = useProjects();
+  const { profile } = useAuth();
   const router = useRouter();
 
   type SortableKey = 'name' | 'description' | 'tasks' | 'progress';
@@ -115,40 +114,9 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
     );
   };
   
-  const handleAddTask = (workScopeId: string, newTaskData: Omit<Task, 'id' | 'quantityDone'>) => {
-    const newTask: Task = {
-        id: `task-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`,
-        quantityDone: 0,
-        ...newTaskData,
-        updatedAt: new Date().toISOString(),
-    };
-    
-    const newWorkScopes = project.workScopes.map(ws => {
-        if (ws.id === workScopeId) {
-            return { ...ws, tasks: [...ws.tasks, newTask] };
-        }
-        return ws;
-    });
-
-    const updatedProject = { ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() };
-    updateProject(updatedProject);
-  };
-
   const numSelected = selectedWorkScopeIds.length;
   const allSelected = sortedWorkScopes.length > 0 && numSelected === sortedWorkScopes.length;
   const isIndeterminate = numSelected > 0 && numSelected < sortedWorkScopes.length;
-  
-  const handleDeleteTasks = (workScopeId: string, taskIds: string[]) => {
-    const newWorkScopes = project.workScopes.map(ws => {
-      if (ws.id === workScopeId) {
-        const newTasks = ws.tasks.filter(t => !taskIds.includes(t.id));
-        return { ...ws, tasks: newTasks };
-      }
-      return ws;
-    });
-    updateProject({ ...project, workScopes: newWorkScopes, updatedAt: new Date().toISOString() });
-  };
-
 
   if (!project.workScopes || project.workScopes.length === 0) {
     return (
@@ -270,21 +238,41 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                           </TableCell>
                       )}
                     </TableRow>
-                    {isExpanded && (
+                    {isExpanded && ws.tasks.length > 0 && (
                        <TableRow>
                          <TableCell colSpan={colSpan} className="p-0">
                            <div className="p-4 bg-muted/50">
-                             <div className="flex justify-between items-center mb-4">
-                               <h4 className="font-bold ml-2">Tasks for {ws.name}</h4>
-                               {canManage && <AddTaskDialog onAddTask={(taskData) => handleAddTask(ws.id, taskData)} />}
-                             </div>
-                             <TaskList
-                                tasks={ws.tasks}
-                                projectId={project.id}
-                                workScopeId={ws.id}
-                                onDeleteTasks={(taskIds) => handleDeleteTasks(ws.id, taskIds)}
-                                canManage={canManage}
-                              />
+                             <h4 className="font-bold ml-2 mb-4">Tasks for {ws.name}</h4>
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead>Task</TableHead>
+                                    <TableHead>Status</TableHead>
+                                    <TableHead>Priority</TableHead>
+                                    <TableHead>Due Date</TableHead>
+                                    <TableHead>Progress</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {ws.tasks.map(task => {
+                                    const taskProgress = (task.quantity ?? 0) > 0 ? ((task.quantityDone ?? 0) / task.quantity!) * 100 : (task.status === 'Done' ? 100 : 0);
+                                    return (
+                                        <TableRow key={task.id} onClick={(e) => { e.stopPropagation(); router.push(`/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`)}}>
+                                            <TableCell>{task.name}</TableCell>
+                                            <TableCell>{task.status}</TableCell>
+                                            <TableCell>{task.priority}</TableCell>
+                                            <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                                            <TableCell>
+                                              <div className="flex items-center gap-2">
+                                                <Progress value={taskProgress} className="h-2" />
+                                                <span className="text-xs font-semibold w-10 text-right">{taskProgress.toFixed(0)}%</span>
+                                              </div>
+                                            </TableCell>
+                                        </TableRow>
+                                    )
+                                  })}
+                                </TableBody>
+                              </Table>
                            </div>
                          </TableCell>
                        </TableRow>
