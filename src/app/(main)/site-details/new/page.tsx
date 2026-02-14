@@ -15,7 +15,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, useAuth } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
@@ -54,6 +54,7 @@ export default function NewSiteDetailPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openSiteTypePopover, setOpenSiteTypePopover] = useState(false);
@@ -158,9 +159,17 @@ export default function NewSiteDetailPage() {
     router.push('/site-details');
   }
 
-  const isLoading = isClientsLoading || isProjectsLoading;
+  const isLoading = isClientsLoading || isProjectsLoading || isAuthLoading;
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
 
-  if (isLoading) {
+  useEffect(() => {
+    if (!isAuthLoading && !canManage) {
+        toast({ variant: 'destructive', title: 'Permission Denied' });
+        router.push('/dashboard');
+    }
+  }, [isAuthLoading, canManage, router, toast]);
+
+  if (isLoading || !canManage) {
     return (
       <div>
         <Button variant="ghost" asChild className="mb-6">

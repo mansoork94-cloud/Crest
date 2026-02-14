@@ -100,7 +100,7 @@ export default function SiteDetailsPage() {
   const allSelected = filteredSiteDetails && filteredSiteDetails.length > 0 && numSelected === filteredSiteDetails.length;
   const isIndeterminate = numSelected > 0 && numSelected < (filteredSiteDetails?.length || 0);
 
-  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
 
   return (
     <div>
