@@ -498,22 +498,25 @@ export default function DashboardPage() {
         // Only show project tasks to staff, not to 'sales' or 'client' roles
         if (profile.role === 'staff' || profile.role === 'manager') {
             projects.forEach(project => {
-                project.workScopes?.forEach(ws => {
-                    (ws.tasks || []).forEach(task => {
+                const upcomingTasks = (project.workScopes || [])
+                    .flatMap(ws => ws.tasks)
+                    .filter(task => {
                         const dueDate = new Date(task.dueDate);
-                        if (dueDate >= today && task.status !== 'Done') {
-                            items.push({
-                                key: `task-${task.id}`,
-                                date: dueDate,
-                                type: 'Task',
-                                title: task.name,
-                                context: project.name,
-                                link: `/projects/${project.id}`,
-                                sortDate: dueDate,
-                            });
-                        }
+                        return dueDate >= today && task.status !== 'Done';
                     });
-                });
+
+                if (upcomingTasks.length > 0) {
+                    const earliestDueDate = new Date(Math.min(...upcomingTasks.map(t => new Date(t.dueDate).getTime())));
+                    items.push({
+                        key: `project-tasks-${project.id}`,
+                        date: earliestDueDate,
+                        type: 'Project Tasks',
+                        title: project.name,
+                        context: `${upcomingTasks.length} upcoming task(s)`,
+                        link: `/projects/${project.id}`,
+                        sortDate: earliestDueDate,
+                    });
+                }
             });
         }
         const userAppointments = appointments?.filter(appt => appt.memberUids?.includes(profile.uid));
@@ -1418,7 +1421,7 @@ export default function DashboardPage() {
                             <TableCell>{format(item.sortDate, 'MMM dd, yyyy')}</TableCell>
                             <TableCell>
                               <Badge variant="outline" className="flex items-center gap-1.5">
-                                {item.type === 'Task' && <ClipboardList className="h-3 w-3" />}
+                                {item.type === 'Project Tasks' && <FolderKanban className="h-3 w-3" />}
                                 {item.type === 'Appointment' && <CalendarPlus className="h-3 w-3" />}
                                 {item.type === 'Site Visit' && <MapPin className="h-3 w-3" />}
                                 <span>{item.type}</span>
