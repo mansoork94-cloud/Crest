@@ -26,10 +26,11 @@ import {
 import { useState, useMemo } from 'react';
 import { useProjects } from '@/context/projects-context';
 import { format } from 'date-fns';
-import { useAuth } from '@/firebase';
+import { useAuth, useFirestore, updateDocumentNonBlocking } from '@/firebase';
 import Link from 'next/link';
-import { Checkbox } from '@/components/ui/checkbox';
+import { Checkbox } from '../ui/checkbox';
 import { useRouter } from 'next/navigation';
+import { doc } from 'firebase/firestore';
 
 interface GroupTaskHistoryProps {
   project: Project;
@@ -38,18 +39,36 @@ interface GroupTaskHistoryProps {
 export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   const { updateProject } = useProjects();
   const { profile } = useAuth();
+  const firestore = useFirestore();
   const [logToDelete, setLogToDelete] = useState<GroupWorkLog | null>(null);
   const [selectedLogIds, setSelectedLogIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const router = useRouter();
 
-  const [columnVisibility, setColumnVisibility] = useState({
-    time: true,
-    hoursLogged: true,
-    totalHoursRequired: true,
-    totalQtyDone: true,
-    users: true,
-  });
+  const [columnVisibility, setColumnVisibility] = useState(
+    profile?.dashboardSettings?.groupTaskHistoryColumns ?? {
+        time: true,
+        hoursLogged: true,
+        totalHoursRequired: true,
+        totalQtyDone: true,
+        users: true,
+    }
+  );
+  
+  const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
+    if (!profile || !firestore) return;
+
+    const newVisibility = {
+        ...columnVisibility,
+        [key]: value,
+    };
+    setColumnVisibility(newVisibility);
+
+    const userDocRef = doc(firestore, 'users', profile.uid);
+    updateDocumentNonBlocking(userDocRef, {
+        'dashboardSettings.groupTaskHistoryColumns': newVisibility,
+    });
+};
 
   const allProjectTasks = useMemo(() => 
     project.workScopes.flatMap(ws => 
@@ -158,8 +177,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                         key={key}
                         className="capitalize"
                         checked={columnVisibility[key as keyof typeof columnVisibility]}
-                        onCheckedChange={(value) =>
-                        setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                        onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
                         }
                     >
                         {key.replace(/([A-Z])/g, ' $1')}
@@ -198,6 +216,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 {columnVisibility.totalQtyDone && <TableHead>Total Qty Done</TableHead>}
                 {columnVisibility.users && <TableHead>Users</TableHead>}
                 <TableHead>Logged Tasks</TableHead>
+                {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -213,12 +232,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 const totalQtyDone = log.loggedTasks.reduce((acc, loggedTask) => acc + (loggedTask.quantityDone || 0), 0);
 
                 return (
-                    <TableRow 
-                        key={log.id} 
-                        data-state={selectedLogIds.includes(log.id) ? "selected" : ""}
-                        onClick={() => canManage && router.push(`/projects/${project.id}/group-tasks/${log.id}/edit`)}
-                        className={canManage ? "cursor-pointer" : ""}
-                    >
+                    <TableRow key={log.id} data-state={selectedLogIds.includes(log.id) ? "selected" : ""}>
                         {canDelete && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
@@ -247,6 +261,15 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                             )
                           })}
                         </TableCell>
+                         {canManage && (
+                            <TableCell className="text-right">
+                                <Button variant="ghost" size="icon" asChild>
+                                    <Link href={`/projects/${project.id}/group-tasks/${log.id}/edit`}>
+                                        <Edit className="h-4 w-4" />
+                                    </Link>
+                                </Button>
+                            </TableCell>
+                        )}
                     </TableRow>
                 );
               })}
@@ -266,7 +289,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteLog}>
+            <AlertDialogAction onClick={handleDeleteLog} className={buttonVariants({ variant: "destructive" })}>
               Delete
             </AlertDialogAction>
           </AlertDialogFooter>
