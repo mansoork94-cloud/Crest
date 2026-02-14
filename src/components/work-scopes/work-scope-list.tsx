@@ -45,6 +45,12 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
   const isDirty = selectedWorkScopeIds.length > 0;
   useLeavePrompt(isDirty);
 
+  const toggleExpand = (scopeId: string) => {
+    setExpandedScopeIds(prev =>
+      prev.includes(scopeId) ? prev.filter(id => id !== scopeId) : [...prev, scopeId]
+    );
+  };
+
   const sortedWorkScopes = useMemo(() => {
     let sortableItems = [...(project.workScopes || [])];
     if (sortConfig !== null) {
