@@ -150,6 +150,14 @@ export default function NewSiteDetailPage() {
       amcType: values.siteType === 'CCTV' ? values.amcType : undefined,
     };
     
+    // Clean up undefined values before sending to Firestore
+    Object.keys(newSiteDetailData).forEach(keyStr => {
+      const key = keyStr as keyof typeof newSiteDetailData;
+      if (newSiteDetailData[key] === undefined) {
+        delete newSiteDetailData[key];
+      }
+    });
+
     addDocumentNonBlocking(siteDetailsCollectionRef, newSiteDetailData);
     
     toast({
