@@ -54,6 +54,22 @@ export default function NewGeneralTaskPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
 
+  const canCreate = useMemo(() => {
+    if (!profile) return false;
+    return ['admin', 'manager', 'staff'].includes(profile.role);
+  }, [profile]);
+
+  useEffect(() => {
+    if (!isAuthLoading && !canCreate) {
+      toast({
+        variant: 'destructive',
+        title: 'Permission Denied',
+        description: 'You do not have permission to create general tasks.',
+      });
+      router.push('/general-tasks');
+    }
+  }, [profile, isAuthLoading, canCreate, router, toast]);
+
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
   
@@ -130,7 +146,7 @@ export default function NewGeneralTaskPage() {
 
   const isLoading = isAuthLoading || isUsersLoading || isClientsLoading || isProjectsLoading;
 
-  if (isLoading) {
+  if (isLoading || !canCreate) {
     return (
       <div>
         <Button variant="ghost" asChild className="mb-6">

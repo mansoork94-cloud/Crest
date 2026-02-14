@@ -110,7 +110,7 @@ export default function GeneralTasksPage() {
   }
 
   const isLoading = isTasksLoading || isAuthLoading;
-  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
+  const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedTaskIds.length === 0) return;
