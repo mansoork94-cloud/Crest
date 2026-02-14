@@ -53,8 +53,9 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
   const canManageMembers = currentUserProjectRole === 'owner' || currentUser?.role === 'admin' || currentUser?.role === 'manager';
 
   const potentialNewMembers = allUsers?.filter(user => 
-    !members.some(member => member.uid === user.uid) &&
-    (user.role === 'manager' || user.role === 'staff')
+    user.status === 'active' &&
+    !['admin', 'client'].includes(user.role) &&
+    !members.some(member => member.uid === user.uid)
   ) || [];
 
   const handleAddMember = () => {
@@ -73,7 +74,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     };
     
     const updatedMembers = [...members, newMember];
-    updateProject({ ...project, members: updatedMembers });
+    updateProject({ ...project, members: updatedMembers, memberUids: updatedMembers.map(m => m.uid) });
     setMembers(updatedMembers);
     setNewMemberId('');
     setNewMemberRole('viewer');
@@ -100,7 +101,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     }
 
     const updatedMembers = members.filter(m => m.uid !== memberToRemove.uid);
-    updateProject({ ...project, members: updatedMembers });
+    updateProject({ ...project, members: updatedMembers, memberUids: updatedMembers.map(m => m.uid) });
     setMembers(updatedMembers);
     setMemberToRemove(null);
   };
@@ -121,7 +122,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     }
 
     const updatedMembers = members.map(m => (m.uid === uid ? { ...m, role } : m));
-    updateProject({ ...project, members: updatedMembers });
+    updateProject({ ...project, members: updatedMembers, memberUids: updatedMembers.map(m => m.uid) });
     setMembers(updatedMembers);
   };
 
@@ -179,6 +180,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <Avatar>
+                        <AvatarImage src={allUsers?.find(u => u.uid === member.uid)?.photoURL || undefined} />
                         <AvatarFallback>
                           {member.displayName?.charAt(0) || member.email.charAt(0)}
                         </AvatarFallback>
