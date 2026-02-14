@@ -1,7 +1,7 @@
 'use client';
 
 import * as React from 'react';
-import type { Project, Task, WorkScope } from '@/lib/types';
+import type { Project, WorkScope } from '@/lib/types';
 import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -38,7 +38,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
   const { profile } = useAuth();
   const router = useRouter();
 
-  type SortableKey = 'name' | 'description' | 'tasks' | 'progress';
+  type SortableKey = 'name' | 'tasks' | 'progress';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
 
   const isDirty = selectedWorkScopeIds.length > 0;
@@ -126,7 +126,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
     );
   }
   
-  const colSpan = canManage ? 7 : 5;
+  const colSpan = canManage ? 6 : 5;
 
   return (
     <>
@@ -179,10 +179,8 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                 <TableHead className="w-[40px] px-2"></TableHead>
                 <TableHead><Button variant="ghost" onClick={() => {}}>No.</Button></TableHead>
                 <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>Name {getSortIndicator('name')}</Button></TableHead>
-                <TableHead><Button variant="ghost" onClick={() => requestSort('description')}>Description {getSortIndicator('description')}</Button></TableHead>
                 <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')}>Tasks {getSortIndicator('tasks')}</Button></TableHead>
                 <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>
-                {canManage && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -218,9 +216,6 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                       <TableCell className="font-medium">
                         {ws.name}
                       </TableCell>
-                      <TableCell className="text-sm text-muted-foreground max-w-xs truncate">
-                        {ws.description}
-                      </TableCell>
                       <TableCell>{totalTasks}</TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
@@ -228,15 +223,6 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                           <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
                         </div>
                       </TableCell>
-                      {canManage && (
-                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                              <Button asChild variant="ghost" size="icon" disabled={numSelected > 0}>
-                                  <Link href={`/projects/${project.id}/work-scopes/${ws.id}/edit`}>
-                                      <Edit className="h-4 w-4" />
-                                  </Link>
-                              </Button>
-                          </TableCell>
-                      )}
                     </TableRow>
                     {isExpanded && ws.tasks.length > 0 && (
                        <TableRow>
