@@ -485,12 +485,12 @@ export default function SiteDetailPage() {
                                                     />
                                                 </TableHead>
                                                 <TableHead>NVR Number</TableHead>
-                                                <TableHead>Total Channels</TableHead>
-                                                <TableHead>Brand</TableHead>
-                                                <TableHead>Model</TableHead>
+                                                <TableHead className="hidden lg:table-cell">Total Channels</TableHead>
+                                                <TableHead className="hidden md:table-cell">Brand</TableHead>
+                                                <TableHead className="hidden md:table-cell">Model</TableHead>
                                                 <TableHead>IP Address</TableHead>
-                                                <TableHead>HDD Size</TableHead>
-                                                <TableHead>HDD Count</TableHead>
+                                                <TableHead className="hidden lg:table-cell">HDD Size</TableHead>
+                                                <TableHead className="hidden lg:table-cell">HDD Count</TableHead>
                                                 <TableHead className="text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -505,12 +505,12 @@ export default function SiteDetailPage() {
                                                             />
                                                         </TableCell>
                                                         <TableCell className="font-medium">{nvr.nvrNumber}</TableCell>
-                                                        <TableCell>{nvr.totalChannels ?? 'N/A'}</TableCell>
-                                                        <TableCell>{nvr.brand || 'N/A'}</TableCell>
-                                                        <TableCell>{nvr.model || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">{nvr.totalChannels ?? 'N/A'}</TableCell>
+                                                        <TableCell className="hidden md:table-cell">{nvr.brand || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden md:table-cell">{nvr.model || 'N/A'}</TableCell>
                                                         <TableCell>{nvr.ipAddress}</TableCell>
-                                                        <TableCell>{nvr.hddSize || 'N/A'}</TableCell>
-                                                        <TableCell>{nvr.hddCount ?? 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">{nvr.hddSize || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">{nvr.hddCount ?? 'N/A'}</TableCell>
                                                         <TableCell className="text-right">
                                                             <Button variant="ghost" size="icon" asChild>
                                                                 <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
@@ -736,14 +736,14 @@ export default function SiteDetailPage() {
                                                     />
                                                 </TableHead>
                                                 <TableHead>Name</TableHead>
-                                                <TableHead>Brand</TableHead>
-                                                <TableHead>Model</TableHead>
-                                                <TableHead>Drawing No.</TableHead>
-                                                <TableHead>Frame Rate</TableHead>
+                                                <TableHead className="hidden md:table-cell">Brand</TableHead>
+                                                <TableHead className="hidden lg:table-cell">Model</TableHead>
+                                                <TableHead className="hidden lg:table-cell">Drawing No.</TableHead>
+                                                <TableHead className="hidden lg:table-cell">Frame Rate</TableHead>
                                                 <TableHead>IP Address</TableHead>
-                                                <TableHead>Location</TableHead>
-                                                <TableHead>Encoding</TableHead>
-                                                <TableHead>Resolution</TableHead>
+                                                <TableHead className="hidden md:table-cell">Location</TableHead>
+                                                <TableHead className="hidden lg:table-cell">Encoding</TableHead>
+                                                <TableHead className="hidden lg:table-cell">Resolution</TableHead>
                                                 <TableHead className="text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -758,14 +758,14 @@ export default function SiteDetailPage() {
                                                             />
                                                         </TableCell>
                                                         <TableCell className="font-medium">{camera.name}</TableCell>
-                                                        <TableCell>{camera.brand || 'N/A'}</TableCell>
-                                                        <TableCell>{camera.model || 'N/A'}</TableCell>
-                                                        <TableCell>{camera.drawingNumber || 'N/A'}</TableCell>
-                                                        <TableCell>{camera.frameRate ?? 'N/A'}</TableCell>
+                                                        <TableCell className="hidden md:table-cell">{camera.brand || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">{camera.model || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">{camera.drawingNumber || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">{camera.frameRate ?? 'N/A'}</TableCell>
                                                         <TableCell>{camera.ipAddress}</TableCell>
-                                                        <TableCell>{camera.location || 'N/A'}</TableCell>
-                                                        <TableCell>{camera.encoding || 'N/A'}</TableCell>
-                                                        <TableCell>{camera.resolution || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden md:table-cell">{camera.location || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">{camera.encoding || 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">{camera.resolution || 'N/A'}</TableCell>
                                                         <TableCell className="text-right">
                                                             <Button variant="ghost" size="icon" asChild>
                                                                 <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
@@ -820,10 +820,10 @@ export default function SiteDetailPage() {
                                                 />
                                             </TableHead>
                                             <TableHead>Device</TableHead>
-                                            <TableHead>Brand</TableHead>
+                                            <TableHead className="hidden md:table-cell">Brand</TableHead>
                                             <TableHead>Quantity</TableHead>
-                                            <TableHead>Model</TableHead>
-                                            <TableHead>Firmware/Size</TableHead>
+                                            <TableHead className="hidden lg:table-cell">Model</TableHead>
+                                            <TableHead className="hidden md:table-cell">Firmware/Size</TableHead>
                                             <TableHead className="text-right">Actions</TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -838,10 +838,10 @@ export default function SiteDetailPage() {
                                                         />
                                                     </TableCell>
                                                     <TableCell className="font-medium">{device.device}</TableCell>
-                                                    <TableCell>{device.brand || 'N/A'}</TableCell>
+                                                    <TableCell className="hidden md:table-cell">{device.brand || 'N/A'}</TableCell>
                                                     <TableCell>{device.quantity ?? 'N/A'}</TableCell>
-                                                    <TableCell>{device.model || 'N/A'}</TableCell>
-                                                    <TableCell>
+                                                    <TableCell className="hidden lg:table-cell">{device.model || 'N/A'}</TableCell>
+                                                    <TableCell className="hidden md:table-cell">
                                                       {
                                                         device.device === 'Rack' && device.firmware 
                                                           ? `${device.firmware}U` 
