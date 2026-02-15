@@ -145,11 +145,11 @@ export default function InspectionsPage() {
                                     </TableHead>
                                 )}
                                 <TableHead>Title</TableHead>
-                                <TableHead>Site</TableHead>
+                                <TableHead className="hidden md:table-cell">Site</TableHead>
                                 <TableHead>Date</TableHead>
-                                <TableHead>Inspector</TableHead>
+                                <TableHead className="hidden lg:table-cell">Inspector</TableHead>
                                 <TableHead>Status</TableHead>
-                                <TableHead>Type</TableHead>
+                                <TableHead className="hidden lg:table-cell">Type</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -170,13 +170,13 @@ export default function InspectionsPage() {
                                             </TableCell>
                                         )}
                                         <TableCell>{req.title}</TableCell>
-                                        <TableCell>{req.siteName}</TableCell>
+                                        <TableCell className="hidden md:table-cell">{req.siteName}</TableCell>
                                         <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
-                                        <TableCell>{req.inspectorName}</TableCell>
+                                        <TableCell className="hidden lg:table-cell">{req.inspectorName}</TableCell>
                                         <TableCell>
                                             <Badge className={statusColors[req.status]}>{req.status}</Badge>
                                         </TableCell>
-                                        <TableCell>{req.inspectionType || 'N/A'}</TableCell>
+                                        <TableCell className="hidden lg:table-cell">{req.inspectionType || 'N/A'}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (

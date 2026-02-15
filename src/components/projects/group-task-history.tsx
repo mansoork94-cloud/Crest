@@ -210,11 +210,11 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                   </TableHead>
                 )}
                 <TableHead>Date</TableHead>
-                {columnVisibility.time && <TableHead>Time</TableHead>}
+                {columnVisibility.time && <TableHead className="hidden md:table-cell">Time</TableHead>}
                 {columnVisibility.hoursLogged && <TableHead>Hours Logged</TableHead>}
-                {columnVisibility.totalHoursRequired && <TableHead>Total Hours Required</TableHead>}
-                {columnVisibility.totalQtyDone && <TableHead>Total Qty Done</TableHead>}
-                {columnVisibility.users && <TableHead>Users</TableHead>}
+                {columnVisibility.totalHoursRequired && <TableHead className="hidden lg:table-cell">Total Hours Required</TableHead>}
+                {columnVisibility.totalQtyDone && <TableHead className="hidden lg:table-cell">Total Qty Done</TableHead>}
+                {columnVisibility.users && <TableHead className="hidden md:table-cell">Users</TableHead>}
                 <TableHead>Logged Tasks</TableHead>
               </TableRow>
             </TableHeader>
@@ -247,11 +247,11 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                           </TableCell>
                         )}
                         <TableCell>{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
-                        {columnVisibility.time && <TableCell>{log.timeIn} - {log.timeOut}</TableCell>}
+                        {columnVisibility.time && <TableCell className="hidden md:table-cell">{log.timeIn} - {log.timeOut}</TableCell>}
                         {columnVisibility.hoursLogged && <TableCell>{log.hours.toFixed(2)}</TableCell>}
-                        {columnVisibility.totalHoursRequired && <TableCell>{totalHoursRequired.toFixed(2)}</TableCell>}
-                        {columnVisibility.totalQtyDone && <TableCell>{totalQtyDone}</TableCell>}
-                        {columnVisibility.users && <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>}
+                        {columnVisibility.totalHoursRequired && <TableCell className="hidden lg:table-cell">{totalHoursRequired.toFixed(2)}</TableCell>}
+                        {columnVisibility.totalQtyDone && <TableCell className="hidden lg:table-cell">{totalQtyDone}</TableCell>}
+                        {columnVisibility.users && <TableCell className="hidden md:table-cell">{log.users.map(u => u.displayName).join(', ')}</TableCell>}
                         <TableCell>
                           {log.loggedTasks.map((loggedTask, index) => {
                             const task = allProjectTasks.find(t => t.id === loggedTask.taskId);

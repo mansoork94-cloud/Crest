@@ -267,8 +267,8 @@ export default function UsersPage() {
             />
           </TableHead>
           <TableHead>User</TableHead>
-          {columnVisibility.phoneNumber && <TableHead>Phone Number</TableHead>}
-          {columnVisibility.role && <TableHead>Role</TableHead>}
+          {columnVisibility.phoneNumber && <TableHead className="hidden md:table-cell">Phone Number</TableHead>}
+          {columnVisibility.role && <TableHead className="hidden md:table-cell">Role</TableHead>}
           {columnVisibility.status && <TableHead>Status</TableHead>}
         </TableRow>
       </TableHeader>
@@ -302,9 +302,9 @@ export default function UsersPage() {
                   </div>
                 </div>
               </TableCell>
-              {columnVisibility.phoneNumber && <TableCell>{user.phoneNumber || 'N/A'}</TableCell>}
+              {columnVisibility.phoneNumber && <TableCell className="hidden md:table-cell">{user.phoneNumber || 'N/A'}</TableCell>}
               {columnVisibility.role && 
-                <TableCell>
+                <TableCell className="hidden md:table-cell">
                   <div className="flex items-center gap-2 capitalize">
                     {roleIcons[user.role || 'unassigned']}
                     {user.role || 'Unassigned'}

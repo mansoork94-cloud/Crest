@@ -156,7 +156,7 @@ export default function AppointmentPage() {
   };
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = canManageGlobal ? 2 + visibleColumns.length : 1 + visibleColumns.length;
+  const colSpan = (canManageGlobal ? 2 : 1) + visibleColumns.length;
 
   return (
     <div>
@@ -245,9 +245,9 @@ export default function AppointmentPage() {
                       </TableHead>
                     )}
                     <TableHead>Title</TableHead>
-                    {columnVisibility.client && <TableHead>Client</TableHead>}
+                    {columnVisibility.client && <TableHead className="hidden md:table-cell">Client</TableHead>}
                     <TableHead>Date & Time</TableHead>
-                    {columnVisibility.rescheduledTo && <TableHead>Rescheduled To</TableHead>}
+                    {columnVisibility.rescheduledTo && <TableHead className="hidden lg:table-cell">Rescheduled To</TableHead>}
                     {columnVisibility.status && <TableHead>Status</TableHead>}
                   </TableRow>
                 </TableHeader>
@@ -273,10 +273,10 @@ export default function AppointmentPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{appointment.title}</TableCell>
-                        {columnVisibility.client && <TableCell>{appointment.clientName || 'N/A'}</TableCell>}
+                        {columnVisibility.client && <TableCell className="hidden md:table-cell">{appointment.clientName || 'N/A'}</TableCell>}
                         <TableCell>{appointment.date ? `${format(new Date(appointment.date), 'MMM dd, yyyy')}, ${appointment.time}` : 'N/A'}</TableCell>
                         {columnVisibility.rescheduledTo && 
-                          <TableCell>
+                          <TableCell className="hidden lg:table-cell">
                             {appointment.status === 'postponed' && appointment.rescheduledDate
                               ? `${format(new Date(appointment.rescheduledDate), 'MMM dd, yyyy')}, ${appointment.rescheduledTime || ''}`
                               : 'N/A'

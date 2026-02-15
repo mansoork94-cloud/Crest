@@ -218,8 +218,8 @@ export default function ToolsAndAssetsPage() {
                         </TableHead>
                     )}
                     <TableHead>Asset Type</TableHead>
-                    <TableHead>Brand</TableHead>
-                    <TableHead>Model Number</TableHead>
+                    <TableHead className="hidden md:table-cell">Brand</TableHead>
+                    <TableHead className="hidden lg:table-cell">Model Number</TableHead>
                     <TableHead>Quantity</TableHead>
                     {canManage && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
@@ -243,8 +243,8 @@ export default function ToolsAndAssetsPage() {
                                 </TableCell>
                             )}
                             <TableCell className="font-medium">{tool.assetType}</TableCell>
-                            <TableCell>{tool.brand || '-'}</TableCell>
-                            <TableCell>{tool.modelNumber || '-'}</TableCell>
+                            <TableCell className="hidden md:table-cell">{tool.brand || '-'}</TableCell>
+                            <TableCell className="hidden lg:table-cell">{tool.modelNumber || '-'}</TableCell>
                             <TableCell>{tool.quantity}</TableCell>
                             {canManage && 
                                 <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>

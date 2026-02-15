@@ -267,7 +267,7 @@ export default function SchedulePage() {
                                 )}
                                 <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
                                 <TableHead><Button variant="ghost" onClick={() => requestSort('createdBy')}>Created By {getSortIndicator('createdBy')}</Button></TableHead>
-                                {columnVisibility.createdAt && <TableHead><Button variant="ghost" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
+                                {columnVisibility.createdAt && <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
                                 <TableHead className="text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -302,7 +302,7 @@ export default function SchedulePage() {
                                                 <span>{schedule.createdBy.displayName}</span>
                                             </div>
                                         </TableCell>
-                                        {columnVisibility.createdAt && <TableCell>{format(new Date(schedule.createdAt), 'PP p')}</TableCell>}
+                                        {columnVisibility.createdAt && <TableCell className="hidden md:table-cell">{format(new Date(schedule.createdAt), 'PP p')}</TableCell>}
                                         <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                             <Button variant="ghost" size="icon" asChild>
                                                 <Link href={`/schedule/report?date=${schedule.date}`}>

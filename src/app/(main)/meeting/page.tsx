@@ -245,11 +245,11 @@ export default function MeetingPage() {
                       </TableHead>
                     )}
                     <TableHead>Title</TableHead>
-                    {columnVisibility.client && <TableHead>Client</TableHead>}
-                    {columnVisibility.meetingType && <TableHead>Type</TableHead>}
-                    {columnVisibility.locationLink && <TableHead>Location/Link</TableHead>}
+                    {columnVisibility.client && <TableHead className="hidden md:table-cell">Client</TableHead>}
+                    {columnVisibility.meetingType && <TableHead className="hidden lg:table-cell">Type</TableHead>}
+                    {columnVisibility.locationLink && <TableHead className="hidden lg:table-cell">Location/Link</TableHead>}
                     <TableHead>Date & Time</TableHead>
-                    {columnVisibility.rescheduledTo && <TableHead>Rescheduled To</TableHead>}
+                    {columnVisibility.rescheduledTo && <TableHead className="hidden xl:table-cell">Rescheduled To</TableHead>}
                     {columnVisibility.status && <TableHead>Status</TableHead>}
                   </TableRow>
                 </TableHeader>
@@ -275,10 +275,10 @@ export default function MeetingPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{meeting.title}</TableCell>
-                        {columnVisibility.client && <TableCell>{meeting.clientName || 'N/A'}</TableCell>}
-                        {columnVisibility.meetingType && <TableCell>{meeting.meetingType || 'Offline'}</TableCell>}
+                        {columnVisibility.client && <TableCell className="hidden md:table-cell">{meeting.clientName || 'N/A'}</TableCell>}
+                        {columnVisibility.meetingType && <TableCell className="hidden lg:table-cell">{meeting.meetingType || 'Offline'}</TableCell>}
                         {columnVisibility.locationLink && (
-                            <TableCell>
+                            <TableCell className="hidden lg:table-cell">
                                 {meeting.latitude && meeting.longitude ? (
                                      <a href={`https://www.google.com/maps/search/?api=1&query=${meeting.latitude},${meeting.longitude}`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
                                         <MapPin className="h-4 w-4" />
@@ -298,7 +298,7 @@ export default function MeetingPage() {
                         )}
                         <TableCell>{meeting.date ? `${format(new Date(meeting.date), 'MMM dd, yyyy')}, ${meeting.time}` : 'N/A'}</TableCell>
                         {columnVisibility.rescheduledTo && 
-                          <TableCell>
+                          <TableCell className="hidden xl:table-cell">
                             {meeting.status === 'postponed' && meeting.rescheduledDate
                               ? `${format(new Date(meeting.rescheduledDate), 'MMM dd, yyyy')}, ${meeting.rescheduledTime || ''}`
                               : 'N/A'

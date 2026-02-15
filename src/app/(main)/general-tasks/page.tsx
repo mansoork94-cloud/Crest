@@ -222,11 +222,11 @@ export default function GeneralTasksPage() {
                       </TableHead>
                     )}
                     <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('assignedToName')}>Assigned To {getSortIndicator('assignedToName')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
+                    <TableHead className="hidden lg:table-cell"><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                    <TableHead className="hidden lg:table-cell"><Button variant="ghost" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>
+                    <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('assignedToName')}>Assigned To {getSortIndicator('assignedToName')}</Button></TableHead>
+                    <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
+                    <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
                     {canManage && <TableHead className="text-right">Actions</TableHead>}
                   </TableRow>
@@ -248,11 +248,11 @@ export default function GeneralTasksPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{task.title}</TableCell>
-                        <TableCell>{task.clientName || 'N/A'}</TableCell>
-                        <TableCell>{task.projectName || 'N/A'}</TableCell>
-                        <TableCell>{task.assignedToName}</TableCell>
-                        <TableCell>{format(new Date(task.dueDate), 'PPP')}</TableCell>
-                        <TableCell>
+                        <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>
+                        <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>
+                        <TableCell className="hidden md:table-cell">{task.assignedToName}</TableCell>
+                        <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'PPP')}</TableCell>
+                        <TableCell className="hidden md:table-cell">
                           <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
                         </TableCell>
                         <TableCell>

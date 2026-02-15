@@ -278,7 +278,7 @@ export default function ClientsPage() {
                     </Button>
                 </TableHead>
                 {columnVisibility.representedProjects && 
-                  <TableHead>
+                  <TableHead className="hidden md:table-cell">
                       <Button variant="ghost" onClick={() => requestSort('representedProjects')}>
                           Represented Projects
                           {getSortIndicator('representedProjects')}
@@ -307,7 +307,7 @@ export default function ClientsPage() {
                       </TableCell>
                       <TableCell className="font-medium">{client.name}</TableCell>
                       {columnVisibility.representedProjects && 
-                        <TableCell onClick={(e) => e.stopPropagation()}>
+                        <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
                           {clientProjects.length > 0 ? (
                             clientProjects.map((p, index) => (
                               <span key={p.id}>
