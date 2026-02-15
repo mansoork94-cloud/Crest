@@ -44,8 +44,8 @@ const meetingSchema = z.object({
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().url().optional().or(z.literal('')),
   mapLocation: z.string().url().optional().or(z.literal('')),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
   rescheduledDateTime: z.string().optional(),
 }).refine(data => {

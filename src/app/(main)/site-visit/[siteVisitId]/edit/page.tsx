@@ -39,9 +39,9 @@ const siteVisitSchema = z.object({
   dateTime: z.string().min(1, { message: 'Please select a date and time.' }),
   notes: z.string().optional(),
   status: z.enum(['planned', 'completed', 'cancelled']),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
-  mapLocation: z.string().optional(),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
+  mapLocation: z.string().url().optional().or(z.literal('')),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
@@ -204,7 +204,7 @@ export default function EditSiteVisitPage() {
         status: values.status,
         latitude: values.latitude || null,
         longitude: values.longitude || null,
-        mapLocation: values.mapLocation,
+        mapLocation: values.mapLocation || '',
     };
     
     updateDocumentNonBlocking(siteVisitDocRef, updatedSiteVisitData);

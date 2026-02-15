@@ -40,9 +40,9 @@ const siteVisitSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['planned', 'completed', 'cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
-  latitude: z.number().optional(),
-  longitude: z.number().optional(),
-  mapLocation: z.string().optional(),
+  latitude: z.number().nullable().optional(),
+  longitude: z.number().nullable().optional(),
+  mapLocation: z.string().url().optional().or(z.literal('')),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
@@ -195,7 +195,7 @@ export default function NewSiteVisitPage() {
       memberUids: values.memberUids,
       latitude: values.latitude || null,
       longitude: values.longitude || null,
-      mapLocation: values.mapLocation,
+      mapLocation: values.mapLocation || '',
     };
     
     addDocumentNonBlocking(siteVisitsCollectionRef, newSiteVisitData);
