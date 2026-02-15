@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, Trash2 } from 'lucide-react';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { PPMReport, AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -29,6 +29,7 @@ export default function AmcReportsPage() {
     const firestore = useFirestore();
     const router = useRouter();
     const { toast } = useToast();
+    const { profile } = useAuth();
     const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
@@ -38,6 +39,7 @@ export default function AmcReportsPage() {
     const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
     const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
+    const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
     const isLoading = isReportsLoading || isAmcsLoading;
 
     const enrichedReports = useMemo(() => {
@@ -135,7 +137,7 @@ export default function AmcReportsPage() {
                 </Link>
             </Button>
 
-             {numSelected > 0 && (
+             {canManage && numSelected > 0 && (
                 <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
                     <span className="text-sm font-medium pl-2">{numSelected} report{numSelected > 1 ? 's' : ''} selected</span>
                     <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -154,13 +156,15 @@ export default function AmcReportsPage() {
                    <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="w-[50px] px-4">
-                                    <Checkbox
-                                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                                        onCheckedChange={handleSelectAll}
-                                        aria-label="Select all reports"
-                                    />
-                                </TableHead>
+                                {canManage && (
+                                    <TableHead className="w-[50px] px-4">
+                                        <Checkbox
+                                            checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                                            onCheckedChange={handleSelectAll}
+                                            aria-label="Select all reports"
+                                        />
+                                    </TableHead>
+                                )}
                                 <TableHead>Report Date</TableHead>
                                 <TableHead>AMC Name</TableHead>
                                 <TableHead>Client Name</TableHead>
@@ -176,13 +180,15 @@ export default function AmcReportsPage() {
                                         data-state={selectedReportIds.includes(report.id) ? "selected" : ""}
                                         className="cursor-pointer"
                                     >
-                                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                                            <Checkbox
-                                                checked={selectedReportIds.includes(report.id)}
-                                                onCheckedChange={(checked) => handleSelect(report.id, !!checked)}
-                                                aria-label={`Select report for ${report.amcName}`}
-                                            />
-                                        </TableCell>
+                                        {canManage && (
+                                            <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                                                <Checkbox
+                                                    checked={selectedReportIds.includes(report.id)}
+                                                    onCheckedChange={(checked) => handleSelect(report.id, !!checked)}
+                                                    aria-label={`Select report for ${report.amcName}`}
+                                                />
+                                            </TableCell>
+                                        )}
                                         <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{format(new Date(report.createdAt), 'PPP')}</TableCell>
                                         <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)} className="font-medium">{report.amcName}</TableCell>
                                         <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.clientName}</TableCell>
@@ -192,7 +198,7 @@ export default function AmcReportsPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center h-24">No PPM reports found.</TableCell>
+                                    <TableCell colSpan={canManage ? 6 : 5} className="text-center h-24">No PPM reports found.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>

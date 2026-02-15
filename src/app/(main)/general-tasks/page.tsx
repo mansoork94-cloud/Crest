@@ -110,7 +110,9 @@ export default function GeneralTasksPage() {
   }
 
   const isLoading = isTasksLoading || isAuthLoading;
-  const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
+  const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff', [profile]);
+  const canBatchManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedTaskIds.length === 0) return;
@@ -156,7 +158,7 @@ export default function GeneralTasksPage() {
   const allSelected = sortedTasks && sortedTasks.length > 0 && numSelected === sortedTasks.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedTasks?.length || 0);
 
-  const colSpan = canManage ? 9 : 7;
+  const colSpan = (canBatchManage ? 1 : 0) + (canManage ? 1 : 0) + 7;
 
   return (
     <div>
@@ -172,7 +174,7 @@ export default function GeneralTasksPage() {
         )}
       </div>
 
-      {canManage && numSelected > 0 && (
+      {canBatchManage && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} task{numSelected > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -212,7 +214,7 @@ export default function GeneralTasksPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {canManage && (
+                    {canBatchManage && (
                       <TableHead className="w-[50px] px-4">
                         <Checkbox
                           checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
@@ -238,7 +240,7 @@ export default function GeneralTasksPage() {
                         key={task.id} 
                         data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
                       >
-                        {canManage && (
+                        {canBatchManage && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selectedTaskIds.includes(task.id)}

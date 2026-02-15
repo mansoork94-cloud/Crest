@@ -128,9 +128,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   };
 
   const groupWorkLogs = project.groupWorkLogs || [];
-  const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
-  const canManage = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
-  const canDelete = currentUserProjectRole === 'owner';
+  const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
   
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -188,7 +186,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           </div>
         </CardHeader>
         <CardContent>
-          {canDelete && numSelected > 0 && (
+          {canManage && numSelected > 0 && (
             <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
               <span className="text-sm font-medium pl-2">{numSelected} log{numSelected > 1 ? 's' : ''} selected</span>
               <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -200,7 +198,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           <Table>
             <TableHeader>
               <TableRow>
-                 {canDelete && (
+                 {canManage && (
                   <TableHead className="w-[50px] px-4">
                     <Checkbox
                       checked={allSelected}
@@ -237,7 +235,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                         onClick={() => canManage && router.push(`/projects/${project.id}/group-tasks/${log.id}/edit`)}
                         className={canManage ? "cursor-pointer" : ""}
                     >
-                        {canDelete && (
+                        {canManage && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selectedLogIds.includes(log.id)}

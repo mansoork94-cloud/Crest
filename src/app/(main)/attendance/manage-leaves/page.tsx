@@ -45,6 +45,7 @@ export default function ManageLeavesPage() {
     }, [firestore]);
     const { data: leaveRequests, isLoading: isLeavesLoading } = useCollection<LeaveRequest>(leaveRequestsCollection);
     
+    const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
     const isLoading = isAuthLoading || isLeavesLoading;
 
     const sortedLeaveRequests = useMemo(() => {
@@ -53,10 +54,10 @@ export default function ManageLeavesPage() {
     }, [leaveRequests]);
     
     useEffect(() => {
-      if (!isLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+      if (!isLoading && !canManage) {
         router.push('/dashboard');
       }
-    }, [isLoading, profile, router]);
+    }, [isLoading, canManage, router]);
 
     const handleBatchDelete = async () => {
         if (!firestore || selectedRequestIds.length === 0) return;
@@ -103,14 +104,14 @@ export default function ManageLeavesPage() {
     const isIndeterminate = numSelected > 0 && numSelected < (sortedLeaveRequests?.length || 0);
 
 
-    if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
+    if (isLoading || !canManage) {
         return <Skeleton className="h-screen w-full" />;
     }
 
     return (
         <div>
             <h1 className="text-3xl font-headline font-bold mb-6">Manage Leave Requests</h1>
-             {numSelected > 0 && (
+             {canManage && numSelected > 0 && (
                 <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
                     <span className="text-sm font-medium pl-2">{numSelected} request{numSelected > 1 ? 's' : ''} selected</span>
                     <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -128,13 +129,15 @@ export default function ManageLeavesPage() {
                     <Table>
                         <TableHeader>
                             <TableRow>
-                                <TableHead className="w-[50px] px-4">
-                                    <Checkbox
-                                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                                        onCheckedChange={handleSelectAll}
-                                        aria-label="Select all requests"
-                                    />
-                                </TableHead>
+                                {canManage && (
+                                    <TableHead className="w-[50px] px-4">
+                                        <Checkbox
+                                            checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                                            onCheckedChange={handleSelectAll}
+                                            aria-label="Select all requests"
+                                        />
+                                    </TableHead>
+                                )}
                                 <TableHead>User</TableHead>
                                 <TableHead>Leave Dates</TableHead>
                                 <TableHead>Reason</TableHead>
@@ -150,13 +153,15 @@ export default function ManageLeavesPage() {
                                         data-state={selectedRequestIds.includes(req.id) ? "selected" : ""}
                                         className="cursor-pointer" 
                                     >
-                                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                                            <Checkbox
-                                                checked={selectedRequestIds.includes(req.id)}
-                                                onCheckedChange={(checked) => handleSelect(req.id, !!checked)}
-                                                aria-label={`Select request from ${req.userName}`}
-                                            />
-                                        </TableCell>
+                                        {canManage && (
+                                            <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                                                <Checkbox
+                                                    checked={selectedRequestIds.includes(req.id)}
+                                                    onCheckedChange={(checked) => handleSelect(req.id, !!checked)}
+                                                    aria-label={`Select request from ${req.userName}`}
+                                                />
+                                            </TableCell>
+                                        )}
                                         <TableCell onClick={() => router.push(`/attendance/manage-leaves/${req.id}`)}>{req.userName}</TableCell>
                                         <TableCell onClick={() => router.push(`/attendance/manage-leaves/${req.id}`)}>{format(new Date(req.startDate), 'PPP')} - {format(new Date(req.endDate), 'PPP')}</TableCell>
                                         <TableCell onClick={() => router.push(`/attendance/manage-leaves/${req.id}`)}>{req.reason}</TableCell>
@@ -168,7 +173,7 @@ export default function ManageLeavesPage() {
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={6} className="text-center h-24">No leave requests found.</TableCell>
+                                    <TableCell colSpan={canManage ? 6 : 5} className="text-center h-24">No leave requests found.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>

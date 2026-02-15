@@ -7,7 +7,7 @@ import { PlusCircle, Trash2, Search, MapPin } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { SiteDetail } from '@/lib/types';
+import type { SiteDetail, Camera, NVR, OtherDevice } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useRouter } from "next/navigation";
@@ -55,6 +55,9 @@ export default function SiteDetailsPage() {
   }, [siteDetails, searchTerm]);
 
   const isLoading = isSiteDetailsLoading || isAuthLoading;
+  
+  const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff', [profile]);
+  const canBatchManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedIds.length === 0) return;
@@ -100,8 +103,6 @@ export default function SiteDetailsPage() {
   const allSelected = filteredSiteDetails && filteredSiteDetails.length > 0 && numSelected === filteredSiteDetails.length;
   const isIndeterminate = numSelected > 0 && numSelected < (filteredSiteDetails?.length || 0);
 
-  const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
-
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -116,7 +117,7 @@ export default function SiteDetailsPage() {
         )}
       </div>
 
-      {canManage && numSelected > 0 && (
+      {canBatchManage && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} site detail{numSelected > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -156,7 +157,7 @@ export default function SiteDetailsPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {canManage && (
+                    {canBatchManage && (
                       <TableHead className="w-[50px] px-4">
                         <Checkbox
                           checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
@@ -181,7 +182,7 @@ export default function SiteDetailsPage() {
                         onClick={() => router.push(`/site-details/${detail.id}`)}
                         className="cursor-pointer"
                       >
-                        {canManage && (
+                        {canBatchManage && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                             <Checkbox
                               checked={selectedIds.includes(detail.id)}
@@ -214,7 +215,7 @@ export default function SiteDetailsPage() {
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canManage ? 6 : 5} className="text-center h-24">
+                      <TableCell colSpan={canBatchManage ? 6 : 5} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site details have been created yet.'}
                       </TableCell>
                     </TableRow>

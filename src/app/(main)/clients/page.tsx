@@ -51,11 +51,13 @@ export default function ClientsPage() {
     representedProjects: true,
   });
 
+  const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+
   useEffect(() => {
-    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+    if (!isAuthLoading && !canManage) {
       router.push('/dashboard');
     }
-  }, [profile, isAuthLoading, router]);
+  }, [profile, isAuthLoading, router, canManage]);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -127,8 +129,6 @@ export default function ClientsPage() {
 
   const isLoading = isClientsLoading || isProjectsLoading || isAuthLoading;
   
-  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
-
   const handleBatchDelete = async () => {
     if (!firestore || selectedClientIds.length === 0) return;
 
@@ -174,7 +174,7 @@ export default function ClientsPage() {
   const isIndeterminate = numSelected > 0 && numSelected < (sortedClients?.length || 0);
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = 2 + visibleColumns.length;
+  const colSpan = (canManage ? 1 : 0) + 1 + visibleColumns.length;
   
   if (isLoading || !canManage) {
     return (
@@ -211,7 +211,7 @@ export default function ClientsPage() {
         </Button>
       </div>
 
-      {numSelected > 0 && (
+      {canManage && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} client{numSelected > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -264,13 +264,15 @@ export default function ClientsPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                  <TableHead className="w-[50px] px-4">
-                  <Checkbox
-                    checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                    onCheckedChange={handleSelectAll}
-                    aria-label="Select all clients"
-                  />
-                </TableHead>
+                {canManage && (
+                    <TableHead className="w-[50px] px-4">
+                    <Checkbox
+                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                        onCheckedChange={handleSelectAll}
+                        aria-label="Select all clients"
+                    />
+                    </TableHead>
+                )}
                 <TableHead>
                     <Button variant="ghost" onClick={() => requestSort('name')}>
                         Name
@@ -298,13 +300,15 @@ export default function ClientsPage() {
                       onClick={() => router.push(`/clients/${client.id}/edit`)}
                       className="cursor-pointer"
                     >
-                      <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                        <Checkbox
-                          checked={selectedClientIds.includes(client.id)}
-                          onCheckedChange={(checked) => handleSelect(client.id, !!checked)}
-                          aria-label={`Select client ${client.name}`}
-                        />
-                      </TableCell>
+                      {canManage && (
+                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                          <Checkbox
+                              checked={selectedClientIds.includes(client.id)}
+                              onCheckedChange={(checked) => handleSelect(client.id, !!checked)}
+                              aria-label={`Select client ${client.name}`}
+                          />
+                          </TableCell>
+                      )}
                       <TableCell className="font-medium">{client.name}</TableCell>
                       {columnVisibility.representedProjects && 
                         <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>

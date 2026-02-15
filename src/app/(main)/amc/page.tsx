@@ -53,6 +53,8 @@ export default function AmcPage() {
     entityStatus: false,
   });
 
+  const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+
   const amcCollection = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
 
@@ -166,7 +168,7 @@ export default function AmcPage() {
   const isIndeterminate = numSelected > 0 && numSelected < (sortedAmcs?.length || 0);
   
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = 3 + visibleColumns.length;
+  const colSpan = (canManage ? 1 : 0) + 2 + visibleColumns.length;
 
   return (
     <div>
@@ -180,7 +182,7 @@ export default function AmcPage() {
         </Button>
       </div>
 
-      {numSelected > 0 && (
+      {canManage && numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} AMC{numSelected > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
@@ -243,13 +245,15 @@ export default function AmcPage() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[50px] px-4">
-                      <Checkbox
-                        checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                        onCheckedChange={handleSelectAll}
-                        aria-label="Select all AMCs"
-                      />
-                    </TableHead>
+                    {canManage && (
+                        <TableHead className="w-[50px] px-4">
+                        <Checkbox
+                            checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                            onCheckedChange={handleSelectAll}
+                            aria-label="Select all AMCs"
+                        />
+                        </TableHead>
+                    )}
                     <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
                     {columnVisibility.amcType && <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
@@ -267,13 +271,15 @@ export default function AmcPage() {
                         onClick={() => router.push(`/amc/${amc.id}`)} 
                         className="cursor-pointer"
                       >
-                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                          <Checkbox
-                            checked={selectedAmcIds.includes(amc.id)}
-                            onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
-                            aria-label={`Select AMC for ${amc.clientName}`}
-                          />
-                        </TableCell>
+                        {canManage && (
+                            <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                            <Checkbox
+                                checked={selectedAmcIds.includes(amc.id)}
+                                onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
+                                aria-label={`Select AMC for ${amc.clientName}`}
+                            />
+                            </TableCell>
+                        )}
                         <TableCell className="font-medium">{amc.name}</TableCell>
                         <TableCell className="font-medium">{amc.clientName}</TableCell>
                         {columnVisibility.amcType && <TableCell className="hidden md:table-cell">{amc.amcType}</TableCell>}
