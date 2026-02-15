@@ -154,19 +154,29 @@ export default function ProjectReportDetailPage() {
                                         <TableHead>Status</TableHead>
                                         <TableHead>Due Date</TableHead>
                                         <TableHead>Qty</TableHead>
+                                        <TableHead>Hrs Logged</TableHead>
+                                        <TableHead>Hrs Req.</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {scope.tasks.length > 0 ? scope.tasks.map(task => (
+                                    {scope.tasks.length > 0 ? scope.tasks.map(task => {
+                                      const hoursRequired = (task.minutesPerQty && task.quantity)
+                                        ? (task.minutesPerQty * task.quantity) / 60
+                                        : 0;
+
+                                      return (
                                         <TableRow key={task.id}>
                                             <TableCell>{task.name}</TableCell>
                                             <TableCell><Badge variant={task.status === 'Done' ? 'default' : 'secondary'}>{task.status}</Badge></TableCell>
                                             <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'PPP') : 'N/A'}</TableCell>
                                             <TableCell>{`${task.quantityDone || 0} / ${task.quantity || 'N/A'}`}</TableCell>
+                                            <TableCell>{(task.loggedHours || 0).toFixed(2)}</TableCell>
+                                            <TableCell>{hoursRequired.toFixed(2)}</TableCell>
                                         </TableRow>
-                                    )) : (
+                                      )
+                                    }) : (
                                         <TableRow>
-                                            <TableCell colSpan={4} className="text-center">No tasks in this scope.</TableCell>
+                                            <TableCell colSpan={6} className="text-center">No tasks in this scope.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
