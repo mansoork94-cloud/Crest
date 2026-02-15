@@ -213,9 +213,13 @@ export default function NewMeetingPage() {
     }
     
     const [date, time] = values.dateTime.split('T');
-    let rescheduledDate, rescheduledTime;
-    if (values.rescheduledDateTime) {
-        [rescheduledDate, rescheduledTime] = values.rescheduledDateTime.split('T');
+    
+    let rescheduledDate = '';
+    let rescheduledTime = '';
+    if (values.status === 'postponed' && values.rescheduledDateTime) {
+        const parts = values.rescheduledDateTime.split('T');
+        rescheduledDate = parts[0] || '';
+        rescheduledTime = parts[1] || '';
     }
 
     const newMeetingData = {
@@ -232,14 +236,14 @@ export default function NewMeetingPage() {
       createdAt: new Date().toISOString(),
       status: values.status,
       meetingType: values.meetingType,
-      meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
+      meetingLink: values.meetingType === 'Online' ? (values.meetingLink || '') : '',
       mapLocation: values.meetingType === 'Offline' ? (values.mapLocation || '') : '',
       latitude: values.latitude || null,
       longitude: values.longitude || null,
       members: members,
       memberUids: values.memberUids,
-      rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
-      rescheduledTime: values.status === 'postponed' ? rescheduledTime : '',
+      rescheduledDate,
+      rescheduledTime,
     };
     
     addDocumentNonBlocking(meetingsCollectionRef, newMeetingData);

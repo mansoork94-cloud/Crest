@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -220,9 +221,13 @@ export default function EditMeetingPage() {
     const meetingDocRef = doc(firestore, 'meetings', meeting.id);
     
     const [date, time] = values.dateTime.split('T');
-    let rescheduledDate, rescheduledTime;
-    if (values.rescheduledDateTime) {
-        [rescheduledDate, rescheduledTime] = values.rescheduledDateTime.split('T');
+    
+    let rescheduledDate = '';
+    let rescheduledTime = '';
+    if (values.status === 'postponed' && values.rescheduledDateTime) {
+        const parts = values.rescheduledDateTime.split('T');
+        rescheduledDate = parts[0] || '';
+        rescheduledTime = parts[1] || '';
     }
     
     const updatedMeetingData = {
@@ -238,12 +243,12 @@ export default function EditMeetingPage() {
         notes: values.notes,
         status: values.status,
         meetingType: values.meetingType,
-        meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
+        meetingLink: values.meetingType === 'Online' ? (values.meetingLink || '') : '',
         mapLocation: values.meetingType === 'Offline' ? (values.mapLocation || '') : '',
         latitude: values.latitude || null,
         longitude: values.longitude || null,
-        rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
-        rescheduledTime: values.status === 'postponed' ? rescheduledTime : '',
+        rescheduledDate,
+        rescheduledTime,
     };
     
     updateDocumentNonBlocking(meetingDocRef, updatedMeetingData);
