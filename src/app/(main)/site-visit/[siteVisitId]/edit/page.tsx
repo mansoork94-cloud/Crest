@@ -41,7 +41,7 @@ const siteVisitSchema = z.object({
   status: z.enum(['planned', 'completed', 'cancelled']),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
-  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  mapLocation: z.string().optional(),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];

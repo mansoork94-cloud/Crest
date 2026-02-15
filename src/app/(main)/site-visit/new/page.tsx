@@ -42,7 +42,7 @@ const siteVisitSchema = z.object({
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
-  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  mapLocation: z.string().optional(),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];

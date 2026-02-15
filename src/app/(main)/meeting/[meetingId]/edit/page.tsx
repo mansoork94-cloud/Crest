@@ -42,7 +42,7 @@ const meetingSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
-  meetingLink: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  meetingLink: z.string().optional(),
   mapLocation: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
