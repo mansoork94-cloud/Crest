@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/toaster"
 import { FirebaseClientProvider } from '@/firebase';
 import { AuthProvider } from '@/firebase/auth/auth-provider';
 import { ThemeProvider } from '@/components/theme-provider';
+import DynamicFavicon from '@/components/layout/dynamic-favicon';
 
 export const metadata: Metadata = {
   title: 'Crest',
@@ -36,6 +37,7 @@ export default function RootLayout({
         >
           <FirebaseClientProvider>
             <AuthProvider>
+              <DynamicFavicon />
               {children}
               <Toaster />
             </AuthProvider>

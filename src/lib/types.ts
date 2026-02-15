@@ -47,6 +47,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -457,6 +458,7 @@ export type CompanyProfile = {
   id: string;
   name: string;
   logoUrl?: string | null;
+  faviconUrl?: string | null;
   address?: string | null;
   phone?: string | null;
   email?: string | null;

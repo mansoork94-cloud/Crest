@@ -29,6 +29,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 const companyProfileSchema = z.object({
   name: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
   logoUrl: z.string().optional().or(z.literal('')),
+  faviconUrl: z.string().optional().or(z.literal('')),
   address: z.string().optional().or(z.literal('')),
   phone: z.string().optional().or(z.literal('')),
   email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
@@ -58,6 +59,7 @@ export default function CompanyProfilePage() {
     defaultValues: {
       name: '',
       logoUrl: '',
+      faviconUrl: '',
       address: '',
       phone: '',
       email: '',
@@ -68,12 +70,14 @@ export default function CompanyProfilePage() {
   useLeavePrompt(form.formState.isDirty);
   
   const logoUrl = form.watch('logoUrl');
+  const faviconUrl = form.watch('faviconUrl');
 
   useEffect(() => {
     if (companyProfile) {
       form.reset({
         name: companyProfile.name || '',
         logoUrl: companyProfile.logoUrl || '',
+        faviconUrl: companyProfile.faviconUrl || '',
         address: companyProfile.address || '',
         phone: companyProfile.phone || '',
         email: companyProfile.email || '',
@@ -97,6 +101,27 @@ export default function CompanyProfilePage() {
       reader.onloadend = () => {
         if (typeof reader.result === 'string') {
           form.setValue('logoUrl', reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleFaviconUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 50 * 1024) { // 50KB limit for favicons
+        toast({
+          variant: 'destructive',
+          title: 'Favicon too large',
+          description: 'Please upload an image smaller than 50KB.',
+        });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          form.setValue('faviconUrl', reader.result);
         }
       };
       reader.readAsDataURL(file);
@@ -164,22 +189,41 @@ export default function CompanyProfilePage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        <div className="flex flex-col items-center gap-4">
-                            <Avatar className="h-24 w-24">
-                                <AvatarImage src={logoUrl || undefined} alt={form.getValues('name')} />
-                                <AvatarFallback>{form.getValues('name')?.charAt(0) || 'C'}</AvatarFallback>
-                            </Avatar>
-                             <Button variant="outline" type="button" onClick={() => document.getElementById('logo-upload')?.click()}>
-                                Upload Logo
-                            </Button>
-                            <input 
-                                id="logo-upload"
-                                type="file"
-                                accept="image/png, image/jpeg, image/gif"
-                                className="hidden"
-                                onChange={handleLogoUpload}
-                            />
-                            <p className="text-xs text-muted-foreground">Max file size: 250KB.</p>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                            <div className="flex flex-col items-center text-center gap-4">
+                                <Avatar className="h-24 w-24">
+                                    <AvatarImage src={logoUrl || undefined} alt={form.getValues('name')} />
+                                    <AvatarFallback>{form.getValues('name')?.charAt(0) || 'C'}</AvatarFallback>
+                                </Avatar>
+                                <Button variant="outline" type="button" onClick={() => document.getElementById('logo-upload')?.click()}>
+                                    Upload Logo
+                                </Button>
+                                <input 
+                                    id="logo-upload"
+                                    type="file"
+                                    accept="image/png, image/jpeg, image/gif"
+                                    className="hidden"
+                                    onChange={handleLogoUpload}
+                                />
+                                <p className="text-xs text-muted-foreground">Max file size: 250KB.</p>
+                            </div>
+                             <div className="flex flex-col items-center text-center gap-4">
+                                <Avatar className="h-24 w-24 p-2 bg-muted rounded-md">
+                                    <AvatarImage src={faviconUrl || undefined} alt="Favicon Preview" className="object-contain" />
+                                    <AvatarFallback>ICO</AvatarFallback>
+                                </Avatar>
+                                <Button variant="outline" type="button" onClick={() => document.getElementById('favicon-upload')?.click()}>
+                                    Upload Favicon
+                                </Button>
+                                <input 
+                                    id="favicon-upload"
+                                    type="file"
+                                    accept="image/png, image/jpeg, image/gif, image/x-icon, image/svg+xml"
+                                    className="hidden"
+                                    onChange={handleFaviconUpload}
+                                />
+                                <p className="text-xs text-muted-foreground">Recommended: 32x32. Max: 50KB.</p>
+                            </div>
                         </div>
                         <FormField
                             control={form.control}
