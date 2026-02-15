@@ -101,8 +101,17 @@ export default function SiteVisitPage() {
   const isLoading = isSiteVisitsLoading || isAuthLoading;
 
   const handleBatchDelete = async () => {
-    if (!firestore || selectedSiteVisitIds.length === 0 || !canManageGlobal) return;
+    if (!firestore || selectedSiteVisitIds.length === 0) return;
 
+    if (!canManageGlobal) {
+        toast({
+            variant: 'destructive',
+            title: 'Permission Denied',
+            description: 'You do not have permission to delete site visits.'
+        });
+        return;
+    }
+    
     const batch = writeBatch(firestore);
     selectedSiteVisitIds.forEach(visitId => {
         const visitDocRef = doc(firestore, 'site-visits', visitId);
@@ -145,7 +154,7 @@ export default function SiteVisitPage() {
   const isIndeterminate = numSelected > 0 && numSelected < (filteredSiteVisits?.length || 0);
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canManageGlobal ? 2 : 1) + visibleColumns.length;
+  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
 
   return (
     <div>
@@ -234,11 +243,11 @@ export default function SiteVisitPage() {
                       </TableHead>
                     )}
                     <TableHead>Title</TableHead>
-                    {columnVisibility.client && <TableHead>Client</TableHead>}
-                    {columnVisibility.project && <TableHead>Project</TableHead>}
-                    {columnVisibility.members && <TableHead>Members</TableHead>}
+                    {columnVisibility.client && <TableHead className="hidden md:table-cell">Client</TableHead>}
+                    {columnVisibility.project && <TableHead className="hidden lg:table-cell">Project</TableHead>}
+                    {columnVisibility.members && <TableHead className="hidden lg:table-cell">Members</TableHead>}
                     <TableHead>Date & Time</TableHead>
-                    {columnVisibility.location && <TableHead>Location</TableHead>}
+                    {columnVisibility.location && <TableHead className="hidden xl:table-cell">Location</TableHead>}
                     {columnVisibility.status && <TableHead>Status</TableHead>}
                   </TableRow>
                 </TableHeader>
@@ -246,7 +255,7 @@ export default function SiteVisitPage() {
                   {filteredSiteVisits && filteredSiteVisits.length > 0 ? (
                     filteredSiteVisits.map(visit => {
                       const currentUserRole = visit.members.find(m => m.uid === profile?.uid)?.role;
-                      const canEdit = currentUserRole === 'owner' || currentUserRole === 'editor';
+                      const canEdit = currentUserRole === 'owner' || currentUserRole === 'editor' || canManageGlobal;
                       return (
                       <TableRow 
                         key={visit.id} 
@@ -264,10 +273,10 @@ export default function SiteVisitPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{visit.title}</TableCell>
-                        {columnVisibility.client && <TableCell>{visit.clientName || 'N/A'}</TableCell>}
-                        {columnVisibility.project && <TableCell>{visit.projectName || 'N/A'}</TableCell>}
+                        {columnVisibility.client && <TableCell className="hidden md:table-cell">{visit.clientName || 'N/A'}</TableCell>}
+                        {columnVisibility.project && <TableCell className="hidden lg:table-cell">{visit.projectName || 'N/A'}</TableCell>}
                         {columnVisibility.members &&
-                          <TableCell>
+                          <TableCell className="hidden lg:table-cell">
                             <div className="flex items-center -space-x-2">
                               {(visit.members || []).slice(0, 3).map(member => (
                                 <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
@@ -284,7 +293,7 @@ export default function SiteVisitPage() {
                         }
                         <TableCell>{visit.date ? `${format(new Date(visit.date), 'MMM dd, yyyy')}, ${visit.time}` : 'N/A'}</TableCell>
                         {columnVisibility.location && (
-                            <TableCell>
+                            <TableCell className="hidden xl:table-cell">
                                 {visit.latitude && visit.longitude ? (
                                      <a
                                         href={`https://www.google.com/maps/search/?api=1&query=${visit.latitude},${visit.longitude}`}
