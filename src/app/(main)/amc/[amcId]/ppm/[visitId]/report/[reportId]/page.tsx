@@ -81,9 +81,9 @@ export default function PpmReportPage() {
     return (
         <div>
             <Button variant="ghost" asChild className="mb-6">
-                <Link href={`/amc/${amcId}`}>
+                <Link href="/reports/amc">
                     <ArrowLeft />
-                    Back to AMC
+                    Back to AMC Reports
                 </Link>
             </Button>
             <Card>
@@ -102,9 +102,9 @@ export default function PpmReportPage() {
     <>
       <div className="flex justify-between items-center mb-6 print:hidden">
         <Button variant="ghost" asChild>
-          <Link href={`/amc/${amcId}`}>
+          <Link href="/reports/amc">
             <ArrowLeft />
-            Back to AMC
+            Back to AMC Reports
           </Link>
         </Button>
         <div className="flex items-center gap-2">
