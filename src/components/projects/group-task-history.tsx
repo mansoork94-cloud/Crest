@@ -68,7 +68,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
     updateDocumentNonBlocking(userDocRef, {
         'dashboardSettings.groupTaskHistoryColumns': newVisibility,
     });
-};
+  };
 
   const allProjectTasks = useMemo(() => 
     project.workScopes.flatMap(ws => 
@@ -210,7 +210,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                 <TableHead>Date</TableHead>
                 {columnVisibility.time && <TableHead className="hidden md:table-cell">Time</TableHead>}
                 {columnVisibility.hoursLogged && <TableHead>Hours Logged</TableHead>}
-                {columnVisibility.totalHoursRequired && <TableHead className="hidden lg:table-cell">Total Hours Required</TableHead>}
+                {columnVisibility.totalHoursRequired && <TableHead className="hidden lg:table-cell">Hours Required</TableHead>}
                 {columnVisibility.totalQtyDone && <TableHead className="hidden lg:table-cell">Total Qty Done</TableHead>}
                 {columnVisibility.users && <TableHead className="hidden md:table-cell">Users</TableHead>}
                 <TableHead>Logged Tasks</TableHead>

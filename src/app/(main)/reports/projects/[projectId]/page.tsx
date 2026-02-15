@@ -44,6 +44,13 @@ export default function ProjectReportDetailPage() {
   const completionPercentage = totalQuantity > 0 ? (totalQuantityDone / totalQuantity) * 100 : 0;
   const totalHoursLogged = (project.groupWorkLogs || []).reduce((acc, log) => acc + log.hours, 0);
 
+  const totalHoursRequired = allTasks.reduce((acc, task) => {
+    if (task.minutesPerQty && task.quantity) {
+      return acc + (task.minutesPerQty * task.quantity) / 60;
+    }
+    return acc;
+  }, 0);
+
   return (
     <>
       <div className="flex justify-between items-center mb-6 print:hidden">
@@ -116,6 +123,7 @@ export default function ProjectReportDetailPage() {
                     <div><span className="font-semibold">Work Scopes:</span> {project.workScopes.length}</div>
                     <div><span className="font-semibold">Total Tasks:</span> {allTasks.length}</div>
                     <div><span className="font-semibold">Hours Logged:</span> {totalHoursLogged.toFixed(2)}</div>
+                    <div><span className="font-semibold">Hours Required:</span> {totalHoursRequired.toFixed(2)}</div>
                     <div className="md:col-span-4">
                         <span className="font-semibold">Overall Progress:</span>
                         <div className="flex items-center gap-2 mt-1">
@@ -184,16 +192,27 @@ export default function ProjectReportDetailPage() {
                                     <TableHead>Date</TableHead>
                                     <TableHead>Time</TableHead>
                                     <TableHead>Hours</TableHead>
+                                    <TableHead>Hrs Req.</TableHead>
                                     <TableHead>Users</TableHead>
                                     <TableHead>Logged Tasks</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {project.groupWorkLogs.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(log => (
+                                {project.groupWorkLogs.sort((a,b) => new Date(b.date).getTime() - new Date(a.date).getTime()).map(log => {
+                                    const totalHoursRequiredForLog = log.loggedTasks.reduce((acc, loggedTask) => {
+                                        const task = allTasks.find(t => t.id === loggedTask.taskId);
+                                        if (task && task.minutesPerQty) {
+                                            return acc + (loggedTask.quantityDone * task.minutesPerQty) / 60;
+                                        }
+                                        return acc;
+                                    }, 0);
+
+                                    return (
                                     <TableRow key={log.id}>
                                         <TableCell>{format(new Date(log.date), 'PPP')}</TableCell>
                                         <TableCell>{log.timeIn} - {log.timeOut}</TableCell>
                                         <TableCell>{log.hours.toFixed(2)}</TableCell>
+                                        <TableCell>{totalHoursRequiredForLog.toFixed(2)}</TableCell>
                                         <TableCell>{log.users.map(u => u.displayName).join(', ')}</TableCell>
                                         <TableCell>
                                             <ul className="text-xs">
@@ -204,7 +223,7 @@ export default function ProjectReportDetailPage() {
                                             </ul>
                                         </TableCell>
                                     </TableRow>
-                                ))}
+                                )})}
                             </TableBody>
                         </Table>
                     </CardContent>
