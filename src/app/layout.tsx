@@ -9,6 +9,9 @@ export const metadata: Metadata = {
   title: 'Crest',
   description: 'A project management application focused on daily task tracking and progress updates.',
   manifest: '/manifest.json',
+  icons: {
+    icon: '/favicon.ico',
+  },
 };
 
 export default function RootLayout({
