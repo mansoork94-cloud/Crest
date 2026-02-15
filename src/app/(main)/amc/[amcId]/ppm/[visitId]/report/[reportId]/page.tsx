@@ -160,9 +160,17 @@ export default function PpmReportPage() {
               For {amc?.name} ({amc?.clientName})
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid md:grid-cols-3 gap-1 text-xs p-2 pt-0">
+          <CardContent className="grid md:grid-cols-4 gap-2 text-xs p-2 pt-2">
             <div><span className="font-semibold">Visit Date:</span> {visit ? format(new Date(visit.scheduledDate), 'PPP') : 'Loading...'}</div>
             <div><span className="font-semibold">Technicians:</span> {visit ? (visit.members?.map(m => m.displayName).join(', ') || 'N/A') : 'Loading...'}</div>
+            <div><span className="font-semibold">AMC Type:</span> {amc?.amcType || 'N/A'}</div>
+            {amc?.amcType === 'ADMCC' && (
+                <>
+                    <div><span className="font-semibold">MCC ID:</span> {amc.mccId || 'N/A'}</div>
+                    <div><span className="font-semibold">Total Cameras:</span> {amc.totalCamera ?? 'N/A'}</div>
+                    <div><span className="font-semibold">Total NVRs:</span> {amc.totalNVR ?? 'N/A'}</div>
+                </>
+            )}
           </CardContent>
         </Card>
 

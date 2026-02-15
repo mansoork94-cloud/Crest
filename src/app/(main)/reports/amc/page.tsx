@@ -58,7 +58,8 @@ export default function AmcReportsPage() {
                     amcName: amc.name,
                     clientName: amc.clientName,
                     visitDate: visit.scheduledDate,
-                    technicians: visit.members?.map(m => m.displayName).join(', ') || 'N/A'
+                    technicians: visit.members?.map(m => m.displayName).join(', ') || 'N/A',
+                    mccId: amc.mccId,
                 };
             })
             .filter((item): item is NonNullable<typeof item> => item !== null)
@@ -168,6 +169,7 @@ export default function AmcReportsPage() {
                                 <TableHead>Report Date</TableHead>
                                 <TableHead>AMC Name</TableHead>
                                 <TableHead>Client Name</TableHead>
+                                <TableHead>MCC ID</TableHead>
                                 <TableHead>Visit Date</TableHead>
                                 <TableHead>Technicians</TableHead>
                             </TableRow>
@@ -192,13 +194,14 @@ export default function AmcReportsPage() {
                                         <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{format(new Date(report.createdAt), 'PPP')}</TableCell>
                                         <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)} className="font-medium">{report.amcName}</TableCell>
                                         <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.clientName}</TableCell>
+                                        <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.mccId || 'N/A'}</TableCell>
                                         <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{format(new Date(report.visitDate), 'PPP')}</TableCell>
                                         <TableCell onClick={() => router.push(`/amc/${report.amcId}/ppm/${report.visitId}/report/${report.id}`)}>{report.technicians}</TableCell>
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={canManage ? 6 : 5} className="text-center h-24">No PPM reports found.</TableCell>
+                                    <TableCell colSpan={canManage ? 7 : 6} className="text-center h-24">No PPM reports found.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
