@@ -252,10 +252,10 @@ export default function AmcPage() {
                     </TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                    {columnVisibility.amcType && <TableHead><Button variant="ghost" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
-                    {columnVisibility.mccId && <TableHead><Button variant="ghost" onClick={() => requestSort('mccId')}>MCC ID {getSortIndicator('mccId')}</Button></TableHead>}
+                    {columnVisibility.amcType && <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
+                    {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('mccId')}>MCC ID {getSortIndicator('mccId')}</Button></TableHead>}
                     {columnVisibility.status && <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
-                    {columnVisibility.entityStatus && <TableHead><Button variant="ghost" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}
+                    {columnVisibility.entityStatus && <TableHead className="hidden lg:table-cell"><Button variant="ghost" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -276,8 +276,8 @@ export default function AmcPage() {
                         </TableCell>
                         <TableCell className="font-medium">{amc.name}</TableCell>
                         <TableCell className="font-medium">{amc.clientName}</TableCell>
-                        {columnVisibility.amcType && <TableCell>{amc.amcType}</TableCell>}
-                        {columnVisibility.mccId && <TableCell>{amc.mccId || 'N/A'}</TableCell>}
+                        {columnVisibility.amcType && <TableCell className="hidden md:table-cell">{amc.amcType}</TableCell>}
+                        {columnVisibility.mccId && <TableCell className="hidden md:table-cell">{amc.mccId || 'N/A'}</TableCell>}
                         {columnVisibility.status &&
                           <TableCell>
                             <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
@@ -285,7 +285,7 @@ export default function AmcPage() {
                             </Badge>
                           </TableCell>
                         }
-                        {columnVisibility.entityStatus && <TableCell>{amc.entityStatus || 'N/A'}</TableCell>}
+                        {columnVisibility.entityStatus && <TableCell className="hidden lg:table-cell">{amc.entityStatus || 'N/A'}</TableCell>}
                       </TableRow>
                     ))
                   ) : (
