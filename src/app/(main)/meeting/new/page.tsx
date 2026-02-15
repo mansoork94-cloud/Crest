@@ -57,14 +57,6 @@ const meetingSchema = z.object({
 }, {
     message: 'Rescheduled date and time are required when status is Postponed.',
     path: ['rescheduledDateTime'],
-}).refine(data => {
-    if (data.meetingType === 'Online') {
-        return !!data.meetingLink && data.meetingLink.length > 0;
-    }
-    return true;
-}, {
-    message: 'Meeting link is required for Online meetings.',
-    path: ['meetingLink'],
 });
 
 
