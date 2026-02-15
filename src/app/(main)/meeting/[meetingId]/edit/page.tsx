@@ -43,7 +43,7 @@ const meetingSchema = z.object({
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
-  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  mapLocation: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   rescheduledDateTime: z.string().optional(),
@@ -247,7 +247,7 @@ export default function EditMeetingPage() {
         status: values.status,
         meetingType: values.meetingType,
         meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
-        mapLocation: values.meetingType === 'Offline' ? values.mapLocation : '',
+        mapLocation: values.meetingType === 'Offline' ? (values.mapLocation || '') : '',
         latitude: values.latitude || null,
         longitude: values.longitude || null,
         rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
@@ -543,7 +543,7 @@ export default function EditMeetingPage() {
                                                 name="mapLocation"
                                                 render={({ field }) => (
                                                 <FormItem>
-                                                    <FormLabel>Map Location URL</FormLabel>
+                                                    <FormLabel>Map Location URL (Optional)</FormLabel>
                                                     <div className="flex items-center gap-2">
                                                         <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
                                                         <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">

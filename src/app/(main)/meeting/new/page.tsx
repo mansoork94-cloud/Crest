@@ -44,7 +44,7 @@ const meetingSchema = z.object({
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
-  mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  mapLocation: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
@@ -186,7 +186,7 @@ export default function NewMeetingPage() {
             toast({
                 variant: 'destructive',
                 title: 'Location Error',
-                description: `Could not get location: ${error.message}. Please check your browser permissions.`,
+                description: `Could not get location: ${'error.message'}. Please check your browser permissions.`,
             });
         }
     );
@@ -241,7 +241,7 @@ export default function NewMeetingPage() {
       status: values.status,
       meetingType: values.meetingType,
       meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
-      mapLocation: values.meetingType === 'Offline' ? values.mapLocation : '',
+      mapLocation: values.meetingType === 'Offline' ? (values.mapLocation || '') : '',
       latitude: values.latitude || null,
       longitude: values.longitude || null,
       members: members,
@@ -533,7 +533,7 @@ export default function NewMeetingPage() {
                                             name="mapLocation"
                                             render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Map Location URL</FormLabel>
+                                                <FormLabel>Map Location URL (Optional)</FormLabel>
                                                 <div className="flex items-center gap-2">
                                                     <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
                                                     <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">
@@ -658,7 +658,7 @@ export default function NewMeetingPage() {
                                     <FormItem>
                                         <FormLabel>Notes (Optional)</FormLabel>
                                         <FormControl>
-                                            <Textarea placeholder="Enter any notes for the meeting..." {...field} value={field.value ?? ''} rows={15}/>
+                                            <Textarea placeholder="Enter any notes for the meeting..." {...field} value={field.value ?? ''} rows={15} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
