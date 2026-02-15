@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -44,7 +43,7 @@ const meetingSchema = z.object({
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().optional(),
-  mapLocation: z.string().optional(),
+  mapLocation: z.string().url().optional().or(z.literal('')),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   rescheduledDateTime: z.string().optional(),
@@ -222,13 +221,11 @@ export default function EditMeetingPage() {
     
     const [date, time] = values.dateTime.split('T');
     
-    let rescheduledDate = '';
-    let rescheduledTime = '';
-    if (values.status === 'postponed' && values.rescheduledDateTime) {
-        const parts = values.rescheduledDateTime.split('T');
-        rescheduledDate = parts[0] || '';
-        rescheduledTime = parts[1] || '';
-    }
+    const rescheduledParts = (values.status === 'postponed' && values.rescheduledDateTime)
+        ? values.rescheduledDateTime.split('T')
+        : [];
+    const rescheduledDate = rescheduledParts[0] || '';
+    const rescheduledTime = rescheduledParts[1] || '';
     
     const updatedMeetingData = {
         title: values.title,
@@ -519,7 +516,7 @@ export default function EditMeetingPage() {
                                             )}
                                         />
                                     </div>
-                                    <div className={cn("grid gap-6", status === 'postponed' ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2')}>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         {meetingType === 'Online' ? (
                                             <FormField
                                                 control={form.control}
@@ -618,22 +615,22 @@ export default function EditMeetingPage() {
                                             </FormItem>
                                             )}
                                         />
-                                        {status === 'postponed' && (
-                                            <FormField
-                                                    control={form.control}
-                                                    name="rescheduledDateTime"
-                                                    render={({ field }) => (
-                                                    <FormItem>
-                                                        <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                                        <FormControl>
-                                                            <Input type="datetime-local" {...field} value={field.value ?? ''} />
-                                                        </FormControl>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                    )}
-                                                />
-                                        )}
                                     </div>
+                                    {status === 'postponed' && (
+                                        <FormField
+                                                control={form.control}
+                                                name="rescheduledDateTime"
+                                                render={({ field }) => (
+                                                <FormItem>
+                                                    <FormLabel>Rescheduled Date &amp; Time</FormLabel>
+                                                    <FormControl>
+                                                        <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                                    </FormControl>
+                                                    <FormMessage />
+                                                </FormItem>
+                                                )}
+                                            />
+                                    )}
                                 </div>
                                 <div className="lg:col-span-1">
                                     <FormField

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -357,7 +356,7 @@ export default function EditAppointmentPage() {
                                                                         value={project.name}
                                                                         key={project.id}
                                                                         onSelect={() => {
-                                                                            form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                            form.setValue("projectId", project.id === field.value ? "" : client.id)
                                                                             setOpenProjectPopover(false)
                                                                         }}
                                                                     >
@@ -493,22 +492,20 @@ export default function EditAppointmentPage() {
                                             />
                                     </>
                                 )}
-                                <div className="md:col-span-2">
-                                <FormField
-                                    control={form.control}
-                                    name="notes"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Notes (Optional)</FormLabel>
-                                        <FormControl>
-                                            <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                </div>
                             </div>
+                            <FormField
+                                control={form.control}
+                                name="notes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Notes (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <div className="flex justify-end pt-4">
                                 <Button type="submit" disabled={form.formState.isSubmitting}>
                                     {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}

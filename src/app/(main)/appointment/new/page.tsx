@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -73,7 +72,7 @@ export default function NewAppointmentPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff', 'user'].includes(profile.role);
+    return ['admin', 'manager', 'staff', 'sales'].includes(profile.role);
   }, [profile]);
   
   useEffect(() => {
@@ -444,8 +443,8 @@ export default function NewAppointmentPage() {
                                                                         option.value === field.value
                                                                             ? "opacity-100"
                                                                             : "opacity-0"
-                                                                    )}
-                                                                />
+                                                                        )}
+                                                                    />
                                                                 {option.label}
                                                             </CommandItem>
                                                         ))}
@@ -492,7 +491,7 @@ export default function NewAppointmentPage() {
                                         <FormItem>
                                             <FormLabel>Rescheduled Date</FormLabel>
                                             <FormControl>
-                                                <Input type="date" {...field} />
+                                                <Input type="date" {...field} value={field.value ?? ''} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -505,7 +504,7 @@ export default function NewAppointmentPage() {
                                         <FormItem>
                                             <FormLabel>Rescheduled Time</FormLabel>
                                             <FormControl>
-                                                <Input type="time" {...field} />
+                                                <Input type="time" {...field} value={field.value ?? ''} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>

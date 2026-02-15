@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -43,8 +42,8 @@ const meetingSchema = z.object({
   notes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
-  meetingLink: z.string().optional(),
-  mapLocation: z.string().optional(),
+  meetingLink: z.string().url().optional().or(z.literal('')),
+  mapLocation: z.string().url().optional().or(z.literal('')),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
@@ -214,13 +213,11 @@ export default function NewMeetingPage() {
     
     const [date, time] = values.dateTime.split('T');
     
-    let rescheduledDate = '';
-    let rescheduledTime = '';
-    if (values.status === 'postponed' && values.rescheduledDateTime) {
-        const parts = values.rescheduledDateTime.split('T');
-        rescheduledDate = parts[0] || '';
-        rescheduledTime = parts[1] || '';
-    }
+    const rescheduledParts = (values.status === 'postponed' && values.rescheduledDateTime)
+        ? values.rescheduledDateTime.split('T')
+        : [];
+    const rescheduledDate = rescheduledParts[0] || '';
+    const rescheduledTime = rescheduledParts[1] || '';
 
     const newMeetingData = {
       title: values.title,
@@ -452,11 +449,11 @@ export default function NewMeetingPage() {
                                                                                 project.id === field.value
                                                                                     ? "opacity-100"
                                                                                     : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        {project.name}
-                                                                    </CommandItem>
-                                                                ))}
+                                                                                )}
+                                                                            />
+                                                                            {project.name}
+                                                                        </CommandItem>
+                                                                    ))}
                                                             </CommandGroup>
                                                         </CommandList>
                                                     </Command>
@@ -508,7 +505,7 @@ export default function NewMeetingPage() {
                                         )}
                                     />
                                 </div>
-                                <div className={cn("grid gap-6", status === 'postponed' ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2')}>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                     {meetingType === 'Online' ? (
                                         <FormField
                                             control={form.control}
@@ -593,11 +590,11 @@ export default function NewMeetingPage() {
                                                                                 option.value === field.value
                                                                                     ? "opacity-100"
                                                                                     : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        {option.label}
-                                                                    </CommandItem>
-                                                                ))}
+                                                                                )}
+                                                                            />
+                                                                            {option.label}
+                                                                        </CommandItem>
+                                                                    ))}
                                                             </CommandGroup>
                                                         </CommandList>
                                                     </Command>
@@ -607,22 +604,22 @@ export default function NewMeetingPage() {
                                         </FormItem>
                                         )}
                                     />
-                                    {status === 'postponed' && (
-                                        <FormField
-                                                control={form.control}
-                                                name="rescheduledDateTime"
-                                                render={({ field }) => (
-                                                <FormItem>
-                                                    <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                                    <FormControl>
-                                                        <Input type="datetime-local" {...field} />
-                                                    </FormControl>
-                                                    <FormMessage />
-                                                </FormItem>
-                                                )}
-                                            />
-                                    )}
                                 </div>
+                                {status === 'postponed' && (
+                                    <FormField
+                                            control={form.control}
+                                            name="rescheduledDateTime"
+                                            render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Rescheduled Date &amp; Time</FormLabel>
+                                                <FormControl>
+                                                    <Input type="datetime-local" {...field} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                            )}
+                                        />
+                                )}
                                 {isManagerOrAdmin && (
                                     <FormField
                                         control={form.control}
