@@ -136,6 +136,12 @@ export default function EditMeetingPage() {
   const selectedClientId = form.watch('clientId');
   const meetingType = form.watch('meetingType');
 
+  useEffect(() => {
+    if (status !== 'postponed') {
+      form.setValue('rescheduledDateTime', '');
+    }
+  }, [status, form]);
+
   const clientProjects = useMemo(() => {
     if (!selectedClientId || isProjectsLoading) return [];
     return projects.filter(p => p.clientId === selectedClientId);

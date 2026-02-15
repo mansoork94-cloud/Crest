@@ -130,6 +130,12 @@ export default function NewMeetingPage() {
   const selectedClientId = form.watch('clientId');
   const meetingType = form.watch('meetingType');
 
+  useEffect(() => {
+    if (status !== 'postponed') {
+        form.setValue('rescheduledDateTime', '');
+    }
+  }, [status, form]);
+
   const clientProjects = useMemo(() => {
       if (!selectedClientId || isProjectsLoading) return [];
       return projects.filter(p => p.clientId === selectedClientId);
@@ -449,11 +455,11 @@ export default function NewMeetingPage() {
                                                                                 project.id === field.value
                                                                                     ? "opacity-100"
                                                                                     : "opacity-0"
-                                                                                )}
-                                                                            />
-                                                                            {project.name}
-                                                                        </CommandItem>
-                                                                    ))}
+                                                                            )}
+                                                                        />
+                                                                        {project.name}
+                                                                    </CommandItem>
+                                                                ))}
                                                             </CommandGroup>
                                                         </CommandList>
                                                     </Command>
@@ -590,11 +596,11 @@ export default function NewMeetingPage() {
                                                                                 option.value === field.value
                                                                                     ? "opacity-100"
                                                                                     : "opacity-0"
-                                                                                )}
-                                                                            />
-                                                                            {option.label}
-                                                                        </CommandItem>
-                                                                    ))}
+                                                                            )}
+                                                                        />
+                                                                        {option.label}
+                                                                    </CommandItem>
+                                                                ))}
                                                             </CommandGroup>
                                                         </CommandList>
                                                     </Command>

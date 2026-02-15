@@ -119,6 +119,13 @@ export default function NewAppointmentPage() {
   const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
 
+  useEffect(() => {
+    if (status !== 'postponed') {
+      form.setValue('rescheduledDate', '');
+      form.setValue('rescheduledTime', '');
+    }
+  }, [status, form]);
+
   const clientProjects = useMemo(() => {
       if (!selectedClientId || isProjectsLoading) return [];
       return projects.filter(p => p.clientId === selectedClientId);
@@ -443,8 +450,8 @@ export default function NewAppointmentPage() {
                                                                         option.value === field.value
                                                                             ? "opacity-100"
                                                                             : "opacity-0"
-                                                                        )}
-                                                                    />
+                                                                    )}
+                                                                />
                                                                 {option.label}
                                                             </CommandItem>
                                                         ))}
