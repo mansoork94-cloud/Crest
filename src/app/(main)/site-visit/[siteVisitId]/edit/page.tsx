@@ -202,8 +202,8 @@ export default function EditSiteVisitPage() {
         time: time,
         notes: values.notes,
         status: values.status,
-        latitude: values.latitude,
-        longitude: values.longitude,
+        latitude: values.latitude || null,
+        longitude: values.longitude || null,
         mapLocation: values.mapLocation,
     };
     

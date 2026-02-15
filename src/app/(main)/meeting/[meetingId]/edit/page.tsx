@@ -248,8 +248,8 @@ export default function EditMeetingPage() {
         meetingType: values.meetingType,
         meetingLink: values.meetingType === 'Online' ? values.meetingLink : '',
         mapLocation: values.meetingType === 'Offline' ? values.mapLocation : '',
-        latitude: values.latitude,
-        longitude: values.longitude,
+        latitude: values.latitude || null,
+        longitude: values.longitude || null,
         rescheduledDate: values.status === 'postponed' ? rescheduledDate : '',
         rescheduledTime: values.status === 'postponed' ? rescheduledTime : '',
     };

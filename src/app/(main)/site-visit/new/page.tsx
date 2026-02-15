@@ -193,8 +193,8 @@ export default function NewSiteVisitPage() {
       status: values.status,
       members: members,
       memberUids: values.memberUids,
-      latitude: values.latitude,
-      longitude: values.longitude,
+      latitude: values.latitude || null,
+      longitude: values.longitude || null,
       mapLocation: values.mapLocation,
     };
     
