@@ -50,11 +50,12 @@ export default function TicketsPage() {
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   
   const [columnVisibility, setColumnVisibility] = useState({
-    userName: true,
+    clientName: true,
+    userName: false,
     project: true,
     status: true,
     priority: true,
-    lastUpdated: true,
+    lastUpdated: false,
   });
 
   const ticketsQuery = useMemoFirebase(() => {
@@ -140,7 +141,7 @@ export default function TicketsPage() {
   const isIndeterminate = numSelected > 0 && numSelected < (enrichedTickets?.length || 0);
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canManageTickets ? 2 : 1) + visibleColumns.length;
+  const colSpan = (canManageTickets ? 1 : 0) + 1 + visibleColumns.length;
 
   return (
     <div>
@@ -221,12 +222,12 @@ export default function TicketsPage() {
                     </TableHead>
                   )}
                   <TableHead>Title</TableHead>
-                  <TableHead>Client Name</TableHead>
-                  {columnVisibility.userName && <TableHead>User Name</TableHead>}
-                  {columnVisibility.project && <TableHead>Project</TableHead>}
+                  {columnVisibility.clientName && <TableHead className="hidden sm:table-cell">Client Name</TableHead>}
+                  {columnVisibility.userName && <TableHead className="hidden lg:table-cell">User Name</TableHead>}
+                  {columnVisibility.project && <TableHead className="hidden md:table-cell">Project</TableHead>}
                   {columnVisibility.status && <TableHead>Status</TableHead>}
-                  {columnVisibility.priority && <TableHead>Priority</TableHead>}
-                  {columnVisibility.lastUpdated && <TableHead>Last Updated</TableHead>}
+                  {columnVisibility.priority && <TableHead className="hidden md:table-cell">Priority</TableHead>}
+                  {columnVisibility.lastUpdated && <TableHead className="hidden lg:table-cell">Last Updated</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -252,16 +253,16 @@ export default function TicketsPage() {
                         </TableCell>
                       )}
                       <TableCell className="font-medium">{ticket.title}</TableCell>
-                      <TableCell>{ticket.clientData?.name || 'N/A'}</TableCell>
-                      {columnVisibility.userName && <TableCell>{ticket.submittedByName}</TableCell>}
-                      {columnVisibility.project && <TableCell>{ticket.projectName || 'N/A'}</TableCell>}
+                      {columnVisibility.clientName && <TableCell className="hidden sm:table-cell">{ticket.clientData?.name || 'N/A'}</TableCell>}
+                      {columnVisibility.userName && <TableCell className="hidden lg:table-cell">{ticket.submittedByName}</TableCell>}
+                      {columnVisibility.project && <TableCell className="hidden md:table-cell">{ticket.projectName || 'N/A'}</TableCell>}
                       {columnVisibility.status && 
                         <TableCell>
                           <Badge className={statusColors[ticket.status]}>{ticket.status}</Badge>
                         </TableCell>
                       }
-                      {columnVisibility.priority && <TableCell>{ticket.priority}</TableCell>}
-                      {columnVisibility.lastUpdated && <TableCell>{formatDistanceToNow(new Date(ticket.updatedAt), { addSuffix: true })}</TableCell>}
+                      {columnVisibility.priority && <TableCell className="hidden md:table-cell">{ticket.priority}</TableCell>}
+                      {columnVisibility.lastUpdated && <TableCell className="hidden lg:table-cell">{formatDistanceToNow(new Date(ticket.updatedAt), { addSuffix: true })}</TableCell>}
                     </TableRow>
                   ))
                 ) : (
