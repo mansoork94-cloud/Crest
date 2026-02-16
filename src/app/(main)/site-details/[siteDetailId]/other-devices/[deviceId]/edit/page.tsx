@@ -197,7 +197,8 @@ export default function EditOtherDevicePage() {
       title: 'Device Updated',
       description: `The device details have been updated.`,
     });
-    router.push(`/site-details/${siteDetailId}`);
+    form.reset({}, { keepValues: true });
+    router.push(`/site-details/${siteDetailId}?tab=other-devices`);
   };
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {

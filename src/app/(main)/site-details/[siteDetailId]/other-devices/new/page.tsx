@@ -192,7 +192,7 @@ export default function NewOtherDevicePage() {
       description: `A new device has been added to the site.`,
     });
     form.reset({}, { keepValues: true });
-    router.push(`/site-details/${siteDetailId}`);
+    router.push(`/site-details/${siteDetailId}?tab=other-devices`);
   };
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {

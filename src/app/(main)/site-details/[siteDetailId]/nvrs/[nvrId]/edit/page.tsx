@@ -192,15 +192,20 @@ export default function EditNvrPage() {
 
   function onSubmit(values: z.infer<typeof nvrSchema>) {
     if (!firestore || !nvrRef) return;
+    
+    const dataToSubmit = {
+      ...values,
+      totalChannels: values.totalChannels ?? null,
+    };
 
-    updateDocumentNonBlocking(nvrRef, values);
+    updateDocumentNonBlocking(nvrRef, dataToSubmit);
     
     toast({
       title: 'NVR Updated',
       description: `The NVR details have been updated.`,
     });
     form.reset({}, { keepValues: true });
-    router.push(`/site-details/${siteDetailId}`);
+    router.push(`/site-details/${siteDetailId}?tab=nvrs`);
   }
 
   const isLoading = isNvrLoading || isSiteDetailLoading || areNvrsLoading || areBrandsLoading;

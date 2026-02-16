@@ -194,7 +194,7 @@ export default function NewNvrPage() {
       description: `A new NVR has been added to the site.`,
     });
     form.reset({}, { keepValues: true });
-    router.push(`/site-details/${siteDetailId}`);
+    router.push(`/site-details/${siteDetailId}?tab=nvrs`);
   }
 
   const isLoading = isSiteDetailLoading || areNvrsLoading || areBrandsLoading;

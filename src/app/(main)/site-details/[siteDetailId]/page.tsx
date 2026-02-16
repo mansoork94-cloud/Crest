@@ -1,5 +1,5 @@
 'use client';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, collection, writeBatch } from 'firebase/firestore';
 import type { SiteDetail, Camera, NVR, OtherDevice } from '@/lib/types';
@@ -37,6 +37,7 @@ const encodingOptions = ["H264", "H264+", "H265", "H265+"];
 export default function SiteDetailPage() {
     const firestore = useFirestore();
     const params = useParams<{ siteDetailId: string }>();
+    const searchParams = useSearchParams();
     const siteDetailId = params.siteDetailId;
     const { toast } = useToast();
     
@@ -50,11 +51,15 @@ export default function SiteDetailPage() {
     const [activeTab, setActiveTab] = useState('nvrs');
 
     useEffect(() => {
+        const tabFromUrl = searchParams.get('tab');
         const lastTab = localStorage.getItem(SITE_DETAILS_LAST_TAB_KEY);
-        if (lastTab) {
+
+        if (tabFromUrl && ['nvrs', 'cameras', 'other-devices'].includes(tabFromUrl)) {
+            setActiveTab(tabFromUrl);
+        } else if (lastTab) {
             setActiveTab(lastTab);
         }
-    }, []);
+    }, [searchParams]);
 
     useEffect(() => {
         localStorage.setItem(SITE_DETAILS_LAST_TAB_KEY, activeTab);
