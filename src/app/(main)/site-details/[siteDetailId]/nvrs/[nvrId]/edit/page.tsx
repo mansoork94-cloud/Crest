@@ -36,6 +36,7 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 
 const hddSchema = z.object({
   size: z.string().min(1, 'Size is required'),
@@ -411,37 +412,68 @@ export default function EditNvrPage() {
                                 </Button>
                             </div>
                         </CardHeader>
-                        <CardContent className="space-y-4">
-                            {fields.map((field, index) => (
-                                <div key={field.id} className="flex items-end gap-4">
-                                    <FormField
-                                        control={form.control}
-                                        name={`hdds.${index}.size`}
-                                        render={({ field }) => (
-                                            <FormItem className="flex-1">
-                                                <FormLabel>HDD Size (e.g. 4TB)</FormLabel>
-                                                <FormControl><Input {...field} /></FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <FormField
-                                        control={form.control}
-                                        name={`hdds.${index}.count`}
-                                        render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Count</FormLabel>
-                                                <FormControl><Input type="number" {...field} className="w-24" /></FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                        )}
-                                    />
-                                    <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
-                                        <Trash2 className="h-4 w-4 text-destructive" />
-                                    </Button>
+                        <CardContent>
+                            {fields.length > 0 && (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>HDD Size (TB)</TableHead>
+                                            <TableHead>Count</TableHead>
+                                            <TableHead>Total</TableHead>
+                                            <TableHead className="w-[50px]"></TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {fields.map((field, index) => {
+                                            const size = form.watch(`hdds.${index}.size`) || '';
+                                            const count = form.watch(`hdds.${index}.count`) || 0;
+                                            const rowTotal = (parseInt(size) || 0) * count;
+                                            return (
+                                                <TableRow key={field.id}>
+                                                    <TableCell>
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`hdds.${index}.size`}
+                                                            render={({ field }) => (
+                                                                <FormItem><FormControl><Input placeholder="e.g. 4" {...field} /></FormControl><FormMessage /></FormItem>
+                                                            )}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <FormField
+                                                            control={form.control}
+                                                            name={`hdds.${index}.count`}
+                                                            render={({ field }) => (
+                                                                <FormItem><FormControl><Input type="number" {...field} className="w-24" /></FormControl><FormMessage /></FormItem>
+                                                            )}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <span className="font-medium">{rowTotal} TB</span>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
+                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                        </Button>
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            )}
+                            {fields.length > 0 && (
+                                <div className="text-right mt-4 pr-4 font-bold text-lg">
+                                    Total Storage: {
+                                        fields.reduce((acc, _, index) => {
+                                            const size = form.watch(`hdds.${index}.size`) || '';
+                                            const count = form.watch(`hdds.${index}.count`) || 0;
+                                            return acc + ((parseInt(size) || 0) * count);
+                                        }, 0)
+                                    } TB
                                 </div>
-                            ))}
-                            {fields.length === 0 && <p className="text-sm text-muted-foreground text-center">No HDDs added.</p>}
+                            )}
+                            {fields.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No HDDs added.</p>}
                         </CardContent>
                     </Card>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
