@@ -449,14 +449,25 @@ export default function NewNvrPage() {
                                 </Table>
                             )}
                             {fields.length > 0 && (
-                                <div className="text-right mt-4 pr-4 font-bold text-lg">
-                                    Total Storage: {
-                                        fields.reduce((acc, _, index) => {
-                                            const size = form.watch(`hdds.${index}.size`) || '';
-                                            const count = form.watch(`hdds.${index}.count`) || 0;
-                                            return acc + ((parseInt(size) || 0) * count);
-                                        }, 0)
-                                    } TB
+                                <div className="text-right mt-4 pr-4 space-y-1">
+                                    <p className="font-bold text-lg">
+                                        Total Storage: {
+                                            fields.reduce((acc, _, index) => {
+                                                const size = form.watch(`hdds.${index}.size`) || '';
+                                                const count = form.watch(`hdds.${index}.count`) || 0;
+                                                return acc + ((parseInt(size) || 0) * count);
+                                            }, 0)
+                                        } TB
+                                    </p>
+                                    <p className="font-semibold text-muted-foreground text-sm">
+                                        Total Usable Storage: {(
+                                            fields.reduce((acc, _, index) => {
+                                                const size = form.watch(`hdds.${index}.size`) || '';
+                                                const count = form.watch(`hdds.${index}.count`) || 0;
+                                                return acc + ((parseInt(size) || 0) * count);
+                                            }, 0) * 0.9
+                                        ).toFixed(2)} TB
+                                    </p>
                                 </div>
                             )}
                             {fields.length === 0 && <p className="text-sm text-muted-foreground text-center py-4">No HDDs added.</p>}
