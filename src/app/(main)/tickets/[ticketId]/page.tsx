@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { sendNotification } from '@/app/notifications/actions';
+import { cn } from '@/lib/utils';
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -227,7 +228,17 @@ export default function TicketDetailsPage() {
                              <div><span className="font-semibold">Project: </span>{ticket.projectName || 'N/A'}</div>
                              <div><span className="font-semibold">Created: </span>{format(new Date(ticket.createdAt), 'MMM dd, yyyy p')}</div>
                              <div><span className="font-semibold">Last Update: </span>{format(new Date(ticket.updatedAt), 'MMM dd, yyyy p')}</div>
-                             {ticket.scheduledDate && <div><span className="font-semibold">Scheduled Date: </span>{format(new Date(ticket.scheduledDate), 'MMM dd, yyyy')}</div>}
+                             {ticket.scheduledDate && (
+                                <div className={cn(
+                                    "p-2 rounded-md",
+                                    isClientSubmitter && "bg-primary/10 border border-primary/20"
+                                )}>
+                                    <span className="font-semibold">Scheduled Date: </span>
+                                    <span className={cn(isClientSubmitter && "font-bold text-primary")}>
+                                        {format(new Date(ticket.scheduledDate), 'PPP')}
+                                    </span>
+                                </div>
+                            )}
                         </CardContent>
                     </Card>
                      {canManageTicket && (
@@ -280,7 +291,7 @@ export default function TicketDetailsPage() {
                             </CardContent>
                          </Card>
                      )}
-                     {assignedUser && !canManageTicket && (
+                     {assignedUser && (
                           <Card>
                             <CardHeader><CardTitle>Assigned To</CardTitle></CardHeader>
                             <CardContent>
