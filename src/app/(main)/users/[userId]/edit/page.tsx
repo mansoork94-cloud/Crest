@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -23,6 +23,9 @@ import { MultiSelect } from '@/components/ui/multi-select';
 import { Switch } from '@/components/ui/switch';
 import { sendNotification } from '@/app/notifications/actions';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -68,6 +71,7 @@ export default function EditUserPage() {
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
+  const [openClientPopover, setOpenClientPopover] = useState(false);
 
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
@@ -435,12 +439,50 @@ export default function EditUserPage() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="grid gap-2">
                                     <Label htmlFor="client">Client</Label>
-                                    <Select value={clientId} onValueChange={handleClientChange} disabled={isClientsLoading}>
-                                        <SelectTrigger id="client"><SelectValue placeholder="Select a client" /></SelectTrigger>
-                                        <SelectContent>
-                                            {clients?.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
+                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                        <PopoverTrigger asChild>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                aria-expanded={openClientPopover}
+                                                className={cn("w-full justify-between", !clientId && "text-muted-foreground")}
+                                                disabled={isClientsLoading}
+                                            >
+                                                {clientId
+                                                    ? clients?.find((client) => client.id === clientId)?.name
+                                                    : "Select a client"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search client..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No client found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {clients?.map((client) => (
+                                                            <CommandItem
+                                                                value={client.name}
+                                                                key={client.id}
+                                                                onSelect={() => {
+                                                                    handleClientChange(client.id === clientId ? '' : client.id)
+                                                                    setOpenClientPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        clientId === client.id ? "opacity-100" : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {client.name}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="project">Projects</Label>
@@ -448,7 +490,7 @@ export default function EditUserPage() {
                                         options={availableProjects.map(p => ({ label: p.name, value: p.id }))}
                                         selected={projectIds}
                                         onChange={setProjectIds}
-                                        placeholder={availableProjects.length > 0 ? "Select projects (optional)..." : "No projects for this client"}
+                                        placeholder="Select projects (optional)..."
                                         className="w-full"
                                         disabled={availableProjects.length === 0}
                                     />
