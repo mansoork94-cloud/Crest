@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Send } from 'lucide-react';
+import { ArrowLeft, Send, Edit, Phone } from 'lucide-react';
 import { format, formatDistanceToNow } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -55,6 +55,11 @@ export default function TicketDetailsPage() {
 
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+    const assignedUser = useMemo(() => {
+        if (!ticket?.assignedToUid || !allUsers) return null;
+        return allUsers.find(u => u.uid === ticket.assignedToUid);
+    }, [ticket, allUsers]);
 
     const client = useMemo(() => {
       if (!ticket || !clients) return null;
@@ -275,11 +280,17 @@ export default function TicketDetailsPage() {
                             </CardContent>
                          </Card>
                      )}
-                     {ticket.assignedToName && !canManageTicket && (
+                     {assignedUser && !canManageTicket && (
                           <Card>
                             <CardHeader><CardTitle>Assigned To</CardTitle></CardHeader>
                             <CardContent>
-                                <p>{ticket.assignedToName}</p>
+                                <p className="font-medium">{assignedUser.displayName}</p>
+                                {assignedUser.phoneNumber && (
+                                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                                      <Phone className="h-4 w-4" />
+                                      <a href={`tel:${assignedUser.phoneNumber}`}>{assignedUser.phoneNumber}</a>
+                                    </div>
+                                )}
                             </CardContent>
                           </Card>
                      )}
