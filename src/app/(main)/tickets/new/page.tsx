@@ -204,14 +204,17 @@ export default function NewTicketPage() {
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Related Project (Optional)</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <Select 
+                                      onValueChange={(value) => field.onChange(value === 'none' ? '' : value)} 
+                                      value={field.value}
+                                    >
                                     <FormControl>
                                         <SelectTrigger>
                                         <SelectValue placeholder="Select a project" />
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
-                                        <SelectItem value="">None</SelectItem>
+                                        <SelectItem value="none">None</SelectItem>
                                         {clientProjects.map(project => (
                                             <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
                                         ))}
