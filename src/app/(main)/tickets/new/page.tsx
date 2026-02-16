@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -55,6 +55,24 @@ export default function NewTicketPage() {
       priority: 'Medium',
     },
   });
+
+  const clientProjects = useMemo(() => {
+    if (!profile || profile.role !== 'client' || !projects) {
+        return [];
+    }
+    
+    // If the client has specific projectIds, use them
+    if (profile.projectIds && profile.projectIds.length > 0) {
+        return projects.filter(p => profile.projectIds?.includes(p.id));
+    }
+    
+    // Fallback to filtering by clientId if projectIds is not set
+    if (profile.clientId) {
+        return projects.filter(p => p.clientId === profile.clientId);
+    }
+    
+    return [];
+  }, [projects, profile]);
 
   function onSubmit(values: z.infer<typeof ticketSchema>) {
     if (!firestore || !profile || profile.role !== 'client' || !profile.clientId) {
@@ -193,7 +211,7 @@ export default function NewTicketPage() {
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
-                                        {projects.filter(p => p.clientId === profile?.clientId).map(project => (
+                                        {clientProjects.map(project => (
                                             <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
                                         ))}
                                     </SelectContent>
