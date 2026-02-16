@@ -69,9 +69,20 @@ export default function SiteDetailPage() {
 
     // States for sorting and column visibility
     const [cameraSortConfig, setCameraSortConfig] = useState<{ key: keyof Camera; direction: 'ascending' | 'descending' } | null>(null);
-    const [cameraColumnVisibility, setCameraColumnVisibility] = useState({ model: true, drawingNumber: false, frameRate: false, location: true, encoding: false, resolution: false });
+    const [cameraColumnVisibility, setCameraColumnVisibility] = useState({
+        level: true,
+        drawingNumber: false,
+        model: true,
+        nvr: true,
+        frameRate: false,
+        bitrate: false,
+        encoding: false,
+        resolution: true,
+        location: true,
+        username: false,
+    });
     const [nvrSortConfig, setNvrSortConfig] = useState<{ key: keyof NVR; direction: 'ascending' | 'descending' } | null>(null);
-    const [nvrColumnVisibility, setNvrColumnVisibility] = useState({ totalChannels: true, model: true, firmwareVersion: false, username: false });
+    const [nvrColumnVisibility, setNvrColumnVisibility] = useState({ totalChannels: true, model: true, firmwareVersion: true, username: false });
     const [otherDeviceSortConfig, setOtherDeviceSortConfig] = useState<{ key: keyof OtherDevice; direction: 'ascending' | 'descending' } | null>(null);
     const [otherDeviceColumnVisibility, setOtherDeviceColumnVisibility] = useState({ brand: true, model: true, firmware: true });
 
@@ -371,12 +382,16 @@ export default function SiteDetailPage() {
                                      <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
+                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.level} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, level: !!val}))}>Level</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={cameraColumnVisibility.model} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, model: !!val}))}>Model</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={cameraColumnVisibility.drawingNumber} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, drawingNumber: !!val}))}>Drawing No.</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.nvr} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, nvr: !!val}))}>NVR</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={cameraColumnVisibility.frameRate} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, frameRate: !!val}))}>Frame Rate</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.location} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, location: !!val}))}>Location</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.bitrate} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, bitrate: !!val}))}>Bitrate</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={cameraColumnVisibility.encoding} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, encoding: !!val}))}>Encoding</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={cameraColumnVisibility.resolution} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, resolution: !!val}))}>Resolution</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.location} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, location: !!val}))}>Location</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.username} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, username: !!val}))}>Username</DropdownMenuCheckboxItem>
                                         </DropdownMenuContent>
                                       </DropdownMenu>
                                   </div>
@@ -387,31 +402,39 @@ export default function SiteDetailPage() {
                                         <TableHeader><TableRow>
                                             <TableHead className="w-[50px] px-4"><Checkbox checked={allCamerasSelected ? true : (areCamerasIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleCameraSelectAll} /></TableHead>
                                             <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('name')}>Name {getSortIndicator('name', cameraSortConfig)}</Button></TableHead>
+                                            {cameraColumnVisibility.level && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('level')}>Level {getSortIndicator('level', cameraSortConfig)}</Button></TableHead>}
                                             <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('brand')}>Brand {getSortIndicator('brand', cameraSortConfig)}</Button></TableHead>
                                             {cameraColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('model')}>Model {getSortIndicator('model', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.drawingNumber && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('drawingNumber')}>Drawing No. {getSortIndicator('drawingNumber', cameraSortConfig)}</Button></TableHead>}
-                                            {cameraColumnVisibility.frameRate && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('frameRate')}>Frame Rate {getSortIndicator('frameRate', cameraSortConfig)}</Button></TableHead>}
                                             <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('ipAddress')}>IP Address {getSortIndicator('ipAddress', cameraSortConfig)}</Button></TableHead>
-                                            {cameraColumnVisibility.location && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('location')}>Location {getSortIndicator('location', cameraSortConfig)}</Button></TableHead>}
+                                            {cameraColumnVisibility.nvr && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('nvr')}>NVR {getSortIndicator('nvr', cameraSortConfig)}</Button></TableHead>}
+                                            {cameraColumnVisibility.frameRate && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('frameRate')}>Frame Rate {getSortIndicator('frameRate', cameraSortConfig)}</Button></TableHead>}
+                                            {cameraColumnVisibility.bitrate && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('bitrate')}>Bitrate (kbps) {getSortIndicator('bitrate', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.encoding && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('encoding')}>Encoding {getSortIndicator('encoding', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.resolution && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('resolution')}>Resolution {getSortIndicator('resolution', cameraSortConfig)}</Button></TableHead>}
+                                            {cameraColumnVisibility.location && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('location')}>Location {getSortIndicator('location', cameraSortConfig)}</Button></TableHead>}
+                                            {cameraColumnVisibility.username && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('username')}>Username {getSortIndicator('username', cameraSortConfig)}</Button></TableHead>}
                                             <TableHead className="text-right">Actions</TableHead>
                                         </TableRow></TableHeader>
                                         <TableBody>{filteredAndSortedCameras.length > 0 ? (filteredAndSortedCameras.map(camera => (
                                             <TableRow key={camera.id}>
                                                 <TableCell className="px-4"><Checkbox checked={selectedCameraIds.includes(camera.id)} onCheckedChange={(checked) => handleCameraSelect(camera.id, !!checked)} /></TableCell>
                                                 <TableCell className="font-medium">{camera.name}</TableCell>
+                                                {cameraColumnVisibility.level && <TableCell>{camera.level || 'N/A'}</TableCell>}
                                                 <TableCell>{camera.brand || 'N/A'}</TableCell>
                                                 {cameraColumnVisibility.model && <TableCell>{camera.model || 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.drawingNumber && <TableCell>{camera.drawingNumber || 'N/A'}</TableCell>}
-                                                {cameraColumnVisibility.frameRate && <TableCell>{camera.frameRate ?? 'N/A'}</TableCell>}
                                                 <TableCell>{camera.ipAddress}</TableCell>
-                                                {cameraColumnVisibility.location && <TableCell>{camera.location || 'N/A'}</TableCell>}
+                                                {cameraColumnVisibility.nvr && <TableCell>{camera.nvr || 'N/A'}</TableCell>}
+                                                {cameraColumnVisibility.frameRate && <TableCell>{camera.frameRate ?? 'N/A'}</TableCell>}
+                                                {cameraColumnVisibility.bitrate && <TableCell>{camera.bitrate ?? 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.encoding && <TableCell>{camera.encoding || 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.resolution && <TableCell>{camera.resolution || 'N/A'}</TableCell>}
+                                                {cameraColumnVisibility.location && <TableCell>{camera.location || 'N/A'}</TableCell>}
+                                                {cameraColumnVisibility.username && <TableCell>{camera.username || 'N/A'}</TableCell>}
                                                 <TableCell className="text-right"><Button variant="ghost" size="icon" asChild><Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}><Edit className="h-4 w-4" /></Link></Button></TableCell>
                                             </TableRow>
-                                        ))) : (<TableRow><TableCell colSpan={11} className="text-center h-24">{isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}</TableCell></TableRow>)}
+                                        ))) : (<TableRow><TableCell colSpan={15} className="text-center h-24">{isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}</TableCell></TableRow>)}
                                         </TableBody>
                                     </Table>)}</>) : (<div className="text-center py-10"><p className="text-muted-foreground">Camera management is only available for sites with type "CCTV".</p><Button variant="link" asChild className="mt-2"><Link href={`/site-details/${siteDetail.id}/edit`}>Edit site to change type</Link></Button></div>)}
                         </TabsContent>
