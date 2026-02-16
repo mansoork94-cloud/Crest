@@ -61,12 +61,12 @@ export default function NewTicketPage() {
         return [];
     }
     
-    // If the client has specific projectIds, use them
-    if (profile.projectIds && profile.projectIds.length > 0) {
-        return projects.filter(p => profile.projectIds?.includes(p.id));
+    // If projectIds is defined (even as an empty array), respect it.
+    if (profile.projectIds) {
+        return projects.filter(p => profile.projectIds!.includes(p.id));
     }
     
-    // Fallback to filtering by clientId if projectIds is not set
+    // Fallback to filtering by clientId ONLY if projectIds is not defined at all.
     if (profile.clientId) {
         return projects.filter(p => p.clientId === profile.clientId);
     }
@@ -206,7 +206,7 @@ export default function NewTicketPage() {
                                     <FormLabel>Related Project (Optional)</FormLabel>
                                     <Select 
                                       onValueChange={(value) => field.onChange(value === 'none' ? '' : value)} 
-                                      value={field.value}
+                                      value={field.value || 'none'}
                                     >
                                     <FormControl>
                                         <SelectTrigger>

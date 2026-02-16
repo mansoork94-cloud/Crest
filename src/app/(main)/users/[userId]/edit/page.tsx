@@ -16,11 +16,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
+import { Separator } from '@/components/ui/separator';
 import { useProjects } from '@/context/projects-context';
 import { MultiSelect } from '@/components/ui/multi-select';
-import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
-import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
 import { sendNotification } from '@/app/notifications/actions';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
@@ -448,7 +448,7 @@ export default function EditUserPage() {
                                         options={availableProjects.map(p => ({ label: p.name, value: p.id }))}
                                         selected={projectIds}
                                         onChange={setProjectIds}
-                                        placeholder={availableProjects.length > 0 ? "Select projects..." : "No projects for this client"}
+                                        placeholder={availableProjects.length > 0 ? "Select projects (optional)..." : "No projects for this client"}
                                         className="w-full"
                                         disabled={availableProjects.length === 0}
                                     />
