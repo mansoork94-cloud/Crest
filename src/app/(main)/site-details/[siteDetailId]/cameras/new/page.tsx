@@ -449,18 +449,18 @@ export default function NewCameraPage() {
                             )}
                         />
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-10 gap-4">
                         <FormField control={form.control} name="frameRate" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Frame Rate (fps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Frame Rate (fps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="bitrate" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Bitrate (kbps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Bitrate (kbps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField
                             control={form.control}
                             name="encoding"
                             render={({ field }) => (
-                            <FormItem className="flex flex-col">
+                            <FormItem className="flex flex-col md:col-span-1">
                                 <FormLabel>Encoding</FormLabel>
                                 <Popover open={openEncodingPopover} onOpenChange={setOpenEncodingPopover}>
                                     <PopoverTrigger asChild>
@@ -470,7 +470,7 @@ export default function NewCameraPage() {
                                                 role="combobox"
                                                 className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                             >
-                                                {field.value || "Select encoding"}
+                                                {field.value || "Select"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
                                         </FormControl>
@@ -514,7 +514,7 @@ export default function NewCameraPage() {
                             control={form.control}
                             name="resolution"
                             render={({ field }) => (
-                            <FormItem className="flex flex-col">
+                            <FormItem className="flex flex-col md:col-span-3">
                                 <FormLabel>Resolution</FormLabel>
                                 <Popover open={openResolutionPopover} onOpenChange={setOpenResolutionPopover}>
                                     <PopoverTrigger asChild>
@@ -565,7 +565,7 @@ export default function NewCameraPage() {
                             )}
                         />
                         <FormField control={form.control} name="location" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Camera Location</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-4"><FormLabel>Camera Location</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
