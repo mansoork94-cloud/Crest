@@ -71,20 +71,21 @@ export default function SiteDetailPage() {
     const [cameraSortConfig, setCameraSortConfig] = useState<{ key: keyof Camera; direction: 'ascending' | 'descending' } | null>(null);
     const [cameraColumnVisibility, setCameraColumnVisibility] = useState({
         level: true,
-        drawingNumber: false,
+        drawingNumber: true,
         brand: true,
         model: true,
+        ipAddress: true,
         nvr: true,
-        frameRate: false,
-        bitrate: false,
-        encoding: false,
+        frameRate: true,
+        bitrate: true,
+        encoding: true,
         resolution: true,
         location: true,
-        username: false,
-        password: false
+        username: true,
+        password: true
     });
     const [nvrSortConfig, setNvrSortConfig] = useState<{ key: keyof NVR; direction: 'ascending' | 'descending' } | null>(null);
-    const [nvrColumnVisibility, setNvrColumnVisibility] = useState({ totalChannels: true, model: true, firmwareVersion: true, username: false, password: false });
+    const [nvrColumnVisibility, setNvrColumnVisibility] = useState({ totalChannels: true, model: true, firmwareVersion: true, username: false, password: false, ipAddress: true });
     const [otherDeviceSortConfig, setOtherDeviceSortConfig] = useState<{ key: keyof OtherDevice; direction: 'ascending' | 'descending' } | null>(null);
     const [otherDeviceColumnVisibility, setOtherDeviceColumnVisibility] = useState({ brand: true, model: true, firmware: true });
 
@@ -128,6 +129,15 @@ export default function SiteDetailPage() {
 
         if (cameraSortConfig !== null) {
             filtered.sort((a, b) => {
+                if (cameraSortConfig.key === 'ipAddress') {
+                    const aIpParts = (a.ipAddress || '').split('.');
+                    const bIpParts = (b.ipAddress || '').split('.');
+                    const aLastOctet = parseInt(aIpParts[aIpParts.length - 1] || '0', 10);
+                    const bLastOctet = parseInt(bIpParts[bIpParts.length - 1] || '0', 10);
+                    if (aLastOctet < bLastOctet) return cameraSortConfig.direction === 'ascending' ? -1 : 1;
+                    if (aLastOctet > bLastOctet) return cameraSortConfig.direction === 'ascending' ? 1 : -1;
+                    return 0;
+                }
                 const aValue = a[cameraSortConfig.key] ?? '';
                 const bValue = b[cameraSortConfig.key] ?? '';
                 if (aValue < bValue) return cameraSortConfig.direction === 'ascending' ? -1 : 1;
@@ -142,6 +152,15 @@ export default function SiteDetailPage() {
         let sortableItems = [...(nvrs || [])];
         if (nvrSortConfig !== null) {
             sortableItems.sort((a, b) => {
+                if (nvrSortConfig.key === 'ipAddress') {
+                    const aIpParts = (a.ipAddress || '').split('.');
+                    const bIpParts = (b.ipAddress || '').split('.');
+                    const aLastOctet = parseInt(aIpParts[aIpParts.length - 1] || '0', 10);
+                    const bLastOctet = parseInt(bIpParts[bIpParts.length - 1] || '0', 10);
+                    if (aLastOctet < bLastOctet) return nvrSortConfig.direction === 'ascending' ? -1 : 1;
+                    if (aLastOctet > bLastOctet) return nvrSortConfig.direction === 'ascending' ? 1 : -1;
+                    return 0;
+                }
                 const aValue = a[nvrSortConfig.key] ?? '';
                 const bValue = b[nvrSortConfig.key] ?? '';
                 if (aValue < bValue) return nvrSortConfig.direction === 'ascending' ? -1 : 1;
@@ -322,6 +341,7 @@ export default function SiteDetailPage() {
                                             <DropdownMenuCheckboxItem checked={nvrColumnVisibility.firmwareVersion} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, firmwareVersion: !!val}))}>Firmware</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={nvrColumnVisibility.username} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, username: !!val}))}>Username</DropdownMenuCheckboxItem>
                                             <DropdownMenuCheckboxItem checked={nvrColumnVisibility.password} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, password: !!val}))}>Password</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={nvrColumnVisibility.ipAddress} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, ipAddress: !!val}))}>IP Address</DropdownMenuCheckboxItem>
                                         </DropdownMenuContent>
                                       </DropdownMenu>
                                     </div>
@@ -335,7 +355,7 @@ export default function SiteDetailPage() {
                                                 {nvrColumnVisibility.totalChannels && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('totalChannels')}>Total Channels {getSortIndicator('totalChannels', nvrSortConfig)}</Button></TableHead>}
                                                 <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('brand')}>Brand {getSortIndicator('brand', nvrSortConfig)}</Button></TableHead>
                                                 {nvrColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('model')}>Model {getSortIndicator('model', nvrSortConfig)}</Button></TableHead>}
-                                                <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('ipAddress')}>IP Address {getSortIndicator('ipAddress', nvrSortConfig)}</Button></TableHead>
+                                                {nvrColumnVisibility.ipAddress && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('ipAddress')}>IP Address {getSortIndicator('ipAddress', nvrSortConfig)}</Button></TableHead>}
                                                 <TableHead>Storage</TableHead>
                                                 {nvrColumnVisibility.firmwareVersion && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('firmwareVersion')}>Firmware {getSortIndicator('firmwareVersion', nvrSortConfig)}</Button></TableHead>}
                                                 {nvrColumnVisibility.username && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('username')}>Username {getSortIndicator('username', nvrSortConfig)}</Button></TableHead>}
@@ -350,7 +370,7 @@ export default function SiteDetailPage() {
                                                     {nvrColumnVisibility.totalChannels && <TableCell>{nvr.totalChannels ?? 'N/A'}</TableCell>}
                                                     <TableCell>{nvr.brand || 'N/A'}</TableCell>
                                                     {nvrColumnVisibility.model && <TableCell>{nvr.model || 'N/A'}</TableCell>}
-                                                    <TableCell>{nvr.ipAddress}</TableCell>
+                                                    {nvrColumnVisibility.ipAddress && <TableCell>{nvr.ipAddress}</TableCell>}
                                                     <TableCell>{nvr.hdds?.map(hdd => `${hdd.count}x${hdd.size}`).join(', ') || 'N/A'}</TableCell>
                                                     {nvrColumnVisibility.firmwareVersion && <TableCell>{nvr.firmwareVersion || 'N/A'}</TableCell>}
                                                     {nvrColumnVisibility.username && <TableCell>{nvr.username || 'N/A'}</TableCell>}
@@ -393,18 +413,11 @@ export default function SiteDetailPage() {
                                      <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.level} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, level: !!val}))}>Level</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.brand} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, brand: !!val}))}>Brand</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.model} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, model: !!val}))}>Model</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.drawingNumber} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, drawingNumber: !!val}))}>Drawing No.</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.nvr} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, nvr: !!val}))}>NVR</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.frameRate} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, frameRate: !!val}))}>Frame Rate</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.bitrate} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, bitrate: !!val}))}>Bitrate</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.encoding} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, encoding: !!val}))}>Encoding</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.resolution} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, resolution: !!val}))}>Resolution</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.location} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, location: !!val}))}>Location</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.username} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, username: !!val}))}>Username</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={cameraColumnVisibility.password} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, password: !!val}))}>Password</DropdownMenuCheckboxItem>
+                                            {Object.entries(cameraColumnVisibility).map(([key, value]) => (
+                                                <DropdownMenuCheckboxItem key={key} checked={value} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, [key]: !!val}))}>
+                                                    {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
                                         </DropdownMenuContent>
                                       </DropdownMenu>
                                   </div>
@@ -430,7 +443,7 @@ export default function SiteDetailPage() {
                                             {cameraColumnVisibility.brand && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('brand')}>Brand {getSortIndicator('brand', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('model')}>Model {getSortIndicator('model', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.drawingNumber && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('drawingNumber')}>Drawing No. {getSortIndicator('drawingNumber', cameraSortConfig)}</Button></TableHead>}
-                                            <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('ipAddress')}>IP Address {getSortIndicator('ipAddress', cameraSortConfig)}</Button></TableHead>
+                                            {cameraColumnVisibility.ipAddress && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('ipAddress')}>IP Address {getSortIndicator('ipAddress', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.nvr && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('nvr')}>NVR {getSortIndicator('nvr', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.frameRate && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('frameRate')}>Frame Rate {getSortIndicator('frameRate', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.bitrate && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('bitrate')}>Bitrate (kbps) {getSortIndicator('bitrate', cameraSortConfig)}</Button></TableHead>}
@@ -449,7 +462,7 @@ export default function SiteDetailPage() {
                                                 {cameraColumnVisibility.brand && <TableCell>{camera.brand || 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.model && <TableCell>{camera.model || 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.drawingNumber && <TableCell>{camera.drawingNumber || 'N/A'}</TableCell>}
-                                                <TableCell>{camera.ipAddress}</TableCell>
+                                                {cameraColumnVisibility.ipAddress && <TableCell>{camera.ipAddress}</TableCell>}
                                                 {cameraColumnVisibility.nvr && <TableCell>{camera.nvr || 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.frameRate && <TableCell>{camera.frameRate ?? 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.bitrate && <TableCell>{camera.bitrate ?? 'N/A'}</TableCell>}
@@ -460,7 +473,7 @@ export default function SiteDetailPage() {
                                                 {cameraColumnVisibility.password && <TableCell>{camera.password || 'N/A'}</TableCell>}
                                                 <TableCell className="text-right"><Button variant="ghost" size="icon" asChild><Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}><Edit className="h-4 w-4" /></Link></Button></TableCell>
                                             </TableRow>
-                                        ))) : (<TableRow><TableCell colSpan={16} className="text-center h-24">{isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}</TableCell></TableRow>)}
+                                        ))) : (<TableRow><TableCell colSpan={17} className="text-center h-24">{isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}</TableCell></TableRow>)}
                                         </TableBody>
                                     </Table>)}</>) : (<div className="text-center py-10"><p className="text-muted-foreground">Camera management is only available for sites with type "CCTV".</p><Button variant="link" asChild className="mt-2"><Link href={`/site-details/${siteDetail.id}/edit`}>Edit site to change type</Link></Button></div>)}
                         </TabsContent>
@@ -512,5 +525,7 @@ export default function SiteDetailPage() {
         </div>
     )
 }
+
+    
 
     
