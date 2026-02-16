@@ -19,7 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
@@ -28,6 +28,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+
+const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
 const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
 const encodingOptions = ["H264", "H264+", "H265", "H265+"];
@@ -46,6 +48,17 @@ export default function SiteDetailPage() {
     const [selectedOtherDeviceIds, setSelectedOtherDeviceIds] = useState<string[]>([]);
     const [showOtherDeviceBatchDeleteConfirm, setShowOtherDeviceBatchDeleteConfirm] = useState(false);
     const [activeTab, setActiveTab] = useState('nvrs');
+
+    useEffect(() => {
+        const lastTab = localStorage.getItem(SITE_DETAILS_LAST_TAB_KEY);
+        if (lastTab) {
+            setActiveTab(lastTab);
+        }
+    }, []);
+
+    useEffect(() => {
+        localStorage.setItem(SITE_DETAILS_LAST_TAB_KEY, activeTab);
+    }, [activeTab]);
 
     // States for camera filtering
     const [cameraSearchTerm, setCameraSearchTerm] = useState('');
@@ -311,7 +324,7 @@ export default function SiteDetailPage() {
             </Card>
 
             <Card>
-                <Tabs defaultValue="nvrs" onValueChange={setActiveTab}>
+                <Tabs value={activeTab} onValueChange={setActiveTab}>
                     <CardHeader>
                         <div className="flex justify-between items-center">
                             <TabsList>
@@ -321,7 +334,7 @@ export default function SiteDetailPage() {
                             </TabsList>
                             <div className="flex items-center gap-2">
                                 {activeTab === 'nvrs' && ( siteDetail.siteType === 'CCTV' ? (<Button asChild><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add NVRs.</p></TooltipContent></Tooltip></TooltipProvider>))}
-                                {activeTab === 'cameras' && (siteDetail.siteType === 'CCTV' ? (<Button asChild><Link href={`/site-details/${siteDetailId}/cameras/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add cameras.</p></TooltipContent></Tooltip></TooltipProvider>))}
+                                {activeTab === 'cameras' && (siteDetail.siteType === 'CCTV' ? (<><Button asChild><Link href={`/site-details/${siteDetailId}/cameras/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Link></Button><Button asChild variant="outline"><Link href={`/site-details/${siteDetailId}/cameras/bulk-add`}><PlusCircle className="mr-2 h-4 w-4" /> Bulk Add</Link></Button></>) : (<TooltipProvider><Tooltip><TooltipTrigger><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add cameras.</p></TooltipContent></Tooltip></TooltipProvider>))}
                                 {activeTab === 'other-devices' && (<Button asChild><Link href={`/site-details/${siteDetailId}/other-devices/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add Device</Link></Button>)}
                             </div>
                         </div>
@@ -525,7 +538,3 @@ export default function SiteDetailPage() {
         </div>
     )
 }
-
-    
-
-    
