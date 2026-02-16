@@ -43,7 +43,7 @@ const cameraSchema = z.object({
   drawingNumber: z.string().optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
-  ipAddress: z.string().min(1, 'IP Address is required'),
+  ipAddress: z.string().optional(),
   nvr: z.string().optional(),
   frameRate: z.coerce.number().optional(),
   bitrate: z.coerce.number().optional(),
@@ -193,7 +193,7 @@ export default function NewCameraPage() {
       return;
     }
 
-    if (existingCameras?.some(c => c.ipAddress === values.ipAddress)) {
+    if (values.ipAddress && existingCameras?.some(c => c.ipAddress === values.ipAddress)) {
       toast({
         variant: 'destructive',
         title: 'Duplicate IP Address',

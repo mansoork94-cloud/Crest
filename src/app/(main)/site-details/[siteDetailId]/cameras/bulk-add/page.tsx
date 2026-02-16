@@ -26,7 +26,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const cameraRowSchema = z.object({
   name: z.string().min(1, 'Required'),
-  ipAddress: z.string().min(1, 'Required'),
+  ipAddress: z.string().optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
   nvr: z.string().optional(),
@@ -84,11 +84,14 @@ export default function BulkAddCamerasPage() {
       }
       names.add(cameraNameLower);
 
-      if (ipAddresses.has(camera.ipAddress)) {
-        toast({ variant: 'destructive', title: 'Duplicate IP Address', description: `Duplicate IP address found in the form: ${camera.ipAddress}` });
-        return;
+      if (camera.ipAddress) {
+        if (ipAddresses.has(camera.ipAddress)) {
+          toast({ variant: 'destructive', title: 'Duplicate IP Address', description: `Duplicate IP address found in the form: ${camera.ipAddress}` });
+          return;
+        }
+        ipAddresses.add(camera.ipAddress);
       }
-      ipAddresses.add(camera.ipAddress);
+
 
       // Check against existing cameras in the database
       if (existingCameras?.some(c => c.name.toLowerCase() === cameraNameLower)) {
@@ -96,7 +99,7 @@ export default function BulkAddCamerasPage() {
         return;
       }
 
-      if (existingCameras?.some(c => c.ipAddress === camera.ipAddress)) {
+      if (camera.ipAddress && existingCameras?.some(c => c.ipAddress === camera.ipAddress)) {
         toast({ variant: 'destructive', title: 'Duplicate IP Address', description: `A camera with the IP address "${camera.ipAddress}" already exists for this site.` });
         return;
       }

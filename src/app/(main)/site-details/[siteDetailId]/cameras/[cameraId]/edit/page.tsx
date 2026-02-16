@@ -43,7 +43,7 @@ const cameraSchema = z.object({
   drawingNumber: z.string().optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
-  ipAddress: z.string().min(1, 'IP Address is required'),
+  ipAddress: z.string().optional(),
   nvr: z.string().optional(),
   frameRate: z.coerce.number().optional(),
   bitrate: z.coerce.number().optional(),
@@ -131,6 +131,7 @@ export default function EditCameraPage() {
             drawingNumber: camera.drawingNumber || '',
             brand: camera.brand || '',
             model: camera.model || '',
+            ipAddress: camera.ipAddress || '',
             nvr: camera.nvr || '',
             frameRate: camera.frameRate || undefined,
             bitrate: camera.bitrate || undefined,
@@ -206,7 +207,7 @@ export default function EditCameraPage() {
       return;
     }
 
-    if (existingCameras?.some(c => c.id !== cameraId && c.ipAddress === values.ipAddress)) {
+    if (values.ipAddress && existingCameras?.some(c => c.id !== cameraId && c.ipAddress === values.ipAddress)) {
       toast({
         variant: 'destructive',
         title: 'Duplicate IP Address',
@@ -215,7 +216,13 @@ export default function EditCameraPage() {
       return;
     }
 
-    updateDoc(cameraRef, values).then(() => {
+    const dataToSubmit = {
+      ...values,
+      frameRate: values.frameRate ?? null,
+      bitrate: values.bitrate ?? null,
+    };
+
+    updateDoc(cameraRef, dataToSubmit).then(() => {
         toast({
           title: 'Camera Updated',
           description: `The camera details have been updated.`,
