@@ -489,8 +489,7 @@ export default function SiteDetailPage() {
                                                 <TableHead className="hidden md:table-cell">Brand</TableHead>
                                                 <TableHead className="hidden md:table-cell">Model</TableHead>
                                                 <TableHead>IP Address</TableHead>
-                                                <TableHead className="hidden lg:table-cell">HDD Size</TableHead>
-                                                <TableHead className="hidden lg:table-cell">HDD Count</TableHead>
+                                                <TableHead className="hidden lg:table-cell">Storage</TableHead>
                                                 <TableHead className="text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -509,8 +508,12 @@ export default function SiteDetailPage() {
                                                         <TableCell className="hidden md:table-cell">{nvr.brand || 'N/A'}</TableCell>
                                                         <TableCell className="hidden md:table-cell">{nvr.model || 'N/A'}</TableCell>
                                                         <TableCell>{nvr.ipAddress}</TableCell>
-                                                        <TableCell className="hidden lg:table-cell">{nvr.hddSize || 'N/A'}</TableCell>
-                                                        <TableCell className="hidden lg:table-cell">{nvr.hddCount ?? 'N/A'}</TableCell>
+                                                        <TableCell className="hidden lg:table-cell">
+                                                            {nvr.hdds && nvr.hdds.length > 0
+                                                                ? nvr.hdds.map(hdd => `${hdd.count} x ${hdd.size}`).join(', ')
+                                                                : 'N/A'
+                                                            }
+                                                        </TableCell>
                                                         <TableCell className="text-right">
                                                             <Button variant="ghost" size="icon" asChild>
                                                                 <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
@@ -522,7 +525,7 @@ export default function SiteDetailPage() {
                                                 ))
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={9} className="text-center h-24">
+                                                    <TableCell colSpan={8} className="text-center h-24">
                                                         No NVRs added to this site yet.
                                                     </TableCell>
                                                 </TableRow>

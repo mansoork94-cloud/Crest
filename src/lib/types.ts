@@ -48,6 +48,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -600,6 +601,11 @@ export type CameraBrand = {
   models: string[];
 };
 
+export type HDD = {
+  size: string;
+  count: number;
+};
+
 export type NVR = {
   id: string;
   nvrNumber: string;
@@ -610,8 +616,7 @@ export type NVR = {
   ipAddress: string;
   username?: string;
   password?: string;
-  hddCount?: number;
-  hddSize?: string;
+  hdds?: HDD[];
 };
 
 export type NVRBrand = {

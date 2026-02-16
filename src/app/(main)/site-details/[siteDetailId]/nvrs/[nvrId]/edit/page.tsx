@@ -1,6 +1,6 @@
 'use client';
 
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -17,7 +17,7 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { NVR, SiteDetail, NVRBrand } from '@/lib/types';
@@ -37,6 +37,11 @@ import {
 } from '@/components/ui/dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
+const hddSchema = z.object({
+  size: z.string().min(1, 'Size is required'),
+  count: z.coerce.number().min(1, 'Count must be at least 1'),
+});
+
 const nvrSchema = z.object({
   nvrNumber: z.string().min(1, 'NVR Number is required'),
   totalChannels: z.coerce.number().optional(),
@@ -46,8 +51,7 @@ const nvrSchema = z.object({
   ipAddress: z.string().min(1, 'IP Address is required'),
   username: z.string().optional(),
   password: z.string().optional(),
-  hddCount: z.coerce.number().optional(),
-  hddSize: z.string().optional(),
+  hdds: z.array(hddSchema).optional(),
 });
 
 export default function EditNvrPage() {
@@ -99,6 +103,11 @@ export default function EditNvrPage() {
     defaultValues: {},
   });
 
+  const { fields, append, remove } = useFieldArray({
+    control: form.control,
+    name: "hdds"
+  });
+
   useLeavePrompt(form.formState.isDirty);
 
   const selectedBrandName = form.watch('brand');
@@ -116,6 +125,7 @@ export default function EditNvrPage() {
   
   useEffect(() => {
       if (nvr) {
+          const hddData = (nvr as any).hdds || ( (nvr as any).hddSize && (nvr as any).hddCount ? [{ size: (nvr as any).hddSize, count: (nvr as any).hddCount }] : []);
           form.reset({
               ...nvr,
               brand: nvr.brand || '',
@@ -123,6 +133,7 @@ export default function EditNvrPage() {
               firmwareVersion: nvr.firmwareVersion || '',
               username: nvr.username || '',
               password: nvr.password || '',
+              hdds: hddData,
           });
       }
   }, [nvr, form]);
@@ -387,14 +398,50 @@ export default function EditNvrPage() {
                         />
                     </div>
                     <Card>
-                        <CardHeader><CardTitle className="text-lg">Storage</CardTitle></CardHeader>
-                        <CardContent className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormField control={form.control} name="hddSize" render={({ field }) => (
-                                <FormItem><FormLabel>HDD Size (e.g. 4TB)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                            )} />
-                            <FormField control={form.control} name="hddCount" render={({ field }) => (
-                                <FormItem><FormLabel>HDD Count</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
-                            )} />
+                        <CardHeader>
+                            <div className="flex justify-between items-center">
+                                <CardTitle className="text-lg">Storage</CardTitle>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => append({ size: '', count: 1 })}
+                                >
+                                    <PlusCircle className="mr-2 h-4 w-4" /> Add HDD
+                                </Button>
+                            </div>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            {fields.map((field, index) => (
+                                <div key={field.id} className="flex items-end gap-4">
+                                    <FormField
+                                        control={form.control}
+                                        name={`hdds.${index}.size`}
+                                        render={({ field }) => (
+                                            <FormItem className="flex-1">
+                                                <FormLabel>HDD Size (e.g. 4TB)</FormLabel>
+                                                <FormControl><Input {...field} /></FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <FormField
+                                        control={form.control}
+                                        name={`hdds.${index}.count`}
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Count</FormLabel>
+                                                <FormControl><Input type="number" {...field} className="w-24" /></FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
+                                    <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
+                                        <Trash2 className="h-4 w-4 text-destructive" />
+                                    </Button>
+                                </div>
+                            ))}
+                            {fields.length === 0 && <p className="text-sm text-muted-foreground text-center">No HDDs added.</p>}
                         </CardContent>
                     </Card>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

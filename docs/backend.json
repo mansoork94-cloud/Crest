@@ -138,8 +138,18 @@
         "ipAddress": { "type": "string", "description": "The IP address of the NVR." },
         "username": { "type": "string", "description": "Username for NVR access." },
         "password": { "type": "string", "description": "Password for NVR access." },
-        "hddCount": { "type": "number", "description": "The number of HDDs installed." },
-        "hddSize": { "type": "string", "description": "The size of each HDD (e.g., '4TB')." }
+        "hdds": {
+          "type": "array",
+          "description": "List of HDDs installed in the NVR.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "size": { "type": "string", "description": "The size of the HDD (e.g., '4TB')." },
+              "count": { "type": "number", "description": "The number of HDDs of this size." }
+            },
+            "required": ["size", "count"]
+          }
+        }
       },
       "required": ["nvrNumber", "ipAddress"]
     },
