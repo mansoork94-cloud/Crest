@@ -181,7 +181,13 @@ export default function NewNvrPage() {
     if (!firestore || !siteDetailId) return;
 
     const nvrsCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'nvrs');
-    addDocumentNonBlocking(nvrsCollectionRef, values);
+
+    const dataToSubmit = {
+      ...values,
+      totalChannels: values.totalChannels ?? null,
+    };
+    
+    addDocumentNonBlocking(nvrsCollectionRef, dataToSubmit);
     
     toast({
       title: 'NVR Added',

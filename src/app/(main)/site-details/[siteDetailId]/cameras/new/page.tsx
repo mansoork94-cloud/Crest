@@ -202,8 +202,14 @@ export default function NewCameraPage() {
       return;
     }
 
+    const dataToSubmit = {
+      ...values,
+      frameRate: values.frameRate ?? null,
+      bitrate: values.bitrate ?? null,
+    };
+
     const camerasCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'cameras');
-    addDoc(camerasCollectionRef, values).then(() => {
+    addDoc(camerasCollectionRef, dataToSubmit).then(() => {
         toast({
           title: 'Camera Added',
           description: `A new camera has been added to the site.`,
