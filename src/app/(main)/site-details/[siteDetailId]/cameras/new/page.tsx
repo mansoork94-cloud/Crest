@@ -24,7 +24,7 @@ import { useState, useMemo, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import type { SiteDetail, CameraBrand } from '@/lib/types';
+import type { SiteDetail, CameraBrand, Camera } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Dialog,
@@ -83,6 +83,12 @@ export default function NewCameraPage() {
 
   const brandsCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'cameraBrands') : null), [firestore]);
   const { data: cameraBrands, isLoading: areBrandsLoading } = useCollection<CameraBrand>(brandsCollectionRef);
+
+  const camerasCollectionRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'siteDetails', siteDetailId, 'cameras');
+  }, [firestore, siteDetailId]);
+  const { data: existingCameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollectionRef);
 
   const nvrOptions = useMemo(() => {
       if (!siteDetail?.totalNvrs || siteDetail.totalNvrs <= 0) {
@@ -178,6 +184,24 @@ export default function NewCameraPage() {
   function onSubmit(values: z.infer<typeof cameraSchema>) {
     if (!firestore || !siteDetailId) return;
 
+    if (existingCameras?.some(c => c.name.toLowerCase() === values.name.toLowerCase())) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate Name',
+        description: 'A camera with this name already exists for this site.',
+      });
+      return;
+    }
+
+    if (existingCameras?.some(c => c.ipAddress === values.ipAddress)) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate IP Address',
+        description: 'A camera with this IP address already exists for this site.',
+      });
+      return;
+    }
+
     const camerasCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'cameras');
     addDoc(camerasCollectionRef, values).then(() => {
         toast({
@@ -195,7 +219,9 @@ export default function NewCameraPage() {
     });
   }
 
-  if (isSiteDetailLoading) {
+  const isLoading = isSiteDetailLoading || areBrandsLoading || areCamerasLoading;
+
+  if (isLoading) {
     return <Skeleton className="h-screen w-full" />
   }
 

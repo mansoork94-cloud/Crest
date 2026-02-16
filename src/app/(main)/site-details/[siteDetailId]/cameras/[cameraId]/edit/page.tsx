@@ -80,6 +80,12 @@ export default function EditCameraPage() {
       return doc(firestore, 'siteDetails', siteDetailId, 'cameras', cameraId);
   }, [firestore, siteDetailId, cameraId]);
   const { data: camera, isLoading: isCameraLoading } = useDoc<Camera>(cameraRef);
+  
+  const camerasCollectionRef = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'siteDetails', siteDetailId, 'cameras');
+  }, [firestore, siteDetailId]);
+  const { data: existingCameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollectionRef);
 
   const siteDetailRef = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -190,6 +196,24 @@ export default function EditCameraPage() {
 
   function onSubmit(values: z.infer<typeof cameraSchema>) {
     if (!firestore || !cameraRef) return;
+    
+    if (existingCameras?.some(c => c.id !== cameraId && c.name.toLowerCase() === values.name.toLowerCase())) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate Name',
+        description: 'A camera with this name already exists for this site.',
+      });
+      return;
+    }
+
+    if (existingCameras?.some(c => c.id !== cameraId && c.ipAddress === values.ipAddress)) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate IP Address',
+        description: 'A camera with this IP address already exists for this site.',
+      });
+      return;
+    }
 
     updateDoc(cameraRef, values).then(() => {
         toast({
@@ -207,7 +231,7 @@ export default function EditCameraPage() {
     })
   }
 
-  const isLoading = isCameraLoading || isSiteDetailLoading || areBrandsLoading;
+  const isLoading = isCameraLoading || isSiteDetailLoading || areBrandsLoading || areCamerasLoading;
 
   if (isLoading) {
       return <Skeleton className="h-screen w-full" />
