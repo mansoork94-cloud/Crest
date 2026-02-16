@@ -71,18 +71,18 @@ export default function SiteDetailPage() {
     const [cameraSortConfig, setCameraSortConfig] = useState<{ key: keyof Camera; direction: 'ascending' | 'descending' } | null>(null);
     const [cameraColumnVisibility, setCameraColumnVisibility] = useState({
         level: true,
-        drawingNumber: true,
+        drawingNumber: false,
         brand: true,
         model: true,
         ipAddress: true,
         nvr: true,
-        frameRate: true,
-        bitrate: true,
-        encoding: true,
-        resolution: true,
-        location: true,
-        username: true,
-        password: true
+        frameRate: false,
+        bitrate: false,
+        encoding: false,
+        resolution: false,
+        location: false,
+        username: false,
+        password: false
     });
     const [nvrSortConfig, setNvrSortConfig] = useState<{ key: keyof NVR; direction: 'ascending' | 'descending' } | null>(null);
     const [nvrColumnVisibility, setNvrColumnVisibility] = useState({ totalChannels: true, model: true, firmwareVersion: true, username: false, password: false, ipAddress: true });
