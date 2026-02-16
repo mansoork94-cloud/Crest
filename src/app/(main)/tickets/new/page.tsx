@@ -211,6 +211,7 @@ export default function NewTicketPage() {
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
+                                        <SelectItem value="">None</SelectItem>
                                         {clientProjects.map(project => (
                                             <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
                                         ))}
