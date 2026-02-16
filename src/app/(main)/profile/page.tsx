@@ -2,7 +2,7 @@
 
 import { useEffect, useState, ChangeEvent, FormEvent, useMemo } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useFirestore } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,7 +15,7 @@ import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
-import { UserGender } from '@/lib/types';
+import { UserGender, type Client } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isSubscribed, subscribeToPushNotifications } from '@/lib/notification-utils';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -43,6 +43,14 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  const clientDocRef = useMemoFirebase(() => {
+    if (!firestore || !profile || profile.role !== 'client' || !profile.clientId) {
+      return null;
+    }
+    return doc(firestore, 'clients', profile.clientId);
+  }, [firestore, profile]);
+  const { data: client, isLoading: isClientLoading } = useDoc<Client>(clientDocRef);
 
   const isDirty = useMemo(() => {
     if (!profile) return false;
@@ -215,7 +223,9 @@ export default function ProfilePage() {
     }
   };
 
-  if (isAuthLoading) {
+  const isLoading = isAuthLoading || isClientLoading;
+
+  if (isLoading) {
     return (
         <div>
             <Skeleton className="h-8 w-36 mb-6" />
@@ -307,6 +317,12 @@ export default function ProfilePage() {
                             <Label htmlFor="email">Email</Label>
                             <Input id="email" type="email" value={profile.email} disabled />
                         </div>
+                        {profile.role === 'client' && client && (
+                            <div className="grid gap-2 col-span-2">
+                                <Label htmlFor="clientName">Represented Client</Label>
+                                <Input id="clientName" value={client.name} disabled />
+                            </div>
+                        )}
                     </div>
                 </div>
                 
