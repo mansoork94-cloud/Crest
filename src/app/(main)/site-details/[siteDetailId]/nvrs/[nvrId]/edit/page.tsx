@@ -420,6 +420,7 @@ export default function EditNvrPage() {
                                             <TableHead>HDD Size (TB)</TableHead>
                                             <TableHead>Count</TableHead>
                                             <TableHead>Total</TableHead>
+                                            <TableHead>Usable</TableHead>
                                             <TableHead className="w-[50px]"></TableHead>
                                         </TableRow>
                                     </TableHeader>
@@ -428,6 +429,7 @@ export default function EditNvrPage() {
                                             const size = form.watch(`hdds.${index}.size`) || '';
                                             const count = form.watch(`hdds.${index}.count`) || 0;
                                             const rowTotal = (parseInt(size) || 0) * count;
+                                            const usableTotal = rowTotal * 0.9;
                                             return (
                                                 <TableRow key={field.id}>
                                                     <TableCell>
@@ -450,6 +452,9 @@ export default function EditNvrPage() {
                                                     </TableCell>
                                                     <TableCell>
                                                         <span className="font-medium">{rowTotal} TB</span>
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <span className="font-medium">{usableTotal.toFixed(2)} TB</span>
                                                     </TableCell>
                                                     <TableCell>
                                                         <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
