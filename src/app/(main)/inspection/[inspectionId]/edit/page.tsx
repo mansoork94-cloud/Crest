@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -148,12 +149,15 @@ export default function EditInspectionPage() {
   });
 
   const canEdit = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
+    if (!profile || !inspection) return false;
+    if (profile.role === 'admin' || profile.role === 'manager') {
+      return true;
+    }
+    return profile.uid === inspection.inspectorUid;
+  }, [profile, inspection]);
   
   useEffect(() => {
-    if (!isInspectionLoading && !canEdit) {
+    if (!isInspectionLoading && inspection && !canEdit) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -161,7 +165,7 @@ export default function EditInspectionPage() {
       });
       router.push(`/inspection`);
     }
-  }, [canEdit, isInspectionLoading, router, toast]);
+  }, [canEdit, isInspectionLoading, inspection, router, toast]);
 
   async function onSubmit(values: z.infer<typeof inspectionEditSchema>) {
     if (!firestore || !inspection) return;
