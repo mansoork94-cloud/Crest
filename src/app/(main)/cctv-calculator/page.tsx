@@ -5,10 +5,11 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Calculator, PlusCircle, Trash2, X } from 'lucide-react';
+import { Calculator, PlusCircle, Trash2, X, FileText } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
+import { useRouter } from 'next/navigation';
 
 type CameraConfig = {
   id: string;
@@ -59,6 +60,7 @@ const createDefaultNvr = (index: number): NvrConfig => ({
 export default function CctvCalculatorPage() {
   const [nvrs, setNvrs] = useState<NvrConfig[]>([createDefaultNvr(1)]);
   const [activeNvrId, setActiveNvrId] = useState<string>(nvrs[0].id);
+  const router = useRouter();
 
   const resolutionOptions = [
     { value: '1280x720', label: '720p HD (1.0 MP)' },
@@ -164,6 +166,14 @@ export default function CctvCalculatorPage() {
     } else {
       updateNvrState(nvrId, { calculatedDays: 0 });
     }
+  };
+  
+  const handleGenerateReport = (nvrId: string) => {
+    const activeNvr = nvrs.find(n => n.id === nvrId);
+    if (!activeNvr) return;
+
+    const query = encodeURIComponent(JSON.stringify(activeNvr));
+    router.push(`/cctv-calculator/report?data=${query}`);
   };
 
   const renderCameraConfigRows = (nvr: NvrConfig) => (
@@ -350,9 +360,14 @@ export default function CctvCalculatorPage() {
                                             <Input id={`storageDays-${nvr.id}`} type="number" value={nvr.storageDays} onChange={(e) => updateNvrState(nvr.id, { storageDays: Number(e.target.value) })} min="1"/>
                                         </div>
                                     </div>
-                                    <Button onClick={() => calculateStorage(nvr.id)}>
-                                        <Calculator className="mr-2 h-4 w-4" /> Calculate Storage
-                                    </Button>
+                                     <div className="flex items-center gap-2">
+                                        <Button onClick={() => calculateStorage(nvr.id)}>
+                                            <Calculator className="mr-2 h-4 w-4" /> Calculate Storage
+                                        </Button>
+                                         <Button variant="outline" onClick={() => handleGenerateReport(nvr.id)}>
+                                            <FileText className="mr-2 h-4 w-4" /> Generate Report
+                                        </Button>
+                                    </div>
                                 </CardContent>
                                 {nvr.totalStorageTB > 0 && (
                                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
@@ -399,9 +414,14 @@ export default function CctvCalculatorPage() {
                                             <Input id={`availableStorage-${nvr.id}`} type="number" value={nvr.availableStorage} onChange={(e) => updateNvrState(nvr.id, { availableStorage: Number(e.target.value) })} min="0.1" step="0.1"/>
                                         </div>
                                     </div>
-                                    <Button onClick={() => calculateDays(nvr.id)}>
-                                        <Calculator className="mr-2 h-4 w-4" /> Calculate Days
-                                    </Button>
+                                    <div className="flex items-center gap-2">
+                                        <Button onClick={() => calculateDays(nvr.id)}>
+                                            <Calculator className="mr-2 h-4 w-4" /> Calculate Days
+                                        </Button>
+                                         <Button variant="outline" onClick={() => handleGenerateReport(nvr.id)}>
+                                            <FileText className="mr-2 h-4 w-4" /> Generate Report
+                                        </Button>
+                                    </div>
                                 </CardContent>
                                 {nvr.calculatedDays > 0 && (
                                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
