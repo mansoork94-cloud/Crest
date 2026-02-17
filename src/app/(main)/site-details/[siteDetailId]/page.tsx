@@ -32,7 +32,7 @@ import { cn } from '@/lib/utils';
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
 const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
-const encodingOptions = ["H264", "H264+", "H265", "H265+"];
+const encodingOptions = ["H.264", "H.265"];
 
 export default function SiteDetailPage() {
     const firestore = useFirestore();
@@ -86,7 +86,7 @@ export default function SiteDetailPage() {
     const [showFrameRateFilter, setShowFrameRateFilter] = useState(false);
 
     // States for sorting and column visibility
-    const [cameraSortConfig, setCameraSortConfig] = useState<{ key: keyof Camera; direction: 'ascending' | 'descending' } | null>(null);
+    const [cameraSortConfig, setCameraSortConfig] = useState<{ key: keyof Camera; direction: 'ascending' | 'descending' } | null>({ key: 'name', direction: 'ascending' });
     const [cameraColumnVisibility, setCameraColumnVisibility] = useState({
         level: true,
         drawingNumber: false,
@@ -102,9 +102,9 @@ export default function SiteDetailPage() {
         username: false,
         password: false
     });
-    const [nvrSortConfig, setNvrSortConfig] = useState<{ key: keyof NVR; direction: 'ascending' | 'descending' } | null>(null);
+    const [nvrSortConfig, setNvrSortConfig] = useState<{ key: keyof NVR; direction: 'ascending' | 'descending' } | null>({ key: 'nvrNumber', direction: 'ascending' });
     const [nvrColumnVisibility, setNvrColumnVisibility] = useState({ totalChannels: true, model: true, firmwareVersion: true, username: false, password: false, ipAddress: true });
-    const [otherDeviceSortConfig, setOtherDeviceSortConfig] = useState<{ key: keyof OtherDevice; direction: 'ascending' | 'descending' } | null>(null);
+    const [otherDeviceSortConfig, setOtherDeviceSortConfig] = useState<{ key: keyof OtherDevice; direction: 'ascending' | 'descending' } | null>({ key: 'device', direction: 'ascending' });
     const [otherDeviceColumnVisibility, setOtherDeviceColumnVisibility] = useState({ brand: true, model: true, firmware: true });
 
     // Firestore data fetching
