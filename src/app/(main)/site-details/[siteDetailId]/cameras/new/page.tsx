@@ -55,13 +55,10 @@ const cameraSchema = z.object({
 });
 
 const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
-const encodingOptions = ["H.264", "H.264+", "H.265", "H.265+"];
+const encodingOptions = ["H.264", "H.265"];
 const resolutionOptions = [
-    { value: '1280x720', label: '720p HD (1.0 MP)' },
-    { value: '1920x1080', label: '1080p Full HD (2.1 MP)' },
-    { value: '2560x1440', label: '1440p QHD (3.7 MP)' },
-    { value: '3840x2160', label: '4K UHD (8.3 MP)' },
-    { value: '4096x2160', label: 'DCI 4K (8.8 MP)' },
+    { value: '1280x720', label: '720p HD' },
+    { value: '1920x1080', label: '1080p Full HD' },
 ];
 
 export default function NewCameraPage() {
