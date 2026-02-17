@@ -22,6 +22,7 @@ import { useState, useEffect } from 'react';
 import { format } from 'date-fns';
 import { Separator } from '../ui/separator';
 import NotificationBell from './notification-bell';
+import InstallAppButton from './install-app-button';
 
 export default function AppHeader() {
   const { profile } = useAuth();
@@ -68,6 +69,7 @@ export default function AppHeader() {
                     </div>
                 </div>
             )}
+            <InstallAppButton />
             <ThemeToggle />
             <NotificationBell />
             <DropdownMenu>
