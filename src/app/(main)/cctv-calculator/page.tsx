@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Calculator, PlusCircle, Trash2, X } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from '@/lib/utils';
 
 type CameraConfig = {
   id: string;
@@ -289,16 +290,21 @@ export default function CctvCalculatorPage() {
                     {nvrs.map((nvr) => (
                         <TabsTrigger key={nvr.id} value={nvr.id} className="relative">
                             {nvr.name}
-                             <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                onClick={(e) => { e.stopPropagation(); removeNvr(nvr.id); }}
-                                className="absolute top-[-0.5rem] right-[-0.5rem] h-5 w-5 rounded-full"
-                                disabled={nvrs.length === 1}
+                            <span
+                                role="button"
+                                aria-label="Remove NVR"
+                                onClick={(e) => {
+                                    if (nvrs.length <= 1) return;
+                                    e.stopPropagation();
+                                    removeNvr(nvr.id);
+                                }}
+                                className={cn(
+                                    "absolute top-[-0.5rem] right-[-0.5rem] h-5 w-5 rounded-full flex items-center justify-center hover:bg-muted",
+                                    nvrs.length > 1 ? "cursor-pointer" : "cursor-not-allowed opacity-50"
+                                )}
                               >
                                 <X className="h-3 w-3" />
-                              </Button>
+                              </span>
                         </TabsTrigger>
                     ))}
                 </TabsList>
