@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Calculator, PlusCircle, Trash2 } from 'lucide-react';
+import { Calculator, PlusCircle, Trash2, X } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
@@ -20,8 +20,22 @@ type CameraConfig = {
   resolution: string;
 };
 
-export default function CctvCalculatorPage() {
-  const [cameraConfigs, setCameraConfigs] = useState<CameraConfig[]>([
+type NvrConfig = {
+  id: string;
+  name: string;
+  cameraConfigs: CameraConfig[];
+  storageDays: number;
+  totalStorageTB: number;
+  usableStorageTB: number;
+  availableStorage: number;
+  calculatedDays: number;
+  recordingHours: number;
+};
+
+const createDefaultNvr = (index: number): NvrConfig => ({
+  id: `nvr-${Date.now()}-${index}`,
+  name: `NVR ${index}`,
+  cameraConfigs: [
     {
       id: `cam-${Date.now()}`,
       cameraType: 'Identification',
@@ -32,19 +46,18 @@ export default function CctvCalculatorPage() {
       frameRate: 25,
       resolution: '1920x1080',
     },
-  ]);
-  
-  // For storage calculation
-  const [storageDays, setStorageDays] = useState<number>(30);
-  const [totalStorageTB, setTotalStorageTB] = useState<number>(0);
-  const [usableStorageTB, setUsableStorageTB] = useState<number>(0);
-  
-  // For days calculation
-  const [availableStorage, setAvailableStorage] = useState<number>(1);
-  const [calculatedDays, setCalculatedDays] = useState<number>(0);
+  ],
+  storageDays: 30,
+  totalStorageTB: 0,
+  usableStorageTB: 0,
+  availableStorage: 1,
+  calculatedDays: 0,
+  recordingHours: 24,
+});
 
-  // Common field
-  const [recordingHours, setRecordingHours] = useState<number>(24);
+export default function CctvCalculatorPage() {
+  const [nvrs, setNvrs] = useState<NvrConfig[]>([createDefaultNvr(1)]);
+  const [activeNvrId, setActiveNvrId] = useState<string>(nvrs[0].id);
 
   const resolutionOptions = [
     { value: '1280x720', label: '720p HD (1.0 MP)' },
@@ -56,91 +69,119 @@ export default function CctvCalculatorPage() {
 
   const cameraTypeOptions = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
 
-  const handleConfigChange = (id: string, field: keyof CameraConfig, value: string | number) => {
-    setCameraConfigs(configs => configs.map(config => 
-      config.id === id ? { ...config, [field]: value } : config
+  const updateNvrState = (nvrId: string, updates: Partial<NvrConfig>) => {
+    setNvrs(prevNvrs => prevNvrs.map(nvr => 
+      nvr.id === nvrId ? { ...nvr, ...updates } : nvr
     ));
   };
 
-  const addCameraConfigRow = () => {
-    setCameraConfigs(configs => [
-      ...configs,
-      {
-        id: `cam-${Date.now()}-${Math.random()}`,
-        cameraType: 'Identification',
-        cameras: 1,
-        videoStandard: 'PAL',
-        compression: 'H.265',
-        bitrate: 2048,
-        frameRate: 25,
-        resolution: '1920x1080',
-      },
-    ]);
+  const handleConfigChange = (nvrId: string, camId: string, field: keyof CameraConfig, value: string | number) => {
+    const nvr = nvrs.find(n => n.id === nvrId);
+    if (!nvr) return;
+    const newCameraConfigs = nvr.cameraConfigs.map(config => 
+      config.id === camId ? { ...config, [field]: value } : config
+    );
+    updateNvrState(nvrId, { cameraConfigs: newCameraConfigs });
   };
 
-  const removeCameraConfigRow = (id: string) => {
-    if (cameraConfigs.length > 1) {
-      setCameraConfigs(configs => configs.filter(config => config.id !== id));
-    }
+  const addCameraConfigRow = (nvrId: string) => {
+    const nvr = nvrs.find(n => n.id === nvrId);
+    if (!nvr) return;
+    const newCameraConfig = {
+      id: `cam-${Date.now()}-${Math.random()}`,
+      cameraType: 'Identification',
+      cameras: 1,
+      videoStandard: 'PAL',
+      compression: 'H.265',
+      bitrate: 2048,
+      frameRate: 25,
+      resolution: '1920x1080',
+    };
+    updateNvrState(nvrId, { cameraConfigs: [...nvr.cameraConfigs, newCameraConfig] });
   };
 
-  const calculateStorage = () => {
-    const totalKbps = cameraConfigs.reduce((acc, config) => {
-      return acc + (Number(config.cameras) * Number(config.bitrate));
-    }, 0);
-
-    if (totalKbps > 0 && recordingHours > 0) {
-      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * recordingHours) / (1024 * 1024 * 1024);
-      const totalTb = kbpsToTbPerDay * storageDays;
-      const usableTb = totalTb / 0.9;
-      
-      setTotalStorageTB(totalTb);
-      setUsableStorageTB(usableTb);
-      setCalculatedDays(0);
-    } else {
-      setTotalStorageTB(0);
-      setUsableStorageTB(0);
-    }
+  const removeCameraConfigRow = (nvrId: string, camId: string) => {
+    const nvr = nvrs.find(n => n.id === nvrId);
+    if (!nvr || nvr.cameraConfigs.length <= 1) return;
+    const newCameraConfigs = nvr.cameraConfigs.filter(config => config.id !== camId);
+    updateNvrState(nvrId, { cameraConfigs: newCameraConfigs });
   };
 
-  const calculateDays = () => {
-    const totalKbps = cameraConfigs.reduce((acc, config) => {
-      return acc + (Number(config.cameras) * Number(config.bitrate));
-    }, 0);
-
-    if (totalKbps > 0 && recordingHours > 0 && availableStorage > 0) {
-      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * recordingHours) / (1024 * 1024 * 1024);
-      if (kbpsToTbPerDay > 0) {
-        const usableStorage = availableStorage * 0.9;
-        const days = usableStorage / kbpsToTbPerDay;
-        setCalculatedDays(days);
-      } else {
-        setCalculatedDays(0);
-      }
-      setTotalStorageTB(0);
-      setUsableStorageTB(0);
-    } else {
-      setCalculatedDays(0);
-    }
+  const addNvr = () => {
+    const newNvr = createDefaultNvr(nvrs.length + 1);
+    setNvrs(prev => [...prev, newNvr]);
+    setActiveNvrId(newNvr.id);
   };
   
-  const renderCameraConfigRows = () => (
+  const removeNvr = (nvrId: string) => {
+    if (nvrs.length <= 1) return;
+    const nvrIndex = nvrs.findIndex(n => n.id === nvrId);
+    const newNvrs = nvrs.filter(n => n.id !== nvrId);
+    setNvrs(newNvrs);
+    if (activeNvrId === nvrId) {
+      const newActiveIndex = Math.max(0, nvrIndex - 1);
+      setActiveNvrId(newNvrs[newActiveIndex].id);
+    }
+  };
+
+  const calculateStorage = (nvrId: string) => {
+    const nvr = nvrs.find(n => n.id === nvrId);
+    if (!nvr) return;
+
+    const totalKbps = nvr.cameraConfigs.reduce((acc, config) => {
+      return acc + (Number(config.cameras) * Number(config.bitrate));
+    }, 0);
+
+    if (totalKbps > 0 && nvr.recordingHours > 0) {
+      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * nvr.recordingHours) / (1024 * 1024 * 1024);
+      const totalTb = kbpsToTbPerDay * nvr.storageDays;
+      const usableTb = totalTb / 0.9;
+      
+      updateNvrState(nvrId, { totalStorageTB: totalTb, usableStorageTB: usableTb, calculatedDays: 0 });
+    } else {
+      updateNvrState(nvrId, { totalStorageTB: 0, usableStorageTB: 0 });
+    }
+  };
+
+  const calculateDays = (nvrId: string) => {
+    const nvr = nvrs.find(n => n.id === nvrId);
+    if (!nvr) return;
+
+    const totalKbps = nvr.cameraConfigs.reduce((acc, config) => {
+      return acc + (Number(config.cameras) * Number(config.bitrate));
+    }, 0);
+
+    if (totalKbps > 0 && nvr.recordingHours > 0 && nvr.availableStorage > 0) {
+      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * nvr.recordingHours) / (1024 * 1024 * 1024);
+      if (kbpsToTbPerDay > 0) {
+        const usableStorage = nvr.availableStorage * 0.9;
+        const days = usableStorage / kbpsToTbPerDay;
+        updateNvrState(nvrId, { calculatedDays: days, totalStorageTB: 0, usableStorageTB: 0 });
+      } else {
+        updateNvrState(nvrId, { calculatedDays: 0 });
+      }
+    } else {
+      updateNvrState(nvrId, { calculatedDays: 0 });
+    }
+  };
+
+  const renderCameraConfigRows = (nvr: NvrConfig) => (
     <div className="space-y-4">
-      {cameraConfigs.map((config, index) => (
+      {nvr.cameraConfigs.map((config, index) => (
         <div key={config.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-4 items-end relative pt-12 lg:pt-0">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            onClick={() => removeCameraConfigRow(config.id)}
+            onClick={() => removeCameraConfigRow(nvr.id, config.id)}
             className="absolute top-1 right-1 lg:hidden"
-            disabled={cameraConfigs.length === 1}
+            disabled={nvr.cameraConfigs.length === 1}
           >
             <Trash2 className="h-4 w-4 text-destructive" />
           </Button>
           <div className="grid gap-2 lg:col-span-2">
             {index === 0 && <Label htmlFor={`cameraType-${config.id}`}>Camera Type</Label>}
-            <Select value={config.cameraType} onValueChange={(value) => handleConfigChange(config.id, 'cameraType', value)}>
+            <Select value={config.cameraType} onValueChange={(value) => handleConfigChange(nvr.id, config.id, 'cameraType', value)}>
               <SelectTrigger id={`cameraType-${config.id}`}>
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
@@ -157,13 +198,13 @@ export default function CctvCalculatorPage() {
               id={`cameras-${config.id}`}
               type="number"
               value={config.cameras}
-              onChange={(e) => handleConfigChange(config.id, 'cameras', Number(e.target.value))}
+              onChange={(e) => handleConfigChange(nvr.id, config.id, 'cameras', Number(e.target.value))}
               min="1"
             />
           </div>
           <div className="grid gap-2">
             {index === 0 && <Label htmlFor={`videoStandard-${config.id}`}>Video Standard</Label>}
-            <Select value={config.videoStandard} onValueChange={(value) => handleConfigChange(config.id, 'videoStandard', value)}>
+            <Select value={config.videoStandard} onValueChange={(value) => handleConfigChange(nvr.id, config.id, 'videoStandard', value)}>
               <SelectTrigger id={`videoStandard-${config.id}`}>
                 <SelectValue placeholder="Select standard" />
               </SelectTrigger>
@@ -175,7 +216,7 @@ export default function CctvCalculatorPage() {
           </div>
           <div className="grid gap-2">
             {index === 0 && <Label htmlFor={`compression-${config.id}`}>Compression</Label>}
-            <Select value={config.compression} onValueChange={(value) => handleConfigChange(config.id, 'compression', value)}>
+            <Select value={config.compression} onValueChange={(value) => handleConfigChange(nvr.id, config.id, 'compression', value)}>
               <SelectTrigger id={`compression-${config.id}`}>
                 <SelectValue placeholder="Select compression" />
               </SelectTrigger>
@@ -192,7 +233,7 @@ export default function CctvCalculatorPage() {
               id={`bitrate-${config.id}`}
               type="number"
               value={config.bitrate}
-              onChange={(e) => handleConfigChange(config.id, 'bitrate', Number(e.target.value))}
+              onChange={(e) => handleConfigChange(nvr.id, config.id, 'bitrate', Number(e.target.value))}
               min="1"
               step="128"
             />
@@ -203,13 +244,13 @@ export default function CctvCalculatorPage() {
               id={`frameRate-${config.id}`}
               type="number"
               value={config.frameRate}
-              onChange={(e) => handleConfigChange(config.id, 'frameRate', Number(e.target.value))}
+              onChange={(e) => handleConfigChange(nvr.id, config.id, 'frameRate', Number(e.target.value))}
               min="1"
             />
           </div>
           <div className="grid gap-2">
             {index === 0 && <Label htmlFor={`resolution-${config.id}`}>Resolution</Label>}
-            <Select value={config.resolution} onValueChange={(value) => handleConfigChange(config.id, 'resolution', value)}>
+            <Select value={config.resolution} onValueChange={(value) => handleConfigChange(nvr.id, config.id, 'resolution', value)}>
               <SelectTrigger id={`resolution-${config.id}`}>
                 <SelectValue placeholder="Select resolution" />
               </SelectTrigger>
@@ -225,15 +266,15 @@ export default function CctvCalculatorPage() {
                 type="button"
                 variant="ghost"
                 size="icon"
-                onClick={() => removeCameraConfigRow(config.id)}
-                disabled={cameraConfigs.length === 1}
+                onClick={() => removeCameraConfigRow(nvr.id, config.id)}
+                disabled={nvr.cameraConfigs.length === 1}
             >
                 <Trash2 className="h-4 w-4 text-destructive" />
             </Button>
           </div>
         </div>
       ))}
-      <Button type="button" variant="outline" onClick={addCameraConfigRow}>
+      <Button type="button" variant="outline" onClick={() => addCameraConfigRow(nvr.id)}>
         <PlusCircle className="mr-2 h-4 w-4" /> Add Camera Row
       </Button>
     </div>
@@ -242,106 +283,135 @@ export default function CctvCalculatorPage() {
   return (
     <div>
       <h1 className="text-3xl font-headline font-bold mb-6">CCTV Disk Calculator</h1>
-        <Tabs defaultValue="storage" className="w-full">
-            <div className="flex justify-center">
-                <TabsList className="grid w-full max-w-md grid-cols-2 mb-4">
-                    <TabsTrigger value="storage">Calculate Storage</TabsTrigger>
-                    <TabsTrigger value="days">Calculate Recording Days</TabsTrigger>
+        <Tabs value={activeNvrId} onValueChange={setActiveNvrId} className="w-full">
+            <div className="flex items-center border-b">
+                <TabsList className="mb-[-1px]">
+                    {nvrs.map((nvr) => (
+                        <TabsTrigger key={nvr.id} value={nvr.id} className="relative">
+                            {nvr.name}
+                             <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={(e) => { e.stopPropagation(); removeNvr(nvr.id); }}
+                                className="absolute top-[-0.5rem] right-[-0.5rem] h-5 w-5 rounded-full"
+                                disabled={nvrs.length === 1}
+                              >
+                                <X className="h-3 w-3" />
+                              </Button>
+                        </TabsTrigger>
+                    ))}
                 </TabsList>
+                <Button variant="ghost" size="sm" onClick={addNvr} className="ml-2">
+                    <PlusCircle className="mr-2 h-4 w-4"/> Add NVR
+                </Button>
             </div>
 
-            <TabsContent value="storage">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Calculate Storage Needed</CardTitle>
-                        <CardDescription>
-                            Estimate the required storage for your CCTV system based on your configuration.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        {renderCameraConfigRows()}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
-                            <div className="grid gap-2">
-                                <Label htmlFor="recordingHours">Recording Hours per Day</Label>
-                                <Input
-                                id="recordingHours"
-                                type="number"
-                                value={recordingHours}
-                                onChange={(e) => setRecordingHours(Number(e.target.value))}
-                                max="24"
-                                min="1"
-                                />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="storageDays">Days of Storage</Label>
-                                <Input id="storageDays" type="number" value={storageDays} onChange={(e) => setStorageDays(Number(e.target.value))} min="1"/>
-                            </div>
+            {nvrs.map(nvr => (
+                <TabsContent key={nvr.id} value={nvr.id} className="mt-4">
+                     <Tabs defaultValue="storage" className="w-full">
+                        <div className="flex justify-center">
+                            <TabsList className="grid w-full max-w-md grid-cols-2 mb-4">
+                                <TabsTrigger value="storage">Calculate Storage</TabsTrigger>
+                                <TabsTrigger value="days">Calculate Recording Days</TabsTrigger>
+                            </TabsList>
                         </div>
-                        <Button onClick={calculateStorage}>
-                            <Calculator className="mr-2 h-4 w-4" /> Calculate Storage
-                        </Button>
-                    </CardContent>
-                    {totalStorageTB > 0 && (
-                    <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
-                        <h3 className="text-lg font-semibold">Calculation Results</h3>
-                        <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2">
-                            <div>
-                                <p className="text-sm text-muted-foreground">Required Net Storage</p>
-                                <p className="text-2xl font-bold">{totalStorageTB.toFixed(2)} TB</p>
-                            </div>
-                            <div>
-                                <p className="text-sm text-muted-foreground">Recommended Total Storage</p>
-                                <p className="text-2xl font-bold">{usableStorageTB.toFixed(2)} TB</p>
-                                <p className="text-xs text-muted-foreground">(accounts for ~10% formatting overhead)</p>
-                            </div>
-                        </div>
-                    </CardFooter>
-                    )}
-                </Card>
-            </TabsContent>
-            <TabsContent value="days">
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Calculate Recording Days</CardTitle>
-                        <CardDescription>
-                            Estimate how many days of footage you can store with your available disk space.
-                        </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-6">
-                        {renderCameraConfigRows()}
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
-                            <div className="grid gap-2">
-                                <Label htmlFor="recordingHours2">Recording Hours per Day</Label>
-                                <Input
-                                id="recordingHours2"
-                                type="number"
-                                value={recordingHours}
-                                onChange={(e) => setRecordingHours(Number(e.target.value))}
-                                max="24"
-                                min="1"
-                                />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="availableStorage">Available Storage (TB)</Label>
-                                <Input id="availableStorage" type="number" value={availableStorage} onChange={(e) => setAvailableStorage(Number(e.target.value))} min="0.1" step="0.1"/>
-                            </div>
-                        </div>
-                        <Button onClick={calculateDays}>
-                            <Calculator className="mr-2 h-4 w-4" /> Calculate Days
-                        </Button>
-                    </CardContent>
-                    {calculatedDays > 0 && (
-                    <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
-                        <h3 className="text-lg font-semibold">Calculation Results</h3>
-                        <div className="rounded-lg border p-4">
-                            <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
-                            <p className="text-2xl font-bold">{calculatedDays.toFixed(1)} Days</p>
-                            <p className="text-xs text-muted-foreground">(assumes 90% usable disk space)</p>
-                        </div>
-                    </CardFooter>
-                    )}
-                </Card>
-            </TabsContent>
+
+                        <TabsContent value="storage">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Calculate Storage Needed</CardTitle>
+                                    <CardDescription>
+                                        Estimate the required storage for {nvr.name}.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    {renderCameraConfigRows(nvr)}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={`recordingHours-${nvr.id}`}>Recording Hours per Day</Label>
+                                            <Input
+                                            id={`recordingHours-${nvr.id}`}
+                                            type="number"
+                                            value={nvr.recordingHours}
+                                            onChange={(e) => updateNvrState(nvr.id, { recordingHours: Number(e.target.value) })}
+                                            max="24"
+                                            min="1"
+                                            />
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={`storageDays-${nvr.id}`}>Days of Storage</Label>
+                                            <Input id={`storageDays-${nvr.id}`} type="number" value={nvr.storageDays} onChange={(e) => updateNvrState(nvr.id, { storageDays: Number(e.target.value) })} min="1"/>
+                                        </div>
+                                    </div>
+                                    <Button onClick={() => calculateStorage(nvr.id)}>
+                                        <Calculator className="mr-2 h-4 w-4" /> Calculate Storage
+                                    </Button>
+                                </CardContent>
+                                {nvr.totalStorageTB > 0 && (
+                                <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
+                                    <h3 className="text-lg font-semibold">Calculation Results for {nvr.name}</h3>
+                                    <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2">
+                                        <div>
+                                            <p className="text-sm text-muted-foreground">Required Net Storage</p>
+                                            <p className="text-2xl font-bold">{nvr.totalStorageTB.toFixed(2)} TB</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm text-muted-foreground">Recommended Total Storage</p>
+                                            <p className="text-2xl font-bold">{nvr.usableStorageTB.toFixed(2)} TB</p>
+                                            <p className="text-xs text-muted-foreground">(accounts for ~10% formatting overhead)</p>
+                                        </div>
+                                    </div>
+                                </CardFooter>
+                                )}
+                            </Card>
+                        </TabsContent>
+                        <TabsContent value="days">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Calculate Recording Days</CardTitle>
+                                    <CardDescription>
+                                        Estimate how many days of footage you can store on {nvr.name}.
+                                    </CardDescription>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    {renderCameraConfigRows(nvr)}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={`recordingHours2-${nvr.id}`}>Recording Hours per Day</Label>
+                                            <Input
+                                            id={`recordingHours2-${nvr.id}`}
+                                            type="number"
+                                            value={nvr.recordingHours}
+                                            onChange={(e) => updateNvrState(nvr.id, { recordingHours: Number(e.target.value) })}
+                                            max="24"
+                                            min="1"
+                                            />
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={`availableStorage-${nvr.id}`}>Available Storage (TB)</Label>
+                                            <Input id={`availableStorage-${nvr.id}`} type="number" value={nvr.availableStorage} onChange={(e) => updateNvrState(nvr.id, { availableStorage: Number(e.target.value) })} min="0.1" step="0.1"/>
+                                        </div>
+                                    </div>
+                                    <Button onClick={() => calculateDays(nvr.id)}>
+                                        <Calculator className="mr-2 h-4 w-4" /> Calculate Days
+                                    </Button>
+                                </CardContent>
+                                {nvr.calculatedDays > 0 && (
+                                <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
+                                    <h3 className="text-lg font-semibold">Calculation Results for {nvr.name}</h3>
+                                    <div className="rounded-lg border p-4">
+                                        <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
+                                        <p className="text-2xl font-bold">{nvr.calculatedDays.toFixed(1)} Days</p>
+                                        <p className="text-xs text-muted-foreground">(assumes 90% usable disk space)</p>
+                                    </div>
+                                </CardFooter>
+                                )}
+                            </Card>
+                        </TabsContent>
+                    </Tabs>
+                </TabsContent>
+            ))}
         </Tabs>
     </div>
   );
