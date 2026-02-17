@@ -496,7 +496,7 @@ export default function CctvCalculatorPage() {
 
             {nvrs.map(nvr => (
                 <TabsContent key={nvr.id} value={nvr.id} className="mt-4">
-                     <Tabs defaultValue="storage" className="w-full">
+                     <Tabs defaultValue="days" className="w-full">
                         <div className="flex justify-center">
                             <TabsList className="grid w-full max-w-md grid-cols-2 mb-4">
                                 <TabsTrigger value="storage">Calculate Storage</TabsTrigger>
