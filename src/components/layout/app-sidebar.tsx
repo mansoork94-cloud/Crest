@@ -14,7 +14,7 @@ import {
   SidebarMenuSubButton,
 } from '@/components/ui/sidebar';
 import { SafeLink } from './safe-link';
-import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList, Package, Video, ClipboardCheck } from 'lucide-react';
+import { FolderKanban, LayoutDashboard, Building, Settings, FileText, Users, Wrench, Calendar, CalendarPlus, MapPin, LifeBuoy, Clock, ShieldQuestion, ShoppingBasket, CalendarDays, ClipboardList, Package, Video, ClipboardCheck, Calculator } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 
@@ -280,6 +280,22 @@ export default function AppSidebar() {
                       </SafeLink>
                     </SidebarMenuButton>
                   </SidebarMenuItem>
+                )}
+
+                {/* CCTV Calculator - Admin, Manager, Staff */}
+                {(isAdmin || isManager || isStaff) && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/cctv-calculator')}
+                            tooltip="CCTV Calculator"
+                        >
+                            <SafeLink href="/cctv-calculator">
+                                <Calculator />
+                                <span>CCTV Calculator</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
                 )}
 
                 {/* 16. Purchase Request - Admin, Manager, Staff */}
