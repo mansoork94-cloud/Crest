@@ -86,6 +86,8 @@ export default function CctvCalculatorPage() {
   
   const parseResolution = (resString?: string): string | undefined => {
     if (!resString) return undefined;
+    if (resString.includes('1920x1080')) return '1920x1080';
+    if (resString.includes('1280x720')) return '1280x720';
     const match = resString.match(/(\d{3,4}x\d{3,4})/);
     return match ? match[0] : undefined;
   };
@@ -247,7 +249,7 @@ export default function CctvCalculatorPage() {
                 cameraType: firstCam.level || 'Identification',
                 cameras: cameraGroup.length,
                 videoStandard: 'PAL',
-                compression: firstCam.encoding || 'H.265',
+                compression: firstCam.encoding === 'H.264+' ? 'H.264' : firstCam.encoding || 'H.265',
                 bitrate: firstCam.bitrate || 2048,
                 frameRate: firstCam.frameRate || 25,
                 resolution: parsedResolution || '1920x1080',
