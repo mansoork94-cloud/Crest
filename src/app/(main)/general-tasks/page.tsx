@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Edit } from "lucide-react";
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -49,7 +49,7 @@ export default function GeneralTasksPage() {
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
-  type SortableKey = keyof GeneralTask;
+  type SortableKey = keyof Omit<GeneralTask, 'assignedTo'> | 'assignedTo';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
 
   const generalTasksCollection = useMemoFirebase(() => {
@@ -69,7 +69,7 @@ export default function GeneralTasksPage() {
       return (
         task.title?.toLowerCase().includes(lowercasedFilter) ||
         task.description?.toLowerCase().includes(lowercasedFilter) ||
-        task.assignedToName?.toLowerCase().includes(lowercasedFilter) ||
+        task.assignedTo?.map(u => u.displayName).join(', ').toLowerCase().includes(lowercasedFilter) ||
         (task.clientName || '').toLowerCase().includes(lowercasedFilter) ||
         (task.projectName || '').toLowerCase().includes(lowercasedFilter)
       );
@@ -80,8 +80,15 @@ export default function GeneralTasksPage() {
     let sortableItems = [...filteredTasks];
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
-        const aValue = a[sortConfig.key] || '';
-        const bValue = b[sortConfig.key] || '';
+        let aValue, bValue;
+        if (sortConfig.key === 'assignedTo') {
+          aValue = a.assignedTo.map(u => u.displayName).join(', ');
+          bValue = b.assignedTo.map(u => u.displayName).join(', ');
+        } else {
+            aValue = a[sortConfig.key as keyof GeneralTask] || '';
+            bValue = b[sortConfig.key as keyof GeneralTask] || '';
+        }
+        
         if (aValue < bValue) {
           return sortConfig.direction === 'ascending' ? -1 : 1;
         }
@@ -158,7 +165,7 @@ export default function GeneralTasksPage() {
   const allSelected = sortedTasks && sortedTasks.length > 0 && numSelected === sortedTasks.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedTasks?.length || 0);
 
-  const colSpan = (canBatchManage ? 1 : 0) + (canManage ? 1 : 0) + 7;
+  const colSpan = (canBatchManage ? 1 : 0) + 6;
 
   return (
     <div>
@@ -226,11 +233,10 @@ export default function GeneralTasksPage() {
                     <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
                     <TableHead className="hidden lg:table-cell"><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
                     <TableHead className="hidden lg:table-cell"><Button variant="ghost" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>
-                    <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('assignedToName')}>Assigned To {getSortIndicator('assignedToName')}</Button></TableHead>
+                    <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('assignedTo')}>Assigned To {getSortIndicator('assignedTo')}</Button></TableHead>
                     <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
                     <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                    {canManage && <TableHead className="text-right">Actions</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -254,7 +260,7 @@ export default function GeneralTasksPage() {
                         <TableCell className="font-medium">{task.title}</TableCell>
                         <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>
                         <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>
-                        <TableCell className="hidden md:table-cell">{task.assignedToName}</TableCell>
+                        <TableCell className="hidden md:table-cell">{task.assignedTo.map(u => u.displayName).join(', ')}</TableCell>
                         <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'PPP')}</TableCell>
                         <TableCell className="hidden md:table-cell">
                           <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
@@ -262,15 +268,6 @@ export default function GeneralTasksPage() {
                         <TableCell>
                           <Badge variant="outline" className={cn(statusStyles[task.status])}>{task.status}</Badge>
                         </TableCell>
-                        {canManage && (
-                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                              <Button variant="ghost" size="icon" asChild>
-                                  <Link href={`/general-tasks/${task.id}/edit`}>
-                                      <Edit className="h-4 w-4" />
-                                  </Link>
-                              </Button>
-                          </TableCell>
-                        )}
                       </TableRow>
                     ))
                   ) : (

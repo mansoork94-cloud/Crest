@@ -24,12 +24,12 @@ import { useToast } from '@/hooks/use-toast';
 import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client, Project } from '@/lib/types';
 import { useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useProjects } from '@/context/projects-context';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 
 const generalTaskSchema = z.object({
@@ -38,7 +38,7 @@ const generalTaskSchema = z.object({
   priority: z.enum(['Low', 'Medium', 'High']),
   status: z.enum(['To-do', 'In Progress', 'Done']),
   dueDate: z.string().min(1, { message: 'Due date is required.' }),
-  assignedToUid: z.string().min(1, { message: 'Please assign the task to a user.' }),
+  assignedToUids: z.array(z.string()).min(1, { message: 'Please assign at least one user.' }),
   clientId: z.string().optional(),
   projectId: z.string().optional(),
 });
@@ -56,6 +56,8 @@ export default function EditGeneralTaskPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [openStatusPopover, setOpenStatusPopover] = useState(false);
+  const [openPriorityPopover, setOpenPriorityPopover] = useState(false);
 
   const taskRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -75,6 +77,13 @@ export default function EditGeneralTaskPage() {
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
   ), [allUsers]);
+  
+  const userOptions: OptionType[] = useMemo(() => {
+    return (staffAndUsers || []).map(user => ({
+        value: user.uid,
+        label: user.displayName || user.email,
+    }));
+  }, [staffAndUsers]);
 
   const form = useForm<z.infer<typeof generalTaskSchema>>({
     resolver: zodResolver(generalTaskSchema),
@@ -98,7 +107,7 @@ export default function EditGeneralTaskPage() {
             priority: task.priority,
             status: task.status,
             dueDate: task.dueDate,
-            assignedToUid: task.assignedToUid,
+            assignedToUids: task.assignedToUids || [],
             clientId: task.clientId,
             projectId: task.projectId,
           });
@@ -115,9 +124,9 @@ export default function EditGeneralTaskPage() {
   function onSubmit(values: z.infer<typeof generalTaskSchema>) {
     if (!firestore || !taskRef) return;
 
-    const assignedUser = staffAndUsers.find(u => u.uid === values.assignedToUid);
-    if (!assignedUser) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Invalid user selected.' });
+    const assignedUsers = staffAndUsers.filter(u => values.assignedToUids.includes(u.uid));
+    if (assignedUsers.length === 0) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Invalid user(s) selected.' });
         return;
     }
     
@@ -125,12 +134,17 @@ export default function EditGeneralTaskPage() {
     const selectedProject = projects.find(p => p.id === values.projectId);
 
     const dataToUpdate = {
-        ...values,
+        title: values.title,
+        description: values.description,
+        priority: values.priority,
+        status: values.status,
+        dueDate: values.dueDate,
         clientId: selectedClient?.id || '',
         clientName: selectedClient?.name || '',
         projectId: selectedProject?.id || '',
         projectName: selectedProject?.name || '',
-        assignedToName: assignedUser.displayName || assignedUser.email,
+        assignedTo: assignedUsers.map(u => ({ uid: u.uid, displayName: u.displayName || u.email })),
+        assignedToUids: values.assignedToUids,
         updatedAt: new Date().toISOString()
     };
 
@@ -332,47 +346,57 @@ export default function EditGeneralTaskPage() {
                             )}
                         />
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="assignedToUid"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assign To</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
-                                <FormControl>
-                                    <SelectTrigger>
-                                    <SelectValue placeholder={isUsersLoading ? "Loading users..." : "Select a user"} />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {staffAndUsers.map(user => (
-                                        <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                                </Select>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                            <FormField
+                    <FormField
+                        control={form.control}
+                        name="assignedToUids"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Assign To</FormLabel>
+                            <FormControl>
+                                <MultiSelect
+                                    options={userOptions}
+                                    selected={field.value}
+                                    onChange={field.onChange}
+                                    placeholder="Select users..."
+                                    className="w-full"
+                                    disabled={isUsersLoading}
+                                />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                         <FormField
                             control={form.control}
                             name="status"
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Status</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                <FormControl>
-                                    <SelectTrigger>
-                                    <SelectValue />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {statuses.map(p => (
-                                        <SelectItem key={p} value={p}>{p}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                                </Select>
+                                 <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                {field.value ? statuses.find(s => s === field.value) : "Select status"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandList>
+                                                <CommandGroup>
+                                                    {statuses.map(s => (
+                                                        <CommandItem value={s} key={s} onSelect={() => { form.setValue("status", s); setOpenStatusPopover(false); }}>
+                                                            <Check className={cn("mr-2 h-4 w-4", s === field.value ? "opacity-100" : "opacity-0")} />
+                                                            {s}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                                 <FormMessage />
                             </FormItem>
                             )}
@@ -383,18 +407,30 @@ export default function EditGeneralTaskPage() {
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Priority</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
-                                <FormControl>
-                                    <SelectTrigger>
-                                    <SelectValue />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {priorities.map(p => (
-                                        <SelectItem key={p} value={p}>{p}</SelectItem>
-                                    ))}
-                                </SelectContent>
-                                </Select>
+                                <Popover open={openPriorityPopover} onOpenChange={setOpenPriorityPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                {field.value ? priorities.find(p => p === field.value) : "Select priority"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandList>
+                                                <CommandGroup>
+                                                    {priorities.map(p => (
+                                                        <CommandItem value={p} key={p} onSelect={() => { form.setValue("priority", p); setOpenPriorityPopover(false); }}>
+                                                            <Check className={cn("mr-2 h-4 w-4", p === field.value ? "opacity-100" : "opacity-0")} />
+                                                            {p}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                                 <FormMessage />
                             </FormItem>
                             )}

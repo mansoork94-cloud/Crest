@@ -53,6 +53,8 @@
 
 
 
+
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -690,8 +692,8 @@ export type GeneralTask = {
   status: TaskStatus;
   priority: TaskPriority;
   dueDate: string;
-  assignedToUid: string;
-  assignedToName: string;
+  assignedTo: { uid: string; displayName: string; }[];
+  assignedToUids: string[];
   createdAt: string;
   updatedAt: string;
 };

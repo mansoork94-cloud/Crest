@@ -1216,12 +1216,27 @@
           "enum": ["Low", "Medium", "High"]
         },
         "dueDate": { "type": "string", "format": "date" },
-        "assignedToUid": { "type": "string" },
-        "assignedToName": { "type": "string" },
+        "assignedTo": {
+          "type": "array",
+          "description": "Users assigned to the task.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "displayName": { "type": "string" }
+            },
+            "required": ["uid", "displayName"]
+          }
+        },
+        "assignedToUids": {
+          "type": "array",
+          "description": "A flat list of UIDs of assigned users, for querying.",
+          "items": { "type": "string" }
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "status", "priority", "dueDate", "assignedToUid", "assignedToName", "createdAt", "updatedAt"]
+      "required": ["title", "status", "priority", "dueDate", "assignedTo", "assignedToUids", "createdAt", "updatedAt"]
     }
   },
   "auth": {
