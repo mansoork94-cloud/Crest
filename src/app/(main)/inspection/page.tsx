@@ -159,7 +159,7 @@ export default function InspectionsPage() {
                                         key={req.id} 
                                         data-state={selectedInspectionIds.includes(req.id) ? "selected" : ""}
                                         className="cursor-pointer"
-                                        onClick={() => router.push(`/inspection/${req.id}`)}
+                                        onClick={() => router.push(`/inspection/${req.id}/edit`)}
                                     >
                                         {canManage && (
                                             <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>

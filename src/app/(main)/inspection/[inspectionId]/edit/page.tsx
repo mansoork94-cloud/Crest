@@ -159,9 +159,9 @@ export default function EditInspectionPage() {
         title: 'Permission Denied',
         description: 'You do not have permission to edit this inspection.',
       });
-      router.push(`/inspection/${inspectionId}`);
+      router.push(`/inspection`);
     }
-  }, [canEdit, isInspectionLoading, inspectionId, router, toast]);
+  }, [canEdit, isInspectionLoading, router, toast]);
 
   async function onSubmit(values: z.infer<typeof inspectionEditSchema>) {
     if (!firestore || !inspection) return;
@@ -187,7 +187,7 @@ export default function EditInspectionPage() {
       title: 'Inspection Report Updated',
       description: `The report has been saved successfully.`,
     });
-    router.push(`/inspection/${inspectionId}`);
+    router.push(`/inspection`);
   }
 
   const groupedItems = useMemo(() => {
@@ -224,9 +224,9 @@ export default function EditInspectionPage() {
   return (
     <>
       <Button variant="ghost" asChild className="mb-6">
-        <Link href={`/inspection/${inspectionId}`}>
+        <Link href="/inspection">
           <ArrowLeft />
-          Back to Inspection
+          Back to Inspections
         </Link>
       </Button>
       <Form {...form}>
