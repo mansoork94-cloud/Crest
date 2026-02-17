@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 export default function CctvCalculatorPage() {
-  const [cameraType, setCameraType] = useState<string>('Fixed');
+  const [cameraType, setCameraType] = useState<string>('Identification');
   const [videoStandard, setVideoStandard] = useState<string>('PAL');
   const [compression, setCompression] = useState<string>('H.265');
   const [cameras, setCameras] = useState<number>(1);
@@ -35,6 +35,8 @@ export default function CctvCalculatorPage() {
     { value: '3840x2160', label: '4K UHD (8.3 MP)' },
     { value: '4096x2160', label: 'DCI 4K (8.8 MP)' },
   ];
+
+  const cameraTypeOptions = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
 
   const calculateStorage = () => {
     if (bitrate > 0 && recordingHours > 0) {
@@ -88,12 +90,16 @@ export default function CctvCalculatorPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 items-end">
                                 <div className="grid gap-2">
                                     <Label htmlFor="cameraType">Camera Type</Label>
-                                    <Input
-                                    id="cameraType"
-                                    type="text"
-                                    value={cameraType}
-                                    onChange={(e) => setCameraType(e.target.value)}
-                                    />
+                                    <Select value={cameraType} onValueChange={setCameraType}>
+                                      <SelectTrigger id="cameraType">
+                                        <SelectValue placeholder="Select type" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {cameraTypeOptions.map(option => (
+                                          <SelectItem key={option} value={option}>{option}</SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="cameras">Number of Cameras</Label>
@@ -218,12 +224,16 @@ export default function CctvCalculatorPage() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 items-end">
                                 <div className="grid gap-2">
                                     <Label htmlFor="cameraType2">Camera Type</Label>
-                                    <Input
-                                    id="cameraType2"
-                                    type="text"
-                                    value={cameraType}
-                                    onChange={(e) => setCameraType(e.target.value)}
-                                    />
+                                    <Select value={cameraType} onValueChange={setCameraType}>
+                                      <SelectTrigger id="cameraType2">
+                                        <SelectValue placeholder="Select type" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        {cameraTypeOptions.map(option => (
+                                          <SelectItem key={option} value={option}>{option}</SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
                                 </div>
                                 <div className="grid gap-2">
                                     <Label htmlFor="cameras2">Number of Cameras</Label>
