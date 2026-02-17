@@ -198,22 +198,17 @@ export default function CctvCalculatorPage() {
     updateNvrState(nvrId, updates);
   };
   
-  const handleGenerateReport = (nvrId: string, calculationType: 'storage' | 'days') => {
-    const nvr = nvrs.find(n => n.id === nvrId);
-    if (!nvr) return;
-
-    let updatedNvr;
-    if (calculationType === 'storage') {
-        const updates = getCalculatedStorage(nvr);
-        updatedNvr = { ...nvr, ...updates };
-        updateNvrState(nvrId, updates);
-    } else {
-        const updates = getCalculatedDays(nvr);
-        updatedNvr = { ...nvr, ...updates };
-        updateNvrState(nvrId, updates);
-    }
+  const handleGenerateFullReport = () => {
+    const calculatedNvrs = nvrs.map(nvr => {
+        const storageUpdates = getCalculatedStorage(nvr);
+        const daysUpdates = getCalculatedDays(nvr);
+        return { ...nvr, ...storageUpdates, ...daysUpdates };
+    });
     
-    const query = encodeURIComponent(JSON.stringify(updatedNvr));
+    // Update state to reflect calculations before generating report
+    setNvrs(calculatedNvrs);
+    
+    const query = encodeURIComponent(JSON.stringify(calculatedNvrs));
     router.push(`/cctv-calculator/report?data=${query}`);
   };
 
@@ -479,7 +474,14 @@ export default function CctvCalculatorPage() {
             </CardContent>
         </Card>
       </div>
-        <Tabs value={activeNvrId} onValueChange={setActiveNvrId} className="w-full" defaultValue="days">
+
+       <div className="flex justify-end mb-4">
+        <Button onClick={handleGenerateFullReport}>
+          <FileText className="mr-2 h-4 w-4" /> Generate Full Report
+        </Button>
+      </div>
+
+        <Tabs value={activeNvrId} onValueChange={setActiveNvrId} className="w-full">
             <div className="flex items-center border-b">
                 <TabsList className="mb-[-1px]">
                     {nvrs.map((nvr) => (
@@ -553,9 +555,6 @@ export default function CctvCalculatorPage() {
                                         <Button onClick={() => calculateDays(nvr.id)}>
                                             <Calculator className="mr-2 h-4 w-4" /> Calculate Days
                                         </Button>
-                                         <Button variant="outline" onClick={() => handleGenerateReport(nvr.id, 'days')}>
-                                            <FileText className="mr-2 h-4 w-4" /> Generate Report
-                                        </Button>
                                     </div>
                                 </CardContent>
                                 {nvr.calculatedDays > 0 && (
@@ -610,9 +609,6 @@ export default function CctvCalculatorPage() {
                                      <div className="flex items-center gap-2">
                                         <Button onClick={() => calculateStorage(nvr.id)}>
                                             <Calculator className="mr-2 h-4 w-4" /> Calculate Storage
-                                        </Button>
-                                         <Button variant="outline" onClick={() => handleGenerateReport(nvr.id, 'storage')}>
-                                            <FileText className="mr-2 h-4 w-4" /> Generate Report
                                         </Button>
                                     </div>
                                 </CardContent>

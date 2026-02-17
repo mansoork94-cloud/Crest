@@ -5,12 +5,11 @@ import { Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Printer } from 'lucide-react';
 import Link from 'next/link';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
 import type { CompanyProfile } from '@/lib/types';
 import { doc } from 'firebase/firestore';
-import { format } from 'date-fns';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
@@ -45,10 +44,15 @@ function ReportContent() {
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-    let nvrData: NvrConfig | null = null;
+    let reportData: NvrConfig[] | null = null;
     try {
         if (dataString) {
-            nvrData = JSON.parse(decodeURIComponent(dataString));
+            const parsedData = JSON.parse(decodeURIComponent(dataString));
+            if (Array.isArray(parsedData)) {
+                reportData = parsedData;
+            } else {
+                reportData = [parsedData]; // Handle single object for backward compatibility
+            }
         }
     } catch (e) {
         console.error("Failed to parse report data", e);
@@ -58,7 +62,7 @@ function ReportContent() {
         return <Skeleton className="h-[500px] w-full" />;
     }
 
-    if (!nvrData) {
+    if (!reportData || reportData.length === 0) {
         return (
             <Card>
                 <CardContent className="p-6">
@@ -67,10 +71,6 @@ function ReportContent() {
             </Card>
         );
     }
-
-    const isStorageCalculation = nvrData.totalStorageTB > 0;
-    const isDaysCalculation = nvrData.calculatedDays > 0;
-    const totalCameras = nvrData.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0);
 
     return (
         <>
@@ -93,7 +93,7 @@ function ReportContent() {
                     body { -webkit-print-color-adjust: exact; }
                     .no-print { display: none !important; }
                     main { overflow: visible !important; }
-                    section { break-inside: avoid; }
+                    section, .page-break { break-inside: avoid; }
                 `}
                 </style>
 
@@ -123,91 +123,99 @@ function ReportContent() {
                     </CardHeader>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle>Calculation for {nvrData.name}</CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                         <section className="mb-6">
-                            <h3 className="text-lg font-semibold mb-2 border-b pb-1">Camera Configuration</h3>
-                            <Table>
-                                <TableHeader>
-                                    <TableRow>
-                                        <TableHead>Camera Type</TableHead>
-                                        <TableHead>No. of Cameras</TableHead>
-                                        <TableHead>Video Standard</TableHead>
-                                        <TableHead>Compression</TableHead>
-                                        <TableHead>Bitrate (kbps)</TableHead>
-                                        <TableHead>Frame Rate</TableHead>
-                                        <TableHead>Resolution</TableHead>
-                                    </TableRow>
-                                </TableHeader>
-                                <TableBody>
-                                    {nvrData.cameraConfigs.map(config => (
-                                        <TableRow key={config.id}>
-                                            <TableCell>{config.cameraType}</TableCell>
-                                            <TableCell>{config.cameras}</TableCell>
-                                            <TableCell>{config.videoStandard}</TableCell>
-                                            <TableCell>{config.compression}</TableCell>
-                                            <TableCell>{config.bitrate}</TableCell>
-                                            <TableCell>{config.frameRate}</TableCell>
-                                            <TableCell>{config.resolution}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </TableBody>
-                            </Table>
-                         </section>
-                         
-                        <section>
-                             <h3 className="text-lg font-semibold mb-2 border-b pb-1">Calculation Results</h3>
-                            {isStorageCalculation && (
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 rounded-lg border p-4 w-full">
-                                    <div>
-                                        <p className="text-sm text-muted-foreground">Total Cameras</p>
-                                        <p className="text-2xl font-bold">{totalCameras}</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm text-muted-foreground">For</p>
-                                        <p className="text-2xl font-bold">{nvrData.storageDays} Days</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm text-muted-foreground">Recording Hours</p>
-                                        <p className="text-2xl font-bold">{nvrData.recordingHours} / day</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm text-muted-foreground">Required Net Storage</p>
-                                        <p className="text-2xl font-bold">{nvrData.totalStorageTB.toFixed(2)} TB</p>
-                                    </div>
-                                    <div className="md:col-span-2">
-                                        <p className="text-sm text-muted-foreground">Recommended Total Storage</p>
-                                        <p className="text-2xl font-bold">{nvrData.usableStorageTB.toFixed(2)} TB</p>
-                                    </div>
-                                </div>
-                            )}
-                             {isDaysCalculation && (
-                                <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 w-full">
-                                     <div>
-                                        <p className="text-sm text-muted-foreground">Total Cameras</p>
-                                        <p className="text-2xl font-bold">{totalCameras}</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm text-muted-foreground">With Available Storage</p>
-                                        <p className="text-2xl font-bold">{nvrData.availableStorage} TB</p>
-                                    </div>
-                                     <div>
-                                        <p className="text-sm text-muted-foreground">Recording Hours</p>
-                                        <p className="text-2xl font-bold">{nvrData.recordingHours} / day</p>
-                                    </div>
-                                    <div>
-                                        <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
-                                        <p className="text-2xl font-bold">{nvrData.calculatedDays.toFixed(1)} Days</p>
-                                        <p className="text-xs text-muted-foreground">(assumes 90% usable disk space)</p>
-                                    </div>
-                                </div>
-                            )}
-                         </section>
-                    </CardContent>
-                </Card>
+                {reportData.map(nvrData => {
+                    const isStorageCalculation = nvrData.totalStorageTB > 0;
+                    const isDaysCalculation = nvrData.calculatedDays > 0;
+                    const totalCameras = nvrData.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0);
+                    
+                    return (
+                        <Card key={nvrData.id} className="print:shadow-none print:border-none mb-6 page-break">
+                            <CardHeader>
+                                <CardTitle>Calculation for {nvrData.name}</CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                 <section className="mb-6">
+                                    <h3 className="text-lg font-semibold mb-2 border-b pb-1">Camera Configuration</h3>
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Camera Type</TableHead>
+                                                <TableHead>No. of Cameras</TableHead>
+                                                <TableHead>Video Standard</TableHead>
+                                                <TableHead>Compression</TableHead>
+                                                <TableHead>Bitrate (kbps)</TableHead>
+                                                <TableHead>Frame Rate</TableHead>
+                                                <TableHead>Resolution</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {nvrData.cameraConfigs.map(config => (
+                                                <TableRow key={config.id}>
+                                                    <TableCell>{config.cameraType}</TableCell>
+                                                    <TableCell>{config.cameras}</TableCell>
+                                                    <TableCell>{config.videoStandard}</TableCell>
+                                                    <TableCell>{config.compression}</TableCell>
+                                                    <TableCell>{config.bitrate}</TableCell>
+                                                    <TableCell>{config.frameRate}</TableCell>
+                                                    <TableCell>{config.resolution}</TableCell>
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                 </section>
+                                 
+                                <section>
+                                     <h3 className="text-lg font-semibold mb-2 border-b pb-1">Calculation Results</h3>
+                                    {isStorageCalculation && (
+                                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 rounded-lg border p-4 w-full">
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">Total Cameras</p>
+                                                <p className="text-2xl font-bold">{totalCameras}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">For</p>
+                                                <p className="text-2xl font-bold">{nvrData.storageDays} Days</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">Recording Hours</p>
+                                                <p className="text-2xl font-bold">{nvrData.recordingHours} / day</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">Required Net Storage</p>
+                                                <p className="text-2xl font-bold">{nvrData.totalStorageTB.toFixed(2)} TB</p>
+                                            </div>
+                                            <div className="md:col-span-2">
+                                                <p className="text-sm text-muted-foreground">Recommended Total Storage</p>
+                                                <p className="text-2xl font-bold">{nvrData.usableStorageTB.toFixed(2)} TB</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                     {isDaysCalculation && (
+                                        <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 w-full">
+                                             <div>
+                                                <p className="text-sm text-muted-foreground">Total Cameras</p>
+                                                <p className="text-2xl font-bold">{totalCameras}</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">With Available Storage</p>
+                                                <p className="text-2xl font-bold">{nvrData.availableStorage} TB</p>
+                                            </div>
+                                             <div>
+                                                <p className="text-sm text-muted-foreground">Recording Hours</p>
+                                                <p className="text-2xl font-bold">{nvrData.recordingHours} / day</p>
+                                            </div>
+                                            <div>
+                                                <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
+                                                <p className="text-2xl font-bold">{nvrData.calculatedDays.toFixed(1)} Days</p>
+                                                <p className="text-xs text-muted-foreground">(assumes 90% usable disk space)</p>
+                                            </div>
+                                        </div>
+                                    )}
+                                 </section>
+                            </CardContent>
+                        </Card>
+                    );
+                })}
             </div>
         </>
     );
