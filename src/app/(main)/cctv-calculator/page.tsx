@@ -83,6 +83,12 @@ export default function CctvCalculatorPage() {
     return collection(firestore, 'siteDetails', selectedSiteId, 'nvrs');
   }, [firestore, selectedSiteId]);
   const { data: siteNvrs, isLoading: areNvrsLoading } = useCollection<NVR>(nvrsCollection);
+  
+  const parseResolution = (resString?: string): string | undefined => {
+    if (!resString) return undefined;
+    const match = resString.match(/(\d{3,4}x\d{3,4})/);
+    return match ? match[0] : undefined;
+  };
 
   const resolutionOptions = [
     { value: '1280x720', label: '720p HD (1.0 MP)' },
@@ -219,12 +225,13 @@ export default function CctvCalculatorPage() {
 
     const newNvrConfigs: NvrConfig[] = Object.entries(camerasByNvr).map(([nvrName, camerasInNvr]) => {
         const groupedCameras: Record<string, Camera[]> = camerasInNvr.reduce((acc, camera) => {
+            const parsedResolution = parseResolution(camera.resolution) || '1920x1080';
             const key = [
                 camera.level || 'default',
                 camera.encoding || 'H.265',
                 camera.bitrate || 2048,
                 camera.frameRate || 25,
-                camera.resolution || '1920x1080',
+                parsedResolution,
             ].join('|');
             
             if (!acc[key]) {
@@ -236,6 +243,8 @@ export default function CctvCalculatorPage() {
 
         const cameraConfigs: CameraConfig[] = Object.values(groupedCameras).map(cameraGroup => {
             const firstCam = cameraGroup[0];
+            const parsedResolution = parseResolution(firstCam.resolution);
+
             return {
                 id: `cam-${Date.now()}-${Math.random()}`,
                 cameraType: firstCam.level || 'Identification',
@@ -244,7 +253,7 @@ export default function CctvCalculatorPage() {
                 compression: firstCam.encoding || 'H.265',
                 bitrate: firstCam.bitrate || 2048,
                 frameRate: firstCam.frameRate || 25,
-                resolution: firstCam.resolution || '1920x1080',
+                resolution: parsedResolution || '1920x1080',
             };
         });
 
@@ -346,6 +355,7 @@ export default function CctvCalculatorPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="H.264">H.264</SelectItem>
+                <SelectItem value="H.264+">H.264+</SelectItem>
                 <SelectItem value="H.265">H.265</SelectItem>
                 <SelectItem value="H.265+">H.265+</SelectItem>
               </SelectContent>

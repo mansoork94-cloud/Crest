@@ -55,8 +55,14 @@ const cameraSchema = z.object({
 });
 
 const cameraLevels = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
-const encodingOptions = ["H264", "H264+", "H265", "H265+"];
-const resolutionOptions = ["720p HD (1280 x 720 / 0.9 MP)", "1080p Full HD (1920 x 1080 / 2 MP)"];
+const encodingOptions = ["H.264", "H.264+", "H.265", "H.265+"];
+const resolutionOptions = [
+    { value: '1280x720', label: '720p HD (1.0 MP)' },
+    { value: '1920x1080', label: '1080p Full HD (2.1 MP)' },
+    { value: '2560x1440', label: '1440p QHD (3.7 MP)' },
+    { value: '3840x2160', label: '4K UHD (8.3 MP)' },
+    { value: '4096x2160', label: 'DCI 4K (8.8 MP)' },
+  ];
 
 export default function EditCameraPage() {
   const firestore = useFirestore();
@@ -573,7 +579,9 @@ export default function EditCameraPage() {
                                                 role="combobox"
                                                 className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                             >
-                                                {field.value || "Select resolution"}
+                                                {field.value
+                                                    ? resolutionOptions.find((option) => option.value === field.value)?.label ?? field.value
+                                                    : "Select resolution"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
                                         </FormControl>
@@ -586,22 +594,22 @@ export default function EditCameraPage() {
                                                 <CommandGroup>
                                                     {resolutionOptions.map((option) => (
                                                         <CommandItem
-                                                            value={option}
-                                                            key={option}
+                                                            value={option.value}
+                                                            key={option.value}
                                                             onSelect={() => {
-                                                                form.setValue("resolution", option === field.value ? "" : option)
+                                                                form.setValue("resolution", option.value === field.value ? "" : option.value)
                                                                 setOpenResolutionPopover(false)
                                                             }}
                                                         >
                                                             <Check
                                                                 className={cn(
                                                                     "mr-2 h-4 w-4",
-                                                                    option === field.value
+                                                                    option.value === field.value
                                                                         ? "opacity-100"
                                                                         : "opacity-0"
                                                                 )}
                                                             />
-                                                            {option}
+                                                            {option.label}
                                                         </CommandItem>
                                                     ))}
                                                 </CommandGroup>
