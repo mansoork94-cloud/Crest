@@ -154,6 +154,7 @@ export default function NewInspectionPage() {
       siteName: values.title,
       mccId: values.mccId,
       inspectors,
+      inspectorUids: inspectors.map(i => i.uid),
       items: [],
       createdAt: now,
       updatedAt: now,

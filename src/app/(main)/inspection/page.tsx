@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { PlusCircle, Trash2 } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
-import { collection, doc, writeBatch } from 'firebase/firestore';
+import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
 import type { Inspection, InspectionStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -42,9 +42,13 @@ export default function InspectionsPage() {
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
     const inspectionsCollection = useMemoFirebase(() => {
-        if (!firestore) return null;
-        return collection(firestore, 'inspections');
-    }, [firestore]);
+        if (!firestore || !profile) return null;
+        const baseQuery = collection(firestore, 'inspections');
+        if (profile.role === 'admin' || profile.role === 'manager') {
+            return baseQuery;
+        }
+        return query(baseQuery, where('inspectorUids', 'array-contains', profile.uid));
+    }, [firestore, profile]);
     const { data: inspections, isLoading: isInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
     
     const isLoading = isAuthLoading || isInspectionsLoading;

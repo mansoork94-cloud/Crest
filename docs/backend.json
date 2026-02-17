@@ -752,6 +752,13 @@
             "required": ["uid", "displayName"]
           }
         },
+        "inspectorUids": {
+          "type": "array",
+          "description": "A flat list of UIDs of inspectors, for querying.",
+          "items": {
+            "type": "string"
+          }
+        },
         "items": {
           "type": "array",
           "items": { "$ref": "#/backend/entities/InspectionItem" }
@@ -760,7 +767,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "title", "siteId", "siteName", "date", "status", "inspectors", "createdAt", "updatedAt", "items"]
+      "required": ["id", "title", "siteId", "siteName", "date", "status", "inspectors", "inspectorUids", "createdAt", "updatedAt", "items"]
     },
     "InspectionItem": {
       "title": "Inspection Item",

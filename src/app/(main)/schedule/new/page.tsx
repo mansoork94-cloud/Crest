@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember, GeneralTask } from '@/lib/types';
+import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember, GeneralTask, Inspection } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -131,7 +131,7 @@ export default function CreateSchedulePage() {
         uid,
         displayName: user?.displayName || user?.email || '',
       }
-    });
+    }).filter(t => t.displayName);
 
     const updatedVisits = amc.ppmVisits?.map(v => 
         v.id === visitId ? { ...v, members: newMembers } : v
@@ -285,7 +285,7 @@ export default function CreateSchedulePage() {
 
     const finalMemberIds = [...new Set([...ownerIds, ...newMemberIds])];
 
-    if (ownerIds.some(id => !newMemberIds.includes(id))) {
+    if (ownerIds.some(id => !selectedMemberIds.includes(id))) {
       toast({
         title: 'Info',
         description: 'Project owners cannot be unassigned from this view.',
@@ -301,7 +301,7 @@ export default function CreateSchedulePage() {
         displayName: user?.displayName || user?.email || '',
         role: existingMember?.role || 'viewer',
       };
-    });
+    }).filter((m): m is ProjectMember => m !== null);
 
     const updatedProject = { ...project, members: newMembers, memberUids: newMembers.map(m => m.uid) };
     updateProject(updatedProject);
@@ -348,21 +348,22 @@ export default function CreateSchedulePage() {
     });
   };
 
-  const handleInspectionAssignmentChange = (inspectionId: string, newAssigneeId: string) => {
-      if (!firestore || !staffUsers) return;
-      const inspectionRef = doc(firestore, 'inspections', inspectionId);
-      const assignedUser = staffUsers.find(u => u.uid === newAssigneeId);
+  const handleInspectionAssignmentChange = (inspectionId: string, newInspectorUids: string[]) => {
+    if (!firestore || !allUsers) return;
+    const inspectionRef = doc(firestore, 'inspections', inspectionId);
+    
+    const inspectors = allUsers
+        .filter(u => newInspectorUids.includes(u.uid))
+        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
 
-      const updateData = {
-          inspectorUid: newAssigneeId,
-          inspectorName: assignedUser?.displayName || assignedUser?.email || '',
-          updatedAt: new Date().toISOString(),
-      };
-
-      updateDocumentNonBlocking(inspectionRef, updateData);
-      toast({
-          title: "Inspection Reassigned",
-      });
+    updateDocumentNonBlocking(inspectionRef, { 
+      inspectors, 
+      inspectorUids: newInspectorUids,
+      updatedAt: new Date().toISOString() 
+    });
+    toast({
+        title: "Inspection Reassigned",
+    });
   };
 
   const handleSaveOrUpdate = () => {
@@ -866,7 +867,7 @@ export default function CreateSchedulePage() {
                                   <TableRow>
                                       <TableHead>Title</TableHead>
                                       <TableHead>Site</TableHead>
-                                      <TableHead>Inspector</TableHead>
+                                      <TableHead>Inspectors</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -876,20 +877,14 @@ export default function CreateSchedulePage() {
                                       <TableCell className="font-medium">{inspection.title}</TableCell>
                                       <TableCell>{inspection.siteName}</TableCell>
                                       <TableCell>
-                                          <Select
-                                              value={inspection.inspectorUid}
-                                              onValueChange={(value) => handleInspectionAssignmentChange(inspection.id, value)}
-                                              disabled={isUsersLoading}
-                                          >
-                                              <SelectTrigger className="w-[180px]">
-                                                  <SelectValue placeholder="Unassigned" />
-                                              </SelectTrigger>
-                                              <SelectContent>
-                                                  {staffUsers.map(user => (
-                                                      <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                                  ))}
-                                              </SelectContent>
-                                          </Select>
+                                        <MultiSelect
+                                          options={staffUserOptions}
+                                          selected={inspection.inspectors?.map(i => i.uid) || []}
+                                          onChange={(newUids) => handleInspectionAssignmentChange(inspection.id, newUids)}
+                                          placeholder={isUsersLoading ? "Loading..." : "Select inspectors..."}
+                                          className="w-full"
+                                          disabled={isUsersLoading}
+                                        />
                                       </TableCell>
                                       <TableCell>
                                           <Input
