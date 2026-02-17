@@ -64,100 +64,6 @@ export default function CctvCalculatorPage() {
     }
   };
   
-  const commonInputs = (
-    <>
-      <div className="grid gap-2">
-        <Label htmlFor="cameraType">Camera Type</Label>
-        <Input
-          id="cameraType"
-          type="text"
-          value={cameraType}
-          onChange={(e) => setCameraType(e.target.value)}
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="videoStandard">Video Standard</Label>
-        <Select value={videoStandard} onValueChange={setVideoStandard}>
-          <SelectTrigger id="videoStandard">
-            <SelectValue placeholder="Select standard" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="PAL">PAL</SelectItem>
-            <SelectItem value="NTSC">NTSC</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="compression">Compression</Label>
-        <Select value={compression} onValueChange={setCompression}>
-          <SelectTrigger id="compression">
-            <SelectValue placeholder="Select compression" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="H.264">H.264</SelectItem>
-            <SelectItem value="H.265">H.265</SelectItem>
-            <SelectItem value="H.265+">H.265+</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="cameras">Number of Cameras</Label>
-        <Input
-          id="cameras"
-          type="number"
-          value={cameras}
-          onChange={(e) => setCameras(Number(e.target.value))}
-          min="1"
-        />
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="bitrate">Bitrate (kbps) per camera</Label>
-        <Input
-          id="bitrate"
-          type="number"
-          value={bitrate}
-          onChange={(e) => setBitrate(Number(e.target.value))}
-          min="1"
-          step="128"
-        />
-      </div>
-       <div className="grid gap-2">
-        <Label htmlFor="frameRate">Frame Rate (fps)</Label>
-        <Input
-          id="frameRate"
-          type="number"
-          value={frameRate}
-          onChange={(e) => setFrameRate(Number(e.target.value))}
-          min="1"
-        />
-      </div>
-       <div className="grid gap-2">
-        <Label htmlFor="resolution">Resolution</Label>
-        <Select value={resolution} onValueChange={setResolution}>
-          <SelectTrigger id="resolution">
-            <SelectValue placeholder="Select resolution" />
-          </SelectTrigger>
-          <SelectContent>
-            {resolutionOptions.map(option => (
-              <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="grid gap-2">
-        <Label htmlFor="recordingHours">Recording Hours per Day</Label>
-        <Input
-          id="recordingHours"
-          type="number"
-          value={recordingHours}
-          onChange={(e) => setRecordingHours(Number(e.target.value))}
-          max="24"
-          min="1"
-        />
-      </div>
-    </>
-  );
-
   return (
     <div>
       <h1 className="text-3xl font-headline font-bold mb-6">CCTV Disk Calculator</h1>
@@ -178,11 +84,103 @@ export default function CctvCalculatorPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 items-end">
-                            {commonInputs}
-                            <div className="grid gap-2">
-                                <Label htmlFor="storageDays">Days of Storage</Label>
-                                <Input id="storageDays" type="number" value={storageDays} onChange={(e) => setStorageDays(Number(e.target.value))} min="1"/>
+                        <div className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 items-end">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="cameraType">Camera Type</Label>
+                                    <Input
+                                    id="cameraType"
+                                    type="text"
+                                    value={cameraType}
+                                    onChange={(e) => setCameraType(e.target.value)}
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="cameras">Number of Cameras</Label>
+                                    <Input
+                                    id="cameras"
+                                    type="number"
+                                    value={cameras}
+                                    onChange={(e) => setCameras(Number(e.target.value))}
+                                    min="1"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="videoStandard">Video Standard</Label>
+                                    <Select value={videoStandard} onValueChange={setVideoStandard}>
+                                    <SelectTrigger id="videoStandard">
+                                        <SelectValue placeholder="Select standard" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="PAL">PAL</SelectItem>
+                                        <SelectItem value="NTSC">NTSC</SelectItem>
+                                    </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="compression">Compression</Label>
+                                    <Select value={compression} onValueChange={setCompression}>
+                                    <SelectTrigger id="compression">
+                                        <SelectValue placeholder="Select compression" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="H.264">H.264</SelectItem>
+                                        <SelectItem value="H.265">H.265</SelectItem>
+                                        <SelectItem value="H.265+">H.265+</SelectItem>
+                                    </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="bitrate">Bitrate (kbps) per camera</Label>
+                                    <Input
+                                    id="bitrate"
+                                    type="number"
+                                    value={bitrate}
+                                    onChange={(e) => setBitrate(Number(e.target.value))}
+                                    min="1"
+                                    step="128"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="frameRate">Frame Rate (fps)</Label>
+                                    <Input
+                                    id="frameRate"
+                                    type="number"
+                                    value={frameRate}
+                                    onChange={(e) => setFrameRate(Number(e.target.value))}
+                                    min="1"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="resolution">Resolution</Label>
+                                    <Select value={resolution} onValueChange={setResolution}>
+                                    <SelectTrigger id="resolution">
+                                        <SelectValue placeholder="Select resolution" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {resolutionOptions.map(option => (
+                                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 items-end">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="recordingHours">Recording Hours per Day</Label>
+                                    <Input
+                                    id="recordingHours"
+                                    type="number"
+                                    value={recordingHours}
+                                    onChange={(e) => setRecordingHours(Number(e.target.value))}
+                                    max="24"
+                                    min="1"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="storageDays">Days of Storage</Label>
+                                    <Input id="storageDays" type="number" value={storageDays} onChange={(e) => setStorageDays(Number(e.target.value))} min="1"/>
+                                </div>
                             </div>
                         </div>
                         <Button onClick={calculateStorage}>
@@ -216,11 +214,103 @@ export default function CctvCalculatorPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 items-end">
-                            {commonInputs}
-                            <div className="grid gap-2">
-                                <Label htmlFor="availableStorage">Available Storage (TB)</Label>
-                                <Input id="availableStorage" type="number" value={availableStorage} onChange={(e) => setAvailableStorage(Number(e.target.value))} min="0.1" step="0.1"/>
+                        <div className="space-y-4">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 items-end">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="cameraType2">Camera Type</Label>
+                                    <Input
+                                    id="cameraType2"
+                                    type="text"
+                                    value={cameraType}
+                                    onChange={(e) => setCameraType(e.target.value)}
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="cameras2">Number of Cameras</Label>
+                                    <Input
+                                    id="cameras2"
+                                    type="number"
+                                    value={cameras}
+                                    onChange={(e) => setCameras(Number(e.target.value))}
+                                    min="1"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="videoStandard2">Video Standard</Label>
+                                    <Select value={videoStandard} onValueChange={setVideoStandard}>
+                                    <SelectTrigger id="videoStandard2">
+                                        <SelectValue placeholder="Select standard" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="PAL">PAL</SelectItem>
+                                        <SelectItem value="NTSC">NTSC</SelectItem>
+                                    </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="compression2">Compression</Label>
+                                    <Select value={compression} onValueChange={setCompression}>
+                                    <SelectTrigger id="compression2">
+                                        <SelectValue placeholder="Select compression" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="H.264">H.264</SelectItem>
+                                        <SelectItem value="H.265">H.265</SelectItem>
+                                        <SelectItem value="H.265+">H.265+</SelectItem>
+                                    </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="bitrate2">Bitrate (kbps) per camera</Label>
+                                    <Input
+                                    id="bitrate2"
+                                    type="number"
+                                    value={bitrate}
+                                    onChange={(e) => setBitrate(Number(e.target.value))}
+                                    min="1"
+                                    step="128"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="frameRate2">Frame Rate (fps)</Label>
+                                    <Input
+                                    id="frameRate2"
+                                    type="number"
+                                    value={frameRate}
+                                    onChange={(e) => setFrameRate(Number(e.target.value))}
+                                    min="1"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="resolution2">Resolution</Label>
+                                    <Select value={resolution} onValueChange={setResolution}>
+                                    <SelectTrigger id="resolution2">
+                                        <SelectValue placeholder="Select resolution" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {resolutionOptions.map(option => (
+                                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 items-end">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="recordingHours2">Recording Hours per Day</Label>
+                                    <Input
+                                    id="recordingHours2"
+                                    type="number"
+                                    value={recordingHours}
+                                    onChange={(e) => setRecordingHours(Number(e.target.value))}
+                                    max="24"
+                                    min="1"
+                                    />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="availableStorage">Available Storage (TB)</Label>
+                                    <Input id="availableStorage" type="number" value={availableStorage} onChange={(e) => setAvailableStorage(Number(e.target.value))} min="0.1" step="0.1"/>
+                                </div>
                             </div>
                         </div>
                         <Button onClick={calculateDays}>
