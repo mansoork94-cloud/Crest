@@ -12,7 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
-import { useRouter } from "next/navigation";
+import { useRouter } from 'next/navigation';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   AlertDialog,
@@ -158,7 +158,8 @@ export default function InspectionsPage() {
                                     <TableRow 
                                         key={req.id} 
                                         data-state={selectedInspectionIds.includes(req.id) ? "selected" : ""}
-                                        className="cursor-pointer" 
+                                        className="cursor-pointer"
+                                        onClick={() => router.push(`/inspection/${req.id}`)}
                                     >
                                         {canManage && (
                                             <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
