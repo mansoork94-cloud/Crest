@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 
 export default function CctvCalculatorPage() {
   const [cameraType, setCameraType] = useState<string>('Fixed');
+  const [videoStandard, setVideoStandard] = useState<string>('PAL');
   const [cameras, setCameras] = useState<number>(1);
   const [bitrate, setBitrate] = useState<number>(2048); // kbps
   const [recordingHours, setRecordingHours] = useState<number>(24);
@@ -64,6 +65,18 @@ export default function CctvCalculatorPage() {
                 value={cameraType}
                 onChange={(e) => setCameraType(e.target.value)}
               />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="videoStandard">Video Standard</Label>
+              <Select value={videoStandard} onValueChange={setVideoStandard}>
+                <SelectTrigger id="videoStandard">
+                  <SelectValue placeholder="Select standard" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="PAL">PAL</SelectItem>
+                  <SelectItem value="NTSC">NTSC</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="cameras">Number of Cameras</Label>
