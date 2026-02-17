@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -24,8 +23,6 @@ import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, InspectionInspector } from '@/lib/types';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -72,6 +69,7 @@ export default function EditInspectionPage() {
   
   const [openAmcPopover, setOpenAmcPopover] = useState(false);
   const [openMccIdPopover, setOpenMccIdPopover] = useState(false);
+  const [openStatusPopover, setOpenStatusPopover] = useState(false);
 
   const inspectionRef = useMemoFirebase(() => (firestore ? doc(firestore, 'inspections', inspectionId) : null), [firestore, inspectionId]);
   const { data: inspection, isLoading: isInspectionLoading } = useDoc<Inspection>(inspectionRef);
@@ -215,29 +213,6 @@ export default function EditInspectionPage() {
     router.push(`/inspection`);
   }
 
-  const groupedItems = useMemo(() => {
-    return fields.reduce((acc, field, index) => {
-      const category = field.category;
-      if (!acc[category]) {
-        acc[category] = [];
-      }
-      acc[category].push({ ...field, originalIndex: index });
-      return acc;
-    }, {} as Record<string, (typeof fields[0] & { originalIndex: number })[]>);
-  }, [fields]);
-
-  const sortedCategories = useMemo(() => {
-      if(!groupedItems) return [];
-      return Object.keys(groupedItems).sort((a, b) => {
-          const indexA = categoryOrder.indexOf(a);
-          const indexB = categoryOrder.indexOf(b);
-          if (indexA === -1 && indexB === -1) return a.localeCompare(b);
-          if (indexA === -1) return 1;
-          if (indexB === -1) return -1;
-          return indexA - indexB;
-      });
-  }, [groupedItems])
-
   const isLoading = isInspectionLoading || isUsersLoading || isAmcsLoading;
 
   if (isLoading || !canEdit) {
@@ -245,6 +220,11 @@ export default function EditInspectionPage() {
   }
   
   if (!inspection) return <div>Inspection not found.</div>
+
+  const inspectionStatusOptions = inspectionStatuses.map(status => ({
+    value: status,
+    label: status.charAt(0).toUpperCase() + status.slice(1)
+  }));
 
   return (
     <>
@@ -432,20 +412,53 @@ export default function EditInspectionPage() {
                         control={form.control}
                         name="status"
                         render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="flex flex-col">
                             <FormLabel>Status</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl>
-                                <SelectTrigger>
-                                <SelectValue />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                {inspectionStatuses.map(s => (
-                                    <SelectItem key={s} value={s}>{s}</SelectItem>
-                                ))}
-                            </SelectContent>
-                            </Select>
+                            <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                <PopoverTrigger asChild>
+                                    <FormControl>
+                                        <Button
+                                            variant="outline"
+                                            role="combobox"
+                                            className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                        >
+                                            {field.value
+                                                ? inspectionStatusOptions.find(option => option.value === field.value)?.label
+                                                : "Select a status"}
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </FormControl>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                    <Command>
+                                        <CommandList>
+                                            <CommandEmpty>No status found.</CommandEmpty>
+                                            <CommandGroup>
+                                                {inspectionStatusOptions.map(option => (
+                                                    <CommandItem
+                                                        value={option.label}
+                                                        key={option.value}
+                                                        onSelect={() => {
+                                                            form.setValue("status", option.value)
+                                                            setOpenStatusPopover(false)
+                                                        }}
+                                                    >
+                                                        <Check
+                                                            className={cn(
+                                                                "mr-2 h-4 w-4",
+                                                                option.value === field.value
+                                                                    ? "opacity-100"
+                                                                    : "opacity-0"
+                                                            )}
+                                                        />
+                                                        {option.label}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
                             <FormMessage />
                         </FormItem>
                         )}
@@ -453,73 +466,6 @@ export default function EditInspectionPage() {
                 </div>
             </CardContent>
           </Card>
-
-          {inspection.items.length > 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Inspection Checklist</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6">
-                {sortedCategories.map((category) => (
-                  <div key={category}>
-                    <h3 className="font-semibold text-lg mb-2">{category}</h3>
-                    <div className="border rounded-md">
-                      <Table>
-                        <TableBody>
-                          {groupedItems[category]?.map((field) => (
-                            <TableRow key={field.id}>
-                              <TableCell className="font-medium w-1/3">{field.item}</TableCell>
-                              <TableCell>
-                                <FormField
-                                  control={form.control}
-                                  name={`items.${field.originalIndex}.status`}
-                                  render={({ field: selectField }) => (
-                                    <Select onValueChange={selectField.onChange} value={selectField.value}>
-                                      <FormControl>
-                                        <SelectTrigger>
-                                          <SelectValue />
-                                        </SelectTrigger>
-                                      </FormControl>
-                                      <SelectContent>
-                                        {statuses.map((s) => (
-                                          <SelectItem key={s} value={s}>
-                                            {s}
-                                          </SelectItem>
-                                        ))}
-                                      </SelectContent>
-                                    </Select>
-                                  )}
-                                />
-                              </TableCell>
-                              <TableCell>
-                                <FormField
-                                  control={form.control}
-                                  name={`items.${field.originalIndex}.comment`}
-                                  render={({ field: inputField }) => (
-                                    <Input
-                                      {...inputField}
-                                      value={inputField.value ?? ''}
-                                      placeholder="Add a comment..."
-                                    />
-                                  )}
-                                />
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-                  </div>
-                ))}
-              </CardContent>
-            </Card>
-          ) : (
-            <Card>
-              <CardContent className="p-6 text-center text-muted-foreground">
-                No inspection checklist items found for this report type.
-              </CardContent>
-            </Card>
-          )}
           
            <Card>
                 <CardHeader>
