@@ -82,8 +82,8 @@ export default function GeneralTasksPage() {
       sortableItems.sort((a, b) => {
         let aValue, bValue;
         if (sortConfig.key === 'assignedTo') {
-          aValue = a.assignedTo.map(u => u.displayName).join(', ');
-          bValue = b.assignedTo.map(u => u.displayName).join(', ');
+          aValue = a.assignedTo?.map(u => u.displayName).join(', ') || '';
+          bValue = b.assignedTo?.map(u => u.displayName).join(', ') || '';
         } else {
             aValue = a[sortConfig.key as keyof GeneralTask] || '';
             bValue = b[sortConfig.key as keyof GeneralTask] || '';
@@ -260,7 +260,7 @@ export default function GeneralTasksPage() {
                         <TableCell className="font-medium">{task.title}</TableCell>
                         <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>
                         <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>
-                        <TableCell className="hidden md:table-cell">{task.assignedTo.map(u => u.displayName).join(', ')}</TableCell>
+                        <TableCell className="hidden md:table-cell">{task.assignedTo?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>
                         <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'PPP')}</TableCell>
                         <TableCell className="hidden md:table-cell">
                           <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
