@@ -127,7 +127,17 @@ export default function CctvCalculatorPage() {
   const renderCameraConfigRows = () => (
     <div className="space-y-4">
       {cameraConfigs.map((config) => (
-        <div key={config.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 items-end border p-4 rounded-lg relative pt-12 lg:pt-4">
+        <div key={config.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 items-end relative pt-12 lg:pt-4">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            onClick={() => removeCameraConfigRow(config.id)}
+            className="absolute top-1 right-1 lg:hidden"
+            disabled={cameraConfigs.length === 1}
+          >
+            <Trash2 className="h-4 w-4 text-destructive" />
+          </Button>
           <div className="grid gap-2 lg:col-span-1">
             <Label htmlFor={`cameraType-${config.id}`}>Camera Type</Label>
             <Select value={config.cameraType} onValueChange={(value) => handleConfigChange(config.id, 'cameraType', value)}>
@@ -210,16 +220,17 @@ export default function CctvCalculatorPage() {
               </SelectContent>
             </Select>
           </div>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            onClick={() => removeCameraConfigRow(config.id)}
-            className="absolute top-1 right-1"
-            disabled={cameraConfigs.length === 1}
-          >
-            <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
+          <div className="hidden lg:flex justify-end">
+            <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                onClick={() => removeCameraConfigRow(config.id)}
+                disabled={cameraConfigs.length === 1}
+            >
+                <Trash2 className="h-4 w-4 text-destructive" />
+            </Button>
+          </div>
         </div>
       ))}
       <Button type="button" variant="outline" onClick={addCameraConfigRow}>
