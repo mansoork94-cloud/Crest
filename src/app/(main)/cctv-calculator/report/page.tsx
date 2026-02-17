@@ -118,7 +118,6 @@ function ReportContent() {
                             </div>
                             <div className="text-right">
                                 <h2 className="text-xl font-bold font-headline">CCTV Storage Report</h2>
-                                <p className="text-muted-foreground">Report Date: {format(new Date(), 'PPP')}</p>
                             </div>
                         </div>
                     </CardHeader>
