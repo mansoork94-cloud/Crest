@@ -135,10 +135,11 @@ function ReportContent() {
                                     <TableRow>
                                         <TableHead>Camera Type</TableHead>
                                         <TableHead>No. of Cameras</TableHead>
-                                        <TableHead>Resolution</TableHead>
+                                        <TableHead>Video Standard</TableHead>
+                                        <TableHead>Compression</TableHead>
                                         <TableHead>Bitrate (kbps)</TableHead>
                                         <TableHead>Frame Rate</TableHead>
-                                        <TableHead>Compression</TableHead>
+                                        <TableHead>Resolution</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -146,10 +147,11 @@ function ReportContent() {
                                         <TableRow key={config.id}>
                                             <TableCell>{config.cameraType}</TableCell>
                                             <TableCell>{config.cameras}</TableCell>
-                                            <TableCell>{config.resolution}</TableCell>
+                                            <TableCell>{config.videoStandard}</TableCell>
+                                            <TableCell>{config.compression}</TableCell>
                                             <TableCell>{config.bitrate}</TableCell>
                                             <TableCell>{config.frameRate}</TableCell>
-                                            <TableCell>{config.compression}</TableCell>
+                                            <TableCell>{config.resolution}</TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
