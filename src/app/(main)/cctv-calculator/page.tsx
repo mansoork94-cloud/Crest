@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
@@ -10,6 +10,10 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
+import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import type { SiteDetail, Camera } from '@/lib/types';
+import { useToast } from '@/hooks/use-toast';
 
 type CameraConfig = {
   id: string;
@@ -34,21 +38,21 @@ type NvrConfig = {
   recordingHours: number;
 };
 
+const createDefaultCameraConfig = (): CameraConfig => ({
+  id: `cam-${Date.now()}-${Math.random()}`,
+  cameraType: 'Identification',
+  cameras: 1,
+  videoStandard: 'PAL',
+  compression: 'H.265',
+  bitrate: 2048,
+  frameRate: 25,
+  resolution: '1920x1080',
+});
+
 const createDefaultNvr = (index: number): NvrConfig => ({
   id: `nvr-${Date.now()}-${index}`,
   name: `NVR ${index}`,
-  cameraConfigs: [
-    {
-      id: `cam-${Date.now()}`,
-      cameraType: 'Identification',
-      cameras: 1,
-      videoStandard: 'PAL',
-      compression: 'H.265',
-      bitrate: 2048,
-      frameRate: 25,
-      resolution: '1920x1080',
-    },
-  ],
+  cameraConfigs: [createDefaultCameraConfig()],
   storageDays: 30,
   totalStorageTB: 0,
   usableStorageTB: 0,
@@ -61,6 +65,18 @@ export default function CctvCalculatorPage() {
   const [nvrs, setNvrs] = useState<NvrConfig[]>([createDefaultNvr(1)]);
   const [activeNvrId, setActiveNvrId] = useState<string>(nvrs[0].id);
   const router = useRouter();
+  const firestore = useFirestore();
+  const { toast } = useToast();
+  const [selectedSiteId, setSelectedSiteId] = useState<string>('');
+
+  const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
+  const { data: siteDetails, isLoading: isSiteDetailsLoading } = useCollection<SiteDetail>(siteDetailsCollection);
+
+  const camerasCollection = useMemoFirebase(() => {
+      if (!firestore || !selectedSiteId) return null;
+      return collection(firestore, 'siteDetails', selectedSiteId, 'cameras');
+  }, [firestore, selectedSiteId]);
+  const { data: siteCameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollection);
 
   const resolutionOptions = [
     { value: '1280x720', label: '720p HD (1.0 MP)' },
@@ -174,6 +190,84 @@ export default function CctvCalculatorPage() {
 
     const query = encodeURIComponent(JSON.stringify(activeNvr));
     router.push(`/cctv-calculator/report?data=${query}`);
+  };
+
+  const handleImportFromSite = () => {
+    if (!siteCameras || siteCameras.length === 0) {
+        toast({
+            variant: 'destructive',
+            title: 'No Cameras Found',
+            description: 'The selected site does not have any cameras to import.',
+        });
+        return;
+    }
+
+    const camerasByNvr: Record<string, Camera[]> = siteCameras.reduce((acc, camera) => {
+        const nvrKey = camera.nvr || 'Unassigned';
+        if (!acc[nvrKey]) {
+            acc[nvrKey] = [];
+        }
+        acc[nvrKey].push(camera);
+        return acc;
+    }, {} as Record<string, Camera[]>);
+
+    const newNvrConfigs: NvrConfig[] = Object.entries(camerasByNvr).map(([nvrName, camerasInNvr]) => {
+        const groupedCameras: Record<string, Camera[]> = camerasInNvr.reduce((acc, camera) => {
+            const key = [
+                camera.level || 'default',
+                camera.encoding || 'H.265',
+                camera.bitrate || 2048,
+                camera.frameRate || 25,
+                camera.resolution || '1920x1080',
+            ].join('|');
+            
+            if (!acc[key]) {
+                acc[key] = [];
+            }
+            acc[key].push(camera);
+            return acc;
+        }, {} as Record<string, Camera[]>);
+
+        const cameraConfigs: CameraConfig[] = Object.values(groupedCameras).map(cameraGroup => {
+            const firstCam = cameraGroup[0];
+            return {
+                id: `cam-${Date.now()}-${Math.random()}`,
+                cameraType: firstCam.level || 'Identification',
+                cameras: cameraGroup.length,
+                videoStandard: 'PAL',
+                compression: firstCam.encoding || 'H.265',
+                bitrate: firstCam.bitrate || 2048,
+                frameRate: firstCam.frameRate || 25,
+                resolution: firstCam.resolution || '1920x1080',
+            };
+        });
+
+        return {
+            id: `nvr-${Date.now()}-${nvrName}`,
+            name: nvrName,
+            cameraConfigs: cameraConfigs.length > 0 ? cameraConfigs : [createDefaultCameraConfig()],
+            storageDays: 30,
+            totalStorageTB: 0,
+            usableStorageTB: 0,
+            availableStorage: 1,
+            calculatedDays: 0,
+            recordingHours: 24,
+        };
+    });
+
+    if (newNvrConfigs.length > 0) {
+        setNvrs(newNvrConfigs);
+        setActiveNvrId(newNvrConfigs[0].id);
+        toast({
+            title: 'Import Successful',
+            description: `Imported cameras from ${siteDetails?.find(s => s.id === selectedSiteId)?.name}.`,
+        });
+    } else {
+        toast({
+            title: 'Import Failed',
+            description: 'No camera configurations could be generated from the site data.',
+        });
+    }
   };
 
   const renderCameraConfigRows = (nvr: NvrConfig) => (
@@ -294,6 +388,40 @@ export default function CctvCalculatorPage() {
   return (
     <div>
       <h1 className="text-3xl font-headline font-bold mb-6">CCTV Disk Calculator</h1>
+      <div className="mb-6">
+        <Card>
+            <CardHeader>
+                <CardTitle>Import from Site</CardTitle>
+                <CardDescription>
+                    Select a site to automatically load its camera configurations into the calculator.
+                </CardDescription>
+            </CardHeader>
+            <CardContent>
+                <div className="flex items-end gap-4">
+                    <div className="grid gap-2 flex-1">
+                        <Label htmlFor="site-select">Site</Label>
+                        <Select value={selectedSiteId} onValueChange={setSelectedSiteId} disabled={isSiteDetailsLoading}>
+                            <SelectTrigger id="site-select">
+                                <SelectValue placeholder="Select a site..." />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {isSiteDetailsLoading ? (
+                                    <SelectItem value="loading" disabled>Loading sites...</SelectItem>
+                                ) : (
+                                    siteDetails?.map(site => (
+                                        <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>
+                                    ))
+                                )}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Button onClick={handleImportFromSite} disabled={!selectedSiteId || areCamerasLoading}>
+                        {areCamerasLoading ? 'Loading Cameras...' : 'Import Data'}
+                    </Button>
+                </div>
+            </CardContent>
+        </Card>
+      </div>
         <Tabs value={activeNvrId} onValueChange={setActiveNvrId} className="w-full">
             <div className="flex items-center border-b">
                 <TabsList className="mb-[-1px]">
