@@ -9,6 +9,7 @@ import { Calculator } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function CctvCalculatorPage() {
+  const [cameraType, setCameraType] = useState<string>('fixed');
   const [cameras, setCameras] = useState<number>(1);
   const [bitrate, setBitrate] = useState<number>(2048); // kbps
   const [recordingHours, setRecordingHours] = useState<number>(24);
@@ -18,6 +19,12 @@ export default function CctvCalculatorPage() {
 
   const [totalStorageTB, setTotalStorageTB] = useState<number>(0);
   const [usableStorageTB, setUsableStorageTB] = useState<number>(0);
+
+  const cameraTypeOptions = [
+    { value: 'fixed', label: 'Fixed' },
+    { value: 'ptz', label: 'PTZ' },
+    { value: 'fisheye', label: 'Fisheye' },
+  ];
 
   const resolutionOptions = [
     { value: '1280x720', label: '720p HD (1.0 MP)' },
@@ -55,6 +62,19 @@ export default function CctvCalculatorPage() {
         </CardHeader>
         <CardContent className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid gap-2">
+              <Label htmlFor="cameraType">Camera Type</Label>
+              <Select value={cameraType} onValueChange={setCameraType}>
+                <SelectTrigger id="cameraType">
+                  <SelectValue placeholder="Select camera type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {cameraTypeOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="grid gap-2">
               <Label htmlFor="cameras">Number of Cameras</Label>
               <Input
