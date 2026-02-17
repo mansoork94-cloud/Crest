@@ -50,6 +50,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -92,6 +93,34 @@ export type DashboardSettings = {
         totalHoursRequired: boolean;
         totalQtyDone: boolean;
         users: boolean;
+    };
+    siteDetailsCameraColumns?: {
+        level: boolean;
+        drawingNumber: boolean;
+        brand: boolean;
+        model: boolean;
+        ipAddress: boolean;
+        nvr: boolean;
+        frameRate: boolean;
+        bitrate: boolean;
+        encoding: boolean;
+        resolution: boolean;
+        location: boolean;
+        username: boolean;
+        password: boolean;
+    };
+    siteDetailsNvrColumns?: {
+        totalChannels: boolean;
+        model: boolean;
+        firmwareVersion: boolean;
+        username: boolean;
+        password: boolean;
+        ipAddress: boolean;
+    };
+    siteDetailsOtherDeviceColumns?: {
+        brand: boolean;
+        model: boolean;
+        firmware: boolean;
     };
 };
 

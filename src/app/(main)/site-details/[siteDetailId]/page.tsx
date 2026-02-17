@@ -1,6 +1,6 @@
 'use client';
 import { useParams, useSearchParams } from 'next/navigation';
-import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth } from '@/firebase';
 import { doc, collection, writeBatch } from 'firebase/firestore';
 import type { SiteDetail, Camera, NVR, OtherDevice } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -40,6 +40,7 @@ export default function SiteDetailPage() {
     const searchParams = useSearchParams();
     const siteDetailId = params.siteDetailId;
     const { toast } = useToast();
+    const { profile } = useAuth();
     
     // States for batch actions and filtering
     const [selectedCameraIds, setSelectedCameraIds] = useState<string[]>([]);
@@ -87,7 +88,8 @@ export default function SiteDetailPage() {
 
     // States for sorting and column visibility
     const [cameraSortConfig, setCameraSortConfig] = useState<{ key: keyof Camera; direction: 'ascending' | 'descending' } | null>({ key: 'name', direction: 'ascending' });
-    const [cameraColumnVisibility, setCameraColumnVisibility] = useState({
+    const [cameraColumnVisibility, setCameraColumnVisibility] = useState(
+      profile?.dashboardSettings?.siteDetailsCameraColumns ?? {
         level: true,
         drawingNumber: false,
         brand: true,
@@ -101,11 +103,16 @@ export default function SiteDetailPage() {
         location: false,
         username: false,
         password: false
-    });
+      }
+    );
     const [nvrSortConfig, setNvrSortConfig] = useState<{ key: keyof NVR; direction: 'ascending' | 'descending' } | null>({ key: 'nvrNumber', direction: 'ascending' });
-    const [nvrColumnVisibility, setNvrColumnVisibility] = useState({ totalChannels: true, model: true, firmwareVersion: true, username: false, password: false, ipAddress: true });
+    const [nvrColumnVisibility, setNvrColumnVisibility] = useState(
+      profile?.dashboardSettings?.siteDetailsNvrColumns ?? { totalChannels: true, model: true, firmwareVersion: true, username: false, password: false, ipAddress: true }
+    );
     const [otherDeviceSortConfig, setOtherDeviceSortConfig] = useState<{ key: keyof OtherDevice; direction: 'ascending' | 'descending' } | null>({ key: 'device', direction: 'ascending' });
-    const [otherDeviceColumnVisibility, setOtherDeviceColumnVisibility] = useState({ brand: true, model: true, firmware: true });
+    const [otherDeviceColumnVisibility, setOtherDeviceColumnVisibility] = useState(
+      profile?.dashboardSettings?.siteDetailsOtherDeviceColumns ?? { brand: true, model: true, firmware: true }
+    );
 
     // Firestore data fetching
     const siteDetailRef = useMemoFirebase(() => doc(firestore, 'siteDetails', siteDetailId), [firestore, siteDetailId]);
@@ -242,6 +249,30 @@ export default function SiteDetailPage() {
         setShowLevelFilter(false); setShowNvrFilter(false); setShowModelFilter(false); setShowBrandFilter(false); setShowEncodingFilter(false); setShowResolutionFilter(false); setShowDrawingNumberFilter(false); setShowFrameRateFilter(false);
     };
 
+    const handleCameraColumnVisibilityChange = (key: keyof typeof cameraColumnVisibility, value: boolean) => {
+        if (!profile || !firestore) return;
+        const newVisibility = { ...cameraColumnVisibility, [key]: value };
+        setCameraColumnVisibility(newVisibility);
+        const userDocRef = doc(firestore, 'users', profile.uid);
+        updateDocumentNonBlocking(userDocRef, { 'dashboardSettings.siteDetailsCameraColumns': newVisibility });
+    };
+
+    const handleNvrColumnVisibilityChange = (key: keyof typeof nvrColumnVisibility, value: boolean) => {
+        if (!profile || !firestore) return;
+        const newVisibility = { ...nvrColumnVisibility, [key]: value };
+        setNvrColumnVisibility(newVisibility);
+        const userDocRef = doc(firestore, 'users', profile.uid);
+        updateDocumentNonBlocking(userDocRef, { 'dashboardSettings.siteDetailsNvrColumns': newVisibility });
+    };
+
+    const handleOtherDeviceColumnVisibilityChange = (key: keyof typeof otherDeviceColumnVisibility, value: boolean) => {
+        if (!profile || !firestore) return;
+        const newVisibility = { ...otherDeviceColumnVisibility, [key]: value };
+        setOtherDeviceColumnVisibility(newVisibility);
+        const userDocRef = doc(firestore, 'users', profile.uid);
+        updateDocumentNonBlocking(userDocRef, { 'dashboardSettings.siteDetailsOtherDeviceColumns': newVisibility });
+    };
+
     // Selection handlers
     const createSelectionHandlers = (selectedIds: string[], setSelectedIds: Function) => {
         const handleSelect = (id: string, checked: boolean) => setSelectedIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
@@ -354,12 +385,11 @@ export default function SiteDetailPage() {
                                       <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
-                                            <DropdownMenuCheckboxItem checked={nvrColumnVisibility.totalChannels} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, totalChannels: !!val}))}>Total Channels</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={nvrColumnVisibility.model} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, model: !!val}))}>Model</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={nvrColumnVisibility.firmwareVersion} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, firmwareVersion: !!val}))}>Firmware</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={nvrColumnVisibility.username} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, username: !!val}))}>Username</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={nvrColumnVisibility.password} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, password: !!val}))}>Password</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={nvrColumnVisibility.ipAddress} onCheckedChange={(val) => setNvrColumnVisibility(p => ({...p, ipAddress: !!val}))}>IP Address</DropdownMenuCheckboxItem>
+                                            {Object.entries(nvrColumnVisibility).map(([key, value]) => (
+                                                <DropdownMenuCheckboxItem key={key} checked={value} onCheckedChange={(val) => handleNvrColumnVisibilityChange(key as keyof typeof nvrColumnVisibility, !!val)}>
+                                                    {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
                                         </DropdownMenuContent>
                                       </DropdownMenu>
                                     </div>
@@ -432,7 +462,7 @@ export default function SiteDetailPage() {
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
                                             {Object.entries(cameraColumnVisibility).map(([key, value]) => (
-                                                <DropdownMenuCheckboxItem key={key} checked={value} onCheckedChange={(val) => setCameraColumnVisibility(p => ({...p, [key]: !!val}))}>
+                                                <DropdownMenuCheckboxItem key={key} checked={value} onCheckedChange={(val) => handleCameraColumnVisibilityChange(key as keyof typeof cameraColumnVisibility, !!val)}>
                                                     {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
                                                 </DropdownMenuCheckboxItem>
                                             ))}
@@ -503,9 +533,9 @@ export default function SiteDetailPage() {
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.brand} onCheckedChange={(val) => setOtherDeviceColumnVisibility(p => ({...p, brand: !!val}))}>Brand</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.model} onCheckedChange={(val) => setOtherDeviceColumnVisibility(p => ({...p, model: !!val}))}>Model</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.firmware} onCheckedChange={(val) => setOtherDeviceColumnVisibility(p => ({...p, firmware: !!val}))}>Firmware/Size</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.brand} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('brand', !!val)}>Brand</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.model} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('model', !!val)}>Model</DropdownMenuCheckboxItem>
+                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.firmware} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('firmware', !!val)}>Firmware/Size</DropdownMenuCheckboxItem>
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>
