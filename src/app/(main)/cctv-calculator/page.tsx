@@ -154,10 +154,7 @@ export default function CctvCalculatorPage() {
     }
   };
 
-  const calculateStorage = (nvrId: string) => {
-    const nvr = nvrs.find(n => n.id === nvrId);
-    if (!nvr) return;
-
+  const getCalculatedStorage = (nvr: NvrConfig): Partial<NvrConfig> => {
     const totalKbps = nvr.cameraConfigs.reduce((acc, config) => {
       return acc + (Number(config.cameras) * Number(config.bitrate));
     }, 0);
@@ -166,17 +163,12 @@ export default function CctvCalculatorPage() {
       const kbpsToTbPerDay = (totalKbps / 8 * 3600 * nvr.recordingHours) / (1024 * 1024 * 1024);
       const totalTb = kbpsToTbPerDay * nvr.storageDays;
       const usableTb = totalTb / 0.9;
-      
-      updateNvrState(nvrId, { totalStorageTB: totalTb, usableStorageTB: usableTb, calculatedDays: 0 });
-    } else {
-      updateNvrState(nvrId, { totalStorageTB: 0, usableStorageTB: 0 });
+      return { totalStorageTB: totalTb, usableStorageTB: usableTb, calculatedDays: 0 };
     }
-  };
-
-  const calculateDays = (nvrId: string) => {
-    const nvr = nvrs.find(n => n.id === nvrId);
-    if (!nvr) return;
-
+    return { totalStorageTB: 0, usableStorageTB: 0, calculatedDays: 0 };
+  }
+  
+  const getCalculatedDays = (nvr: NvrConfig): Partial<NvrConfig> => {
     const totalKbps = nvr.cameraConfigs.reduce((acc, config) => {
       return acc + (Number(config.cameras) * Number(config.bitrate));
     }, 0);
@@ -186,20 +178,42 @@ export default function CctvCalculatorPage() {
       if (kbpsToTbPerDay > 0) {
         const usableStorage = nvr.availableStorage * 0.9;
         const days = usableStorage / kbpsToTbPerDay;
-        updateNvrState(nvrId, { calculatedDays: days, totalStorageTB: 0, usableStorageTB: 0 });
-      } else {
-        updateNvrState(nvrId, { calculatedDays: 0 });
+        return { calculatedDays: days, totalStorageTB: 0, usableStorageTB: 0 };
       }
-    } else {
-      updateNvrState(nvrId, { calculatedDays: 0 });
     }
+    return { calculatedDays: 0, totalStorageTB: 0, usableStorageTB: 0 };
+  }
+
+  const calculateStorage = (nvrId: string) => {
+    const nvr = nvrs.find(n => n.id === nvrId);
+    if (!nvr) return;
+    const updates = getCalculatedStorage(nvr);
+    updateNvrState(nvrId, updates);
+  };
+
+  const calculateDays = (nvrId: string) => {
+    const nvr = nvrs.find(n => n.id === nvrId);
+    if (!nvr) return;
+    const updates = getCalculatedDays(nvr);
+    updateNvrState(nvrId, updates);
   };
   
-  const handleGenerateReport = (nvrId: string) => {
-    const activeNvr = nvrs.find(n => n.id === nvrId);
-    if (!activeNvr) return;
+  const handleGenerateReport = (nvrId: string, calculationType: 'storage' | 'days') => {
+    const nvr = nvrs.find(n => n.id === nvrId);
+    if (!nvr) return;
 
-    const query = encodeURIComponent(JSON.stringify(activeNvr));
+    let updatedNvr;
+    if (calculationType === 'storage') {
+        const updates = getCalculatedStorage(nvr);
+        updatedNvr = { ...nvr, ...updates };
+        updateNvrState(nvrId, updates);
+    } else {
+        const updates = getCalculatedDays(nvr);
+        updatedNvr = { ...nvr, ...updates };
+        updateNvrState(nvrId, updates);
+    }
+    
+    const query = encodeURIComponent(JSON.stringify(updatedNvr));
     router.push(`/cctv-calculator/report?data=${query}`);
   };
 
@@ -465,7 +479,7 @@ export default function CctvCalculatorPage() {
             </CardContent>
         </Card>
       </div>
-        <Tabs value={activeNvrId} onValueChange={setActiveNvrId} className="w-full">
+        <Tabs value={activeNvrId} onValueChange={setActiveNvrId} className="w-full" defaultValue="days">
             <div className="flex items-center border-b">
                 <TabsList className="mb-[-1px]">
                     {nvrs.map((nvr) => (
@@ -499,73 +513,11 @@ export default function CctvCalculatorPage() {
                      <Tabs defaultValue="days" className="w-full">
                         <div className="flex justify-center">
                             <TabsList className="grid w-full max-w-md grid-cols-2 mb-4">
-                                <TabsTrigger value="storage">Calculate Storage</TabsTrigger>
                                 <TabsTrigger value="days">Calculate Recording Days</TabsTrigger>
+                                <TabsTrigger value="storage">Calculate Storage</TabsTrigger>
                             </TabsList>
                         </div>
 
-                        <TabsContent value="storage">
-                            <Card>
-                                <CardHeader>
-                                    <div className="flex justify-between items-start">
-                                      <div>
-                                        <CardTitle>Calculate Storage Needed</CardTitle>
-                                        <CardDescription>
-                                            Estimate the required storage for {nvr.name}.
-                                        </CardDescription>
-                                      </div>
-                                    </div>
-                                </CardHeader>
-                                <CardContent className="space-y-6">
-                                    {renderCameraConfigRows(nvr)}
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
-                                        <div className="grid gap-2">
-                                            <Label htmlFor={`recordingHours-${nvr.id}`}>Recording Hours per Day</Label>
-                                            <Input
-                                            id={`recordingHours-${nvr.id}`}
-                                            type="number"
-                                            value={nvr.recordingHours}
-                                            onChange={(e) => updateNvrState(nvr.id, { recordingHours: Number(e.target.value) })}
-                                            max="24"
-                                            min="1"
-                                            />
-                                        </div>
-                                        <div className="grid gap-2">
-                                            <Label htmlFor={`storageDays-${nvr.id}`}>Days of Storage</Label>
-                                            <Input id={`storageDays-${nvr.id}`} type="number" value={nvr.storageDays} onChange={(e) => updateNvrState(nvr.id, { storageDays: Number(e.target.value) })} min="1"/>
-                                        </div>
-                                    </div>
-                                     <div className="flex items-center gap-2">
-                                        <Button onClick={() => calculateStorage(nvr.id)}>
-                                            <Calculator className="mr-2 h-4 w-4" /> Calculate Storage
-                                        </Button>
-                                         <Button variant="outline" onClick={() => handleGenerateReport(nvr.id)}>
-                                            <FileText className="mr-2 h-4 w-4" /> Generate Report
-                                        </Button>
-                                    </div>
-                                </CardContent>
-                                {nvr.totalStorageTB > 0 && (
-                                <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
-                                    <h3 className="text-lg font-semibold">Calculation Results for {nvr.name}</h3>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg border p-4 w-full">
-                                        <div>
-                                            <p className="text-sm text-muted-foreground">Total Cameras</p>
-                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0)}</p>
-                                        </div>
-                                        <div>
-                                            <p className="text-sm text-muted-foreground">Required Net Storage</p>
-                                            <p className="text-2xl font-bold">{nvr.totalStorageTB.toFixed(2)} TB</p>
-                                        </div>
-                                        <div>
-                                            <p className="text-sm text-muted-foreground">Recommended Total Storage</p>
-                                            <p className="text-2xl font-bold">{nvr.usableStorageTB.toFixed(2)} TB</p>
-                                            <p className="text-xs text-muted-foreground">(accounts for ~10% formatting overhead)</p>
-                                        </div>
-                                    </div>
-                                </CardFooter>
-                                )}
-                            </Card>
-                        </TabsContent>
                         <TabsContent value="days">
                             <Card>
                                 <CardHeader>
@@ -601,7 +553,7 @@ export default function CctvCalculatorPage() {
                                         <Button onClick={() => calculateDays(nvr.id)}>
                                             <Calculator className="mr-2 h-4 w-4" /> Calculate Days
                                         </Button>
-                                         <Button variant="outline" onClick={() => handleGenerateReport(nvr.id)}>
+                                         <Button variant="outline" onClick={() => handleGenerateReport(nvr.id, 'days')}>
                                             <FileText className="mr-2 h-4 w-4" /> Generate Report
                                         </Button>
                                     </div>
@@ -618,6 +570,68 @@ export default function CctvCalculatorPage() {
                                             <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
                                             <p className="text-2xl font-bold">{nvr.calculatedDays.toFixed(1)} Days</p>
                                             <p className="text-xs text-muted-foreground">(assumes 90% usable disk space)</p>
+                                        </div>
+                                    </div>
+                                </CardFooter>
+                                )}
+                            </Card>
+                        </TabsContent>
+                        <TabsContent value="storage">
+                            <Card>
+                                <CardHeader>
+                                    <div className="flex justify-between items-start">
+                                      <div>
+                                        <CardTitle>Calculate Storage Needed</CardTitle>
+                                        <CardDescription>
+                                            Estimate the required storage for {nvr.name}.
+                                        </CardDescription>
+                                      </div>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="space-y-6">
+                                    {renderCameraConfigRows(nvr)}
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end">
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={`recordingHours-${nvr.id}`}>Recording Hours per Day</Label>
+                                            <Input
+                                            id={`recordingHours-${nvr.id}`}
+                                            type="number"
+                                            value={nvr.recordingHours}
+                                            onChange={(e) => updateNvrState(nvr.id, { recordingHours: Number(e.target.value) })}
+                                            max="24"
+                                            min="1"
+                                            />
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor={`storageDays-${nvr.id}`}>Days of Storage</Label>
+                                            <Input id={`storageDays-${nvr.id}`} type="number" value={nvr.storageDays} onChange={(e) => updateNvrState(nvr.id, { storageDays: Number(e.target.value) })} min="1"/>
+                                        </div>
+                                    </div>
+                                     <div className="flex items-center gap-2">
+                                        <Button onClick={() => calculateStorage(nvr.id)}>
+                                            <Calculator className="mr-2 h-4 w-4" /> Calculate Storage
+                                        </Button>
+                                         <Button variant="outline" onClick={() => handleGenerateReport(nvr.id, 'storage')}>
+                                            <FileText className="mr-2 h-4 w-4" /> Generate Report
+                                        </Button>
+                                    </div>
+                                </CardContent>
+                                {nvr.totalStorageTB > 0 && (
+                                <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
+                                    <h3 className="text-lg font-semibold">Calculation Results for {nvr.name}</h3>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg border p-4 w-full">
+                                        <div>
+                                            <p className="text-sm text-muted-foreground">Total Cameras</p>
+                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0)}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm text-muted-foreground">Required Net Storage</p>
+                                            <p className="text-2xl font-bold">{nvr.totalStorageTB.toFixed(2)} TB</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm text-muted-foreground">Recommended Total Storage</p>
+                                            <p className="text-2xl font-bold">{nvr.usableStorageTB.toFixed(2)} TB</p>
+                                            <p className="text-xs text-muted-foreground">(accounts for ~10% formatting overhead)</p>
                                         </div>
                                     </div>
                                 </CardFooter>
