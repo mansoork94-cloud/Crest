@@ -256,6 +256,18 @@ export default function CctvCalculatorPage() {
             };
         });
 
+        const cameraTypeOrder = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
+        cameraConfigs.sort((a, b) => {
+            const indexA = cameraTypeOrder.indexOf(a.cameraType);
+            const indexB = cameraTypeOrder.indexOf(b.cameraType);
+
+            if (indexA === -1 && indexB === -1) return a.cameraType.localeCompare(b.cameraType);
+            if (indexA === -1) return 1;
+            if (indexB === -1) return -1;
+            
+            return indexA - indexB;
+        });
+
         const nvrData = siteNvrs?.find(nvr => nvr.nvrNumber === nvrName);
         let availableStorage = 1; // default
         if (nvrData && nvrData.hdds) {
