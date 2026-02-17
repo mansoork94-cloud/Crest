@@ -162,13 +162,13 @@ export default function NewInspectionPage() {
 
   return (
     <>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/inspection">
-                <ArrowLeft />
-                Back to Inspections
-            </Link>
-        </Button>
-        <Form {...form}>
+      <Button variant="ghost" asChild className="mb-6">
+        <Link href="/inspection">
+          <ArrowLeft />
+          Back to Inspections
+        </Link>
+      </Button>
+      <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <Card>
                     <CardHeader>
@@ -272,21 +272,21 @@ export default function NewInspectionPage() {
                                     name="mccId"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>MCC ID</FormLabel>
+                                        <FormLabel>Entity No</FormLabel>
                                         <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
                                                     <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
-                                                        {field.value || "Select MCC ID"}
+                                                        {field.value || "Select Entity No"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
                                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                 <Command>
-                                                    <CommandInput placeholder="Search MCC ID..." />
+                                                    <CommandInput placeholder="Search Entity No..." />
                                                     <CommandList>
-                                                        <CommandEmpty>No MCC ID found.</CommandEmpty>
+                                                        <CommandEmpty>No Entity No found.</CommandEmpty>
                                                         <CommandGroup>
                                                             {mccIdOptions.map(id => (
                                                                 <CommandItem value={id} key={id} onSelect={() => {

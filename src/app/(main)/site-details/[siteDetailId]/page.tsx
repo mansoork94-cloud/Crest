@@ -342,7 +342,7 @@ export default function SiteDetailPage() {
                         {siteDetail.siteType === 'CCTV' && siteDetail.amcType && (<div><span className="font-semibold">CCTV Type: </span>{siteDetail.amcType}</div>)}
                         <div><span className="font-semibold">Address: </span>{siteDetail.address || 'N/A'}</div>
                         {siteDetail.siteType === 'CCTV' && (<>
-                                {siteDetail.amcType === 'ADMCC' && <div><span className="font-semibold">MCC ID: </span>{siteDetail.mccId || 'N/A'}</div>}
+                                {siteDetail.amcType === 'ADMCC' && <div><span className="font-semibold">Entity No: </span>{siteDetail.mccId || 'N/A'}</div>}
                                 <div><span className="font-semibold">Total Cameras: </span>{siteDetail.totalCameras ?? 'N/A'}</div>
                                 <div><span className="font-semibold">Total NVRs: </span>{siteDetail.totalNvrs ?? 'N/A'}</div>
                         </>)}

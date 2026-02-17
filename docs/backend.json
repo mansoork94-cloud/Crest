@@ -256,7 +256,7 @@
         "contactPerson": { "type": "string", "description": "On-site contact person." },
         "contactPhone": { "type": "string", "description": "On-site contact phone number." },
         "notes": { "type": "string", "description": "Additional notes about the site." },
-        "mccId": { "type": "string", "description": "MCC ID for the site, if applicable." },
+        "mccId": { "type": "string", "description": "Entity No for the site, if applicable." },
         "totalCameras": { "type": "number", "description": "Total number of cameras at the site." },
         "totalNvrs": { "type": "number", "description": "Total number of NVRs at the site." },
         "siteType": {
@@ -647,7 +647,7 @@
           "enum": ["ADMCC", "non ADMCC"],
           "description": "The type of the AMC."
         },
-        "mccId": { "type": "string", "description": "The MCC ID, only applicable for ADMCC type." },
+        "mccId": { "type": "string", "description": "The Entity No, only applicable for ADMCC type." },
         "totalCamera": { "type": "number", "description": "Total number of cameras, only applicable for ADMCC type." },
         "totalNVR": { "type": "number", "description": "Total number of NVRs, only applicable for ADMCC type." },
         "startDate": { "type": "string", "format": "date", "description": "Start date of the contract." },

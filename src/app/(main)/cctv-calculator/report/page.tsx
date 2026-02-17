@@ -139,7 +139,7 @@ function ReportContent() {
                     {siteInfo && (
                         <CardContent className="grid md:grid-cols-3 gap-2 text-sm p-2 pt-2 border-t">
                             <div><span className="font-semibold">Site Name:</span> {siteInfo.name}</div>
-                            {siteInfo.mccId && <div><span className="font-semibold">MCC ID:</span> {siteInfo.mccId}</div>}
+                            {siteInfo.mccId && <div><span className="font-semibold">Entity No:</span> {siteInfo.mccId}</div>}
                             {siteInfo.totalCameras != null && <div><span className="font-semibold">Total Cameras:</span> {siteInfo.totalCameras}</div>}
                         </CardContent>
                     )}

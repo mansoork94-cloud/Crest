@@ -472,9 +472,9 @@ export default function EditSiteDetailPage() {
                                     name="mccId"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>MCC ID (Optional)</FormLabel>
+                                        <FormLabel>Entity No (Optional)</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="Enter MCC ID" {...field} />
+                                            <Input placeholder="Enter Entity No" {...field} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

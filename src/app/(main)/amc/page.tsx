@@ -213,7 +213,7 @@ export default function AmcPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by name, client, type, or MCC ID..."
+                          placeholder="Search by name, client, type, or Entity No..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -258,7 +258,7 @@ export default function AmcPage() {
                     <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
                     <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
                     {columnVisibility.amcType && <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
-                    {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('mccId')}>MCC ID {getSortIndicator('mccId')}</Button></TableHead>}
+                    {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('mccId')}>Entity No {getSortIndicator('mccId')}</Button></TableHead>}
                     {columnVisibility.ppmLevel && <TableHead><Button variant="ghost" onClick={() => requestSort('ppmFrequency')}>PPM Level {getSortIndicator('ppmFrequency')}</Button></TableHead>}
                     {columnVisibility.status && <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
                     {columnVisibility.entityStatus && <TableHead className="hidden lg:table-cell"><Button variant="ghost" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}

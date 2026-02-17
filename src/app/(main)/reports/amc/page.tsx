@@ -169,7 +169,7 @@ export default function AmcReportsPage() {
                                 <TableHead>Report Date</TableHead>
                                 <TableHead>AMC Name</TableHead>
                                 <TableHead>Client Name</TableHead>
-                                <TableHead>MCC ID</TableHead>
+                                <TableHead>Entity No</TableHead>
                                 <TableHead>Visit Date</TableHead>
                                 <TableHead>Technicians</TableHead>
                             </TableRow>
