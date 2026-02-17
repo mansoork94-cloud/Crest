@@ -65,7 +65,7 @@ export default function CctvCalculatorPage() {
   };
   
   const commonInputs = (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+    <>
       <div className="grid gap-2">
         <Label htmlFor="cameraType">Camera Type</Label>
         <Input
@@ -155,7 +155,7 @@ export default function CctvCalculatorPage() {
           min="1"
         />
       </div>
-    </div>
+    </>
   );
 
   return (
@@ -178,8 +178,8 @@ export default function CctvCalculatorPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        {commonInputs}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 items-end">
+                            {commonInputs}
                             <div className="grid gap-2">
                                 <Label htmlFor="storageDays">Days of Storage</Label>
                                 <Input id="storageDays" type="number" value={storageDays} onChange={(e) => setStorageDays(Number(e.target.value))} min="1"/>
@@ -216,8 +216,8 @@ export default function CctvCalculatorPage() {
                         </CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        {commonInputs}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pt-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 items-end">
+                            {commonInputs}
                             <div className="grid gap-2">
                                 <Label htmlFor="availableStorage">Available Storage (TB)</Label>
                                 <Input id="availableStorage" type="number" value={availableStorage} onChange={(e) => setAvailableStorage(Number(e.target.value))} min="0.1" step="0.1"/>
