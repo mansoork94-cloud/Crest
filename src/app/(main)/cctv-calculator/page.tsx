@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 export default function CctvCalculatorPage() {
   const [cameraType, setCameraType] = useState<string>('Fixed');
   const [videoStandard, setVideoStandard] = useState<string>('PAL');
+  const [compression, setCompression] = useState<string>('H.265');
   const [cameras, setCameras] = useState<number>(1);
   const [bitrate, setBitrate] = useState<number>(2048); // kbps
   const [recordingHours, setRecordingHours] = useState<number>(24);
@@ -75,6 +76,19 @@ export default function CctvCalculatorPage() {
                 <SelectContent>
                   <SelectItem value="PAL">PAL</SelectItem>
                   <SelectItem value="NTSC">NTSC</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="compression">Compression</Label>
+              <Select value={compression} onValueChange={setCompression}>
+                <SelectTrigger id="compression">
+                  <SelectValue placeholder="Select compression" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="H.264">H.264</SelectItem>
+                  <SelectItem value="H.265">H.265</SelectItem>
+                  <SelectItem value="H.265+">H.265+</SelectItem>
                 </SelectContent>
               </Select>
             </div>
