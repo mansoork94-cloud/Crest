@@ -70,6 +70,7 @@ function ReportContent() {
 
     const isStorageCalculation = nvrData.totalStorageTB > 0;
     const isDaysCalculation = nvrData.calculatedDays > 0;
+    const totalCameras = nvrData.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0);
 
     return (
         <>
@@ -161,7 +162,11 @@ function ReportContent() {
                         <section>
                              <h3 className="text-lg font-semibold mb-2 border-b pb-1">Calculation Results</h3>
                             {isStorageCalculation && (
-                                <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2">
+                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 rounded-lg border p-4 w-full">
+                                    <div>
+                                        <p className="text-sm text-muted-foreground">Total Cameras</p>
+                                        <p className="text-2xl font-bold">{totalCameras}</p>
+                                    </div>
                                     <div>
                                         <p className="text-sm text-muted-foreground">For</p>
                                         <p className="text-2xl font-bold">{nvrData.storageDays} Days</p>
@@ -174,15 +179,19 @@ function ReportContent() {
                                         <p className="text-sm text-muted-foreground">Required Net Storage</p>
                                         <p className="text-2xl font-bold">{nvrData.totalStorageTB.toFixed(2)} TB</p>
                                     </div>
-                                    <div>
+                                    <div className="md:col-span-2">
                                         <p className="text-sm text-muted-foreground">Recommended Total Storage</p>
                                         <p className="text-2xl font-bold">{nvrData.usableStorageTB.toFixed(2)} TB</p>
                                     </div>
                                 </div>
                             )}
                              {isDaysCalculation && (
-                                <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2">
+                                <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 w-full">
                                      <div>
+                                        <p className="text-sm text-muted-foreground">Total Cameras</p>
+                                        <p className="text-2xl font-bold">{totalCameras}</p>
+                                    </div>
+                                    <div>
                                         <p className="text-sm text-muted-foreground">With Available Storage</p>
                                         <p className="text-2xl font-bold">{nvrData.availableStorage} TB</p>
                                     </div>

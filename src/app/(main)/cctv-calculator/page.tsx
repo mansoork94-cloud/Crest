@@ -372,7 +372,11 @@ export default function CctvCalculatorPage() {
                                 {nvr.totalStorageTB > 0 && (
                                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
                                     <h3 className="text-lg font-semibold">Calculation Results for {nvr.name}</h3>
-                                    <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2">
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg border p-4 w-full">
+                                        <div>
+                                            <p className="text-sm text-muted-foreground">Total Cameras</p>
+                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0)}</p>
+                                        </div>
                                         <div>
                                             <p className="text-sm text-muted-foreground">Required Net Storage</p>
                                             <p className="text-2xl font-bold">{nvr.totalStorageTB.toFixed(2)} TB</p>
@@ -426,10 +430,16 @@ export default function CctvCalculatorPage() {
                                 {nvr.calculatedDays > 0 && (
                                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
                                     <h3 className="text-lg font-semibold">Calculation Results for {nvr.name}</h3>
-                                    <div className="rounded-lg border p-4">
-                                        <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
-                                        <p className="text-2xl font-bold">{nvr.calculatedDays.toFixed(1)} Days</p>
-                                        <p className="text-xs text-muted-foreground">(assumes 90% usable disk space)</p>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2">
+                                        <div>
+                                            <p className="text-sm text-muted-foreground">Total Cameras</p>
+                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0)}</p>
+                                        </div>
+                                        <div>
+                                            <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
+                                            <p className="text-2xl font-bold">{nvr.calculatedDays.toFixed(1)} Days</p>
+                                            <p className="text-xs text-muted-foreground">(assumes 90% usable disk space)</p>
+                                        </div>
                                     </div>
                                 </CardFooter>
                                 )}
