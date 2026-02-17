@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Calculator, PlusCircle, Trash2, X, FileText } from 'lucide-react';
+import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
@@ -61,13 +61,37 @@ const createDefaultNvr = (index: number): NvrConfig => ({
   recordingHours: 24,
 });
 
+const LOCAL_STORAGE_KEY = 'cctvCalculatorState';
+
 export default function CctvCalculatorPage() {
-  const [nvrs, setNvrs] = useState<NvrConfig[]>([createDefaultNvr(1)]);
+  const [nvrs, setNvrs] = useState<NvrConfig[]>(() => {
+    if (typeof window === 'undefined') {
+      return [createDefaultNvr(1)];
+    }
+    try {
+      const savedState = window.localStorage.getItem(LOCAL_STORAGE_KEY);
+      return savedState ? JSON.parse(savedState) : [createDefaultNvr(1)];
+    } catch (error) {
+      console.error('Error reading from localStorage', error);
+      return [createDefaultNvr(1)];
+    }
+  });
+  
   const [activeNvrId, setActiveNvrId] = useState<string>(nvrs[0].id);
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
   const [selectedSiteId, setSelectedSiteId] = useState<string>('');
+
+  useEffect(() => {
+    try {
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(nvrs));
+      }
+    } catch (error) {
+      console.error('Error writing to localStorage', error);
+    }
+  }, [nvrs]);
 
   const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
   const { data: siteDetails, isLoading: isSiteDetailsLoading } = useCollection<SiteDetail>(siteDetailsCollection);
@@ -152,6 +176,20 @@ export default function CctvCalculatorPage() {
       const newActiveIndex = Math.max(0, nvrIndex - 1);
       setActiveNvrId(newNvrs[newActiveIndex].id);
     }
+  };
+  
+  const handleResetCalculator = () => {
+    if (typeof window !== 'undefined') {
+      window.localStorage.removeItem(LOCAL_STORAGE_KEY);
+    }
+    const initialNvrs = [createDefaultNvr(1)];
+    setNvrs(initialNvrs);
+    setActiveNvrId(initialNvrs[0].id);
+    setSelectedSiteId('');
+    toast({
+      title: 'Calculator Reset',
+      description: 'The calculator has been reset to its default state.',
+    });
   };
 
   const getCalculatedStorage = (nvr: NvrConfig): Partial<NvrConfig> => {
@@ -449,7 +487,12 @@ export default function CctvCalculatorPage() {
 
   return (
     <div>
-      <h1 className="text-3xl font-headline font-bold mb-6">CCTV Disk Calculator</h1>
+      <div className="flex justify-between items-center mb-6">
+        <h1 className="text-3xl font-headline font-bold">CCTV Disk Calculator</h1>
+        <Button onClick={handleResetCalculator} variant="outline">
+          <RefreshCw className="mr-2 h-4 w-4" /> Reset Calculator
+        </Button>
+      </div>
       <div className="mb-6">
         <Card>
             <CardHeader>

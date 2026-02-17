@@ -1,10 +1,9 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { Suspense } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Printer } from 'lucide-react';
-import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
@@ -49,6 +48,7 @@ type ReportData = {
 
 function ReportContent() {
     const searchParams = useSearchParams();
+    const router = useRouter();
     const dataString = searchParams.get('data');
     const firestore = useFirestore();
 
@@ -89,11 +89,9 @@ function ReportContent() {
     return (
         <>
             <div className="flex justify-between items-center mb-6 print:hidden">
-                <Button variant="ghost" asChild>
-                    <Link href="/cctv-calculator">
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Calculator
-                    </Link>
+                <Button variant="ghost" onClick={() => router.back()}>
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Calculator
                 </Button>
                 <Button onClick={() => window.print()}>
                     <Printer className="mr-2 h-4 w-4" />
