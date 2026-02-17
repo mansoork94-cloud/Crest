@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC } from '@/lib/types';
+import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC, InspectionInspector } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
@@ -31,6 +31,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 
 
 const categoryOrder = ['Cameras', 'Storage And Accessibility', 'System & Software'];
@@ -46,7 +47,7 @@ const inspectionItemSchema = z.object({
 const inspectionEditSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   date: z.string().min(1, 'Date is required.'),
-  inspectorUid: z.string().min(1, 'Please select an inspector.'),
+  inspectorUids: z.array(z.string()).min(1, 'Please select at least one inspector.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   siteId: z.string().optional(),
@@ -85,11 +86,19 @@ export default function EditInspectionPage() {
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
   ), [allUsers]);
 
+  const staffOptions: OptionType[] = useMemo(() => {
+    return staffUsers.map(user => ({
+        value: user.uid,
+        label: user.displayName || user.email,
+    }));
+  }, [staffUsers]);
+
   const form = useForm<z.infer<typeof inspectionEditSchema>>({
     resolver: zodResolver(inspectionEditSchema),
     defaultValues: {
       items: [],
       summary: '',
+      inspectorUids: [],
     },
   });
 
@@ -108,7 +117,8 @@ export default function EditInspectionPage() {
   useEffect(() => {
     if (inspection) {
       form.reset({
-        ...inspection
+        ...inspection,
+        inspectorUids: inspection.inspectors?.map(i => i.uid) || [],
       });
     }
   }, [inspection, form]);
@@ -153,7 +163,7 @@ export default function EditInspectionPage() {
     if (profile.role === 'admin' || profile.role === 'manager') {
       return true;
     }
-    return profile.uid === inspection.inspectorUid;
+    return inspection.inspectors?.some(inspector => inspector.uid === profile.uid);
   }, [profile, inspection]);
   
   useEffect(() => {
@@ -172,17 +182,27 @@ export default function EditInspectionPage() {
 
     const inspectionDocRef = doc(firestore, 'inspections', inspection.id);
     
-    const inspector = staffUsers.find(u => u.uid === values.inspectorUid);
-     if (!inspector) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Invalid inspector selected.' });
+    const inspectors = staffUsers
+        .filter(u => values.inspectorUids.includes(u.uid))
+        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
+
+    if (inspectors.length === 0) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Invalid inspector(s) selected.' });
         return;
     }
 
     const updatedInspectionData = {
-      ...values,
-      siteName: values.title,
-      inspectorName: inspector.displayName || inspector.email,
-      updatedAt: new Date().toISOString(),
+        title: values.title,
+        date: values.date,
+        status: values.status,
+        inspectionType: values.inspectionType,
+        siteId: values.siteId,
+        siteName: values.title,
+        mccId: values.mccId,
+        summary: values.summary,
+        items: values.items,
+        inspectors: inspectors,
+        updatedAt: new Date().toISOString(),
     };
     
     updateDocumentNonBlocking(inspectionDocRef, updatedInspectionData);
@@ -370,28 +390,28 @@ export default function EditInspectionPage() {
                             )}
                         />
                     )}
-                    <FormField
-                        control={form.control}
-                        name="inspectorUid"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Site attended by</FormLabel>
-                            <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
-                            <FormControl>
-                                <SelectTrigger>
-                                <SelectValue placeholder="Select" />
-                                </SelectTrigger>
-                            </FormControl>
-                            <SelectContent>
-                                {staffUsers.map(user => (
-                                    <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                ))}
-                            </SelectContent>
-                            </Select>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
+                     <div className="md:col-span-3">
+                         <FormField
+                            control={form.control}
+                            name="inspectorUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Site attended by</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={staffOptions}
+                                        selected={field.value}
+                                        onChange={field.onChange}
+                                        placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                      <FormField

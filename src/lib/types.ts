@@ -51,6 +51,7 @@
 
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -313,17 +314,12 @@ export type InspectionItem = {
     comment?: string;
 };
 
-export type PPMReport = {
-    id: string;
-    visitId: string;
-    amcId: string;
-    createdAt: string;
-    items: InspectionItem[];
-    summary: string;
-    updatedAt?: string;
-};
-
 export type InspectionStatus = 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled';
+
+export type InspectionInspector = {
+  uid: string;
+  displayName: string;
+};
 
 export type Inspection = {
   id: string;
@@ -333,8 +329,7 @@ export type Inspection = {
   date: string;
   status: InspectionStatus;
   inspectionType?: AMCType;
-  inspectorUid: string;
-  inspectorName: string;
+  inspectors: InspectionInspector[];
   items: InspectionItem[];
   summary: string;
   createdAt: string;

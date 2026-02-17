@@ -740,8 +740,18 @@
           "enum": ["ADMCC", "non ADMCC"],
           "description": "The type of inspection, if applicable."
         },
-        "inspectorUid": { "type": "string" },
-        "inspectorName": { "type": "string" },
+        "inspectors": {
+          "type": "array",
+          "description": "A list of users assigned to the inspection.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "displayName": { "type": "string" }
+            },
+            "required": ["uid", "displayName"]
+          }
+        },
         "items": {
           "type": "array",
           "items": { "$ref": "#/backend/entities/InspectionItem" }
@@ -750,7 +760,7 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "title", "siteId", "siteName", "date", "status", "inspectorUid", "inspectorName", "createdAt", "updatedAt", "items"]
+      "required": ["id", "title", "siteId", "siteName", "date", "status", "inspectors", "createdAt", "updatedAt", "items"]
     },
     "InspectionItem": {
       "title": "Inspection Item",

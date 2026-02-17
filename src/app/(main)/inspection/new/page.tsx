@@ -21,7 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, InspectionStatus, SiteDetail, AMCType, AMC } from '@/lib/types';
+import type { UserProfile, InspectionStatus, SiteDetail, AMCType, AMC, InspectionInspector } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMemo, useState, useEffect } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
@@ -29,12 +29,13 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Label } from '@/components/ui/label';
+import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 
 
 const inspectionSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   date: z.string().min(1, 'Date is required.'),
-  inspectorUid: z.string().min(1, 'Please select an inspector.'),
+  inspectorUids: z.array(z.string()).min(1, 'Please select at least one inspector.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   siteId: z.string().optional(),
@@ -63,12 +64,19 @@ export default function NewInspectionPage() {
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
   ), [allUsers]);
 
+  const staffOptions: OptionType[] = useMemo(() => {
+    return staffUsers.map(user => ({
+        value: user.uid,
+        label: user.displayName || user.email,
+    }));
+  }, [staffUsers]);
+
   const form = useForm<z.infer<typeof inspectionSchema>>({
     resolver: zodResolver(inspectionSchema),
     defaultValues: {
       title: '',
       date: new Date().toISOString().split('T')[0],
-      inspectorUid: '',
+      inspectorUids: [],
       status: 'Scheduled',
       inspectionType: undefined,
       siteId: '',
@@ -125,9 +133,12 @@ export default function NewInspectionPage() {
       return;
     }
     
-    const inspector = staffUsers.find(u => u.uid === values.inspectorUid);
-     if (!inspector) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Invalid inspector selected.' });
+    const inspectors = staffUsers
+        .filter(u => values.inspectorUids.includes(u.uid))
+        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
+
+    if (inspectors.length === 0) {
+        toast({ variant: 'destructive', title: 'Error', description: 'Invalid inspector(s) selected.' });
         return;
     }
 
@@ -135,11 +146,15 @@ export default function NewInspectionPage() {
     const now = new Date().toISOString();
     
     const newInspectionData = {
-      ...values,
-      items: [],
+      title: values.title,
+      date: values.date,
+      status: values.status,
+      inspectionType: values.inspectionType,
       siteId: values.siteId || values.title,
       siteName: values.title,
-      inspectorName: inspector.displayName || inspector.email,
+      mccId: values.mccId,
+      inspectors,
+      items: [],
       createdAt: now,
       updatedAt: now,
       summary: '',
@@ -307,28 +322,28 @@ export default function NewInspectionPage() {
                                     )}
                                 />
                             )}
-                            <FormField
-                                control={form.control}
-                                name="inspectorUid"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Site attended by</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                        <SelectValue placeholder="Select" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {staffUsers.map(user => (
-                                            <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                            <div className="md:col-span-3">
+                                <FormField
+                                    control={form.control}
+                                    name="inspectorUids"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Site attended by</FormLabel>
+                                        <FormControl>
+                                             <MultiSelect
+                                                options={staffOptions}
+                                                selected={field.value}
+                                                onChange={field.onChange}
+                                                placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                                className="w-full"
+                                                disabled={isUsersLoading}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <FormField
