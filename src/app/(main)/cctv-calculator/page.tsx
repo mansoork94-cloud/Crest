@@ -6,18 +6,30 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Calculator } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export default function CctvCalculatorPage() {
   const [cameras, setCameras] = useState<number>(1);
   const [bitrate, setBitrate] = useState<number>(2048); // kbps
   const [recordingHours, setRecordingHours] = useState<number>(24);
   const [storageDays, setStorageDays] = useState<number>(30);
-  
+  const [frameRate, setFrameRate] = useState<number>(25);
+  const [resolution, setResolution] = useState<string>('1920x1080');
+
   const [totalStorageTB, setTotalStorageTB] = useState<number>(0);
   const [usableStorageTB, setUsableStorageTB] = useState<number>(0);
 
+  const resolutionOptions = [
+    { value: '1280x720', label: '720p HD (1.0 MP)' },
+    { value: '1920x1080', label: '1080p Full HD (2.1 MP)' },
+    { value: '2560x1440', label: '1440p QHD (3.7 MP)' },
+    { value: '3840x2160', label: '4K UHD (8.3 MP)' },
+    { value: '4096x2160', label: 'DCI 4K (8.8 MP)' },
+  ];
+
   const calculateStorage = () => {
-    // Bitrate (kbps) to TB per day for one camera
+    // The calculation remains the same as it is based on bitrate, which is the most accurate input.
+    // Frame rate and resolution are provided for user context but don't directly enter this formula.
     if (bitrate > 0 && recordingHours > 0) {
       const kbpsToTbPerDay = (bitrate / 8 * 3600 * recordingHours) / (1024 * 1024 * 1024);
       const totalTb = kbpsToTbPerDay * cameras * storageDays;
@@ -42,7 +54,7 @@ export default function CctvCalculatorPage() {
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             <div className="grid gap-2">
               <Label htmlFor="cameras">Number of Cameras</Label>
               <Input
@@ -63,6 +75,29 @@ export default function CctvCalculatorPage() {
                 min="1"
                 step="128"
               />
+            </div>
+             <div className="grid gap-2">
+              <Label htmlFor="frameRate">Frame Rate (fps)</Label>
+              <Input
+                id="frameRate"
+                type="number"
+                value={frameRate}
+                onChange={(e) => setFrameRate(Number(e.target.value))}
+                min="1"
+              />
+            </div>
+             <div className="grid gap-2">
+              <Label htmlFor="resolution">Resolution</Label>
+              <Select value={resolution} onValueChange={setResolution}>
+                <SelectTrigger id="resolution">
+                  <SelectValue placeholder="Select resolution" />
+                </SelectTrigger>
+                <SelectContent>
+                  {resolutionOptions.map(option => (
+                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div className="grid gap-2">
               <Label htmlFor="recordingHours">Recording Hours per Day</Label>
