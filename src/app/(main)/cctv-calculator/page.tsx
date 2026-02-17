@@ -205,10 +205,20 @@ export default function CctvCalculatorPage() {
         return { ...nvr, ...storageUpdates, ...daysUpdates };
     });
     
-    // Update state to reflect calculations before generating report
     setNvrs(calculatedNvrs);
     
-    const query = encodeURIComponent(JSON.stringify(calculatedNvrs));
+    const site = siteDetails?.find(s => s.id === selectedSiteId);
+    
+    const reportPayload = {
+      nvrs: calculatedNvrs,
+      siteInfo: site ? {
+        name: site.name,
+        mccId: site.mccId,
+        totalCameras: site.totalCameras
+      } : null,
+    };
+
+    const query = encodeURIComponent(JSON.stringify(reportPayload));
     router.push(`/cctv-calculator/report?data=${query}`);
   };
 

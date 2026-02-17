@@ -35,6 +35,17 @@ type NvrConfig = {
   recordingHours: number;
 };
 
+type SiteInfo = {
+  name: string;
+  mccId?: string;
+  totalCameras?: number;
+} | null;
+
+type ReportData = {
+  nvrs: NvrConfig[];
+  siteInfo: SiteInfo;
+};
+
 
 function ReportContent() {
     const searchParams = useSearchParams();
@@ -44,14 +55,15 @@ function ReportContent() {
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-    let reportData: NvrConfig[] | null = null;
+    let reportData: ReportData | null = null;
     try {
         if (dataString) {
             const parsedData = JSON.parse(decodeURIComponent(dataString));
+             // Backward compatibility for old format
             if (Array.isArray(parsedData)) {
-                reportData = parsedData;
+              reportData = { nvrs: parsedData, siteInfo: null };
             } else {
-                reportData = [parsedData]; // Handle single object for backward compatibility
+              reportData = parsedData;
             }
         }
     } catch (e) {
@@ -62,7 +74,7 @@ function ReportContent() {
         return <Skeleton className="h-[500px] w-full" />;
     }
 
-    if (!reportData || reportData.length === 0) {
+    if (!reportData || !reportData.nvrs || reportData.nvrs.length === 0) {
         return (
             <Card>
                 <CardContent className="p-6">
@@ -71,6 +83,8 @@ function ReportContent() {
             </Card>
         );
     }
+
+    const siteInfo = reportData.siteInfo;
 
     return (
         <>
@@ -118,12 +132,20 @@ function ReportContent() {
                             </div>
                             <div className="text-right">
                                 <h2 className="text-xl font-bold font-headline">CCTV Storage Report</h2>
+                                {siteInfo?.name && <p className="text-muted-foreground">{siteInfo.name}</p>}
                             </div>
                         </div>
                     </CardHeader>
+                    {siteInfo && (
+                        <CardContent className="grid md:grid-cols-3 gap-2 text-sm p-2 pt-2 border-t">
+                            <div><span className="font-semibold">Site Name:</span> {siteInfo.name}</div>
+                            {siteInfo.mccId && <div><span className="font-semibold">MCC ID:</span> {siteInfo.mccId}</div>}
+                            {siteInfo.totalCameras != null && <div><span className="font-semibold">Total Cameras:</span> {siteInfo.totalCameras}</div>}
+                        </CardContent>
+                    )}
                 </Card>
 
-                {reportData.map(nvrData => {
+                {reportData.nvrs.map(nvrData => {
                     const isStorageCalculation = nvrData.totalStorageTB > 0;
                     const isDaysCalculation = nvrData.calculatedDays > 0;
                     const totalCameras = nvrData.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0);
