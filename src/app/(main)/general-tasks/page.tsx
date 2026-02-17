@@ -239,6 +239,8 @@ export default function GeneralTasksPage() {
                       <TableRow 
                         key={task.id} 
                         data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
+                        onClick={() => canManage && router.push(`/general-tasks/${task.id}/edit`)}
+                        className={canManage ? "cursor-pointer" : ""}
                       >
                         {canBatchManage && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -261,7 +263,7 @@ export default function GeneralTasksPage() {
                           <Badge variant="outline" className={cn(statusStyles[task.status])}>{task.status}</Badge>
                         </TableCell>
                         {canManage && (
-                          <TableCell className="text-right">
+                          <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                               <Button variant="ghost" size="icon" asChild>
                                   <Link href={`/general-tasks/${task.id}/edit`}>
                                       <Edit className="h-4 w-4" />
