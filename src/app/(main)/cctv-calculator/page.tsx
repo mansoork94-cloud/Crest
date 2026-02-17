@@ -126,8 +126,8 @@ export default function CctvCalculatorPage() {
   
   const renderCameraConfigRows = () => (
     <div className="space-y-4">
-      {cameraConfigs.map((config) => (
-        <div key={config.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-4 items-end relative pt-12 lg:pt-4">
+      {cameraConfigs.map((config, index) => (
+        <div key={config.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-4 items-end relative pt-12 lg:pt-0">
           <Button
             type="button"
             variant="ghost"
@@ -138,8 +138,8 @@ export default function CctvCalculatorPage() {
           >
             <Trash2 className="h-4 w-4 text-destructive" />
           </Button>
-          <div className="grid gap-2 lg:col-span-1">
-            <Label htmlFor={`cameraType-${config.id}`}>Camera Type</Label>
+          <div className="grid gap-2 lg:col-span-2">
+            {index === 0 && <Label htmlFor={`cameraType-${config.id}`}>Camera Type</Label>}
             <Select value={config.cameraType} onValueChange={(value) => handleConfigChange(config.id, 'cameraType', value)}>
               <SelectTrigger id={`cameraType-${config.id}`}>
                 <SelectValue placeholder="Select type" />
@@ -152,7 +152,7 @@ export default function CctvCalculatorPage() {
             </Select>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor={`cameras-${config.id}`}>No. of Cameras</Label>
+            {index === 0 && <Label htmlFor={`cameras-${config.id}`}>No. of Cameras</Label>}
             <Input
               id={`cameras-${config.id}`}
               type="number"
@@ -162,7 +162,7 @@ export default function CctvCalculatorPage() {
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor={`videoStandard-${config.id}`}>Video Standard</Label>
+            {index === 0 && <Label htmlFor={`videoStandard-${config.id}`}>Video Standard</Label>}
             <Select value={config.videoStandard} onValueChange={(value) => handleConfigChange(config.id, 'videoStandard', value)}>
               <SelectTrigger id={`videoStandard-${config.id}`}>
                 <SelectValue placeholder="Select standard" />
@@ -174,7 +174,7 @@ export default function CctvCalculatorPage() {
             </Select>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor={`compression-${config.id}`}>Compression</Label>
+            {index === 0 && <Label htmlFor={`compression-${config.id}`}>Compression</Label>}
             <Select value={config.compression} onValueChange={(value) => handleConfigChange(config.id, 'compression', value)}>
               <SelectTrigger id={`compression-${config.id}`}>
                 <SelectValue placeholder="Select compression" />
@@ -187,7 +187,7 @@ export default function CctvCalculatorPage() {
             </Select>
           </div>
           <div className="grid gap-2">
-            <Label htmlFor={`bitrate-${config.id}`}>Bitrate (kbps)</Label>
+            {index === 0 && <Label htmlFor={`bitrate-${config.id}`}>Bitrate (kbps)</Label>}
             <Input
               id={`bitrate-${config.id}`}
               type="number"
@@ -198,7 +198,7 @@ export default function CctvCalculatorPage() {
             />
           </div>
           <div className="grid gap-2">
-            <Label htmlFor={`frameRate-${config.id}`}>Frame Rate (fps)</Label>
+            {index === 0 && <Label htmlFor={`frameRate-${config.id}`}>Frame Rate (fps)</Label>}
             <Input
               id={`frameRate-${config.id}`}
               type="number"
@@ -207,8 +207,8 @@ export default function CctvCalculatorPage() {
               min="1"
             />
           </div>
-          <div className="grid gap-2 lg:col-span-2">
-            <Label htmlFor={`resolution-${config.id}`}>Resolution</Label>
+          <div className="grid gap-2">
+            {index === 0 && <Label htmlFor={`resolution-${config.id}`}>Resolution</Label>}
             <Select value={config.resolution} onValueChange={(value) => handleConfigChange(config.id, 'resolution', value)}>
               <SelectTrigger id={`resolution-${config.id}`}>
                 <SelectValue placeholder="Select resolution" />
