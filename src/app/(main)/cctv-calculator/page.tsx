@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -12,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { useRouter } from 'next/navigation';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { SiteDetail, Camera } from '@/lib/types';
+import type { SiteDetail, Camera, NVR } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 
 type CameraConfig = {
@@ -77,6 +78,12 @@ export default function CctvCalculatorPage() {
       return collection(firestore, 'siteDetails', selectedSiteId, 'cameras');
   }, [firestore, selectedSiteId]);
   const { data: siteCameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollection);
+
+  const nvrsCollection = useMemoFirebase(() => {
+    if (!firestore || !selectedSiteId) return null;
+    return collection(firestore, 'siteDetails', selectedSiteId, 'nvrs');
+  }, [firestore, selectedSiteId]);
+  const { data: siteNvrs, isLoading: areNvrsLoading } = useCollection<NVR>(nvrsCollection);
 
   const resolutionOptions = [
     { value: '1280x720', label: '720p HD (1.0 MP)' },
@@ -242,6 +249,17 @@ export default function CctvCalculatorPage() {
             };
         });
 
+        const nvrData = siteNvrs?.find(nvr => nvr.nvrNumber === nvrName);
+        let availableStorage = 1; // default
+        if (nvrData && nvrData.hdds) {
+            availableStorage = nvrData.hdds.reduce((total, hdd) => {
+                const sizeInTB = parseInt(hdd.size.replace(/tb/i, '').trim(), 10);
+                if (isNaN(sizeInTB)) return total;
+                return total + (sizeInTB * (hdd.count || 1));
+            }, 0);
+            if (availableStorage === 0) availableStorage = 1; // prevent division by zero if hdds are present but have no size.
+        }
+
         return {
             id: `nvr-${Date.now()}-${nvrName}`,
             name: nvrName,
@@ -249,7 +267,7 @@ export default function CctvCalculatorPage() {
             storageDays: 30,
             totalStorageTB: 0,
             usableStorageTB: 0,
-            availableStorage: 1,
+            availableStorage: availableStorage,
             calculatedDays: 0,
             recordingHours: 24,
         };
@@ -260,7 +278,7 @@ export default function CctvCalculatorPage() {
         setActiveNvrId(newNvrConfigs[0].id);
         toast({
             title: 'Import Successful',
-            description: `Imported cameras from ${siteDetails?.find(s => s.id === selectedSiteId)?.name}.`,
+            description: `Imported cameras and NVR storage from ${siteDetails?.find(s => s.id === selectedSiteId)?.name}.`,
         });
     } else {
         toast({
@@ -273,18 +291,19 @@ export default function CctvCalculatorPage() {
   const renderCameraConfigRows = (nvr: NvrConfig) => (
     <div className="space-y-4">
       {nvr.cameraConfigs.map((config, index) => (
-        <div key={config.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-9 gap-4 items-end relative pt-12 lg:pt-0">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
+        <div key={config.id} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-4 items-end relative pt-8 lg:pt-0">
+          <span
+            role="button"
+            aria-label="Remove Camera Row"
             onClick={() => removeCameraConfigRow(nvr.id, config.id)}
-            className="absolute top-1 right-1 lg:hidden"
-            disabled={nvr.cameraConfigs.length === 1}
+            className={cn(
+                "absolute top-1 right-1 h-5 w-5 rounded-full flex items-center justify-center hover:bg-muted lg:hidden",
+                nvr.cameraConfigs.length > 1 ? "cursor-pointer" : "cursor-not-allowed opacity-50"
+            )}
           >
             <Trash2 className="h-4 w-4 text-destructive" />
-          </Button>
-          <div className="grid gap-2 lg:col-span-2">
+          </span>
+          <div className="grid gap-2">
             {index === 0 && <Label htmlFor={`cameraType-${config.id}`}>Camera Type</Label>}
             <Select value={config.cameraType} onValueChange={(value) => handleConfigChange(nvr.id, config.id, 'cameraType', value)}>
               <SelectTrigger id={`cameraType-${config.id}`}>
@@ -305,6 +324,7 @@ export default function CctvCalculatorPage() {
               value={config.cameras}
               onChange={(e) => handleConfigChange(nvr.id, config.id, 'cameras', Number(e.target.value))}
               min="1"
+              className="w-full lg:w-24"
             />
           </div>
           <div className="grid gap-2">
@@ -344,38 +364,43 @@ export default function CctvCalculatorPage() {
             />
           </div>
           <div className="grid gap-2">
-            {index === 0 && <Label htmlFor={`frameRate-${config.id}`}>Frame Rate (fps)</Label>}
+            {index === 0 && <Label htmlFor={`frameRate-${config.id}`}>Frame Rate</Label>}
             <Input
               id={`frameRate-${config.id}`}
               type="number"
               value={config.frameRate}
               onChange={(e) => handleConfigChange(nvr.id, config.id, 'frameRate', Number(e.target.value))}
               min="1"
+              className="w-full lg:w-24"
             />
           </div>
-          <div className="grid gap-2">
-            {index === 0 && <Label htmlFor={`resolution-${config.id}`}>Resolution</Label>}
-            <Select value={config.resolution} onValueChange={(value) => handleConfigChange(nvr.id, config.id, 'resolution', value)}>
-              <SelectTrigger id={`resolution-${config.id}`}>
-                <SelectValue placeholder="Select resolution" />
-              </SelectTrigger>
-              <SelectContent>
-                {resolutionOptions.map(option => (
-                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="hidden lg:flex justify-end">
-            <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                onClick={() => removeCameraConfigRow(nvr.id, config.id)}
-                disabled={nvr.cameraConfigs.length === 1}
-            >
-                <Trash2 className="h-4 w-4 text-destructive" />
-            </Button>
+          <div className="grid gap-2 lg:col-span-1">
+             <div className="flex items-end h-full">
+                <div className="grid gap-2 w-full">
+                    {index === 0 && <Label htmlFor={`resolution-${config.id}`}>Resolution</Label>}
+                    <Select value={config.resolution} onValueChange={(value) => handleConfigChange(nvr.id, config.id, 'resolution', value)}>
+                      <SelectTrigger id={`resolution-${config.id}`}>
+                        <SelectValue placeholder="Select resolution" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {resolutionOptions.map(option => (
+                          <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                </div>
+                <div className="hidden lg:flex justify-end ml-2">
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeCameraConfigRow(nvr.id, config.id)}
+                        disabled={nvr.cameraConfigs.length === 1}
+                    >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                </div>
+             </div>
           </div>
         </div>
       ))}
@@ -415,8 +440,8 @@ export default function CctvCalculatorPage() {
                             </SelectContent>
                         </Select>
                     </div>
-                    <Button onClick={handleImportFromSite} disabled={!selectedSiteId || areCamerasLoading}>
-                        {areCamerasLoading ? 'Loading Cameras...' : 'Import Data'}
+                    <Button onClick={handleImportFromSite} disabled={!selectedSiteId || areCamerasLoading || areNvrsLoading}>
+                        {areCamerasLoading || areNvrsLoading ? 'Loading Site Data...' : 'Import Data'}
                     </Button>
                 </div>
             </CardContent>
@@ -464,10 +489,14 @@ export default function CctvCalculatorPage() {
                         <TabsContent value="storage">
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Calculate Storage Needed</CardTitle>
-                                    <CardDescription>
-                                        Estimate the required storage for {nvr.name}.
-                                    </CardDescription>
+                                    <div className="flex justify-between items-start">
+                                      <div>
+                                        <CardTitle>Calculate Storage Needed</CardTitle>
+                                        <CardDescription>
+                                            Estimate the required storage for {nvr.name}.
+                                        </CardDescription>
+                                      </div>
+                                    </div>
                                 </CardHeader>
                                 <CardContent className="space-y-6">
                                     {renderCameraConfigRows(nvr)}
@@ -522,10 +551,14 @@ export default function CctvCalculatorPage() {
                         <TabsContent value="days">
                             <Card>
                                 <CardHeader>
-                                    <CardTitle>Calculate Recording Days</CardTitle>
-                                    <CardDescription>
-                                        Estimate how many days of footage you can store on {nvr.name}.
-                                    </CardDescription>
+                                     <div className="flex justify-between items-start">
+                                      <div>
+                                        <CardTitle>Calculate Recording Days</CardTitle>
+                                        <CardDescription>
+                                            Estimate how many days of footage you can store on {nvr.name}.
+                                        </CardDescription>
+                                      </div>
+                                    </div>
                                 </CardHeader>
                                 <CardContent className="space-y-6">
                                     {renderCameraConfigRows(nvr)}
