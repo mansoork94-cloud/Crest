@@ -454,55 +454,70 @@ export default function EditInspectionPage() {
             </CardContent>
           </Card>
 
-          {inspection.items.length > 0 ? sortedCategories.map((category) => (
-            <Card key={category}>
+          {inspection.items.length > 0 ? (
+            <Card>
               <CardHeader>
-                <CardTitle>{category}</CardTitle>
+                <CardTitle>Inspection Checklist</CardTitle>
               </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableBody>
-                    {groupedItems[category]?.map((field) => (
-                      <TableRow key={field.id}>
-                        <TableCell className="font-medium w-1/3">{field.item}</TableCell>
-                        <TableCell>
-                           <FormField
-                            control={form.control}
-                            name={`items.${field.originalIndex}.status`}
-                            render={({ field: selectField }) => (
-                                <Select onValueChange={selectField.onChange} value={selectField.value}>
-                                    <FormControl>
+              <CardContent className="space-y-6">
+                {sortedCategories.map((category) => (
+                  <div key={category}>
+                    <h3 className="font-semibold text-lg mb-2">{category}</h3>
+                    <div className="border rounded-md">
+                      <Table>
+                        <TableBody>
+                          {groupedItems[category]?.map((field) => (
+                            <TableRow key={field.id}>
+                              <TableCell className="font-medium w-1/3">{field.item}</TableCell>
+                              <TableCell>
+                                <FormField
+                                  control={form.control}
+                                  name={`items.${field.originalIndex}.status`}
+                                  render={({ field: selectField }) => (
+                                    <Select onValueChange={selectField.onChange} value={selectField.value}>
+                                      <FormControl>
                                         <SelectTrigger>
-                                            <SelectValue />
+                                          <SelectValue />
                                         </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                            />
-                        </TableCell>
-                        <TableCell>
-                           <FormField
-                            control={form.control}
-                            name={`items.${field.originalIndex}.comment`}
-                            render={({ field: inputField }) => (
-                                <Input {...inputField} value={inputField.value ?? ''} placeholder="Add a comment..."/>
-                            )}
-                           />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                                      </FormControl>
+                                      <SelectContent>
+                                        {statuses.map((s) => (
+                                          <SelectItem key={s} value={s}>
+                                            {s}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  )}
+                                />
+                              </TableCell>
+                              <TableCell>
+                                <FormField
+                                  control={form.control}
+                                  name={`items.${field.originalIndex}.comment`}
+                                  render={({ field: inputField }) => (
+                                    <Input
+                                      {...inputField}
+                                      value={inputField.value ?? ''}
+                                      placeholder="Add a comment..."
+                                    />
+                                  )}
+                                />
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </div>
+                ))}
               </CardContent>
             </Card>
-          )) : (
+          ) : (
             <Card>
-                <CardContent className="p-6 text-center text-muted-foreground">
-                    No inspection checklist items found for this report type.
-                </CardContent>
+              <CardContent className="p-6 text-center text-muted-foreground">
+                No inspection checklist items found for this report type.
+              </CardContent>
             </Card>
           )}
           
