@@ -43,7 +43,7 @@ const cameraSchema = z.object({
   drawingNumber: z.string().optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
-  ipAddress: z.string().optional(),
+  ipAddress: z.string().min(1, 'IP Address is required'),
   nvr: z.string().optional(),
   frameRate: z.coerce.number().optional(),
   bitrate: z.coerce.number().optional(),
@@ -59,7 +59,7 @@ const encodingOptions = ["H.264", "H.265"];
 const resolutionOptions = [
     { value: '1280x720', label: '720p HD' },
     { value: '1920x1080', label: '1080p Full HD' },
-  ];
+];
 
 export default function EditCameraPage() {
   const firestore = useFirestore();
@@ -79,19 +79,19 @@ export default function EditCameraPage() {
   const [newModelName, setNewModelName] = useState('');
 
   const cameraRef = useMemoFirebase(() => {
-      if (!firestore) return null;
+      if (!firestore || !siteDetailId || !cameraId) return null;
       return doc(firestore, 'siteDetails', siteDetailId, 'cameras', cameraId);
   }, [firestore, siteDetailId, cameraId]);
   const { data: camera, isLoading: isCameraLoading } = useDoc<Camera>(cameraRef);
   
   const camerasCollectionRef = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !siteDetailId) return null;
     return collection(firestore, 'siteDetails', siteDetailId, 'cameras');
   }, [firestore, siteDetailId]);
   const { data: existingCameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollectionRef);
 
   const siteDetailRef = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !siteDetailId) return null;
     return doc(firestore, 'siteDetails', siteDetailId);
   }, [firestore, siteDetailId]);
   const { data: siteDetail, isLoading: isSiteDetailLoading } = useDoc<SiteDetail>(siteDetailRef);
@@ -210,7 +210,7 @@ export default function EditCameraPage() {
       return;
     }
 
-    if (values.ipAddress && existingCameras?.some(c => c.id !== cameraId && c.ipAddress === values.ipAddress)) {
+    if (existingCameras?.some(c => c.id !== cameraId && c.ipAddress === values.ipAddress)) {
       toast({
         variant: 'destructive',
         title: 'Duplicate IP Address',
@@ -219,7 +219,6 @@ export default function EditCameraPage() {
       return;
     }
 
-    // Cleanup undefined to prevent FirebaseError
     const dataToSubmit = Object.fromEntries(
       Object.entries({
         ...values,
@@ -241,7 +240,7 @@ export default function EditCameraPage() {
             title: 'Update Failed',
             description: error.message,
         });
-    })
+    });
   }
 
   const isLoading = isCameraLoading || isSiteDetailLoading || areBrandsLoading || areCamerasLoading;
@@ -446,7 +445,7 @@ export default function EditCameraPage() {
                             )}
                         />
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>IP Address (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField
                             control={form.control}
@@ -639,7 +638,7 @@ export default function EditCameraPage() {
                         </Button>
                     </div>
                 </form>
-            </Form>
+            </CardContent>
         </Card>
     </div>
     <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>

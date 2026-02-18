@@ -43,7 +43,7 @@ const cameraSchema = z.object({
   drawingNumber: z.string().optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
-  ipAddress: z.string().optional(),
+  ipAddress: z.string().min(1, 'IP Address is required'),
   nvr: z.string().optional(),
   frameRate: z.coerce.number().optional(),
   bitrate: z.coerce.number().optional(),
@@ -185,7 +185,7 @@ export default function NewCameraPage() {
   };
 
   function onSubmit(values: z.infer<typeof cameraSchema>) {
-    if (!firestore || !siteDetailId) return;
+    if (!firestore || !siteDetailId || !camerasCollectionRef) return;
 
     if (existingCameras?.some(c => c.name.toLowerCase() === values.name.toLowerCase())) {
       toast({
@@ -196,7 +196,7 @@ export default function NewCameraPage() {
       return;
     }
 
-    if (values.ipAddress && existingCameras?.some(c => c.ipAddress === values.ipAddress)) {
+    if (existingCameras?.some(c => c.ipAddress === values.ipAddress)) {
       toast({
         variant: 'destructive',
         title: 'Duplicate IP Address',
@@ -213,7 +213,6 @@ export default function NewCameraPage() {
       }).filter(([_, v]) => v !== undefined)
     );
 
-    const camerasCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'cameras');
     addDoc(camerasCollectionRef, dataToSubmit).then(() => {
         toast({
           title: 'Camera Added',
@@ -428,7 +427,7 @@ export default function NewCameraPage() {
                             )}
                         />
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>IP Address (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField
                             control={form.control}
@@ -493,7 +492,7 @@ export default function NewCameraPage() {
                         <FormField control={form.control} name="bitrate" render={({ field }) => (
                             <FormItem className="flex flex-col md:col-span-1"><FormLabel>Bitrate (kbps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
-                        <FormField
+                         <FormField
                             control={form.control}
                             name="encoding"
                             render={({ field }) => (
@@ -562,7 +561,7 @@ export default function NewCameraPage() {
                                                 className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                             >
                                                 {field.value
-                                                    ? resolutionOptions.find((option) => option.value === field.value)?.label
+                                                    ? resolutionOptions.find((option) => option.value === field.value)?.label ?? field.value
                                                     : "Select resolution"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
@@ -576,7 +575,7 @@ export default function NewCameraPage() {
                                                 <CommandGroup>
                                                     {resolutionOptions.map((option) => (
                                                         <CommandItem
-                                                            value={option.label}
+                                                            value={option.value}
                                                             key={option.value}
                                                             onSelect={() => {
                                                                 form.setValue("resolution", option.value === field.value ? "" : option.value)

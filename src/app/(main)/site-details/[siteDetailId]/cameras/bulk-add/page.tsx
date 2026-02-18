@@ -26,7 +26,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const cameraRowSchema = z.object({
   name: z.string().min(1, 'Required'),
-  ipAddress: z.string().optional(),
+  ipAddress: z.string().min(1, 'Required'),
   brand: z.string().optional(),
   model: z.string().optional(),
   nvr: z.string().optional(),
@@ -70,14 +70,13 @@ export default function BulkAddCamerasPage() {
   useLeavePrompt(form.formState.isDirty);
 
   async function onSubmit(values: z.infer<typeof bulkAddSchema>) {
-    if (!firestore) return;
+    if (!firestore || !camerasCollectionRef) return;
 
     const names = new Set<string>();
     const ipAddresses = new Set<string>();
 
     for (const camera of values.cameras) {
       const cameraNameLower = camera.name.toLowerCase();
-      // Check for duplicates within the form
       if (names.has(cameraNameLower)) {
         toast({ variant: 'destructive', title: 'Duplicate Name', description: `Duplicate camera name found in the form: ${camera.name}` });
         return;
@@ -92,8 +91,6 @@ export default function BulkAddCamerasPage() {
         ipAddresses.add(camera.ipAddress);
       }
 
-
-      // Check against existing cameras in the database
       if (existingCameras?.some(c => c.name.toLowerCase() === cameraNameLower)) {
         toast({ variant: 'destructive', title: 'Duplicate Name', description: `A camera with the name "${camera.name}" already exists for this site.` });
         return;
@@ -106,16 +103,12 @@ export default function BulkAddCamerasPage() {
     }
 
     const batch = writeBatch(firestore);
-    const camerasCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'cameras');
 
     values.cameras.forEach(camera => {
       const newCameraRef = doc(camerasCollectionRef);
-      
-      // Cleanup undefined to prevent FirebaseError
       const dataToSave = Object.fromEntries(
         Object.entries(camera).filter(([_, v]) => v !== undefined)
       );
-      
       batch.set(newCameraRef, dataToSave);
     });
 

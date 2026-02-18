@@ -83,7 +83,6 @@ export default function ImportCamerasPage() {
       const headers = lines[0].split(',').map(h => h.trim().toLowerCase());
       const cameras: RawCamera[] = [];
 
-      // Expected headers mapping
       const headerMap: Record<string, keyof RawCamera> = {
         'name': 'name',
         'ip address': 'ipAddress',
@@ -110,7 +109,7 @@ export default function ImportCamerasPage() {
         headers.forEach((header, index) => {
           const field = headerMap[header];
           if (field) {
-            let value: any = values[index];
+            const value: any = values[index];
             if (field === 'frameRate' || field === 'bitrate') {
               const num = value ? parseInt(value, 10) : NaN;
               if (!isNaN(num)) {
@@ -122,13 +121,13 @@ export default function ImportCamerasPage() {
           }
         });
 
-        if (camera.name) {
+        if (camera.name && camera.ipAddress) {
           cameras.push(camera as RawCamera);
         }
       }
 
       if (cameras.length === 0) {
-        setError('No valid camera data found in the CSV. Ensure the "Name" column is present.');
+        setError('No valid camera data found. Ensure "Name" and "IP Address" columns are present.');
       } else {
         setParsedCameras(cameras);
       }
@@ -144,7 +143,6 @@ export default function ImportCamerasPage() {
     setImporting(true);
     const batch = writeBatch(firestore);
     
-    // Check for duplicates within the site
     const existingNames = new Set(existingCameras?.map(c => c.name.toLowerCase()) || []);
     const existingIps = new Set(existingCameras?.map(c => c.ipAddress.toLowerCase()) || []);
     
@@ -159,16 +157,11 @@ export default function ImportCamerasPage() {
         duplicates.push(cam.name);
       } else {
         const newDocRef = doc(camerasCollectionRef);
-        
-        // Remove undefined fields to prevent FirebaseError
         const dataToSave = Object.fromEntries(
           Object.entries(cam).filter(([_, v]) => v !== undefined)
         );
-        
         batch.set(newDocRef, dataToSave);
         newCamerasToBatch.push(cam);
-        
-        // Add to local sets to handle duplicates within the import file itself
         existingNames.add(cam.name.toLowerCase());
         if (cam.ipAddress) existingIps.add(cam.ipAddress.toLowerCase());
       }
@@ -194,7 +187,7 @@ export default function ImportCamerasPage() {
 
       toast({
         title: 'Import Complete',
-        description,
+        description: description,
       });
       router.push(`/site-details/${siteDetailId}?tab=cameras`);
     } catch (error: any) {
