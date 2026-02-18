@@ -369,7 +369,7 @@ export default function SiteDetailPage() {
                                 <TabsTrigger value="other-devices">Other Devices</TabsTrigger>
                             </TabsList>
                             <div className="flex items-center gap-2">
-                                {activeTab === 'nvrs' && ( siteDetail.siteType === 'CCTV' ? (<Button asChild><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add NVRs.</p></TooltipContent></Tooltip></TooltipProvider>))}
+                                {activeTab === 'nvrs' && ( siteDetail.siteType === 'CCTV' ? (<Button asChild><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add NVRs.</p></TooltipContent></Tooltip></TooltipProvider>))}
                                 {activeTab === 'cameras' && (siteDetail.siteType === 'CCTV' ? (
                                     <div className="flex items-center gap-2">
                                         <Button asChild variant="outline">
@@ -383,7 +383,7 @@ export default function SiteDetailPage() {
                                             </Link>
                                         </Button>
                                     </div>
-                                ) : (<TooltipProvider><Tooltip><TooltipTrigger><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add cameras.</p></TooltipContent></Tooltip></TooltipProvider>))}
+                                ) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add cameras.</p></TooltipContent></Tooltip></TooltipProvider>))}
                                 {activeTab === 'other-devices' && (<Button asChild><Link href={`/site-details/${siteDetailId}/other-devices/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add Device</Link></Button>)}
                             </div>
                         </div>
