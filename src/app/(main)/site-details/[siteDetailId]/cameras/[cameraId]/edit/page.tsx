@@ -219,11 +219,14 @@ export default function EditCameraPage() {
       return;
     }
 
-    const dataToSubmit = {
-      ...values,
-      frameRate: values.frameRate ?? null,
-      bitrate: values.bitrate ?? null,
-    };
+    // Cleanup undefined to prevent FirebaseError
+    const dataToSubmit = Object.fromEntries(
+      Object.entries({
+        ...values,
+        frameRate: values.frameRate ?? null,
+        bitrate: values.bitrate ?? null,
+      }).filter(([_, v]) => v !== undefined)
+    );
 
     updateDoc(cameraRef, dataToSubmit).then(() => {
         toast({
@@ -636,9 +639,9 @@ export default function EditCameraPage() {
                         </Button>
                     </div>
                 </form>
-            </CardContent>
+            </Form>
         </Card>
-    </Form>
+    </div>
     <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
         <DialogContent>
             <DialogHeader>

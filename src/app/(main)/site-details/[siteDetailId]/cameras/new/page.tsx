@@ -205,11 +205,13 @@ export default function NewCameraPage() {
       return;
     }
 
-    const dataToSubmit = {
-      ...values,
-      frameRate: values.frameRate ?? null,
-      bitrate: values.bitrate ?? null,
-    };
+    const dataToSubmit = Object.fromEntries(
+      Object.entries({
+        ...values,
+        frameRate: values.frameRate ?? null,
+        bitrate: values.bitrate ?? null,
+      }).filter(([_, v]) => v !== undefined)
+    );
 
     const camerasCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'cameras');
     addDoc(camerasCollectionRef, dataToSubmit).then(() => {

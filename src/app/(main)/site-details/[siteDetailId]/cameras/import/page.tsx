@@ -112,9 +112,13 @@ export default function ImportCamerasPage() {
           if (field) {
             let value: any = values[index];
             if (field === 'frameRate' || field === 'bitrate') {
-              value = value ? parseInt(value, 10) : undefined;
+              const num = value ? parseInt(value, 10) : NaN;
+              if (!isNaN(num)) {
+                camera[field] = num;
+              }
+            } else if (value !== undefined && value !== '') {
+              camera[field] = value;
             }
-            camera[field] = value;
           }
         });
 
@@ -155,7 +159,13 @@ export default function ImportCamerasPage() {
         duplicates.push(cam.name);
       } else {
         const newDocRef = doc(camerasCollectionRef);
-        batch.set(newDocRef, cam);
+        
+        // Remove undefined fields to prevent FirebaseError
+        const dataToSave = Object.fromEntries(
+          Object.entries(cam).filter(([_, v]) => v !== undefined)
+        );
+        
+        batch.set(newDocRef, dataToSave);
         newCamerasToBatch.push(cam);
         
         // Add to local sets to handle duplicates within the import file itself

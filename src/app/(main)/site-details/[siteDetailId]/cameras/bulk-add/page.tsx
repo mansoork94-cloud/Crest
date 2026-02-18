@@ -110,7 +110,13 @@ export default function BulkAddCamerasPage() {
 
     values.cameras.forEach(camera => {
       const newCameraRef = doc(camerasCollectionRef);
-      batch.set(newCameraRef, camera);
+      
+      // Cleanup undefined to prevent FirebaseError
+      const dataToSave = Object.fromEntries(
+        Object.entries(camera).filter(([_, v]) => v !== undefined)
+      );
+      
+      batch.set(newCameraRef, dataToSave);
     });
 
     try {
