@@ -13,7 +13,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking } from '@/firebase';
 import { doc, collection, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -79,19 +79,19 @@ export default function EditCameraPage() {
   const [newModelName, setNewModelName] = useState('');
 
   const cameraRef = useMemoFirebase(() => {
-      if (!firestore) return null;
+      if (!firestore || !siteDetailId || !cameraId) return null;
       return doc(firestore, 'siteDetails', siteDetailId, 'cameras', cameraId);
   }, [firestore, siteDetailId, cameraId]);
   const { data: camera, isLoading: isCameraLoading } = useDoc<Camera>(cameraRef);
   
   const camerasCollectionRef = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !siteDetailId) return null;
     return collection(firestore, 'siteDetails', siteDetailId, 'cameras');
   }, [firestore, siteDetailId]);
   const { data: existingCameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollectionRef);
 
   const siteDetailRef = useMemoFirebase(() => {
-    if (!firestore) return null;
+    if (!firestore || !siteDetailId) return null;
     return doc(firestore, 'siteDetails', siteDetailId);
   }, [firestore, siteDetailId]);
   const { data: siteDetail, isLoading: isSiteDetailLoading } = useDoc<SiteDetail>(siteDetailRef);
@@ -134,6 +134,7 @@ export default function EditCameraPage() {
             drawingNumber: camera.drawingNumber || '',
             brand: camera.brand || '',
             model: camera.model || '',
+            ipAddress: camera.ipAddress || '',
             nvr: camera.nvr || '',
             frameRate: camera.frameRate || undefined,
             bitrate: camera.bitrate || undefined,
@@ -218,26 +219,21 @@ export default function EditCameraPage() {
       return;
     }
 
-    const dataToSubmit = {
-      ...values,
-      frameRate: values.frameRate ?? null,
-      bitrate: values.bitrate ?? null,
-    };
+    const dataToSubmit = Object.fromEntries(
+      Object.entries({
+        ...values,
+        frameRate: values.frameRate ?? null,
+        bitrate: values.bitrate ?? null,
+      }).filter(([_, v]) => v !== undefined)
+    );
 
-    updateDoc(cameraRef, dataToSubmit).then(() => {
-        toast({
-          title: 'Camera Updated',
-          description: `The camera details have been updated.`,
-        });
-        form.reset({}, { keepValues: true });
-        router.push(`/site-details/${siteDetailId}`);
-    }).catch(error => {
-        toast({
-            variant: 'destructive',
-            title: 'Update Failed',
-            description: error.message,
-        });
-    })
+    updateDocumentNonBlocking(cameraRef, dataToSubmit);
+    toast({
+      title: 'Camera Updated',
+      description: `The camera details have been updated.`,
+    });
+    form.reset({}, { keepValues: true });
+    router.push(`/site-details/${siteDetailId}?tab=cameras`);
   }
 
   const isLoading = isCameraLoading || isSiteDetailLoading || areBrandsLoading || areCamerasLoading;
@@ -277,7 +273,7 @@ export default function EditCameraPage() {
                             name="level"
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
-                                <FormLabel>Camera Level</FormLabel>
+                                <FormLabel>Camera Level (Optional)</FormLabel>
                                 <Popover open={openLevelPopover} onOpenChange={setOpenLevelPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
@@ -331,7 +327,7 @@ export default function EditCameraPage() {
                             )}
                         />
                         <FormField control={form.control} name="drawingNumber" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Drawing Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>Drawing Number (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -340,7 +336,7 @@ export default function EditCameraPage() {
                             name="brand"
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
-                                <FormLabel>Brand</FormLabel>
+                                <FormLabel>Brand (Optional)</FormLabel>
                                 <div className="flex items-center gap-2">
                                     <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
                                         <PopoverTrigger asChild>
@@ -393,7 +389,7 @@ export default function EditCameraPage() {
                             name="model"
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
-                                <FormLabel>Model</FormLabel>
+                                <FormLabel>Model (Optional)</FormLabel>
                                 <div className="flex items-center gap-2">
                                     <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
                                         <PopoverTrigger asChild>
@@ -449,7 +445,7 @@ export default function EditCameraPage() {
                             name="nvr"
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
-                                <FormLabel>NVR</FormLabel>
+                                <FormLabel>NVR (Optional)</FormLabel>
                                 <Popover open={openNvrPopover} onOpenChange={setOpenNvrPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
@@ -566,7 +562,7 @@ export default function EditCameraPage() {
                             name="resolution"
                             render={({ field }) => (
                             <FormItem className="flex flex-col md:col-span-3">
-                                <FormLabel>Resolution</FormLabel>
+                                <FormLabel>Resolution (Optional)</FormLabel>
                                 <Popover open={openResolutionPopover} onOpenChange={setOpenResolutionPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
@@ -618,15 +614,15 @@ export default function EditCameraPage() {
                             )}
                         />
                         <FormField control={form.control} name="location" render={({ field }) => (
-                            <FormItem className="flex flex-col md:col-span-4"><FormLabel>Camera Location</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-4"><FormLabel>Camera Location (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                          <FormField control={form.control} name="username" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Username</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>Username (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="password" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Password</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>Password (Optional)</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <div className="flex justify-end pt-4">

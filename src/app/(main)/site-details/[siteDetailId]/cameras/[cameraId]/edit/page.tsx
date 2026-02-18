@@ -13,7 +13,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking } from '@/firebase';
 import { doc, collection, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -227,20 +227,13 @@ export default function EditCameraPage() {
       }).filter(([_, v]) => v !== undefined)
     );
 
-    updateDoc(cameraRef, dataToSubmit).then(() => {
-        toast({
-          title: 'Camera Updated',
-          description: `The camera details have been updated.`,
-        });
-        form.reset({}, { keepValues: true });
-        router.push(`/site-details/${siteDetailId}?tab=cameras`);
-    }).catch(error => {
-        toast({
-            variant: 'destructive',
-            title: 'Update Failed',
-            description: error.message,
-        });
+    updateDocumentNonBlocking(cameraRef, dataToSubmit);
+    toast({
+      title: 'Camera Updated',
+      description: `The camera details have been updated.`,
     });
+    form.reset({}, { keepValues: true });
+    router.push(`/site-details/${siteDetailId}?tab=cameras`);
   }
 
   const isLoading = isCameraLoading || isSiteDetailLoading || areBrandsLoading || areCamerasLoading;
@@ -640,7 +633,7 @@ export default function EditCameraPage() {
                 </form>
             </CardContent>
         </Card>
-    </div>
+    </Form>
     <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
         <DialogContent>
             <DialogHeader>
