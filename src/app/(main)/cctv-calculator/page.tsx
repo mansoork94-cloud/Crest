@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw } from 'lucide-react';
+import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
@@ -78,6 +78,7 @@ export default function CctvCalculatorPage() {
   });
   
   const [activeNvrId, setActiveNvrId] = useState<string>(nvrs[0].id);
+  const [draggedNvrId, setDraggedNvrId] = useState<string | null>(null);
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -364,6 +365,31 @@ export default function CctvCalculatorPage() {
     }
   };
 
+  const handleDragStart = (e: React.DragEvent, id: string) => {
+    setDraggedNvrId(id);
+    e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragOver = (e: React.DragEvent, id: string) => {
+    e.preventDefault();
+    if (draggedNvrId === id || !draggedNvrId) return;
+    
+    const draggedIndex = nvrs.findIndex(n => n.id === draggedNvrId);
+    const hoverIndex = nvrs.findIndex(n => n.id === id);
+    
+    if (draggedIndex === -1 || hoverIndex === -1) return;
+
+    const newNvrs = [...nvrs];
+    const [movedItem] = newNvrs.splice(draggedIndex, 1);
+    newNvrs.splice(hoverIndex, 0, movedItem);
+    
+    setNvrs(newNvrs);
+  };
+
+  const handleDragEnd = () => {
+    setDraggedNvrId(null);
+  };
+
   const renderCameraConfigRows = (nvr: NvrConfig) => (
     <div className="space-y-4">
       {nvr.cameraConfigs.map((config, index) => (
@@ -535,10 +561,19 @@ export default function CctvCalculatorPage() {
       </div>
 
         <Tabs value={activeNvrId} onValueChange={setActiveNvrId} className="w-full">
-            <div className="flex items-center border-b">
-                <TabsList className="mb-[-1px]">
+            <div className="flex items-center border-b overflow-x-auto no-scrollbar">
+                <TabsList className="mb-[-1px] bg-transparent h-auto">
                     {nvrs.map((nvr) => (
-                        <TabsTrigger key={nvr.id} value={nvr.id} className="relative">
+                        <TabsTrigger 
+                          key={nvr.id} 
+                          value={nvr.id} 
+                          className="relative group pr-8 flex items-center gap-2 data-[state=active]:bg-background"
+                          draggable
+                          onDragStart={(e) => handleDragStart(e, nvr.id)}
+                          onDragOver={(e) => handleDragOver(e, nvr.id)}
+                          onDragEnd={handleDragEnd}
+                        >
+                            <GripHorizontal className="h-3 w-3 text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity cursor-grab active:cursor-grabbing" />
                             {nvr.name}
                             <span
                                 role="button"
@@ -549,8 +584,8 @@ export default function CctvCalculatorPage() {
                                     removeNvr(nvr.id);
                                 }}
                                 className={cn(
-                                    "absolute top-[-0.5rem] right-[-0.5rem] h-5 w-5 rounded-full flex items-center justify-center hover:bg-muted",
-                                    nvrs.length > 1 ? "cursor-pointer" : "cursor-not-allowed opacity-50"
+                                    "absolute top-1/2 -translate-y-1/2 right-2 h-5 w-5 rounded-full flex items-center justify-center hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity",
+                                    nvrs.length > 1 ? "cursor-pointer" : "cursor-not-allowed"
                                 )}
                               >
                                 <X className="h-3 w-3" />
@@ -558,7 +593,7 @@ export default function CctvCalculatorPage() {
                         </TabsTrigger>
                     ))}
                 </TabsList>
-                <Button variant="ghost" size="sm" onClick={addNvr} className="ml-2">
+                <Button variant="ghost" size="sm" onClick={addNvr} className="ml-2 h-10 px-4">
                     <PlusCircle className="mr-2 h-4 w-4"/> Add NVR
                 </Button>
             </div>
