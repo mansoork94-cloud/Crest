@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useSearchParams } from 'next/navigation';
-import React, { Suspense } from 'react';
+import React, { Suspense, useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Users } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -11,16 +12,136 @@ import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 function ScheduleReportContent() {
     const searchParams = useSearchParams();
     const date = searchParams.get('date');
+    const [viewMode, setViewMode] = useState<'members' | 'category'>('members');
 
     const {
         isLoading,
         companyProfile,
         activitiesByMember,
+        scheduledVisitsForDate,
+        scheduledMeetingsForDate,
+        scheduledAppointmentsForDate,
+        scheduledSiteVisitsForDate,
+        scheduledTasksByProject,
+        scheduledTicketsForDate,
+        scheduledTroubleshootingsForDate,
+        scheduledGeneralTasksForDate,
+        scheduledInspectionsForDate,
     } = useScheduleReportData(date, true);
+
+    const activitiesByCategory = useMemo(() => {
+        if (!date) return [];
+        const cats: any[] = [];
+
+        if (scheduledVisitsForDate.length > 0) {
+            cats.push({
+                type: 'PPM Visits',
+                icon: <Wrench className="h-5 w-5" />,
+                items: scheduledVisitsForDate.map(v => ({
+                    title: `${v.clientName}: ${v.title}`,
+                    staff: v.members?.map(m => m.displayName) || [],
+                    timeAtSite: v.timeAtSite
+                }))
+            });
+        }
+
+        const combinedMeetings = [...scheduledMeetingsForDate, ...(scheduledAppointmentsForDate || [])];
+        if (combinedMeetings.length > 0) {
+            cats.push({
+                type: 'Meetings & Appointments',
+                icon: <Video className="h-5 w-5" />,
+                items: combinedMeetings.map(m => ({
+                    title: `${m.clientName || 'Internal'}: ${m.title}`,
+                    staff: m.members?.map((mem: any) => mem.displayName) || [],
+                    timeAtSite: m.timeAtSite
+                }))
+            });
+        }
+
+        if (scheduledSiteVisitsForDate.length > 0) {
+            cats.push({
+                type: 'Site Visits',
+                icon: <MapPin className="h-5 w-5" />,
+                items: scheduledSiteVisitsForDate.map(v => ({
+                    title: `${v.clientName || 'Internal'}: ${v.title}`,
+                    staff: v.members?.map((m: any) => m.displayName) || [],
+                    timeAtSite: v.timeAtSite
+                }))
+            });
+        }
+
+        const projectItems = Object.values(scheduledTasksByProject);
+        if (projectItems.length > 0) {
+            cats.push({
+                type: 'Project Work',
+                icon: <FolderKanban className="h-5 w-5" />,
+                items: projectItems.map(p => ({
+                    title: `${p.clientName}: ${p.projectName}`,
+                    staff: p.projectMembers.map(m => m.displayName) || [],
+                    timeAtSite: p.timeAtSite
+                }))
+            });
+        }
+
+        if (scheduledTicketsForDate.length > 0) {
+            cats.push({
+                type: 'Tickets',
+                icon: <LifeBuoy className="h-5 w-5" />,
+                items: scheduledTicketsForDate.map(t => ({
+                    title: `${t.clientName}: ${t.title}`,
+                    staff: t.assignedTo?.map(a => a.displayName) || [],
+                    timeAtSite: t.timeAtSite
+                }))
+            });
+        }
+
+        if (scheduledTroubleshootingsForDate.length > 0) {
+            cats.push({
+                type: 'Troubleshooting',
+                icon: <ShieldQuestion className="h-5 w-5" />,
+                items: scheduledTroubleshootingsForDate.map(s => {
+                    const staff = s.members?.map(m => m.displayName) || [];
+                    if (s.assistanceName) staff.push(`Assistance: ${s.assistanceName}`);
+                    return {
+                        title: `${s.clientName || 'Internal'}: ${s.title}`,
+                        staff,
+                        timeAtSite: s.timeAtSite
+                    };
+                })
+            });
+        }
+
+        if (scheduledGeneralTasksForDate.length > 0) {
+            cats.push({
+                type: 'General Tasks',
+                icon: <ClipboardList className="h-5 w-5" />,
+                items: scheduledGeneralTasksForDate.map(t => ({
+                    title: t.title,
+                    staff: t.assignedTo?.map(a => a.displayName) || [],
+                    timeAtSite: t.timeAtSite
+                }))
+            });
+        }
+
+        if (scheduledInspectionsForDate.length > 0) {
+            cats.push({
+                type: 'Inspections',
+                icon: <ClipboardCheck className="h-5 w-5" />,
+                items: scheduledInspectionsForDate.map(i => ({
+                    title: `${i.siteName}: ${i.title}`,
+                    staff: i.inspectors?.map(ins => ins.displayName) || [],
+                    timeAtSite: i.timeAtSite
+                }))
+            });
+        }
+
+        return cats;
+    }, [date, scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, scheduledTasksByProject, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
     if (isLoading) {
         return <Skeleton className="h-[500px] w-full" />;
@@ -37,18 +158,25 @@ function ScheduleReportContent() {
     }
     
     const reportDate = format(new Date(date), 'PPP');
-
     const hasContent = activitiesByMember.length > 0;
 
     return (
         <>
             <div className="flex justify-between items-center mb-6 print:hidden">
-                <Button variant="ghost" asChild>
-                    <Link href={`/schedule/new?date=${date}`}>
-                        <ArrowLeft className="mr-2 h-4 w-4" />
-                        Back to Schedule Editor
-                    </Link>
-                </Button>
+                <div className="flex items-center gap-4">
+                    <Button variant="ghost" asChild>
+                        <Link href={`/schedule/new?date=${date}`}>
+                            <ArrowLeft className="mr-2 h-4 w-4" />
+                            Back to Editor
+                        </Link>
+                    </Button>
+                    <Tabs value={viewMode} onValueChange={(v: any) => setViewMode(v)}>
+                        <TabsList>
+                            <TabsTrigger value="members">By Members</TabsTrigger>
+                            <TabsTrigger value="category">By Category</TabsTrigger>
+                        </TabsList>
+                    </Tabs>
+                </div>
                 <Button onClick={() => window.print()}>
                     <Printer className="mr-2 h-4 w-4" />
                     Print Report
@@ -86,6 +214,9 @@ function ScheduleReportContent() {
                             <div className="text-right">
                                 <h2 className="text-md font-bold font-headline">Daily Schedule Report</h2>
                                 <p className="text-muted-foreground">Report Date: {reportDate}</p>
+                                <p className="text-xs font-medium uppercase tracking-tighter text-primary mt-1">
+                                    {viewMode === 'members' ? 'Grouped by Staff' : 'Grouped by Category'}
+                                </p>
                             </div>
                         </div>
                     </CardHeader>
@@ -93,7 +224,9 @@ function ScheduleReportContent() {
 
                 <Card className="print:shadow-none print:border-none">
                      <CardContent className={cn("p-6 print:p-0", !hasContent && "text-center py-12")}>
-                        {hasContent ? (
+                        {!hasContent ? (
+                            <p className="text-muted-foreground">No activities scheduled for {reportDate}.</p>
+                        ) : viewMode === 'members' ? (
                              activitiesByMember.map(memberData => (
                                 <section key={memberData.userId} className="mb-8 break-inside-avoid">
                                     <h2 className="text-xl font-bold mb-4 border-b pb-2 flex items-center gap-3">
@@ -121,7 +254,25 @@ function ScheduleReportContent() {
                                 </section>
                             ))
                         ) : (
-                            <p className="text-muted-foreground">No activities scheduled for {reportDate}.</p>
+                            activitiesByCategory.map(catData => (
+                                <section key={catData.type} className="mb-8 break-inside-avoid">
+                                    <h2 className="text-xl font-bold mb-4 border-b pb-2 flex items-center gap-3 uppercase tracking-wider text-primary">
+                                        {catData.icon}
+                                        {catData.type}
+                                    </h2>
+                                    <div className="space-y-4 pl-4">
+                                        {catData.items.map((item: any, idx: number) => (
+                                            <div key={idx} className="text-sm">
+                                                <p className="font-bold">{item.title} {item.timeAtSite && <span className="text-primary">({item.timeAtSite})</span>}</p>
+                                                <p className="text-muted-foreground flex gap-2">
+                                                    <span className="font-medium">Staff:</span>
+                                                    <span>{item.staff.join(', ') || 'Unassigned'}</span>
+                                                </p>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </section>
+                            ))
                         )}
                     </CardContent>
                 </Card>
