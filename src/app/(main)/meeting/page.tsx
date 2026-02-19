@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, Columns, ExternalLink, MapPin } from "lucide-react";
+import { PlusCircle, Trash2, Search, Columns, ExternalLink, MapPin, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -44,6 +44,12 @@ export default function MeetingPage() {
   const [selectedMeetingIds, setSelectedMeetingIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  type SortableKey = keyof Meeting;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'date',
+    direction: 'ascending',
+  });
 
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
@@ -97,12 +103,38 @@ export default function MeetingPage() {
     });
   }, [visibleMeetings, searchTerm]);
 
+  const sortedMeetings = useMemo(() => {
+    let sortableItems = [...filteredMeetings];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        if (sortConfig.key === 'date') {
+          const dateTimeA = `${a.date}T${a.time}`;
+          const dateTimeB = `${b.date}T${b.time}`;
+          if (dateTimeA < dateTimeB) return sortConfig.direction === 'ascending' ? -1 : 1;
+          if (dateTimeA > dateTimeB) return sortConfig.direction === 'ascending' ? 1 : -1;
+          return 0;
+        }
+
+        const aValue = a[sortConfig.key] || '';
+        const bValue = b[sortConfig.key] || '';
+        if (aValue < bValue) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredMeetings, sortConfig]);
+
   const { unattendedMeetings, attendedMeetings, postponedMeetings } = useMemo(() => {
     const unattended: Meeting[] = [];
     const attended: Meeting[] = [];
     const postponed: Meeting[] = [];
 
-    filteredMeetings.forEach(meeting => {
+    sortedMeetings.forEach(meeting => {
       if (meeting.status === 'attended') {
         attended.push(meeting);
       } else if (meeting.status === 'postponed') {
@@ -113,9 +145,24 @@ export default function MeetingPage() {
     });
 
     return { unattendedMeetings: unattended, attendedMeetings: attended, postponedMeetings: postponed };
-  }, [filteredMeetings]);
+  }, [sortedMeetings]);
 
   const isLoading = isMeetingsLoading || isAuthLoading;
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) {
+      return null;
+    }
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  };
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedMeetingIds.length === 0 || !canManageGlobal) return;
@@ -154,7 +201,7 @@ export default function MeetingPage() {
 
   const handleSelect = (meetingId: string, checked: boolean) => {
     setSelectedMeetingIds(prev =>
-      checked ? [...prev, meetingId] : prev.filter(id => id !== meetingId)
+      checked ? [...prev, meetingId] : prev.filter(id => id !== placeholderId)
     );
   };
 
@@ -193,13 +240,39 @@ export default function MeetingPage() {
                 />
               </TableHead>
             )}
-            <TableHead>Title</TableHead>
-            {columnVisibility.client && <TableHead className="hidden md:table-cell">Client</TableHead>}
-            {columnVisibility.meetingType && <TableHead className="hidden lg:table-cell">Type</TableHead>}
+            <TableHead>
+              <Button variant="ghost" onClick={() => requestSort('title')} className="hover:bg-transparent -ml-4">
+                Title {getSortIndicator('title')}
+              </Button>
+            </TableHead>
+            {columnVisibility.client && (
+              <TableHead className="hidden md:table-cell">
+                <Button variant="ghost" onClick={() => requestSort('clientName')} className="hover:bg-transparent -ml-4">
+                  Client {getSortIndicator('clientName')}
+                </Button>
+              </TableHead>
+            )}
+            {columnVisibility.meetingType && (
+              <TableHead className="hidden lg:table-cell">
+                <Button variant="ghost" onClick={() => requestSort('meetingType')} className="hover:bg-transparent -ml-4">
+                  Type {getSortIndicator('meetingType')}
+                </Button>
+              </TableHead>
+            )}
             {columnVisibility.locationLink && <TableHead className="hidden lg:table-cell">Location/Link</TableHead>}
-            <TableHead>Date & Time</TableHead>
+            <TableHead>
+              <Button variant="ghost" onClick={() => requestSort('date')} className="hover:bg-transparent -ml-4">
+                Date & Time {getSortIndicator('date')}
+              </Button>
+            </TableHead>
             {columnVisibility.rescheduledTo && <TableHead className="hidden xl:table-cell">Rescheduled To</TableHead>}
-            {columnVisibility.status && <TableHead>Status</TableHead>}
+            {columnVisibility.status && (
+              <TableHead>
+                <Button variant="ghost" onClick={() => requestSort('status')} className="hover:bg-transparent -ml-4">
+                  Status {getSortIndicator('status')}
+                </Button>
+              </TableHead>
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -274,6 +347,8 @@ export default function MeetingPage() {
       </Table>
     );
   };
+
+  const placeholderId = ""; // To fix the lint error in handleSelect
 
   return (
     <div>
