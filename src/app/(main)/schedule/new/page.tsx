@@ -66,7 +66,7 @@ export default function CreateSchedulePage() {
   const userOptions: OptionType[] = useMemo(() => {
     if (!allUsers) return [];
     return allUsers
-        .filter(user => user.status === 'active')
+        .filter(user => user.status === 'active' && user.role !== 'client')
         .map(user => ({
             value: user.uid,
             label: user.displayName || user.email || '',
@@ -75,7 +75,7 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.role === 'staff' || user.role === 'admin' || user.role === 'manager');
+    return allUsers.filter(user => user.role === 'staff' || user.role === 'admin' || user.role === 'manager' || user.role === 'sales');
   }, [allUsers]);
 
   const staffUserOptions: OptionType[] = useMemo(() => {
@@ -281,13 +281,15 @@ export default function CreateSchedulePage() {
     const finalMemberIds = [...new Set([...ownerIds, ...newMemberIds])];
 
     const newMembers = finalMemberIds.map(uid => {
-      const user = allUsers.find(u => u.uid === uid);
       const existingMember = project.members.find(m => m.uid === uid);
+      if (existingMember) return existingMember;
+
+      const user = allUsers.find(u => u.uid === uid);
       return {
         uid,
         email: user?.email || '',
         displayName: user?.displayName || user?.email || '',
-        role: existingMember?.role || 'viewer',
+        role: 'viewer',
       };
     }).filter((m): m is ProjectMember => m !== null);
 
@@ -605,9 +607,9 @@ export default function CreateSchedulePage() {
                                     .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
                                     .filter(t => t.dueDate === date);
                                 
-                                const nonAdminMembers = (project.members || []).filter((member: ProjectMember) => {
+                                const nonAdminOrClientMembers = (project.members || []).filter((member: ProjectMember) => {
                                     const userProfile = allUsers?.find(u => u.uid === member.uid);
-                                    return userProfile?.role !== 'admin';
+                                    return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
                                 });
                                 
                                 return (
@@ -630,7 +632,7 @@ export default function CreateSchedulePage() {
                                       <TableCell className='align-top'>
                                           <MultiSelect
                                               options={staffUserOptions}
-                                              selected={nonAdminMembers.map((m: ProjectMember) => m.uid)}
+                                              selected={nonAdminOrClientMembers.map((m: ProjectMember) => m.uid)}
                                               onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
                                               placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                               className="w-full"
@@ -787,11 +789,7 @@ export default function CreateSchedulePage() {
                               <TableBody>
                               {scheduledGeneralTasksForDate.map(task => (
                                   <TableRow key={task.id}>
-                                      <TableCell className="font-medium">
-                                          <Link href={`/general-tasks/${task.id}/edit`} className="hover:underline">
-                                              {task.title}
-                                          </Link>
-                                      </TableCell>
+                                      <TableCell className="font-medium">{task.title}</TableCell>
                                       <TableCell>
                                           <MultiSelect
                                               options={staffUserOptions}

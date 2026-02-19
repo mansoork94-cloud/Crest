@@ -66,14 +66,14 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             const isAfterStartDate = date >= visit.scheduledDate;
 
             if (isOnDate || (isOngoing && isAfterStartDate)) {
-                const nonAdminMembers = visit.members?.filter(member => {
+                const membersToShow = visit.members?.filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return userProfile?.role !== 'admin';
+                    return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
                 });
                 
                 visitsForDate.push({
                     ...visit,
-                    members: nonAdminMembers,
+                    members: membersToShow,
                     amcId: amc.id,
                     clientName: amc.clientName,
                     title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
@@ -95,7 +95,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         ...appointment,
         members: appointment.members.filter(member => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
-            return userProfile?.role !== 'admin';
+            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
         })
     }));
     
@@ -117,7 +117,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         ...meeting,
         members: meeting.members.filter(member => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
-            return userProfile?.role !== 'admin';
+            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
         })
       }));
 
@@ -133,7 +133,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         ...visit,
         members: visit.members.filter(member => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
-            return userProfile?.role !== 'admin';
+            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
         })
     }));
 
@@ -167,7 +167,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         ...troubleshooting,
         members: troubleshooting.members.filter(member => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
-            return userProfile?.role !== 'admin';
+            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
         })
       }));
       
@@ -241,12 +241,12 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     return activeProjects.reduce((acc, project) => {
       const projectId = project.id;
       
-      const nonAdminMembers = (project.members || []).filter((member: ProjectMember) => {
+      const membersToShow = (project.members || []).filter((member: ProjectMember) => {
         const userProfile = allUsers.find(u => u.uid === member.uid);
-        return userProfile?.role !== 'admin';
+        return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
       });
 
-      const shouldInclude = filterUnassigned ? nonAdminMembers.length > 0 : true;
+      const shouldInclude = filterUnassigned ? membersToShow.length > 0 : true;
 
       if (shouldInclude) {
         if (!acc[projectId]) {
@@ -257,7 +257,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             tasks: [],
           };
         }
-        acc[projectId].projectMembers = nonAdminMembers;
+        acc[projectId].projectMembers = membersToShow;
       }
       return acc;
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
@@ -270,6 +270,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const addUserActivity = (userId: string, userName: string | null, activity: any) => {
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
+            // double check we aren't adding clients
+            if (userProfile?.role === 'client') return;
+
             if (!members[userId]) {
                 members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, activities: [] };
             }
