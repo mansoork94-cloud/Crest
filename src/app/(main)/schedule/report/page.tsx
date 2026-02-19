@@ -247,25 +247,26 @@ function ScheduleReportContent() {
                             <p className="text-muted-foreground">No activities scheduled for {reportDate}.</p>
                         ) : viewMode === 'members' ? (
                             <div className="space-y-8">
-                                {/* Single OFF DAY category grouped together */}
+                                {/* Simplified Off Day Section */}
                                 {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 && (
-                                    <section className="break-inside-avoid bg-destructive/5 p-6 rounded-lg border border-destructive/20">
-                                        <h2 className="text-xl font-bold mb-4 flex items-center gap-3 text-destructive uppercase tracking-widest">
-                                            <Moon className="h-6 w-6" />
-                                            Staff on Off Day
-                                        </h2>
-                                        <div className="flex flex-wrap gap-2">
-                                            {scheduleForDate.offDayUids.map(uid => {
+                                    <div className="mb-8 p-4 border rounded-md bg-muted/30 break-inside-avoid">
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <Moon className="h-4 w-4 text-muted-foreground" />
+                                            <span className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">Staff on Off Day</span>
+                                        </div>
+                                        <p className="text-sm font-medium">
+                                            {scheduleForDate.offDayUids.map((uid, index) => {
                                                 const user = allUsers?.find(u => u.uid === uid);
                                                 if (!user) return null;
                                                 return (
-                                                    <Badge key={uid} variant="outline" className="bg-background border-destructive/30 text-destructive font-bold py-1.5 px-4 text-sm">
+                                                    <span key={uid}>
                                                         {user.displayName || user.email}
-                                                    </Badge>
+                                                        {index < (scheduleForDate.offDayUids?.length || 0) - 1 ? ', ' : ''}
+                                                    </span>
                                                 );
                                             })}
-                                        </div>
-                                    </section>
+                                        </p>
+                                    </div>
                                 )}
 
                                 {/* Working Members with assignments */}
@@ -302,31 +303,44 @@ function ScheduleReportContent() {
                                 ))}
                             </div>
                         ) : (
-                            activitiesByCategory.map(catData => (
-                                <section key={catData.type} className="mb-8 break-inside-avoid">
-                                    <h2 className="text-xl font-bold mb-4 border-b pb-2 flex items-center gap-3 uppercase tracking-wider text-primary">
-                                        {catData.icon}
-                                        {catData.type}
-                                    </h2>
-                                    <div className="space-y-4 pl-4">
-                                        {catData.items.map((item: any, idx: number) => (
-                                            <div key={idx} className="text-sm">
-                                                <p className="font-bold">{item.title} {item.timeAtSite && <span className="text-primary">({item.timeAtSite})</span>}</p>
-                                                <div className="text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 mt-1">
-                                                    <span className="font-medium">Staff:</span>
-                                                    {item.staff.length > 0 ? (
-                                                        item.staff.map((s: string, i: number) => (
-                                                            <span key={i} className="bg-muted px-2 py-0.5 rounded text-xs">
-                                                                {s}{i < item.staff.length - 1 ? ',' : ''}
-                                                            </span>
-                                                        ))
-                                                    ) : <span>Unassigned</span>}
+                            <div className="space-y-8">
+                                {activitiesByCategory.map(catData => (
+                                    <section key={catData.type} className={cn("break-inside-avoid", catData.type === 'Off Day' ? "p-4 border rounded-md bg-muted/30" : "mb-8")}>
+                                        <h2 className={cn(
+                                            "flex items-center gap-3 uppercase tracking-wider",
+                                            catData.type === 'Off Day' 
+                                                ? "text-xs font-black text-muted-foreground mb-2" 
+                                                : "text-xl font-bold text-primary mb-4 border-b pb-2"
+                                        )}>
+                                            {catData.icon}
+                                            {catData.type}
+                                        </h2>
+                                        <div className={cn("space-y-4", catData.type !== 'Off Day' && "pl-4")}>
+                                            {catData.items.map((item: any, idx: number) => (
+                                                <div key={idx} className="text-sm">
+                                                    {catData.type === 'Off Day' ? (
+                                                        <p className="font-medium">{item.staff.join(', ')}</p>
+                                                    ) : (
+                                                        <>
+                                                            <p className="font-bold">{item.title} {item.timeAtSite && <span className="text-primary">({item.timeAtSite})</span>}</p>
+                                                            <div className="text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 mt-1">
+                                                                <span className="font-medium">Staff:</span>
+                                                                {item.staff.length > 0 ? (
+                                                                    item.staff.map((s: string, i: number) => (
+                                                                        <span key={i} className="bg-muted px-2 py-0.5 rounded text-xs">
+                                                                            {s}{i < item.staff.length - 1 ? ',' : ''}
+                                                                        </span>
+                                                                    ))
+                                                                ) : <span>Unassigned</span>}
+                                                            </div>
+                                                        </>
+                                                    )}
                                                 </div>
-                                            </div>
-                                        ))}
-                                    </div>
-                                </section>
-                            ))
+                                            ))}
+                                        </div>
+                                    </section>
+                                ))}
+                            </div>
                         )}
                     </CardContent>
                 </Card>
