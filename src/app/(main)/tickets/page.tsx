@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Columns } from "lucide-react";
+import { PlusCircle, Trash2, Columns, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
@@ -50,6 +49,12 @@ export default function TicketsPage() {
   const [selectedTicketIds, setSelectedTicketIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   
+  type SortableKey = keyof Ticket;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'createdAt',
+    direction: 'descending'
+  });
+
   const [columnVisibility, setColumnVisibility] = useState({
     clientName: true,
     assignedTo: true,
@@ -81,16 +86,44 @@ export default function TicketsPage() {
   
   const isLoading = isAuthLoading || isTicketsLoading || isClientsLoading;
 
-  const enrichedTickets = useMemo(() => {
+  const enrichedAndSortedTickets = useMemo(() => {
     if (!tickets || !clients) return [];
-    return tickets.map(ticket => {
+    
+    const enriched = tickets.map(ticket => {
       const client = clients.find(c => c.id === ticket.clientId);
       return {
         ...ticket,
         clientData: client,
       };
-    }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
-  }, [tickets, clients]);
+    });
+
+    if (sortConfig !== null) {
+      enriched.sort((a, b) => {
+        const aValue = a[sortConfig.key] || '';
+        const bValue = b[sortConfig.key] || '';
+        if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+        return 0;
+      });
+    } else {
+        enriched.sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+    }
+
+    return enriched;
+  }, [tickets, clients, sortConfig]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) return null;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  };
 
   const canManageTickets = useMemo(() => {
       if (!profile) return false;
@@ -125,7 +158,7 @@ export default function TicketsPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedTicketIds(enrichedTickets?.map(t => t.id) || []);
+      setSelectedTicketIds(enrichedAndSortedTickets?.map(t => t.id) || []);
     } else {
       setSelectedTicketIds([]);
     }
@@ -138,8 +171,8 @@ export default function TicketsPage() {
   };
 
   const numSelected = selectedTicketIds.length;
-  const allSelected = enrichedTickets && enrichedTickets.length > 0 && numSelected === enrichedTickets.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (enrichedTickets?.length || 0);
+  const allSelected = enrichedAndSortedTickets && enrichedAndSortedTickets.length > 0 && numSelected === enrichedAndSortedTickets.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (enrichedAndSortedTickets?.length || 0);
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
   const colSpan = (canManageTickets ? 1 : 0) + 1 + visibleColumns.length;
@@ -222,18 +255,18 @@ export default function TicketsPage() {
                       />
                     </TableHead>
                   )}
-                  <TableHead>Title</TableHead>
-                  {columnVisibility.clientName && <TableHead className="hidden sm:table-cell">Client Name</TableHead>}
+                  <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                  {columnVisibility.clientName && <TableHead className="hidden sm:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client Name {getSortIndicator('clientName')}</Button></TableHead>}
                   {columnVisibility.assignedTo && <TableHead className="hidden lg:table-cell">Assigned To</TableHead>}
-                  {columnVisibility.project && <TableHead className="hidden md:table-cell">Project</TableHead>}
-                  {columnVisibility.status && <TableHead>Status</TableHead>}
-                  {columnVisibility.priority && <TableHead className="hidden md:table-cell">Priority</TableHead>}
+                  {columnVisibility.project && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
+                  {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+                  {columnVisibility.priority && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
                   {columnVisibility.lastUpdated && <TableHead className="hidden lg:table-cell">Last Updated</TableHead>}
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {enrichedTickets && enrichedTickets.length > 0 ? (
-                  enrichedTickets.map(ticket => (
+                {enrichedAndSortedTickets && enrichedAndSortedTickets.length > 0 ? (
+                  enrichedAndSortedTickets.map(ticket => (
                     <TableRow 
                       key={ticket.id}
                       data-state={selectedTicketIds.includes(ticket.id) ? "selected" : ""}

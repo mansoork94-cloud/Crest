@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, Columns } from "lucide-react";
+import { PlusCircle, Trash2, Search, Columns, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -45,6 +45,12 @@ export default function AppointmentPage() {
   const [selectedAppointmentIds, setSelectedAppointmentIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  type SortableKey = keyof Appointment;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'date',
+    direction: 'descending'
+  });
 
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
@@ -96,6 +102,39 @@ export default function AppointmentPage() {
     });
   }, [visibleAppointments, searchTerm]);
 
+  const sortedAppointments = useMemo(() => {
+    let sortableItems = [...filteredAppointments];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        const aValue = a[sortConfig.key] || '';
+        const bValue = b[sortConfig.key] || '';
+        if (aValue < bValue) {
+          return sortConfig.direction === 'ascending' ? -1 : 1;
+        }
+        if (aValue > bValue) {
+          return sortConfig.direction === 'ascending' ? 1 : -1;
+        }
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredAppointments, sortConfig]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+  
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) {
+        return null;
+    }
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  }
+
   const isLoading = isAppointmentsLoading || isAuthLoading;
 
   const handleBatchDelete = async () => {
@@ -126,7 +165,7 @@ export default function AppointmentPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedAppointmentIds(filteredAppointments?.map(c => c.id) || []);
+      setSelectedAppointmentIds(sortedAppointments?.map(c => c.id) || []);
     } else {
       setSelectedAppointmentIds([]);
     }
@@ -139,8 +178,8 @@ export default function AppointmentPage() {
   };
 
   const numSelected = selectedAppointmentIds.length;
-  const allSelected = filteredAppointments && filteredAppointments.length > 0 && numSelected === filteredAppointments.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (filteredAppointments?.length || 0);
+  const allSelected = sortedAppointments && sortedAppointments.length > 0 && numSelected === sortedAppointments.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (sortedAppointments?.length || 0);
   
   const getBadgeVariant = (status: Appointment['status']) => {
     switch (status) {
@@ -244,16 +283,16 @@ export default function AppointmentPage() {
                         />
                       </TableHead>
                     )}
-                    <TableHead>Title</TableHead>
-                    {columnVisibility.client && <TableHead className="hidden md:table-cell">Client</TableHead>}
-                    <TableHead>Date & Time</TableHead>
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                    {columnVisibility.client && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date & Time {getSortIndicator('date')}</Button></TableHead>
                     {columnVisibility.rescheduledTo && <TableHead className="hidden lg:table-cell">Rescheduled To</TableHead>}
-                    {columnVisibility.status && <TableHead>Status</TableHead>}
+                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredAppointments && filteredAppointments.length > 0 ? (
-                    filteredAppointments.map(appointment => {
+                  {sortedAppointments && sortedAppointments.length > 0 ? (
+                    sortedAppointments.map(appointment => {
                       const currentUserApptRole = appointment.members.find(m => m.uid === profile?.uid)?.role;
                       const canEditAppointment = canManageGlobal || currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
                       return (

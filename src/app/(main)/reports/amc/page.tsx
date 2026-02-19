@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Trash2 } from 'lucide-react';
+import { ArrowLeft, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { PPMReport, AMC } from '@/lib/types';
@@ -33,6 +33,12 @@ export default function AmcReportsPage() {
     const [selectedReportIds, setSelectedReportIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
+    type SortableKey = keyof PPMReport | 'amcName' | 'clientName' | 'visitDate';
+    const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+      key: 'createdAt',
+      direction: 'descending'
+    });
+
     const reportsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'ppm-reports') : null), [firestore]);
     const { data: reports, isLoading: isReportsLoading } = useCollection<PPMReport>(reportsCollection);
 
@@ -45,7 +51,7 @@ export default function AmcReportsPage() {
     const enrichedReports = useMemo(() => {
         if (!reports || !amcs) return [];
 
-        return reports
+        const enriched = reports
             .map(report => {
                 const amc = amcs.find(a => a.id === report.amcId);
                 if (!amc) return null;
@@ -62,9 +68,33 @@ export default function AmcReportsPage() {
                     mccId: amc.mccId,
                 };
             })
-            .filter((item): item is NonNullable<typeof item> => item !== null)
-            .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }, [reports, amcs]);
+            .filter((item): item is NonNullable<typeof item> => item !== null);
+
+        if (sortConfig !== null) {
+          enriched.sort((a, b) => {
+            const aValue = a[sortConfig.key] || '';
+            const bValue = b[sortConfig.key] || '';
+            if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+            return 0;
+          });
+        }
+
+        return enriched;
+    }, [reports, amcs, sortConfig]);
+
+    const requestSort = (key: SortableKey) => {
+      let direction: 'ascending' | 'descending' = 'ascending';
+      if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+        direction = 'descending';
+      }
+      setSortConfig({ key, direction });
+    };
+
+    const getSortIndicator = (key: SortableKey) => {
+      if (!sortConfig || sortConfig.key !== key) return null;
+      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    }
 
     const handleBatchDelete = async () => {
         if (!firestore || selectedReportIds.length === 0) return;
@@ -166,11 +196,11 @@ export default function AmcReportsPage() {
                                         />
                                     </TableHead>
                                 )}
-                                <TableHead>Report Date</TableHead>
-                                <TableHead>AMC Name</TableHead>
-                                <TableHead>Client Name</TableHead>
+                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Report Date {getSortIndicator('createdAt')}</Button></TableHead>
+                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('amcName')}>AMC Name {getSortIndicator('amcName')}</Button></TableHead>
+                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client Name {getSortIndicator('clientName')}</Button></TableHead>
                                 <TableHead>Entity No</TableHead>
-                                <TableHead>Visit Date</TableHead>
+                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('visitDate')}>Visit Date {getSortIndicator('visitDate')}</Button></TableHead>
                                 <TableHead>Technicians</TableHead>
                             </TableRow>
                         </TableHeader>

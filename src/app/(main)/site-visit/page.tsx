@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin, Columns } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -45,6 +44,12 @@ export default function SiteVisitPage() {
   const [selectedSiteVisitIds, setSelectedSiteVisitIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  type SortableKey = keyof SiteVisit;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'date',
+    direction: 'descending'
+  });
 
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
@@ -98,6 +103,33 @@ export default function SiteVisitPage() {
     });
   }, [visibleSiteVisits, searchTerm]);
 
+  const sortedSiteVisits = useMemo(() => {
+    let sortableItems = [...filteredSiteVisits];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        const aValue = a[sortConfig.key] || '';
+        const bValue = b[sortConfig.key] || '';
+        if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredSiteVisits, sortConfig]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) return null;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  }
+
   const isLoading = isSiteVisitsLoading || isAuthLoading;
 
   const handleBatchDelete = async () => {
@@ -137,7 +169,7 @@ export default function SiteVisitPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedSiteVisitIds(filteredSiteVisits?.map(c => c.id) || []);
+      setSelectedSiteVisitIds(sortedSiteVisits?.map(c => c.id) || []);
     } else {
       setSelectedSiteVisitIds([]);
     }
@@ -150,8 +182,8 @@ export default function SiteVisitPage() {
   };
 
   const numSelected = selectedSiteVisitIds.length;
-  const allSelected = filteredSiteVisits && filteredSiteVisits.length > 0 && numSelected === filteredSiteVisits.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (filteredSiteVisits?.length || 0);
+  const allSelected = sortedSiteVisits && sortedSiteVisits.length > 0 && numSelected === sortedSiteVisits.length;
+  const isIndeterminate = numSelected > 0 && numSelected < (sortedSiteVisits?.length || 0);
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
   const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
@@ -242,18 +274,18 @@ export default function SiteVisitPage() {
                         />
                       </TableHead>
                     )}
-                    <TableHead>Title</TableHead>
-                    {columnVisibility.client && <TableHead className="hidden md:table-cell">Client</TableHead>}
-                    {columnVisibility.project && <TableHead className="hidden lg:table-cell">Project</TableHead>}
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                    {columnVisibility.client && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+                    {columnVisibility.project && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
                     {columnVisibility.members && <TableHead className="hidden lg:table-cell">Members</TableHead>}
-                    <TableHead>Date & Time</TableHead>
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date & Time {getSortIndicator('date')}</Button></TableHead>
                     {columnVisibility.location && <TableHead className="hidden xl:table-cell">Location</TableHead>}
-                    {columnVisibility.status && <TableHead>Status</TableHead>}
+                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredSiteVisits && filteredSiteVisits.length > 0 ? (
-                    filteredSiteVisits.map(visit => {
+                  {sortedSiteVisits && sortedSiteVisits.length > 0 ? (
+                    sortedSiteVisits.map(visit => {
                       const currentUserRole = visit.members.find(m => m.uid === profile?.uid)?.role;
                       const canEdit = currentUserRole === 'owner' || currentUserRole === 'editor' || canManageGlobal;
                       return (

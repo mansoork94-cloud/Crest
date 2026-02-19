@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Search, Columns } from 'lucide-react';
+import { PlusCircle, Search, Columns, ArrowUp, ArrowDown } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
@@ -13,7 +13,7 @@ import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebas
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { collection } from 'firebase/firestore';
-import type { ProjectHandover, UserProfile } from '@/lib/types';
+import type { ProjectHandover, UserProfile, Project } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
@@ -33,6 +33,12 @@ export default function ProjectsPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const firestore = useFirestore();
   const router = useRouter();
+
+  type SortableKey = keyof Project;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'createdAt',
+    direction: 'descending'
+  });
 
   const [columnVisibility, setColumnVisibility] = useState({
     members: true,
@@ -63,6 +69,19 @@ export default function ProjectsPage() {
   
   const isClient = useMemo(() => profile?.role === 'client', [profile]);
 
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) return null;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  };
+
   const filteredProjects = useMemo(() => {
     if (!searchTerm) return projects;
     const lowercasedFilter = searchTerm.toLowerCase();
@@ -73,11 +92,25 @@ export default function ProjectsPage() {
     );
   }, [projects, searchTerm]);
 
-  const { activeProjects, accomplishedProjects } = useMemo(() => {
-    const active: typeof projects = [];
-    const accomplished: typeof projects = [];
+  const sortedProjects = useMemo(() => {
+    let sortableItems = [...filteredProjects];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        const aValue = a[sortConfig.key] || '';
+        const bValue = b[sortConfig.key] || '';
+        if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredProjects, sortConfig]);
 
-    filteredProjects.forEach(project => {
+  const { activeProjects, accomplishedProjects } = useMemo(() => {
+    const active: Project[] = [];
+    const accomplished: Project[] = [];
+
+    sortedProjects.forEach(project => {
       const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
       let isAccomplishedByProgress = false;
       
@@ -107,7 +140,7 @@ export default function ProjectsPage() {
     });
 
     return { activeProjects: active, accomplishedProjects: accomplished };
-  }, [filteredProjects, allHandovers]);
+  }, [sortedProjects, allHandovers]);
 
   const isLoading = isProjectsLoading || isAuthLoading || isHandoversLoading || isAllUsersLoading;
 
@@ -165,7 +198,7 @@ export default function ProjectsPage() {
     );
   }
 
-  const renderProjectTable = (projectList: typeof projects) => {
+  const renderProjectTable = (projectList: Project[]) => {
     let colSpan = 3;
     if (isManagerOrAdmin && columnVisibility.members) colSpan++;
     if (columnVisibility.category) colSpan++;
@@ -179,14 +212,14 @@ export default function ProjectsPage() {
     <Table>
         <TableHeader>
             <TableRow>
-            <TableHead>Name</TableHead>
+            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('name')}>Name {getSortIndicator('name')}</Button></TableHead>
             {isManagerOrAdmin && columnVisibility.members && <TableHead className="hidden md:table-cell">Staff Members</TableHead>}
-            {columnVisibility.category && <TableHead className="hidden md:table-cell">Category</TableHead>}
-            {isManagerOrAdmin && columnVisibility.client && <TableHead>Client</TableHead>}
-            {columnVisibility.createdAt && <TableHead className="hidden md:table-cell">Created At</TableHead>}
-            {columnVisibility.startDate && <TableHead className="hidden md:table-cell">Start Date</TableHead>}
+            {columnVisibility.category && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('category')}>Category {getSortIndicator('category')}</Button></TableHead>}
+            {isManagerOrAdmin && columnVisibility.client && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+            {columnVisibility.createdAt && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
+            {columnVisibility.startDate && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('startDate')}>Start Date {getSortIndicator('startDate')}</Button></TableHead>}
             {columnVisibility.workScopes && <TableHead className="hidden lg:table-cell">Work Scopes</TableHead>}
-            {columnVisibility.tasks && <TableHead className="hidden lg:table-cell">Number of Tasks</TableHead>}
+            {columnVisibility.tasks && <TableHead className="hidden lg:table-cell">Tasks</TableHead>}
             <TableHead>Progress</TableHead>
             </TableRow>
         </TableHeader>
@@ -194,7 +227,6 @@ export default function ProjectsPage() {
             {projectList.length > 0 ? projectList.map(project => {
                 const staffMembers = (project.members || []).filter(m => {
                   const user = allUsers?.find(u => u.uid === m.uid);
-                  // Filter out users with role 'client'
                   return user?.role !== 'client' && m.role !== 'owner' && user?.role !== 'admin';
                 });
                 const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
@@ -300,7 +332,7 @@ export default function ProjectsPage() {
                   </DropdownMenu>
             </div>
             <div className="rounded-md border">
-              {renderProjectTable(filteredProjects)}
+              {renderProjectTable(sortedProjects)}
             </div>
           </CardContent>
         </Card>

@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2 } from "lucide-react";
+import { PlusCircle, Trash2, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
@@ -41,6 +41,12 @@ export default function InspectionsPage() {
     const [selectedInspectionIds, setSelectedInspectionIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
+    type SortableKey = keyof Inspection;
+    const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+      key: 'date',
+      direction: 'descending'
+    });
+
     const inspectionsCollection = useMemoFirebase(() => {
         if (!firestore || !profile) return null;
         const baseQuery = collection(firestore, 'inspections');
@@ -55,9 +61,32 @@ export default function InspectionsPage() {
 
     const sortedInspections = useMemo(() => {
         if (!inspections) return [];
-        return [...inspections].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }, [inspections]);
+        let sortableItems = [...inspections];
+        if (sortConfig !== null) {
+          sortableItems.sort((a, b) => {
+            const aValue = a[sortConfig.key] || '';
+            const bValue = b[sortConfig.key] || '';
+            if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+            return 0;
+          });
+        }
+        return sortableItems;
+    }, [inspections, sortConfig]);
     
+    const requestSort = (key: SortableKey) => {
+      let direction: 'ascending' | 'descending' = 'ascending';
+      if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+        direction = 'descending';
+      }
+      setSortConfig({ key, direction });
+    };
+
+    const getSortIndicator = (key: SortableKey) => {
+      if (!sortConfig || sortConfig.key !== key) return null;
+      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    }
+
     const canManage = profile?.role === 'admin' || profile?.role === 'manager';
 
     const handleBatchDelete = async () => {
@@ -148,11 +177,11 @@ export default function InspectionsPage() {
                                         />
                                     </TableHead>
                                 )}
-                                <TableHead>Title</TableHead>
-                                <TableHead className="hidden md:table-cell">Site</TableHead>
-                                <TableHead>Date</TableHead>
+                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('siteName')}>Site {getSortIndicator('siteName')}</Button></TableHead>
+                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
                                 <TableHead className="hidden lg:table-cell">Inspectors</TableHead>
-                                <TableHead>Status</TableHead>
+                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
                                 <TableHead className="hidden lg:table-cell">Type</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -174,9 +203,9 @@ export default function InspectionsPage() {
                                                 />
                                             </TableCell>
                                         )}
-                                        <TableCell>{req.title}</TableCell>
+                                        <TableCell className="font-medium">{req.title}</TableCell>
                                         <TableCell className="hidden md:table-cell">{req.siteName}</TableCell>
-                                        <TableCell>{format(new Date(req.date), 'PPP')}</TableCell>
+                                        <TableCell>{req.date ? format(new Date(req.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                                         <TableCell className="hidden lg:table-cell">{req.inspectors?.map(i => i.displayName).join(', ') || 'N/A'}</TableCell>
                                         <TableCell>
                                             <Badge className={statusColors[req.status]}>{req.status}</Badge>

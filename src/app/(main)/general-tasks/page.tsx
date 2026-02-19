@@ -50,7 +50,10 @@ export default function GeneralTasksPage() {
   const [searchTerm, setSearchTerm] = useState('');
   
   type SortableKey = keyof Omit<GeneralTask, 'assignedTo'> | 'assignedTo';
-  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'createdAt',
+    direction: 'descending'
+  });
 
   const generalTasksCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -230,13 +233,13 @@ export default function GeneralTasksPage() {
                         />
                       </TableHead>
                     )}
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                    <TableHead className="hidden lg:table-cell"><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                    <TableHead className="hidden lg:table-cell"><Button variant="ghost" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>
-                    <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('assignedTo')}>Assigned To {getSortIndicator('assignedTo')}</Button></TableHead>
-                    <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
-                    <TableHead className="hidden md:table-cell"><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                    <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                    <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>
+                    <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('assignedTo')}>Assigned To {getSortIndicator('assignedTo')}</Button></TableHead>
+                    <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
+                    <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -261,7 +264,7 @@ export default function GeneralTasksPage() {
                         <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>
                         <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>
                         <TableCell className="hidden md:table-cell">{task.assignedTo?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>
-                        <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'PPP')}</TableCell>
+                        <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
                         <TableCell className="hidden md:table-cell">
                           <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
                         </TableCell>

@@ -3,7 +3,7 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin, Columns } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -45,6 +45,12 @@ export default function TroubleshootingPage() {
   const [selectedTroubleshootingIds, setSelectedTroubleshootingIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+
+  type SortableKey = keyof Troubleshooting;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'date',
+    direction: 'descending'
+  });
 
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
@@ -108,12 +114,26 @@ export default function TroubleshootingPage() {
     });
   }, [visibleTroubleshootings, searchTerm]);
 
+  const sortedTroubleshootings = useMemo(() => {
+    let sortableItems = [...filteredTroubleshootings];
+    if (sortConfig !== null) {
+      sortableItems.sort((a, b) => {
+        const aValue = a[sortConfig.key] || '';
+        const bValue = b[sortConfig.key] || '';
+        if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+        if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+        return 0;
+      });
+    }
+    return sortableItems;
+  }, [filteredTroubleshootings, sortConfig]);
+
   const { openTroubleshootings, resolvedTroubleshootings, cancelledTroubleshootings } = useMemo(() => {
     const open: Troubleshooting[] = [];
     const resolved: Troubleshooting[] = [];
     const cancelled: Troubleshooting[] = [];
 
-    filteredTroubleshootings.forEach(item => {
+    sortedTroubleshootings.forEach(item => {
       if (item.status === 'Resolved') {
         resolved.push(item);
       } else if (item.status === 'Cancelled') {
@@ -124,9 +144,22 @@ export default function TroubleshootingPage() {
     });
 
     return { openTroubleshootings: open, resolvedTroubleshootings: resolved, cancelledTroubleshootings: cancelled };
-  }, [filteredTroubleshootings]);
+  }, [sortedTroubleshootings]);
 
   const isLoading = isTroubleshootingsLoading || isAuthLoading;
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) return null;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  };
 
   const handleBatchDelete = async () => {
     if (!firestore || selectedTroubleshootingIds.length === 0 || !canManageGlobal) return;
@@ -190,7 +223,7 @@ export default function TroubleshootingPage() {
     if (key === 'members' && !canManageGlobal) return false;
     return columnVisibility[key as keyof typeof columnVisibility];
   });
-  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length; // 2 for Title and Date
+  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
 
   const renderTroubleshootingTable = (sessions: Troubleshooting[]) => {
     const allSelected = sessions.length > 0 && sessions.every(s => selectedTroubleshootingIds.includes(s.id));
@@ -209,15 +242,15 @@ export default function TroubleshootingPage() {
                 />
               </TableHead>
             )}
-            <TableHead>Title</TableHead>
-            {columnVisibility.client && <TableHead>Client</TableHead>}
-            {columnVisibility.project && <TableHead>Project</TableHead>}
-            {columnVisibility.assignedTo && <TableHead>Assigned To</TableHead>}
+            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+            {columnVisibility.client && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+            {columnVisibility.project && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
+            {columnVisibility.assignedTo && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('assistanceName')}>Assigned To {getSortIndicator('assistanceName')}</Button></TableHead>}
             {canManageGlobal && columnVisibility.members && <TableHead>Members</TableHead>}
-            <TableHead>Date</TableHead>
+            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
             {columnVisibility.time && <TableHead>Time</TableHead>}
             {columnVisibility.supportType && <TableHead>Support Type</TableHead>}
-            {columnVisibility.status && <TableHead>Status</TableHead>}
+            {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
