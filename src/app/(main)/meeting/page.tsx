@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -48,7 +49,7 @@ export default function MeetingPage() {
   type SortableKey = keyof Meeting;
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
     key: 'date',
-    direction: 'ascending',
+    direction: 'descending',
   });
 
   const [columnVisibility, setColumnVisibility] = useState({
@@ -157,11 +158,11 @@ export default function MeetingPage() {
     setSortConfig({ key, direction });
   };
 
-  const getSortIndicator = (key: SortableKey) => {
-    if (!sortConfig || sortConfig.key !== key) {
+  const getSortIndicator = (key: SortableKey, currentConfig: any) => {
+    if (!currentConfig || currentConfig.key !== key) {
       return null;
     }
-    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    return currentConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
   };
 
   const handleBatchDelete = async () => {
@@ -201,7 +202,7 @@ export default function MeetingPage() {
 
   const handleSelect = (meetingId: string, checked: boolean) => {
     setSelectedMeetingIds(prev =>
-      checked ? [...prev, meetingId] : prev.filter(id => id !== placeholderId)
+      checked ? [...prev, meetingId] : prev.filter(id => id !== meetingId)
     );
   };
 
@@ -242,34 +243,34 @@ export default function MeetingPage() {
             )}
             <TableHead>
               <Button variant="ghost" onClick={() => requestSort('title')} className="hover:bg-transparent -ml-4">
-                Title {getSortIndicator('title')}
+                Title {getSortIndicator('title', sortConfig)}
               </Button>
             </TableHead>
             {columnVisibility.client && (
               <TableHead className="hidden md:table-cell">
                 <Button variant="ghost" onClick={() => requestSort('clientName')} className="hover:bg-transparent -ml-4">
-                  Client {getSortIndicator('clientName')}
+                  Client {getSortIndicator('clientName', sortConfig)}
                 </Button>
               </TableHead>
             )}
             {columnVisibility.meetingType && (
               <TableHead className="hidden lg:table-cell">
                 <Button variant="ghost" onClick={() => requestSort('meetingType')} className="hover:bg-transparent -ml-4">
-                  Type {getSortIndicator('meetingType')}
+                  Type {getSortIndicator('meetingType', sortConfig)}
                 </Button>
               </TableHead>
             )}
             {columnVisibility.locationLink && <TableHead className="hidden lg:table-cell">Location/Link</TableHead>}
             <TableHead>
               <Button variant="ghost" onClick={() => requestSort('date')} className="hover:bg-transparent -ml-4">
-                Date & Time {getSortIndicator('date')}
+                Date & Time {getSortIndicator('date', sortConfig)}
               </Button>
             </TableHead>
             {columnVisibility.rescheduledTo && <TableHead className="hidden xl:table-cell">Rescheduled To</TableHead>}
             {columnVisibility.status && (
               <TableHead>
                 <Button variant="ghost" onClick={() => requestSort('status')} className="hover:bg-transparent -ml-4">
-                  Status {getSortIndicator('status')}
+                  Status {getSortIndicator('status', sortConfig)}
                 </Button>
               </TableHead>
             )}
@@ -347,8 +348,6 @@ export default function MeetingPage() {
       </Table>
     );
   };
-
-  const placeholderId = ""; // To fix the lint error in handleSelect
 
   return (
     <div>
