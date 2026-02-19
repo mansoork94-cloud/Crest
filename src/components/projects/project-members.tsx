@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import type { Project, ProjectMember, UserProfile, ProjectRole } from '@/lib/types';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useProjects } from '@/context/projects-context';
@@ -57,6 +57,14 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
     !['admin', 'client', 'sales'].includes(user.role) &&
     !members.some(member => member.uid === user.uid)
   ) || [];
+
+  // Filter out client users from the display
+  const displayMembers = useMemo(() => {
+    return members.filter(m => {
+      const userProfile = allUsers?.find(u => u.uid === m.uid);
+      return userProfile?.role !== 'client';
+    });
+  }, [members, allUsers]);
 
   const handleAddMember = () => {
     if (!newMemberId) {
@@ -131,7 +139,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
       <Card>
         <CardHeader>
           <CardTitle>Project Members</CardTitle>
-          <CardDescription>Manage who has access to this project.</CardDescription>
+          <CardDescription>Manage internal staff and team members assigned to this project.</CardDescription>
         </CardHeader>
         <CardContent>
           {canManageMembers && (
@@ -175,7 +183,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {members.map(member => (
+              {displayMembers.map(member => (
                 <TableRow key={member.uid}>
                   <TableCell>
                     <div className="flex items-center gap-3">
@@ -222,6 +230,13 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                   )}
                 </TableRow>
               ))}
+              {displayMembers.length === 0 && !isUsersLoading && (
+                <TableRow>
+                  <TableCell colSpan={canManageMembers ? 3 : 2} className="text-center h-24 text-muted-foreground">
+                    No internal members assigned yet.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -232,7 +247,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will remove "{memberToRemove?.displayName || memberToRemove?.email}" from the project.
+              This will remove "{memberToRemove?.displayName || memberToRemove?.email}" from the project staff list.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

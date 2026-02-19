@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -1022,7 +1021,7 @@ export default function DashboardPage() {
                             <TableRow>
                                 <TableHead className="text-xs">Project</TableHead>
                                 <TableHead className="text-xs">Client</TableHead>
-                                <TableHead className="text-xs">Members</TableHead>
+                                <TableHead className="text-xs">Staff</TableHead>
                                 <TableHead className="w-[200px] text-xs">Progress</TableHead>
                             </TableRow>
                         </TableHeader>
@@ -1032,20 +1031,28 @@ export default function DashboardPage() {
                                 const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
                                 const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
                                 const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+                                
+                                // Filter out client users from the avatar list
+                                const staffMembers = (project.members || []).filter(m => {
+                                  const user = allUsers?.find(u => u.uid === m.uid);
+                                  return user?.role !== 'client';
+                                });
+
                                 return (
                                 <TableRow key={project.id} className="cursor-pointer" onClick={() => router.push(`/projects/${project.id}`)}>
                                     <TableCell className="font-medium">{project.name}</TableCell>
                                     <TableCell>{project.clientName}</TableCell>
                                     <TableCell>
                                         <div className="flex items-center -space-x-2">
-                                        {(project.members || []).slice(0, 3).map(member => (
+                                        {staffMembers.slice(0, 3).map(member => (
                                             <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
+                                                <AvatarImage src={allUsers?.find(u => u.uid === member.uid)?.photoURL || undefined} />
                                                 <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
                                             </Avatar>
                                         ))}
-                                        {project.members && project.members.length > 3 && (
+                                        {staffMembers.length > 3 && (
                                             <Avatar className="h-8 w-8 border-2 border-background">
-                                            <AvatarFallback>+{project.members.length - 3}</AvatarFallback>
+                                            <AvatarFallback>+{staffMembers.length - 3}</AvatarFallback>
                                             </Avatar>
                                         )}
                                         </div>
@@ -1296,7 +1303,7 @@ export default function DashboardPage() {
                       </Avatar>
                   )}
                   <div>
-                      <h1 className="text-sm font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                      <h1 className="text-sm font-headline text-bold">{companyProfile?.name || 'Dashboard'}</h1>
                       {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
                   </div>
               </div>
@@ -1421,7 +1428,7 @@ export default function DashboardPage() {
                 </Avatar>
             )}
             <div>
-                <h1 className="text-sm font-headline font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                <h1 className="text-sm font-headline text-bold">{companyProfile?.name || 'Dashboard'}</h1>
                 {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
             </div>
         </div>

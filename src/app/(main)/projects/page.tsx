@@ -180,7 +180,7 @@ export default function ProjectsPage() {
         <TableHeader>
             <TableRow>
             <TableHead>Name</TableHead>
-            {isManagerOrAdmin && columnVisibility.members && <TableHead className="hidden md:table-cell">Members</TableHead>}
+            {isManagerOrAdmin && columnVisibility.members && <TableHead className="hidden md:table-cell">Staff Members</TableHead>}
             {columnVisibility.category && <TableHead className="hidden md:table-cell">Category</TableHead>}
             {isManagerOrAdmin && columnVisibility.client && <TableHead>Client</TableHead>}
             {columnVisibility.createdAt && <TableHead className="hidden md:table-cell">Created At</TableHead>}
@@ -192,9 +192,10 @@ export default function ProjectsPage() {
         </TableHeader>
         <TableBody>
             {projectList.length > 0 ? projectList.map(project => {
-                const otherMembers = (project.members || []).filter(m => {
+                const staffMembers = (project.members || []).filter(m => {
                   const user = allUsers?.find(u => u.uid === m.uid);
-                  return m.role !== 'owner' && user?.role !== 'admin';
+                  // Filter out users with role 'client'
+                  return user?.role !== 'client' && m.role !== 'owner' && user?.role !== 'admin';
                 });
                 const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
                 const totalTasks = allTasks.length;
@@ -214,7 +215,7 @@ export default function ProjectsPage() {
                         </TableCell>
                         {isManagerOrAdmin && columnVisibility.members && (
                           <TableCell className="text-sm text-muted-foreground max-w-xs truncate hidden md:table-cell">
-                              {otherMembers.length > 0 ? otherMembers.map(m => m.displayName).join(', ') : 'No other members'}
+                              {staffMembers.length > 0 ? staffMembers.map(m => m.displayName).join(', ') : 'No staff members'}
                           </TableCell>
                         )}
                         {columnVisibility.category && <TableCell className="hidden md:table-cell">{project.category}</TableCell>}
