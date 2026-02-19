@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -22,7 +21,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType } from '@/lib/types';
@@ -31,6 +30,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import TroubleshootingMembers from '@/components/troubleshooting/troubleshooting-members';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { differenceInMinutes } from 'date-fns';
 
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -159,6 +159,24 @@ export default function EditTroubleshootingPage() {
   
   const selectedClientId = form.watch('clientId');
   const status = form.watch('status');
+  const timeInValue = form.watch('timeIn');
+  const timeOutValue = form.watch('timeOut');
+
+  const duration = useMemo(() => {
+    if (!timeInValue || !timeOutValue) return null;
+    try {
+        const start = new Date(timeInValue);
+        const end = new Date(timeOutValue);
+        const diff = differenceInMinutes(end, start);
+        if (diff < 0) return 'Invalid time range';
+        
+        const hours = Math.floor(diff / 60);
+        const mins = diff % 60;
+        return `${hours}h ${mins}m`;
+    } catch (e) {
+        return null;
+    }
+  }, [timeInValue, timeOutValue]);
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || isProjectsLoading) return [];
@@ -528,7 +546,7 @@ export default function EditTroubleshootingPage() {
                             </div>
 
                             {(showTimeIn || showTimeOut) && (
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 border rounded-lg bg-muted/20">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 border rounded-lg bg-muted/20 relative">
                                     {showTimeIn && (
                                         <FormField
                                             control={form.control}
@@ -558,6 +576,12 @@ export default function EditTroubleshootingPage() {
                                             </FormItem>
                                             )}
                                         />
+                                    )}
+                                    {duration && (
+                                        <div className="md:col-span-2 flex items-center gap-2 pt-2 text-sm font-semibold text-primary">
+                                            <Clock className="h-4 w-4" />
+                                            <span>On-Site Duration: {duration}</span>
+                                        </div>
                                     )}
                                 </div>
                             )}

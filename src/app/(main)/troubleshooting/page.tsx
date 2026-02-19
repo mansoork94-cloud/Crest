@@ -3,14 +3,14 @@
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, Clock } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { Troubleshooting } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format } from 'date-fns';
+import { format, differenceInMinutes } from 'date-fns';
 import { useRouter } from "next/navigation";
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -56,8 +56,9 @@ export default function TroubleshootingPage() {
     client: true,
     project: true,
     assignedTo: true,
-    members: true,
+    members: false,
     time: true,
+    duration: true,
     supportType: true,
     status: true,
   });
@@ -190,9 +191,9 @@ export default function TroubleshootingPage() {
   const handleSelectAll = (sessions: Troubleshooting[]) => (checked: boolean | 'indeterminate') => {
     const sessionIds = sessions.map(s => s.id);
     if (checked === true) {
-      setSelectedMeetingIds(prev => [...new Set([...prev, ...sessionIds])]);
+      setSelectedTroubleshootingIds(prev => [...new Set([...prev, ...sessionIds])]);
     } else {
-      setSelectedMeetingIds(prev => prev.filter(id => !sessionIds.includes(id)));
+      setSelectedTroubleshootingIds(prev => prev.filter(id => !sessionIds.includes(id)));
     }
   };
 
@@ -219,11 +220,11 @@ export default function TroubleshootingPage() {
     }
   };
   
-  const visibleColumns = Object.keys(columnVisibility).filter(key => {
+  const visibleColumnsCount = Object.keys(columnVisibility).filter(key => {
     if (key === 'members' && !canManageGlobal) return false;
     return columnVisibility[key as keyof typeof columnVisibility];
-  });
-  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
+  }).length;
+  const colSpan = (canManageGlobal ? 1 : 0) + 1 + visibleColumnsCount;
 
   const formatDateTime = (val: string | undefined) => {
     if (!val) return 'N/A';
@@ -231,6 +232,22 @@ export default function TroubleshootingPage() {
         return format(new Date(val), 'MMM dd, p');
     } catch (e) {
         return val;
+    }
+  }
+
+  const calculateDuration = (timeIn?: string, timeOut?: string) => {
+    if (!timeIn || !timeOut) return 'N/A';
+    try {
+        const start = new Date(timeIn);
+        const end = new Date(timeOut);
+        const diff = differenceInMinutes(end, start);
+        if (diff < 0) return 'N/A';
+        
+        const hours = Math.floor(diff / 60);
+        const mins = diff % 60;
+        return `${hours}h ${mins}m`;
+    } catch (e) {
+        return 'N/A';
     }
   }
 
@@ -253,12 +270,13 @@ export default function TroubleshootingPage() {
             )}
             <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
             {columnVisibility.client && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
-            {columnVisibility.project && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
-            {columnVisibility.assignedTo && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('assistanceName')}>Assigned To {getSortIndicator('assistanceName')}</Button></TableHead>}
+            {columnVisibility.project && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
+            {columnVisibility.assignedTo && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('assistanceName')}>Assigned To {getSortIndicator('assistanceName')}</Button></TableHead>}
             {canManageGlobal && columnVisibility.members && <TableHead>Members</TableHead>}
             <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-            {columnVisibility.time && <TableHead>Time In - Out</TableHead>}
-            {columnVisibility.supportType && <TableHead>Support Type</TableHead>}
+            {columnVisibility.time && <TableHead className="hidden xl:table-cell">Time In - Out</TableHead>}
+            {columnVisibility.duration && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('timeIn')}>On-Site Time {getSortIndicator('timeIn')}</Button></TableHead>}
+            {columnVisibility.supportType && <TableHead className="hidden md:table-cell">Support Type</TableHead>}
             {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
           </TableRow>
         </TableHeader>
@@ -286,8 +304,8 @@ export default function TroubleshootingPage() {
                 )}
                 <TableCell className="font-medium">{troubleshooting.title}</TableCell>
                 {columnVisibility.client && <TableCell>{troubleshooting.clientName || 'N/A'}</TableCell>}
-                {columnVisibility.project && <TableCell>{troubleshooting.projectName || 'N/A'}</TableCell>}
-                {columnVisibility.assignedTo && <TableCell>{troubleshooting.assistanceName || 'N/A'}</TableCell>}
+                {columnVisibility.project && <TableCell className="hidden md:table-cell">{troubleshooting.projectName || 'N/A'}</TableCell>}
+                {columnVisibility.assignedTo && <TableCell className="hidden lg:table-cell">{troubleshooting.assistanceName || 'N/A'}</TableCell>}
                 {canManageGlobal && columnVisibility.members && (
                   <TableCell>
                     <div className="flex items-center -space-x-2">
@@ -306,12 +324,19 @@ export default function TroubleshootingPage() {
                 )}
                 <TableCell>{troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
                 {columnVisibility.time && (
-                    <TableCell className="text-xs">
+                    <TableCell className="hidden xl:table-cell text-xs">
                         {formatDateTime(troubleshooting.timeIn)}
                         {troubleshooting.timeOut ? ` - ${formatDateTime(troubleshooting.timeOut)}` : ''}
                     </TableCell>
                 )}
-                {columnVisibility.supportType && <TableCell>{troubleshooting.supportType || 'N/A'}</TableCell>}
+                {columnVisibility.duration && (
+                    <TableCell>
+                        <Badge variant="outline" className="font-mono">
+                            {calculateDuration(troubleshooting.timeIn, troubleshooting.timeOut)}
+                        </Badge>
+                    </TableCell>
+                )}
+                {columnVisibility.supportType && <TableCell className="hidden md:table-cell">{troubleshooting.supportType || 'N/A'}</TableCell>}
                   {columnVisibility.status && <TableCell>
                   <Badge variant={getBadgeVariant(troubleshooting.status)} className="capitalize">
                     {troubleshooting.status}
@@ -357,10 +382,40 @@ export default function TroubleshootingPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Troubleshooting Sessions</CardTitle>
-          <CardDescription>
-            Manage all troubleshooting sessions.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Troubleshooting Sessions</CardTitle>
+              <CardDescription>
+                Manage all troubleshooting sessions.
+              </CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Columns className="mr-2 h-4 w-4" /> Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => {
+                  if (key === 'members' && !canManageGlobal) return null;
+                  return (
+                    <DropdownMenuCheckboxItem
+                      key={key}
+                      className="capitalize"
+                      checked={columnVisibility[key as keyof typeof columnVisibility]}
+                      onCheckedChange={(value) =>
+                        setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                      }
+                    >
+                      {key.replace(/([A-Z])/g, ' $1')}
+                    </DropdownMenuCheckboxItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -381,32 +436,6 @@ export default function TroubleshootingPage() {
                           className="pl-8"
                       />
                   </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="ml-auto">
-                        Columns <Columns className="ml-2 h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {Object.keys(columnVisibility).map((key) => {
-                        if (key === 'members' && !canManageGlobal) return null;
-                        return (
-                          <DropdownMenuCheckboxItem
-                            key={key}
-                            className="capitalize"
-                            checked={columnVisibility[key as keyof typeof columnVisibility]}
-                            onCheckedChange={(value) =>
-                              setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                            }
-                          >
-                            {key.replace(/([A-Z])/g, ' $1')}
-                          </DropdownMenuCheckboxItem>
-                        );
-                      })}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
               </div>
               <Tabs defaultValue="open">
                 <TabsList className="grid w-full grid-cols-3">
