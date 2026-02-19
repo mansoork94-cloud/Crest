@@ -275,10 +275,8 @@ export default function CreateSchedulePage() {
     const project = projects.find(p => p.id === projectId);
     if (!project) return;
     
-    const owners = project.members.filter(m => m.role === 'owner');
-    const ownerIds = owners.map(o => o.uid);
-
-    const finalMemberIds = [...new Set([...ownerIds, ...newMemberIds])];
+    // We allow full management of members here including owners
+    const finalMemberIds = [...new Set(newMemberIds)];
 
     const newMembers = finalMemberIds.map(uid => {
       const existingMember = project.members.find(m => m.uid === uid);
@@ -290,7 +288,7 @@ export default function CreateSchedulePage() {
         email: user?.email || '',
         displayName: user?.displayName || user?.email || '',
         role: 'viewer',
-      };
+      } as ProjectMember;
     }).filter((m): m is ProjectMember => m !== null);
 
     const updatedProject = { ...project, members: newMembers, memberUids: newMembers.map(m => m.uid) };
@@ -324,7 +322,7 @@ export default function CreateSchedulePage() {
       };
 
       updateDocumentNonBlocking(taskRef, updateData);
-      toast({ title: "Task Assignments Updated" });
+      toast({ title: "Ticket Assignments Updated" });
   };
 
   const handleInspectionDateChange = (inspectionId: string, newDate: string) => {

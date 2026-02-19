@@ -45,26 +45,19 @@ export default function AssignProjectMembersDialog({ project, open, onOpenChange
     if (!project || !allUsers) return;
     
     const existingMembers = project.members || [];
-    const ownerUIDs = existingMembers.filter(m => m.role === 'owner').map(m => m.uid);
-
-    const finalSelectedIds = [...new Set([...selectedMemberIds, ...ownerUIDs])];
-
-    if (ownerUIDs.some(uid => !selectedMemberIds.includes(uid))) {
-        toast({ variant: 'destructive', title: "Owner cannot be unassigned."});
-    }
-
-    const newMembers = finalSelectedIds.map(uid => {
+    
+    const newMembers = selectedMemberIds.map(uid => {
       const existingMember = existingMembers.find(m => m.uid === uid);
       if (existingMember) return existingMember;
 
       const user = allUsers.find(u => u.uid === uid);
-      if (!user) return null; // Should not happen if everything is in sync
+      if (!user) return null;
 
       return {
         uid: user.uid,
         email: user.email,
         displayName: user.displayName,
-        role: 'viewer' as const, // New members are always viewers via this dialog
+        role: 'viewer' as const,
       };
     }).filter((m): m is ProjectMember => m !== null);
 
@@ -78,7 +71,7 @@ export default function AssignProjectMembersDialog({ project, open, onOpenChange
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Assign Users to "{project?.name}"</DialogTitle>
-          <DialogDescription>Select the users that should be part of this project. Owners cannot be unassigned.</DialogDescription>
+          <DialogDescription>Select the users that should be part of this project.</DialogDescription>
         </DialogHeader>
         <div className="py-4">
             {isUsersLoading ? <p>Loading users...</p> : (
