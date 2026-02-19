@@ -38,20 +38,28 @@ const troubleshootingSchema = z.object({
   contactNumber: z.string().optional(),
   projectId: z.string().optional(),
   date: z.string().min(1, { message: 'Please select a date.' }),
-  timeIn: z.string().min(1, { message: 'Please select a time in.' }),
-  timeOut: z.string(),
+  timeIn: z.string().optional(),
+  timeOut: z.string().optional(),
   notes: z.string().optional(),
   assistanceUid: z.string().optional(),
   supportType: z.enum(['Online', 'Onsite']).optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
 }).refine(data => {
-    if (data.status !== 'Pending') {
-        return data.timeOut && data.timeOut.length > 0;
+    if (data.status === 'In Progress' || data.status === 'Resolved') {
+        return !!data.timeIn && data.timeIn.length > 0;
     }
     return true;
 }, {
-    message: 'Time out is required for statuses other than Pending.',
+    message: 'Time In is required when session is in progress or resolved.',
+    path: ['timeIn'],
+}).refine(data => {
+    if (data.status === 'Resolved') {
+        return !!data.timeOut && data.timeOut.length > 0;
+    }
+    return true;
+}, {
+    message: 'Time Out is required when session is resolved.',
     path: ['timeOut'],
 });
 
@@ -71,11 +79,6 @@ export default function NewTroubleshootingPage() {
   const [openAssistancePopover, setOpenAssistancePopover] = useState(false);
   const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
   
-  const isManagerOrAdmin = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
-
   const canCreate = useMemo(() => {
     if (!profile) return false;
     return ['admin', 'manager', 'staff'].includes(profile.role);
@@ -112,7 +115,7 @@ export default function NewTroubleshootingPage() {
       concernPerson: '',
       contactNumber: '',
       projectId: '',
-      date: '',
+      date: new Date().toISOString().split('T')[0],
       timeIn: '',
       timeOut: '',
       notes: '',
@@ -125,6 +128,7 @@ export default function NewTroubleshootingPage() {
   
   useLeavePrompt(form.formState.isDirty);
   
+  const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
 
   const clientProjects = useMemo(() => {
@@ -139,7 +143,7 @@ export default function NewTroubleshootingPage() {
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-        .filter(user => user.status === 'active' && user.role !== 'admin')
+        .filter(user => user.status === 'active' && user.role !== 'client')
         .map(user => ({
             value: user.uid,
             label: user.displayName || user.email,
@@ -191,13 +195,13 @@ export default function NewTroubleshootingPage() {
       projectId: values.projectId || '',
       projectName: selectedProject?.name || '',
       date: values.date,
-      timeIn: values.timeIn,
-      timeOut: values.timeOut,
-      notes: values.notes,
+      timeIn: values.timeIn || '',
+      timeOut: values.timeOut || '',
+      notes: values.notes || '',
       assistanceUid: values.assistanceUid || '',
       assistanceName: assistanceUser?.displayName || assistanceUser?.email || '',
       createdAt: new Date().toISOString(),
-      supportType: values.supportType,
+      supportType: values.supportType || null,
       status: values.status,
       members: members,
       memberUids: values.memberUids,
@@ -238,6 +242,9 @@ export default function NewTroubleshootingPage() {
       </div>
     );
   }
+
+  const showTimeIn = status === 'In Progress' || status === 'Resolved';
+  const showTimeOut = status === 'Resolved';
 
   return (
     <>
@@ -324,13 +331,11 @@ export default function NewTroubleshootingPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        {isManagerOrAdmin && (
-                                            <Button variant="outline" size="icon" asChild type="button">
-                                                <Link href="/clients/new">
-                                                    <PlusCircle className="h-4 w-4" />
-                                                </Link>
-                                            </Button>
-                                        )}
+                                        <Button variant="outline" size="icon" asChild type="button">
+                                            <Link href="/clients/new">
+                                                <PlusCircle className="h-4 w-4" />
+                                            </Link>
+                                        </Button>
                                     </div>
                                     <FormMessage />
                                 </FormItem>
@@ -435,34 +440,99 @@ export default function NewTroubleshootingPage() {
                                 </FormItem>
                                 )}
                             />
-                             <FormField
+                            <FormField
                                 control={form.control}
-                                name="timeIn"
+                                name="status"
                                 render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Time In</FormLabel>
-                                    <FormControl>
-                                        <Input type="time" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                             <FormField
-                                control={form.control}
-                                name="timeOut"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Time Out</FormLabel>
-                                    <FormControl>
-                                        <Input type="time" {...field} />
-                                    </FormControl>
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Status</FormLabel>
+                                    <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value
+                                                        ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
+                                                        : "Select a status"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandList>
+                                                    <CommandEmpty>No status found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {troubleshootingStatusOptions.map(option => (
+                                                            <CommandItem
+                                                                value={option.label}
+                                                                key={option.value}
+                                                                onSelect={() => {
+                                                                    form.setValue("status", option.value)
+                                                                    setOpenStatusPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        option.value === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {option.label}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+                        {(showTimeIn || showTimeOut) && (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 border rounded-lg bg-muted/20">
+                                {showTimeIn && (
+                                    <FormField
+                                        control={form.control}
+                                        name="timeIn"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Time In</FormLabel>
+                                            <FormControl>
+                                                <Input type="time" {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                )}
+                                {showTimeOut && (
+                                    <FormField
+                                        control={form.control}
+                                        name="timeOut"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Time Out</FormLabel>
+                                            <FormControl>
+                                                <Input type="time" {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                )}
+                            </div>
+                        )}
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
                                 name="assistanceUid"
@@ -552,61 +622,6 @@ export default function NewTroubleshootingPage() {
                                                                 onSelect={() => {
                                                                     form.setValue("supportType", option.value)
                                                                     setOpenSupportTypePopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        option.value === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {option.label}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="status"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Status</FormLabel>
-                                    <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
-                                                        : "Select a status"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandList>
-                                                    <CommandEmpty>No status found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {troubleshootingStatusOptions.map(option => (
-                                                            <CommandItem
-                                                                value={option.label}
-                                                                key={option.value}
-                                                                onSelect={() => {
-                                                                    form.setValue("status", option.value)
-                                                                    setOpenStatusPopover(false)
                                                                 }}
                                                             >
                                                                 <Check
