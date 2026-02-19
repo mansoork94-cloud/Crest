@@ -34,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function MeetingPage() {
   const firestore = useFirestore();
@@ -96,6 +97,24 @@ export default function MeetingPage() {
     });
   }, [visibleMeetings, searchTerm]);
 
+  const { unattendedMeetings, attendedMeetings, postponedMeetings } = useMemo(() => {
+    const unattended: Meeting[] = [];
+    const attended: Meeting[] = [];
+    const postponed: Meeting[] = [];
+
+    filteredMeetings.forEach(meeting => {
+      if (meeting.status === 'attended') {
+        attended.push(meeting);
+      } else if (meeting.status === 'postponed') {
+        postponed.push(meeting);
+      } else {
+        unattended.push(meeting);
+      }
+    });
+
+    return { unattendedMeetings: unattended, attendedMeetings: attended, postponedMeetings: postponed };
+  }, [filteredMeetings]);
+
   const isLoading = isMeetingsLoading || isAuthLoading;
 
   const handleBatchDelete = async () => {
@@ -124,11 +143,12 @@ export default function MeetingPage() {
     setShowBatchDeleteConfirm(false);
   };
 
-  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+  const handleSelectAll = (meetings: Meeting[]) => (checked: boolean | 'indeterminate') => {
+    const meetingIds = meetings.map(m => m.id);
     if (checked === true) {
-      setSelectedMeetingIds(filteredMeetings?.map(c => c.id) || []);
+      setSelectedMeetingIds(prev => [...new Set([...prev, ...meetingIds])]);
     } else {
-      setSelectedMeetingIds([]);
+      setSelectedMeetingIds(prev => prev.filter(id => !meetingIds.includes(id)));
     }
   };
 
@@ -139,8 +159,6 @@ export default function MeetingPage() {
   };
 
   const numSelected = selectedMeetingIds.length;
-  const allSelected = filteredMeetings && filteredMeetings.length > 0 && numSelected === filteredMeetings.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (filteredMeetings?.length || 0);
   
   const getBadgeVariant = (status: Meeting['status']) => {
     switch (status) {
@@ -157,6 +175,105 @@ export default function MeetingPage() {
 
   const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
   const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
+
+  const renderMeetingTable = (meetings: Meeting[]) => {
+    const allSelected = meetings.length > 0 && meetings.every(m => selectedMeetingIds.includes(m.id));
+    const isIndeterminate = meetings.some(m => selectedMeetingIds.includes(m.id)) && !allSelected;
+
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {canManageGlobal && (
+              <TableHead className="w-[50px] px-4">
+                <Checkbox
+                  checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
+                  onCheckedChange={handleSelectAll(meetings)}
+                  aria-label="Select all meetings in this tab"
+                />
+              </TableHead>
+            )}
+            <TableHead>Title</TableHead>
+            {columnVisibility.client && <TableHead className="hidden md:table-cell">Client</TableHead>}
+            {columnVisibility.meetingType && <TableHead className="hidden lg:table-cell">Type</TableHead>}
+            {columnVisibility.locationLink && <TableHead className="hidden lg:table-cell">Location/Link</TableHead>}
+            <TableHead>Date & Time</TableHead>
+            {columnVisibility.rescheduledTo && <TableHead className="hidden xl:table-cell">Rescheduled To</TableHead>}
+            {columnVisibility.status && <TableHead>Status</TableHead>}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {meetings && meetings.length > 0 ? (
+            meetings.map(meeting => {
+              const currentUserMeetingRole = meeting.members?.find(m => m.uid === profile?.uid)?.role;
+              const canEditMeeting = canManageGlobal || currentUserMeetingRole === 'owner' || currentUserMeetingRole === 'editor';
+              return (
+              <TableRow 
+                key={meeting.id} 
+                data-state={selectedMeetingIds.includes(meeting.id) ? "selected" : ""}
+                onClick={() => canEditMeeting && router.push(`/meeting/${meeting.id}/edit`)}
+                className={canEditMeeting ? 'cursor-pointer' : ''}
+              >
+                {canManageGlobal && (
+                  <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      checked={selectedMeetingIds.includes(meeting.id)}
+                      onCheckedChange={(checked) => handleSelect(meeting.id, !!checked)}
+                      aria-label={`Select meeting for ${meeting.title}`}
+                    />
+                  </TableCell>
+                )}
+                <TableCell className="font-medium">{meeting.title}</TableCell>
+                {columnVisibility.client && <TableCell className="hidden md:table-cell">{meeting.clientName || 'N/A'}</TableCell>}
+                {columnVisibility.meetingType && <TableCell className="hidden lg:table-cell">{meeting.meetingType || 'Offline'}</TableCell>}
+                {columnVisibility.locationLink && (
+                    <TableCell className="hidden lg:table-cell">
+                        {meeting.latitude && meeting.longitude ? (
+                             <a href={`https://www.google.com/maps/search/?api=1&query=${meeting.latitude},${meeting.longitude}`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
+                                <MapPin className="h-4 w-4" />
+                            </a>
+                        ) : meeting.meetingLink ? (
+                        <a href={meeting.meetingLink} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
+                            <ExternalLink className="h-4 w-4" />
+                        </a>
+                        ) : meeting.mapLocation ? (
+                             <a href={meeting.mapLocation} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
+                                <ExternalLink className="h-4 w-4" />
+                            </a>
+                        ) : (
+                        'N/A'
+                        )}
+                    </TableCell>
+                )}
+                <TableCell>{meeting.date ? `${format(new Date(meeting.date), 'MMM dd, yyyy')}, ${meeting.time}` : 'N/A'}</TableCell>
+                {columnVisibility.rescheduledTo && 
+                  <TableCell className="hidden xl:table-cell">
+                    {meeting.status === 'postponed' && meeting.rescheduledDate
+                      ? `${format(new Date(meeting.rescheduledDate), 'MMM dd, yyyy')}, ${meeting.rescheduledTime || ''}`
+                      : 'N/A'
+                    }
+                  </TableCell>
+                }
+                {columnVisibility.status &&
+                  <TableCell>
+                    <Badge variant={getBadgeVariant(meeting.status)} className="capitalize">
+                      {meeting.status}
+                    </Badge>
+                  </TableCell>
+                }
+              </TableRow>
+            )})
+          ) : (
+            <TableRow>
+              <TableCell colSpan={colSpan} className="text-center h-24">
+                {searchTerm ? 'No results found.' : 'No meetings in this category.'}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    );
+  };
 
   return (
     <div>
@@ -184,10 +301,37 @@ export default function MeetingPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Meeting Management</CardTitle>
-          <CardDescription>
-            Manage all meetings.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Meeting Management</CardTitle>
+              <CardDescription>
+                Manage all meetings organized by your team.
+              </CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  Columns <Columns className="ml-2 h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -208,121 +352,24 @@ export default function MeetingPage() {
                           className="pl-8"
                       />
                   </div>
-                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="ml-auto">
-                        Columns <Columns className="ml-2 h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {Object.keys(columnVisibility).map((key) => (
-                        <DropdownMenuCheckboxItem
-                          key={key}
-                          className="capitalize"
-                          checked={columnVisibility[key as keyof typeof columnVisibility]}
-                          onCheckedChange={(value) =>
-                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                          }
-                        >
-                          {key.replace(/([A-Z])/g, ' $1')}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
               </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {canManageGlobal && (
-                      <TableHead className="w-[50px] px-4">
-                        <Checkbox
-                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                          onCheckedChange={handleSelectAll}
-                          aria-label="Select all meetings"
-                        />
-                      </TableHead>
-                    )}
-                    <TableHead>Title</TableHead>
-                    {columnVisibility.client && <TableHead className="hidden md:table-cell">Client</TableHead>}
-                    {columnVisibility.meetingType && <TableHead className="hidden lg:table-cell">Type</TableHead>}
-                    {columnVisibility.locationLink && <TableHead className="hidden lg:table-cell">Location/Link</TableHead>}
-                    <TableHead>Date & Time</TableHead>
-                    {columnVisibility.rescheduledTo && <TableHead className="hidden xl:table-cell">Rescheduled To</TableHead>}
-                    {columnVisibility.status && <TableHead>Status</TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {filteredMeetings && filteredMeetings.length > 0 ? (
-                    filteredMeetings.map(meeting => {
-                      const currentUserMeetingRole = meeting.members.find(m => m.uid === profile?.uid)?.role;
-                      const canEditMeeting = canManageGlobal || currentUserMeetingRole === 'owner' || currentUserMeetingRole === 'editor';
-                      return (
-                      <TableRow 
-                        key={meeting.id} 
-                        data-state={selectedMeetingIds.includes(meeting.id) ? "selected" : ""}
-                        onClick={() => canEditMeeting && router.push(`/meeting/${meeting.id}/edit`)}
-                        className={canEditMeeting ? 'cursor-pointer' : ''}
-                      >
-                        {canManageGlobal && (
-                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selectedMeetingIds.includes(meeting.id)}
-                              onCheckedChange={(checked) => handleSelect(meeting.id, !!checked)}
-                              aria-label={`Select meeting for ${meeting.title}`}
-                            />
-                          </TableCell>
-                        )}
-                        <TableCell className="font-medium">{meeting.title}</TableCell>
-                        {columnVisibility.client && <TableCell className="hidden md:table-cell">{meeting.clientName || 'N/A'}</TableCell>}
-                        {columnVisibility.meetingType && <TableCell className="hidden lg:table-cell">{meeting.meetingType || 'Offline'}</TableCell>}
-                        {columnVisibility.locationLink && (
-                            <TableCell className="hidden lg:table-cell">
-                                {meeting.latitude && meeting.longitude ? (
-                                     <a href={`https://www.google.com/maps/search/?api=1&query=${meeting.latitude},${meeting.longitude}`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
-                                        <MapPin className="h-4 w-4" />
-                                    </a>
-                                ) : meeting.meetingLink ? (
-                                <a href={meeting.meetingLink} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
-                                    <ExternalLink className="h-4 w-4" />
-                                </a>
-                                ) : meeting.mapLocation ? (
-                                     <a href={meeting.mapLocation} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "icon" })} onClick={(e) => e.stopPropagation()}>
-                                        <ExternalLink className="h-4 w-4" />
-                                    </a>
-                                ) : (
-                                'N/A'
-                                )}
-                            </TableCell>
-                        )}
-                        <TableCell>{meeting.date ? `${format(new Date(meeting.date), 'MMM dd, yyyy')}, ${meeting.time}` : 'N/A'}</TableCell>
-                        {columnVisibility.rescheduledTo && 
-                          <TableCell className="hidden xl:table-cell">
-                            {meeting.status === 'postponed' && meeting.rescheduledDate
-                              ? `${format(new Date(meeting.rescheduledDate), 'MMM dd, yyyy')}, ${meeting.rescheduledTime || ''}`
-                              : 'N/A'
-                            }
-                          </TableCell>
-                        }
-                        {columnVisibility.status &&
-                          <TableCell>
-                            <Badge variant={getBadgeVariant(meeting.status)} className="capitalize">
-                              {meeting.status}
-                            </Badge>
-                          </TableCell>
-                        }
-                      </TableRow>
-                    )})
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={colSpan} className="text-center h-24">
-                        {searchTerm ? 'No results found.' : 'No meetings have been created yet.'}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+              
+              <Tabs defaultValue="unattended">
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="unattended">Unattended</TabsTrigger>
+                  <TabsTrigger value="attended">Attended</TabsTrigger>
+                  <TabsTrigger value="postponed">Postponed</TabsTrigger>
+                </TabsList>
+                <TabsContent value="unattended" className="mt-4">
+                  {renderMeetingTable(unattendedMeetings)}
+                </TabsContent>
+                <TabsContent value="attended" className="mt-4">
+                  {renderMeetingTable(attendedMeetings)}
+                </TabsContent>
+                <TabsContent value="postponed" className="mt-4">
+                  {renderMeetingTable(postponedMeetings)}
+                </TabsContent>
+              </Tabs>
             </>
           )}
         </CardContent>
