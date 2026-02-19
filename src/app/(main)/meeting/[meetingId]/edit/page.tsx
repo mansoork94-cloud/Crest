@@ -85,9 +85,9 @@ export default function EditMeetingPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
-  const currentUserApptRole = useMemo(() => {
+  const currentUserMeetingRole = useMemo(() => {
     if (!meeting || !profile) return null;
-    return meeting.members.find(m => m.uid === profile.uid)?.role;
+    return meeting.members?.find(m => m.uid === profile.uid)?.role;
   }, [meeting, profile]);
 
   const isManagerOrAdmin = useMemo(() => {
@@ -95,17 +95,11 @@ export default function EditMeetingPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
-  const isAssignedAssistant = useMemo(() => {
-      if (!troubleshooting || !profile) return false;
-      return troubleshooting.assistanceUid === profile.uid;
-  }, [troubleshooting, profile]);
-  
   const canEditDetails = useMemo(() => {
     if (isManagerOrAdmin) return true;
-    if (isAssignedAssistant) return true;
-    if (!currentUserApptRole) return false;
-    return currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
-  }, [currentUserApptRole, isManagerOrAdmin, isAssignedAssistant]);
+    if (!currentUserMeetingRole) return false;
+    return currentUserMeetingRole === 'owner' || currentUserMeetingRole === 'editor';
+  }, [currentUserMeetingRole, isManagerOrAdmin]);
 
 
   useEffect(() => {
