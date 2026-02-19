@@ -95,11 +95,17 @@ export default function EditMeetingPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
+  const isAssignedAssistant = useMemo(() => {
+      if (!troubleshooting || !profile) return false;
+      return troubleshooting.assistanceUid === profile.uid;
+  }, [troubleshooting, profile]);
+  
   const canEditDetails = useMemo(() => {
     if (isManagerOrAdmin) return true;
+    if (isAssignedAssistant) return true;
     if (!currentUserApptRole) return false;
     return currentUserApptRole === 'owner' || currentUserApptRole === 'editor';
-  }, [currentUserApptRole, isManagerOrAdmin]);
+  }, [currentUserApptRole, isManagerOrAdmin, isAssignedAssistant]);
 
 
   useEffect(() => {
@@ -326,7 +332,7 @@ export default function EditMeetingPage() {
                                 control={form.control}
                                 name="clientId"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -633,8 +639,6 @@ export default function EditMeetingPage() {
                     </CardContent>
                 </Card>
 
-                {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
-
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <Card>
                         <CardHeader>
@@ -692,6 +696,8 @@ export default function EditMeetingPage() {
                         </CardContent>
                     </Card>
                 </div>
+
+                {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
 
                 <div className="flex justify-end gap-4">
                     <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>

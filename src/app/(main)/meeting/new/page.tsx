@@ -562,36 +562,6 @@ export default function NewMeetingPage() {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="font-headline text-2xl">Attendees</CardTitle>
-                        <CardDescription>Assign internal members attending this meeting.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        {isManagerOrAdmin && (
-                            <FormField
-                                control={form.control}
-                                name="memberUids"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <MultiSelect
-                                            options={userOptions}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder="Select attendees..."
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        )}
-                    </CardContent>
-                </Card>
-
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                     <Card>
                         <CardHeader>
@@ -649,6 +619,36 @@ export default function NewMeetingPage() {
                         </CardContent>
                     </Card>
                 </div>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="font-headline text-2xl">Attendees</CardTitle>
+                        <CardDescription>Assign internal members attending this meeting.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {isManagerOrAdmin && (
+                            <FormField
+                                control={form.control}
+                                name="memberUids"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={userOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder="Select attendees..."
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
+                    </CardContent>
+                </Card>
 
                 <div className="flex justify-end gap-4">
                     <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
