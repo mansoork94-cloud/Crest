@@ -61,28 +61,29 @@ function MultiSelect({
         >
           <div className="flex gap-1 flex-wrap">
             {selected.length > 0 ? (
-              options
-                .filter((option) => selected.includes(option.value))
-                .map((option) => (
+              selected.map((val) => {
+                const option = options.find((o) => o.value === val);
+                return (
                   <Badge
                     variant="secondary"
-                    key={option.value}
+                    key={val}
                     className="mr-1"
                     onClick={(e) => {
                       e.stopPropagation();
-                      handleUnselect(option.value);
+                      handleUnselect(val);
                     }}
                   >
-                    {option.label}
+                    {option?.label || `Unknown (${val.substring(0, 5)})`}
                     <X
                       className="ml-1 h-3 w-3 text-muted-foreground hover:text-foreground"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleUnselect(option.value);
+                        handleUnselect(val);
                       }}
                     />
                   </Badge>
-                ))
+                );
+              })
             ) : (
               <span>{placeholder || 'Select...'}</span>
             )}

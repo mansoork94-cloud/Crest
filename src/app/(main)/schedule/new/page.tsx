@@ -7,9 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember, GeneralTask, Inspection, Ticket } from '@/lib/types';
+import type { Schedule, UserProfile, WorkLogUser } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -106,73 +106,52 @@ export default function CreateSchedulePage() {
   const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
     if (!firestore || !profile || !date) return;
 
-    if (scheduleForDate) {
-        const currentAssignments = scheduleForDate.assignments || {};
-        const currentCategoryAssignments = (currentAssignments as any)[category] || {};
-        
-        const updatedAssignments = {
-            ...currentAssignments,
+    // Use date as deterministic ID to prevent duplicates and race conditions
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+
+    const baseData = {
+        date,
+        updatedAt: new Date().toISOString(),
+        createdBy: {
+            uid: profile.uid,
+            displayName: profile.displayName || profile.email,
+        },
+    };
+
+    setDocumentNonBlocking(scheduleRef, {
+        ...baseData,
+        assignments: {
             [category]: {
-                ...currentCategoryAssignments,
                 [entityId]: memberIds
             }
-        };
-        
-        updateDocumentNonBlocking(doc(firestore, 'schedules', scheduleForDate.id), {
-            assignments: updatedAssignments
-        });
-    } else {
-        const newScheduleData = {
-            date,
-            createdAt: new Date().toISOString(),
-            createdBy: {
-                uid: profile.uid,
-                displayName: profile.displayName || profile.email,
-            },
-            assignments: {
-                [category]: {
-                    [entityId]: memberIds
-                }
-            }
-        };
-        addDocumentNonBlocking(collection(firestore, 'schedules'), newScheduleData);
-    }
+        }
+    }, { merge: true });
   };
 
   const updateScheduleTime = (category: string, entityId: string, timeAtSite: string) => {
     if (!firestore || !profile || !date) return;
 
-    if (scheduleForDate) {
-        const currentTimes = (scheduleForDate as any).times || {};
-        const currentCategoryTimes = currentTimes[category] || {};
-        
-        const updatedTimes = {
-            ...currentTimes,
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+
+    const baseData = {
+        date,
+        updatedAt: new Date().toISOString(),
+        createdBy: {
+            uid: profile.uid,
+            displayName: profile.displayName || profile.email,
+        },
+    };
+
+    setDocumentNonBlocking(scheduleRef, {
+        ...baseData,
+        times: {
             [category]: {
-                ...currentCategoryTimes,
                 [entityId]: timeAtSite
             }
-        };
-        
-        updateDocumentNonBlocking(doc(firestore, 'schedules', scheduleForDate.id), {
-            times: updatedTimes
-        });
-    } else {
-        const newScheduleData = {
-            date,
-            createdAt: new Date().toISOString(),
-            createdBy: {
-                uid: profile.uid,
-                displayName: profile.displayName || profile.email,
-            },
-            times: {
-                [category]: {
-                    [entityId]: timeAtSite
-                }
-            }
-        };
-        addDocumentNonBlocking(collection(firestore, 'schedules'), newScheduleData);
-    }
+        }
+    }, { merge: true });
   };
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
@@ -196,7 +175,7 @@ export default function CreateSchedulePage() {
   
   const handlePpmVisitMembersChange = (amcId: string, visitId: string, newMemberIds: string[]) => {
     updateScheduleAssignment('ppmVisits', visitId, newMemberIds);
-    toast({ title: "PPM Visit Members Updated (Schedule Only)" });
+    toast({ title: "PPM Visit Members Updated" });
   };
 
   const handleMeetingDateChange = (meetingId: string, newDate: string) => {
@@ -211,7 +190,7 @@ export default function CreateSchedulePage() {
 
   const handleMeetingMembersChange = (meetingId: string, newMemberIds: string[]) => {
       updateScheduleAssignment('meetings', meetingId, newMemberIds);
-      toast({ title: "Meeting Members Updated (Schedule Only)" });
+      toast({ title: "Meeting Members Updated" });
   };
 
   const handleSiteVisitDateChange = (visitId: string, newDate: string) => {
@@ -226,7 +205,7 @@ export default function CreateSchedulePage() {
 
   const handleSiteVisitMembersChange = (visitId: string, newMemberIds: string[]) => {
       updateScheduleAssignment('siteVisits', visitId, newMemberIds);
-      toast({ title: "Site Visit Members Updated (Schedule Only)" });
+      toast({ title: "Site Visit Members Updated" });
   };
 
   const handleTicketDateChange = (ticketId: string, newDate: string) => {
@@ -241,7 +220,7 @@ export default function CreateSchedulePage() {
 
   const handleTicketAssignmentChange = (ticketId: string, newAssigneeIds: string[]) => {
       updateScheduleAssignment('tickets', ticketId, newAssigneeIds);
-      toast({ title: "Ticket Assignments Updated (Schedule Only)" });
+      toast({ title: "Ticket Assignments Updated" });
   };
 
   const handleTroubleshootingDateChange = (troubleshootingId: string, newDate: string) => {
@@ -256,12 +235,12 @@ export default function CreateSchedulePage() {
 
   const handleTroubleshootingMembersChange = (troubleshootingId: string, newMemberIds: string[]) => {
       updateScheduleAssignment('troubleshootings', troubleshootingId, newMemberIds);
-      toast({ title: "Troubleshooting Members Updated (Schedule Only)" });
+      toast({ title: "Troubleshooting Members Updated" });
   };
 
   const handleProjectMembersChange = (projectId: string, newMemberIds: string[]) => {
     updateScheduleAssignment('projects', projectId, newMemberIds);
-    toast({ title: 'Schedule Updated for Project (Daily Only)' });
+    toast({ title: 'Project Staffing Updated' });
   };
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
@@ -276,7 +255,7 @@ export default function CreateSchedulePage() {
 
   const handleGeneralTaskAssignmentChange = (taskId: string, newAssigneeIds: string[]) => {
       updateScheduleAssignment('generalTasks', taskId, newAssigneeIds);
-      toast({ title: "General Task Assignments Updated (Schedule Only)" });
+      toast({ title: "General Task Assignments Updated" });
   };
 
   const handleInspectionDateChange = (inspectionId: string, newDate: string) => {
@@ -291,7 +270,7 @@ export default function CreateSchedulePage() {
 
   const handleInspectionAssignmentChange = (inspectionId: string, newInspectorUids: string[]) => {
     updateScheduleAssignment('inspections', inspectionId, newInspectorUids);
-    toast({ title: "Inspection Reassigned (Schedule Only)" });
+    toast({ title: "Inspection Reassigned" });
   };
 
   const handleSaveOrUpdate = () => {
@@ -299,36 +278,12 @@ export default function CreateSchedulePage() {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
     }
-    if (!firestore || !profile) {
-      toast({ variant: 'destructive', title: 'Error', description: 'Could not save schedule. User not found.' });
-      return;
-    }
-
-    if (isEditing) {
-      toast({
+    
+    toast({
         title: 'Schedule Finalized',
-        description: `Changes for ${date} have been confirmed.`,
-      });
-      router.push('/schedule');
-    } else {
-      const schedulesRef = collection(firestore, 'schedules');
-      const newScheduleData = {
-        date,
-        createdAt: new Date().toISOString(),
-        createdBy: {
-            uid: profile.uid,
-            displayName: profile.displayName || profile.email,
-        }
-      };
-
-      addDocumentNonBlocking(schedulesRef, newScheduleData);
-
-      toast({
-        title: 'Schedule Entry Created',
-        description: `The base schedule for ${date} has been saved.`,
-      });
-      router.push('/schedule');
-    }
+        description: `All assignments for ${date} have been confirmed.`,
+    });
+    router.push('/schedule');
   };
 
   return (
@@ -422,11 +377,11 @@ export default function CreateSchedulePage() {
                     <div className="flex items-center gap-3">
                       <Video className="h-5 w-5 text-muted-foreground"/>
                       <span>Meetings & Appointments</span>
-                      <Badge variant="secondary">{scheduledMeetingsForDate.length + scheduledAppointmentsForDate.length}</Badge>
+                      <Badge variant="secondary">{scheduledMeetingsForDate.length + (scheduledAppointmentsForDate?.length || 0)}</Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="px-6 pb-6 pt-0">
-                      {(scheduledMeetingsForDate.length > 0 || scheduledAppointmentsForDate.length > 0) ? (
+                      {(scheduledMeetingsForDate.length > 0 || (scheduledAppointmentsForDate && scheduledAppointmentsForDate.length > 0)) ? (
                           <Table>
                               <TableHeader>
                                   <TableRow>
@@ -438,7 +393,7 @@ export default function CreateSchedulePage() {
                                   </TableRow>
                               </TableHeader>
                               <TableBody>
-                                  {[...scheduledMeetingsForDate, ...scheduledAppointmentsForDate].map(meeting => (
+                                  {[...scheduledMeetingsForDate, ...(scheduledAppointmentsForDate || [])].map(meeting => (
                                       <TableRow key={meeting.id}>
                                           <TableCell>{meeting.clientName || 'N/A'}</TableCell>
                                           <TableCell className="font-medium">
