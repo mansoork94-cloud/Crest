@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -75,7 +76,10 @@ function ReportContent({ date }: { date: string | null }) {
                                 <ul className="space-y-3">
                                     {scheduledVisitsForDate.map(visit => (
                                         <li key={visit.id}>
-                                            <p><span className="font-semibold">{visit.clientName}:</span> {visit.title}</p>
+                                            <p>
+                                                <span className="font-semibold">{visit.clientName}:</span> {visit.title}
+                                                {visit.timeAtSite && <span className="ml-2 text-primary font-medium">({visit.timeAtSite})</span>}
+                                            </p>
                                             <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
                                         </li>
                                     ))}
@@ -85,12 +89,15 @@ function ReportContent({ date }: { date: string | null }) {
                         <Separator className="my-6" />
 
                         <section>
-                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">Appointments</h2>
+                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">Meetings & Appointments</h2>
                             {scheduledAppointmentsForDate.length > 0 ? (
                                 <ul className="space-y-3">
                                     {scheduledAppointmentsForDate.map(appt => (
                                         <li key={appt.id}>
-                                            <p><span className="font-semibold">{appt.clientName || 'Internal'}:</span> {appt.title}</p>
+                                            <p>
+                                                <span className="font-semibold">{appt.clientName || 'Internal'}:</span> {appt.title}
+                                                {appt.timeAtSite && <span className="ml-2 text-primary font-medium">({appt.timeAtSite})</span>}
+                                            </p>
                                             <p className="text-sm text-muted-foreground pl-2">Members: {appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
                                         </li>
                                     ))}
@@ -105,7 +112,10 @@ function ReportContent({ date }: { date: string | null }) {
                                 <ul className="space-y-3">
                                     {scheduledSiteVisitsForDate.map(visit => (
                                         <li key={visit.id}>
-                                            <p><span className="font-semibold">{visit.clientName || 'Internal'}:</span> {visit.title}</p>
+                                            <p>
+                                                <span className="font-semibold">{visit.clientName || 'Internal'}:</span> {visit.title}
+                                                {visit.timeAtSite && <span className="ml-2 text-primary font-medium">({visit.timeAtSite})</span>}
+                                            </p>
                                             <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
                                         </li>
                                     ))}
@@ -120,16 +130,13 @@ function ReportContent({ date }: { date: string | null }) {
                                 <ul className="space-y-4">
                                     {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
                                         <li key={clientName}>
-                                            <p className="font-semibold">{clientName}</p>
+                                            <p>
+                                                <span className="font-semibold">{clientName}</span>
+                                                {data.timeAtSite && <span className="ml-2 text-primary font-medium">({data.timeAtSite})</span>}
+                                            </p>
                                             <div className="pl-4 mt-2">
                                                 <p className="text-sm font-medium">Members:</p>
                                                 <p className="text-sm text-muted-foreground pl-2 mb-2">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                                <p className="text-sm font-medium">Tasks:</p>
-                                                <ul className="list-disc list-inside pl-2">
-                                                    {data.tasks.map(task => (
-                                                        <li key={task.id} className="text-sm">{task.name} <span className="text-xs text-muted-foreground">({task.workScopeName})</span></li>
-                                                    ))}
-                                                </ul>
                                             </div>
                                         </li>
                                     ))}
@@ -144,8 +151,11 @@ function ReportContent({ date }: { date: string | null }) {
                                 <ul className="space-y-3">
                                     {scheduledTicketsForDate.map(ticket => (
                                         <li key={ticket.id}>
-                                            <p><span className="font-semibold">{ticket.clientName}:</span> {ticket.title}</p>
-                                            <p className="text-sm text-muted-foreground pl-2">Assigned To: {ticket.assignedToName || 'Unassigned'}</p>
+                                            <p>
+                                                <span className="font-semibold">{ticket.clientName}:</span> {ticket.title}
+                                                {ticket.timeAtSite && <span className="ml-2 text-primary font-medium">({ticket.timeAtSite})</span>}
+                                            </p>
+                                            <p className="text-sm text-muted-foreground pl-2">Assigned To: {ticket.assignedTo?.map(a => a.displayName).join(', ') || 'Unassigned'}</p>
                                         </li>
                                     ))}
                                 </ul>

@@ -385,6 +385,22 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[]; timeAtSite?: string }>);
   }, [activeProjects, allUsers, filterUnassigned, scheduleForDate]);
 
+  const scheduledTasksByClient = useMemo(() => {
+    const clients: Record<string, { projectMembers: ProjectMember[], tasks: any[], timeAtSite: string }> = {};
+    
+    Object.values(scheduledTasksByProject).forEach(projectData => {
+        if (!clients[projectData.clientName]) {
+            clients[projectData.clientName] = { projectMembers: [], tasks: [], timeAtSite: projectData.timeAtSite || '' };
+        }
+        projectData.projectMembers.forEach(m => {
+            if (!clients[projectData.clientName].projectMembers.find(pm => pm.uid === m.uid)) {
+                clients[projectData.clientName].projectMembers.push(m);
+            }
+        });
+    });
+    return clients;
+  }, [scheduledTasksByProject]);
+
     const activitiesByMember = useMemo(() => {
         if (!date || !allUsers) return [];
         const members: Record<string, { userId: string; userName: string; photoURL: string | null; activities: any[] }> = {};
@@ -523,6 +539,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     scheduledSiteVisitsForDate,
     scheduledTicketsForDate,
     scheduledTasksByProject,
+    scheduledTasksByClient,
     amcs,
     appointments,
     meetings,
