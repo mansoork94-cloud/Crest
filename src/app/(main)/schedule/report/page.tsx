@@ -88,7 +88,7 @@ function ScheduleReportContent() {
                 icon: <MapPin className="h-5 w-5" />,
                 items: scheduledSiteVisitsForDate.map(v => ({
                     title: `${v.clientName || 'Internal'}: ${v.title}`,
-                    staff: v.members?.map((m: any) => m.displayName) || [],
+                    staff: v.members?.map(m => m.displayName) || [],
                     timeAtSite: v.timeAtSite
                 }))
             });
@@ -247,14 +247,14 @@ function ScheduleReportContent() {
                             <p className="text-muted-foreground">No activities scheduled for {reportDate}.</p>
                         ) : viewMode === 'members' ? (
                             <div className="space-y-8">
-                                {/* Simplified Off Day Section */}
+                                {/* Simplified Off Day Section - Styled Green */}
                                 {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 && (
-                                    <div className="mb-8 p-4 border rounded-md bg-muted/30 break-inside-avoid">
+                                    <div className="mb-8 p-4 border rounded-md bg-primary/5 border-primary/20 break-inside-avoid">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <Moon className="h-4 w-4 text-muted-foreground" />
-                                            <span className="text-xs font-black uppercase tracking-[0.2em] text-muted-foreground">Staff on Off Day</span>
+                                            <Moon className="h-4 w-4 text-primary" />
+                                            <span className="text-xs font-black uppercase tracking-[0.2em] text-primary">Staff on Off Day</span>
                                         </div>
-                                        <p className="text-sm font-medium">
+                                        <p className="text-sm font-medium text-primary/90">
                                             {scheduleForDate.offDayUids.map((uid, index) => {
                                                 const user = allUsers?.find(u => u.uid === uid);
                                                 if (!user) return null;
@@ -305,11 +305,11 @@ function ScheduleReportContent() {
                         ) : (
                             <div className="space-y-8">
                                 {activitiesByCategory.map(catData => (
-                                    <section key={catData.type} className={cn("break-inside-avoid", catData.type === 'Off Day' ? "p-4 border rounded-md bg-muted/30" : "mb-8")}>
+                                    <section key={catData.type} className={cn("break-inside-avoid", catData.type === 'Off Day' ? "p-4 border rounded-md bg-primary/5 border-primary/20" : "mb-8")}>
                                         <h2 className={cn(
                                             "flex items-center gap-3 uppercase tracking-wider",
                                             catData.type === 'Off Day' 
-                                                ? "text-xs font-black text-muted-foreground mb-2" 
+                                                ? "text-xs font-black text-primary mb-2" 
                                                 : "text-xl font-bold text-primary mb-4 border-b pb-2"
                                         )}>
                                             {catData.icon}
@@ -319,7 +319,7 @@ function ScheduleReportContent() {
                                             {catData.items.map((item: any, idx: number) => (
                                                 <div key={idx} className="text-sm">
                                                     {catData.type === 'Off Day' ? (
-                                                        <p className="font-medium">{item.staff.join(', ')}</p>
+                                                        <p className="font-medium text-primary/90">{item.staff.join(', ')}</p>
                                                     ) : (
                                                         <>
                                                             <p className="font-bold">{item.title} {item.timeAtSite && <span className="text-primary">({item.timeAtSite})</span>}</p>
