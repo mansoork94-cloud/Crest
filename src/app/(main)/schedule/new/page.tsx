@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -392,10 +391,10 @@ export default function CreateSchedulePage() {
                                           </TableCell>
                                           <TableCell>
                                               <Input
-                                                  placeholder="e.g. 10:00 AM"
+                                                  type="time"
                                                   value={visit.timeAtSite || ''}
                                                   onChange={(e) => updateScheduleTime('ppmVisits', visit.id, e.target.value)}
-                                                  className="w-28"
+                                                  className="w-32"
                                               />
                                           </TableCell>
                                           <TableCell>
@@ -459,10 +458,10 @@ export default function CreateSchedulePage() {
                                           </TableCell>
                                           <TableCell>
                                               <Input
-                                                  placeholder="e.g. 11:30 AM"
+                                                  type="time"
                                                   value={meeting.timeAtSite || ''}
                                                   onChange={(e) => updateScheduleTime('meetings', meeting.id, e.target.value)}
-                                                  className="w-28"
+                                                  className="w-32"
                                               />
                                           </TableCell>
                                           <TableCell>
@@ -526,10 +525,10 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell>
                                           <Input
-                                              placeholder="e.g. 02:00 PM"
+                                              type="time"
                                               value={visit.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('siteVisits', visit.id, e.target.value)}
-                                              className="w-28"
+                                              className="w-32"
                                           />
                                       </TableCell>
                                       <TableCell>
@@ -609,10 +608,10 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell className='align-top'>
                                           <Input
-                                              placeholder="e.g. Full Day"
+                                              type="time"
                                               value={projectData?.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('projects', project.id, e.target.value)}
-                                              className="w-28"
+                                              className="w-32"
                                           />
                                       </TableCell>
                                   </TableRow>
@@ -664,10 +663,10 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell>
                                           <Input
-                                              placeholder="e.g. 09:00 AM"
+                                              type="time"
                                               value={ticket.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('tickets', ticket.id, e.target.value)}
-                                              className="w-28"
+                                              className="w-32"
                                           />
                                       </TableCell>
                                       <TableCell>
@@ -727,10 +726,10 @@ export default function CreateSchedulePage() {
                               </TableCell>
                               <TableCell>
                                   <Input
-                                      placeholder="e.g. Morning"
+                                      type="time"
                                       value={session.timeAtSite || ''}
                                       onChange={(e) => updateScheduleTime('troubleshootings', session.id, e.target.value)}
-                                      className="w-28"
+                                      className="w-32"
                                   />
                               </TableCell>
                               <TableCell>
@@ -792,10 +791,10 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell>
                                           <Input
-                                              placeholder="e.g. 10:00 AM"
+                                              type="time"
                                               value={task.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('generalTasks', task.id, e.target.value)}
-                                              className="w-28"
+                                              className="w-32"
                                           />
                                       </TableCell>
                                       <TableCell>
@@ -855,10 +854,10 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell>
                                           <Input
-                                              placeholder="e.g. 01:00 PM"
+                                              type="time"
                                               value={inspection.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('inspections', inspection.id, e.target.value)}
-                                              className="w-28"
+                                              className="w-32"
                                           />
                                       </TableCell>
                                       <TableCell>
