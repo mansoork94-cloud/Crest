@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -102,6 +101,43 @@ export default function CreateSchedulePage() {
 
   useLeavePrompt(isDirty);
 
+  // Decoupled Helper: Upsert Schedule with new assignment
+  const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
+    if (!firestore || !profile || !date) return;
+
+    if (scheduleForDate) {
+        const currentAssignments = scheduleForDate.assignments || {};
+        const currentCategoryAssignments = (currentAssignments as any)[category] || {};
+        
+        const updatedAssignments = {
+            ...currentAssignments,
+            [category]: {
+                ...currentCategoryAssignments,
+                [entityId]: memberIds
+            }
+        };
+        
+        updateDocumentNonBlocking(doc(firestore, 'schedules', scheduleForDate.id), {
+            assignments: updatedAssignments
+        });
+    } else {
+        const newScheduleData = {
+            date,
+            createdAt: new Date().toISOString(),
+            createdBy: {
+                uid: profile.uid,
+                displayName: profile.displayName || profile.email,
+            },
+            assignments: {
+                [category]: {
+                    [entityId]: memberIds
+                }
+            }
+        };
+        addDocumentNonBlocking(collection(firestore, 'schedules'), newScheduleData);
+    }
+  };
+
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
     if (!firestore || !amcs) return;
     const amc = amcs.find(a => a.id === amcId);
@@ -122,27 +158,8 @@ export default function CreateSchedulePage() {
   };
   
   const handlePpmVisitMembersChange = (amcId: string, visitId: string, newMemberIds: string[]) => {
-    if (!firestore || !amcs || !allUsers) return;
-    const amc = amcs.find(a => a.id === amcId);
-    if (!amc) return;
-
-    const newMembers: WorkLogUser[] = newMemberIds.map(uid => {
-      const user = allUsers.find(u => u.uid === uid);
-      return {
-        uid,
-        displayName: user?.displayName || user?.email || '',
-      }
-    }).filter(t => t.displayName);
-
-    const updatedVisits = amc.ppmVisits?.map(v => 
-        v.id === visitId ? { ...v, members: newMembers } : v
-    );
-
-    if (updatedVisits) {
-        const amcRef = doc(firestore, 'amcs', amcId);
-        updateDocumentNonBlocking(amcRef, { ppmVisits: updatedVisits });
-        toast({ title: "PPM Visit Members Updated" });
-    }
+    updateScheduleAssignment('ppmVisits', visitId, newMemberIds);
+    toast({ title: "PPM Visit Members Updated (Schedule Only)" });
   };
 
   const handleMeetingDateChange = (meetingId: string, newDate: string) => {
@@ -156,25 +173,8 @@ export default function CreateSchedulePage() {
   };
 
   const handleMeetingMembersChange = (meetingId: string, newMemberIds: string[]) => {
-      if (!firestore || !allUsers || !meetings) return;
-
-      const meeting = meetings.find(m => m.id === meetingId);
-      if (!meeting) return;
-      
-      const meetingRef = doc(firestore, 'meetings', meeting.id);
-
-      const newMembers: MeetingMember[] = newMemberIds.map(uid => {
-        const user = allUsers.find(u => u.uid === uid);
-        const existingMember = meeting.members.find(m => m.uid === uid);
-        return {
-          uid,
-          displayName: user?.displayName || user?.email || '',
-          role: existingMember?.role || 'viewer'
-        }
-      });
-
-      updateDocumentNonBlocking(meetingRef, { members: newMembers, memberUids: newMemberIds });
-      toast({ title: "Meeting Members Updated" });
+      updateScheduleAssignment('meetings', meetingId, newMemberIds);
+      toast({ title: "Meeting Members Updated (Schedule Only)" });
   };
 
   const handleSiteVisitDateChange = (visitId: string, newDate: string) => {
@@ -188,25 +188,8 @@ export default function CreateSchedulePage() {
   };
 
   const handleSiteVisitMembersChange = (visitId: string, newMemberIds: string[]) => {
-      if (!firestore || !allUsers || !siteVisits) return;
-
-      const siteVisit = siteVisits.find(sv => sv.id === visitId);
-      if (!siteVisit) return;
-      
-      const siteVisitRef = doc(firestore, 'site-visits', siteVisit.id);
-
-      const newMembers = newMemberIds.map(uid => {
-        const user = allUsers.find(u => u.uid === uid);
-        const existingMember = siteVisit.members.find(m => m.uid === uid);
-        return {
-          uid,
-          displayName: user?.displayName || user?.email || '',
-          role: existingMember?.role || 'viewer'
-        }
-      });
-
-      updateDocumentNonBlocking(siteVisitRef, { members: newMembers, memberUids: newMemberIds });
-      toast({ title: "Site Visit Members Updated" });
+      updateScheduleAssignment('siteVisits', visitId, newMemberIds);
+      toast({ title: "Site Visit Members Updated (Schedule Only)" });
   };
 
   const handleTicketDateChange = (ticketId: string, newDate: string) => {
@@ -220,21 +203,8 @@ export default function CreateSchedulePage() {
   };
 
   const handleTicketAssignmentChange = (ticketId: string, newAssigneeIds: string[]) => {
-      if (!firestore || !staffUsers || !tickets) return;
-      const ticketRef = doc(firestore, 'tickets', ticketId);
-      
-      const assignedTo = staffUsers
-        .filter(u => newAssigneeIds.includes(u.uid))
-        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email || '' }));
-
-      const updateData = {
-          assignedTo,
-          assignedToUids: newAssigneeIds,
-          updatedAt: new Date().toISOString(),
-      };
-
-      updateDocumentNonBlocking(ticketRef, updateData);
-      toast({ title: "Ticket Assignments Updated" });
+      updateScheduleAssignment('tickets', ticketId, newAssigneeIds);
+      toast({ title: "Ticket Assignments Updated (Schedule Only)" });
   };
 
   const handleTroubleshootingDateChange = (troubleshootingId: string, newDate: string) => {
@@ -248,65 +218,13 @@ export default function CreateSchedulePage() {
   };
 
   const handleTroubleshootingMembersChange = (troubleshootingId: string, newMemberIds: string[]) => {
-      if (!firestore || !allUsers || !troubleshootings) return;
-
-      const troubleshooting = troubleshootings.find(ts => ts.id === troubleshootingId);
-      if (!troubleshooting) return;
-      
-      const troubleshootingRef = doc(firestore, 'troubleshooting', troubleshooting.id);
-
-      const newMembers: TroubleshootingMember[] = newMemberIds.map(uid => {
-        const user = allUsers.find(u => u.uid === uid);
-        const existingMember = troubleshooting.members.find(m => m.uid === uid);
-        return {
-          uid,
-          displayName: user?.displayName || user?.email || '',
-          role: existingMember?.role || 'viewer'
-        }
-      });
-
-      updateDocumentNonBlocking(troubleshootingRef, { members: newMembers, memberUids: newMemberIds });
-      toast({ title: "Troubleshooting Members Updated" });
+      updateScheduleAssignment('troubleshootings', troubleshootingId, newMemberIds);
+      toast({ title: "Troubleshooting Members Updated (Schedule Only)" });
   };
 
   const handleProjectMembersChange = (projectId: string, newMemberIds: string[]) => {
-    if (!firestore || !profile || !date) return;
-
-    if (scheduleForDate) {
-        // Update existing schedule
-        const currentAssignments = scheduleForDate.assignments || {};
-        const currentProjectAssignments = currentAssignments.projects || {};
-        
-        const updatedAssignments = {
-            ...currentAssignments,
-            projects: {
-                ...currentProjectAssignments,
-                [projectId]: newMemberIds
-            }
-        };
-        
-        updateDocumentNonBlocking(doc(firestore, 'schedules', scheduleForDate.id), {
-            assignments: updatedAssignments
-        });
-    } else {
-        // Create new schedule doc with this assignment
-        const newScheduleData = {
-            date,
-            createdAt: new Date().toISOString(),
-            createdBy: {
-                uid: profile.uid,
-                displayName: profile.displayName || profile.email,
-            },
-            assignments: {
-                projects: {
-                    [projectId]: newMemberIds
-                }
-            }
-        };
-        addDocumentNonBlocking(collection(firestore, 'schedules'), newScheduleData);
-    }
-
-    toast({ title: 'Schedule updated for this project' });
+    updateScheduleAssignment('projects', projectId, newMemberIds);
+    toast({ title: 'Schedule Updated for Project (Daily Only)' });
   };
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
@@ -320,21 +238,8 @@ export default function CreateSchedulePage() {
   };
 
   const handleGeneralTaskAssignmentChange = (taskId: string, newAssigneeIds: string[]) => {
-      if (!firestore || !staffUsers || !generalTasks) return;
-      const taskRef = doc(firestore, 'generalTasks', taskId);
-      
-      const assignedTo = staffUsers
-        .filter(u => newAssigneeIds.includes(u.uid))
-        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email || '' }));
-
-      const updateData = {
-          assignedTo,
-          assignedToUids: newAssigneeIds,
-          updatedAt: new Date().toISOString(),
-      };
-
-      updateDocumentNonBlocking(taskRef, updateData);
-      toast({ title: "Ticket Assignments Updated" });
+      updateScheduleAssignment('generalTasks', taskId, newAssigneeIds);
+      toast({ title: "General Task Assignments Updated (Schedule Only)" });
   };
 
   const handleInspectionDateChange = (inspectionId: string, newDate: string) => {
@@ -348,19 +253,8 @@ export default function CreateSchedulePage() {
   };
 
   const handleInspectionAssignmentChange = (inspectionId: string, newInspectorUids: string[]) => {
-    if (!firestore || !allUsers || !inspections) return;
-    const inspectionRef = doc(firestore, 'inspections', inspectionId);
-    
-    const inspectors = allUsers
-        .filter(u => newInspectorUids.includes(u.uid))
-        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
-
-    updateDocumentNonBlocking(inspectionRef, { 
-      inspectors, 
-      inspectorUids: newInspectorUids,
-      updatedAt: new Date().toISOString() 
-    });
-    toast({ title: "Inspection Reassigned" });
+    updateScheduleAssignment('inspections', inspectionId, newInspectorUids);
+    toast({ title: "Inspection Reassigned (Schedule Only)" });
   };
 
   const handleSaveOrUpdate = () => {
@@ -375,8 +269,8 @@ export default function CreateSchedulePage() {
 
     if (isEditing) {
       toast({
-        title: 'Schedule Updated',
-        description: `Changes for ${date} have been saved.`,
+        title: 'Schedule Finalized',
+        description: `Changes for ${date} have been confirmed.`,
       });
       router.push('/schedule');
     } else {
@@ -393,8 +287,8 @@ export default function CreateSchedulePage() {
       addDocumentNonBlocking(schedulesRef, newScheduleData);
 
       toast({
-        title: 'Schedule Entry Saved',
-        description: `The schedule entry for ${date} has been saved.`,
+        title: 'Schedule Entry Created',
+        description: `The base schedule for ${date} has been saved.`,
       });
       router.push('/schedule');
     }
@@ -412,7 +306,7 @@ export default function CreateSchedulePage() {
         <CardHeader>
           <CardTitle>{isEditing ? 'Edit Schedule Entry' : 'Add Schedule Entry'}</CardTitle>
           <CardDescription>
-            {isEditing ? `Viewing schedule for ${date}. Any event changes are saved automatically.` : 'Select a date to see scheduled events and save the daily schedule.'}
+            {isEditing ? `Viewing schedule for ${date}. Any event changes are saved independently for this date.` : 'Select a date to see scheduled events and finalize the daily staff plan.'}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
@@ -481,12 +375,12 @@ export default function CreateSchedulePage() {
                   <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
                     <div className="flex items-center gap-3">
                       <Video className="h-5 w-5 text-muted-foreground"/>
-                      <span>Meetings</span>
-                      <Badge variant="secondary">{scheduledMeetingsForDate.length}</Badge>
+                      <span>Meetings & Appointments</span>
+                      <Badge variant="secondary">{scheduledMeetingsForDate.length + scheduledAppointmentsForDate.length}</Badge>
                     </div>
                   </AccordionTrigger>
                   <AccordionContent className="px-6 pb-6 pt-0">
-                      {scheduledMeetingsForDate.length > 0 ? (
+                      {(scheduledMeetingsForDate.length > 0 || scheduledAppointmentsForDate.length > 0) ? (
                           <Table>
                               <TableHeader>
                                   <TableRow>
@@ -497,18 +391,19 @@ export default function CreateSchedulePage() {
                                   </TableRow>
                               </TableHeader>
                               <TableBody>
-                                  {scheduledMeetingsForDate.map(meeting => (
+                                  {/* Merge both meetings and legacy appointments into one list */}
+                                  {[...scheduledMeetingsForDate, ...scheduledAppointmentsForDate].map(meeting => (
                                       <TableRow key={meeting.id}>
                                           <TableCell>{meeting.clientName || 'N/A'}</TableCell>
                                           <TableCell className="font-medium">
-                                              <Link href={`/meeting/${meeting.id}/edit`} className="hover:underline">
+                                              <Link href={meeting.id.startsWith('meeting') ? `/meeting/${meeting.id}/edit` : `/appointment/${meeting.id}/edit`} className="hover:underline">
                                                   {meeting.title}
                                               </Link>
                                           </TableCell>
                                           <TableCell>
                                               <MultiSelect
                                                   options={userOptions}
-                                                  selected={meeting.members?.map(m => m.uid) || []}
+                                                  selected={meeting.members?.map((m: any) => m.uid) || []}
                                                   onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
                                                   placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                                   className="w-full"
@@ -566,7 +461,7 @@ export default function CreateSchedulePage() {
                                       <TableCell>
                                           <MultiSelect
                                               options={userOptions}
-                                              selected={visit.members?.map(m => m.uid) || []}
+                                              selected={visit.members?.map((m: any) => m.uid) || []}
                                               onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
                                               placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                               className="w-full"
@@ -608,7 +503,7 @@ export default function CreateSchedulePage() {
                                   <TableRow>
                                       <TableHead>Project</TableHead>
                                       <TableHead>Tasks for {date}</TableHead>
-                                      <TableHead>Members</TableHead>
+                                      <TableHead>Staff Members</TableHead>
                                   </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -639,9 +534,9 @@ export default function CreateSchedulePage() {
                                       <TableCell className='align-top'>
                                           <MultiSelect
                                               options={staffUserOptions}
-                                              selected={effectiveMembers.map((m: ProjectMember) => m.uid)}
+                                              selected={effectiveMembers.map((m: any) => m.uid)}
                                               onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
-                                              placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                              placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
                                               className="w-full"
                                               disabled={isUsersLoading}
                                           />
@@ -747,7 +642,7 @@ export default function CreateSchedulePage() {
                               <TableCell>
                                 <MultiSelect
                                   options={userOptions}
-                                  selected={session.members?.map(m => m.uid) || []}
+                                  selected={session.members?.map((m: any) => m.uid) || []}
                                   onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
                                   placeholder={isUsersLoading ? 'Loading...' : 'Select members...'}
                                   className="w-full"
@@ -887,7 +782,7 @@ export default function CreateSchedulePage() {
         </CardContent>
         <CardFooter className="justify-end space-x-2">
           <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading}>
-            {isEditing ? 'Update' : 'Save'}
+            {isEditing ? 'Confirm Daily Staff Plan' : 'Save Daily Plan'}
           </Button>
         </CardFooter>
       </Card>

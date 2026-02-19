@@ -1,5 +1,3 @@
-
-
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -435,6 +433,13 @@ export type Schedule = {
   };
   assignments?: {
     projects?: Record<string, string[]>; // projectId -> memberUids
+    ppmVisits?: Record<string, string[]>; // visitId -> memberUids
+    meetings?: Record<string, string[]>; // meetingId -> memberUids
+    siteVisits?: Record<string, string[]>; // visitId -> memberUids
+    tickets?: Record<string, string[]>; // ticketId -> memberUids
+    troubleshootings?: Record<string, string[]>; // tsId -> memberUids
+    generalTasks?: Record<string, string[]>; // taskId -> memberUids
+    inspections?: Record<string, string[]>; // inspectionId -> memberUids
   }
 };
 
@@ -652,4 +657,3 @@ export type GeneralTask = {
   createdAt: string;
   updatedAt: string;
 };
-

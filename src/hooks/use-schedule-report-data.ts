@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -74,10 +73,21 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             const isAfterStartDate = date >= visit.scheduledDate;
 
             if (isOnDate || (isOngoing && isAfterStartDate)) {
-                const membersToShow = visit.members?.filter(member => {
-                    const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
-                });
+                // Decoupling: check schedule assignments
+                const assignedUids = scheduleForDate?.assignments?.ppmVisits?.[visit.id];
+                
+                let membersToShow: WorkLogUser[] = [];
+                if (assignedUids) {
+                    membersToShow = assignedUids.map(uid => {
+                        const user = allUsers.find(u => u.uid === uid);
+                        return { uid, displayName: user?.displayName || user?.email || '' };
+                    }).filter(m => m.displayName);
+                } else {
+                    membersToShow = visit.members?.filter(member => {
+                        const userProfile = allUsers.find(u => u.uid === member.uid);
+                        return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+                    }) || [];
+                }
                 
                 visitsForDate.push({
                     ...visit,
@@ -95,23 +105,35 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     }
     return visitsForDate;
 
-  }, [amcs, date, allUsers, filterUnassigned]);
+  }, [amcs, date, allUsers, filterUnassigned, scheduleForDate]);
 
   const scheduledAppointmentsForDate = useMemo(() => {
     if (!appointments || !date || !allUsers) return [];
-    let appointmentsForDate = appointments.filter(appointment => appointment.date === date).map(appointment => ({
-        ...appointment,
-        members: appointment.members.filter(member => {
-            const userProfile = allUsers.find(u => u.uid === member.uid);
-            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
-        })
-    }));
+    let appointmentsForDate = appointments.filter(appointment => appointment.date === date).map(appointment => {
+        // Decoupling: check schedule assignments
+        const assignedUids = scheduleForDate?.assignments?.meetings?.[appointment.id]; // using meetings key for appointments/meetings
+        
+        let members: any[] = [];
+        if (assignedUids) {
+            members = assignedUids.map(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
+            }).filter(m => m.displayName);
+        } else {
+            members = appointment.members.filter(member => {
+                const userProfile = allUsers.find(u => u.uid === member.uid);
+                return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+            });
+        }
+
+        return { ...appointment, members };
+    });
     
     if (filterUnassigned) {
         return appointmentsForDate.filter(appointment => appointment.members.length > 0);
     }
     return appointmentsForDate;
-  }, [appointments, date, allUsers, filterUnassigned]);
+  }, [appointments, date, allUsers, filterUnassigned, scheduleForDate]);
 
   const scheduledMeetingsForDate = useMemo(() => {
     if (!meetings || !date || !allUsers) return [];
@@ -121,45 +143,81 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const isAfterStartDate = date >= meeting.date;
         return meeting.date === date || (isOngoing && isAfterStartDate);
       })
-      .map(meeting => ({
-        ...meeting,
-        members: meeting.members.filter(member => {
-            const userProfile = allUsers.find(u => u.uid === member.uid);
-            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
-        })
-      }));
+      .map(meeting => {
+        // Decoupling: check schedule assignments
+        const assignedUids = scheduleForDate?.assignments?.meetings?.[meeting.id];
+        
+        let members: any[] = [];
+        if (assignedUids) {
+            members = assignedUids.map(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
+            }).filter(m => m.displayName);
+        } else {
+            members = meeting.members.filter(member => {
+                const userProfile = allUsers.find(u => u.uid === member.uid);
+                return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+            });
+        }
+
+        return { ...meeting, members };
+      });
 
     if (filterUnassigned) {
         return meetingsForDate.filter(meeting => meeting.members.length > 0);
     }
     return meetingsForDate;
-  }, [meetings, date, allUsers, filterUnassigned]);
+  }, [meetings, date, allUsers, filterUnassigned, scheduleForDate]);
 
   const scheduledSiteVisitsForDate = useMemo(() => {
     if (!siteVisits || !date || !allUsers) return [];
-    let visitsForDate = siteVisits.filter(visit => visit.date === date).map(visit => ({
-        ...visit,
-        members: visit.members.filter(member => {
-            const userProfile = allUsers.find(u => u.uid === member.uid);
-            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
-        })
-    }));
+    let visitsForDate = siteVisits.filter(visit => visit.date === date).map(visit => {
+        // Decoupling: check schedule assignments
+        const assignedUids = scheduleForDate?.assignments?.siteVisits?.[visit.id];
+        
+        let members: any[] = [];
+        if (assignedUids) {
+            members = assignedUids.map(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
+            }).filter(m => m.displayName);
+        } else {
+            members = visit.members.filter(member => {
+                const userProfile = allUsers.find(u => u.uid === member.uid);
+                return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+            });
+        }
+
+        return { ...visit, members };
+    });
 
     if (filterUnassigned) {
         return visitsForDate.filter(visit => visit.members.length > 0);
     }
     return visitsForDate;
-  }, [siteVisits, date, allUsers, filterUnassigned]);
+  }, [siteVisits, date, allUsers, filterUnassigned, scheduleForDate]);
 
   const scheduledTicketsForDate = useMemo(() => {
-    if (!tickets || !date) return [];
-    let filteredTickets = tickets.filter(ticket => ticket.scheduledDate === date);
+    if (!tickets || !date || !allUsers) return [];
+    let filteredTickets = tickets.filter(ticket => ticket.scheduledDate === date).map(ticket => {
+        // Decoupling: check schedule assignments
+        const assignedUids = scheduleForDate?.assignments?.tickets?.[ticket.id];
+        
+        if (assignedUids) {
+            const assignedTo = assignedUids.map(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                return { uid, displayName: user?.displayName || user?.email || '' };
+            }).filter(m => m.displayName);
+            return { ...ticket, assignedTo, assignedToUids: assignedUids };
+        }
+        return ticket;
+    });
     
     if (filterUnassigned) {
         return filteredTickets.filter(ticket => ticket.assignedToUids && ticket.assignedToUids.length > 0);
     }
     return filteredTickets;
-  }, [tickets, date, filterUnassigned]);
+  }, [tickets, date, filterUnassigned, scheduleForDate, allUsers]);
   
   const scheduledTroubleshootingsForDate = useMemo(() => {
     if (!troubleshootings || !date || !allUsers) return [];
@@ -171,22 +229,34 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
         return troubleshooting.date === date || (isOngoing && isAfterStartDate);
       })
-      .map(troubleshooting => ({
-        ...troubleshooting,
-        members: troubleshooting.members.filter(member => {
-            const userProfile = allUsers.find(u => u.uid === member.uid);
-            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
-        })
-      }));
+      .map(troubleshooting => {
+        // Decoupling: check schedule assignments
+        const assignedUids = scheduleForDate?.assignments?.troubleshootings?.[troubleshooting.id];
+        
+        let members: any[] = [];
+        if (assignedUids) {
+            members = assignedUids.map(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
+            }).filter(m => m.displayName);
+        } else {
+            members = troubleshooting.members.filter(member => {
+                const userProfile = allUsers.find(u => u.uid === member.uid);
+                return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+            });
+        }
+
+        return { ...troubleshooting, members };
+      });
       
     if (filterUnassigned) {
         return filteredSessions.filter(session => (session.members && session.members.length > 0) || session.assistanceUid);
     }
     return filteredSessions;
-  }, [troubleshootings, date, allUsers, filterUnassigned]);
+  }, [troubleshootings, date, allUsers, filterUnassigned, scheduleForDate]);
 
   const scheduledGeneralTasksForDate = useMemo(() => {
-    if (!generalTasks || !date) return [];
+    if (!generalTasks || !date || !allUsers) return [];
     let filteredTasks = generalTasks.filter(task => {
         const isOnDate = task.dueDate === date;
         const isOngoing = task.status !== 'Done';
@@ -194,13 +264,25 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const taskCreationDate = task.createdAt.split('T')[0];
         const isAfterCreationDate = date >= taskCreationDate;
         return isOnDate || (isOngoing && isAfterCreationDate);
+    }).map(task => {
+        // Decoupling: check schedule assignments
+        const assignedUids = scheduleForDate?.assignments?.generalTasks?.[task.id];
+        
+        if (assignedUids) {
+            const assignedTo = assignedUids.map(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                return { uid, displayName: user?.displayName || user?.email || '' };
+            }).filter(m => m.displayName);
+            return { ...task, assignedTo, assignedToUids: assignedUids };
+        }
+        return task;
     });
 
     if (filterUnassigned) {
         return filteredTasks.filter(task => task.assignedToUids && task.assignedToUids.length > 0);
     }
     return filteredTasks;
-  }, [generalTasks, date, filterUnassigned]);
+  }, [generalTasks, date, filterUnassigned, scheduleForDate, allUsers]);
   
   const scheduledInspectionsForDate = useMemo(() => {
     if (!inspections || !date || !allUsers) return [];
@@ -208,13 +290,25 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const isOnDate = inspection.date === date;
         const isOngoing = inspection.status === 'Scheduled' || inspection.status === 'In Progress';
         return isOnDate && isOngoing;
+    }).map(inspection => {
+        // Decoupling: check schedule assignments
+        const assignedUids = scheduleForDate?.assignments?.inspections?.[inspection.id];
+        
+        if (assignedUids) {
+            const inspectors = assignedUids.map(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                return { uid, displayName: user?.displayName || user?.email || '' };
+            }).filter(m => m.displayName);
+            return { ...inspection, inspectors, inspectorUids: assignedUids };
+        }
+        return inspection;
     });
 
     if (filterUnassigned) {
         return inspectionsForDate.filter(i => i.inspectorUids && i.inspectorUids.length > 0);
     }
     return inspectionsForDate;
-  }, [inspections, date, allUsers, filterUnassigned]);
+  }, [inspections, date, allUsers, filterUnassigned, scheduleForDate]);
 
   const activeProjects = useMemo(() => {
     if (!projects || !allHandovers) return [];
@@ -249,13 +343,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     return activeProjects.reduce((acc, project) => {
       const projectId = project.id;
       
-      // NEW: Check schedule assignments first
       const assignedUids = scheduleForDate?.assignments?.projects?.[projectId];
       
       let membersToShow: ProjectMember[] = [];
       
       if (assignedUids) {
-          // Use schedule-specific assignments
           membersToShow = assignedUids.map(uid => {
               const user = allUsers.find(u => u.uid === uid);
               if (!user) return null;
@@ -267,7 +359,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
               } as ProjectMember;
           }).filter((m): m is ProjectMember => m !== null);
       } else {
-          // Fallback to project members
           membersToShow = (project.members || []).filter((member: ProjectMember) => {
             const userProfile = allUsers.find(u => u.uid === member.uid);
             return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
@@ -298,7 +389,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const addUserActivity = (userId: string, userName: string | null, activity: any) => {
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
-            // double check we aren't adding clients
             if (userProfile?.role === 'client') return;
 
             if (!members[userId]) {
