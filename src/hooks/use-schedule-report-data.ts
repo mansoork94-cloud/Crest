@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -63,7 +64,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date || !allUsers) return [];
     
-    let visitsForDate: (AMC['ppmVisits'][0] & {amcId: string, clientName: string, title: string})[] = [];
+    let visitsForDate: (AMC['ppmVisits'][0] & {amcId: string, clientName: string, title: string, timeAtSite?: string})[] = [];
     amcs.forEach(amc => {
         const sortedAmcVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
         
@@ -73,8 +74,8 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             const isAfterStartDate = date >= visit.scheduledDate;
 
             if (isOnDate || (isOngoing && isAfterStartDate)) {
-                // Decoupling: check schedule assignments
                 const assignedUids = scheduleForDate?.assignments?.ppmVisits?.[visit.id];
+                const timeAtSite = scheduleForDate?.times?.ppmVisits?.[visit.id];
                 
                 let membersToShow: WorkLogUser[] = [];
                 if (assignedUids) {
@@ -94,7 +95,8 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                     members: membersToShow,
                     amcId: amc.id,
                     clientName: amc.clientName,
-                    title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`
+                    title: `${index + 1}${getOrdinalSuffix(index + 1)} PPM`,
+                    timeAtSite: timeAtSite || ''
                 });
             }
         });
@@ -110,8 +112,8 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const scheduledAppointmentsForDate = useMemo(() => {
     if (!appointments || !date || !allUsers) return [];
     let appointmentsForDate = appointments.filter(appointment => appointment.date === date).map(appointment => {
-        // Decoupling: check schedule assignments
-        const assignedUids = scheduleForDate?.assignments?.meetings?.[appointment.id]; // using meetings key for appointments/meetings
+        const assignedUids = scheduleForDate?.assignments?.meetings?.[appointment.id];
+        const timeAtSite = scheduleForDate?.times?.meetings?.[appointment.id];
         
         let members: any[] = [];
         if (assignedUids) {
@@ -126,7 +128,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             });
         }
 
-        return { ...appointment, members };
+        return { ...appointment, members, timeAtSite: timeAtSite || '' };
     });
     
     if (filterUnassigned) {
@@ -144,8 +146,8 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         return meeting.date === date || (isOngoing && isAfterStartDate);
       })
       .map(meeting => {
-        // Decoupling: check schedule assignments
         const assignedUids = scheduleForDate?.assignments?.meetings?.[meeting.id];
+        const timeAtSite = scheduleForDate?.times?.meetings?.[meeting.id];
         
         let members: any[] = [];
         if (assignedUids) {
@@ -160,7 +162,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             });
         }
 
-        return { ...meeting, members };
+        return { ...meeting, members, timeAtSite: timeAtSite || '' };
       });
 
     if (filterUnassigned) {
@@ -172,8 +174,8 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const scheduledSiteVisitsForDate = useMemo(() => {
     if (!siteVisits || !date || !allUsers) return [];
     let visitsForDate = siteVisits.filter(visit => visit.date === date).map(visit => {
-        // Decoupling: check schedule assignments
         const assignedUids = scheduleForDate?.assignments?.siteVisits?.[visit.id];
+        const timeAtSite = scheduleForDate?.times?.siteVisits?.[visit.id];
         
         let members: any[] = [];
         if (assignedUids) {
@@ -188,7 +190,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             });
         }
 
-        return { ...visit, members };
+        return { ...visit, members, timeAtSite: timeAtSite || '' };
     });
 
     if (filterUnassigned) {
@@ -200,17 +202,17 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const scheduledTicketsForDate = useMemo(() => {
     if (!tickets || !date || !allUsers) return [];
     let filteredTickets = tickets.filter(ticket => ticket.scheduledDate === date).map(ticket => {
-        // Decoupling: check schedule assignments
         const assignedUids = scheduleForDate?.assignments?.tickets?.[ticket.id];
+        const timeAtSite = scheduleForDate?.times?.tickets?.[ticket.id];
         
         if (assignedUids) {
             const assignedTo = assignedUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
                 return { uid, displayName: user?.displayName || user?.email || '' };
             }).filter(m => m.displayName);
-            return { ...ticket, assignedTo, assignedToUids: assignedUids };
+            return { ...ticket, assignedTo, assignedToUids: assignedUids, timeAtSite: timeAtSite || '' };
         }
-        return ticket;
+        return { ...ticket, timeAtSite: timeAtSite || '' };
     });
     
     if (filterUnassigned) {
@@ -230,8 +232,8 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         return troubleshooting.date === date || (isOngoing && isAfterStartDate);
       })
       .map(troubleshooting => {
-        // Decoupling: check schedule assignments
         const assignedUids = scheduleForDate?.assignments?.troubleshootings?.[troubleshooting.id];
+        const timeAtSite = scheduleForDate?.times?.troubleshootings?.[troubleshooting.id];
         
         let members: any[] = [];
         if (assignedUids) {
@@ -246,7 +248,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             });
         }
 
-        return { ...troubleshooting, members };
+        return { ...troubleshooting, members, timeAtSite: timeAtSite || '' };
       });
       
     if (filterUnassigned) {
@@ -265,17 +267,17 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const isAfterCreationDate = date >= taskCreationDate;
         return isOnDate || (isOngoing && isAfterCreationDate);
     }).map(task => {
-        // Decoupling: check schedule assignments
         const assignedUids = scheduleForDate?.assignments?.generalTasks?.[task.id];
+        const timeAtSite = scheduleForDate?.times?.generalTasks?.[task.id];
         
         if (assignedUids) {
             const assignedTo = assignedUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
                 return { uid, displayName: user?.displayName || user?.email || '' };
             }).filter(m => m.displayName);
-            return { ...task, assignedTo, assignedToUids: assignedUids };
+            return { ...task, assignedTo, assignedToUids: assignedUids, timeAtSite: timeAtSite || '' };
         }
-        return task;
+        return { ...task, timeAtSite: timeAtSite || '' };
     });
 
     if (filterUnassigned) {
@@ -291,17 +293,17 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const isOngoing = inspection.status === 'Scheduled' || inspection.status === 'In Progress';
         return isOnDate && isOngoing;
     }).map(inspection => {
-        // Decoupling: check schedule assignments
         const assignedUids = scheduleForDate?.assignments?.inspections?.[inspection.id];
+        const timeAtSite = scheduleForDate?.times?.inspections?.[inspection.id];
         
         if (assignedUids) {
             const inspectors = assignedUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
                 return { uid, displayName: user?.displayName || user?.email || '' };
             }).filter(m => m.displayName);
-            return { ...inspection, inspectors, inspectorUids: assignedUids };
+            return { ...inspection, inspectors, inspectorUids: assignedUids, timeAtSite: timeAtSite || '' };
         }
-        return inspection;
+        return { ...inspection, timeAtSite: timeAtSite || '' };
     });
 
     if (filterUnassigned) {
@@ -342,8 +344,8 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     if (!activeProjects || !allUsers) return {};
     return activeProjects.reduce((acc, project) => {
       const projectId = project.id;
-      
       const assignedUids = scheduleForDate?.assignments?.projects?.[projectId];
+      const timeAtSite = scheduleForDate?.times?.projects?.[projectId];
       
       let membersToShow: ProjectMember[] = [];
       
@@ -374,12 +376,13 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             clientName: project.clientName,
             projectMembers: [],
             tasks: [],
+            timeAtSite: timeAtSite || '',
           };
         }
         acc[projectId].projectMembers = membersToShow;
       }
       return acc;
-    }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
+    }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[]; timeAtSite?: string }>);
   }, [activeProjects, allUsers, filterUnassigned, scheduleForDate]);
 
     const activitiesByMember = useMemo(() => {
@@ -397,104 +400,95 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             members[userId].activities.push(activity);
         };
 
-        // PPM Visits
         scheduledVisitsForDate.forEach(visit => {
             visit.members?.forEach(member => {
                 addUserActivity(member.uid, member.displayName, {
                     type: 'PPM Visit',
-                    title: `${visit.clientName}: ${visit.title}`,
+                    title: `${visit.clientName}: ${visit.title}${visit.timeAtSite ? ` (${visit.timeAtSite})` : ''}`,
                 });
             });
         });
 
-        // Appointments
         scheduledAppointmentsForDate.forEach(appt => {
             appt.members?.forEach(member => {
                 addUserActivity(member.uid, member.displayName, {
                     type: 'Appointment',
-                    title: `${appt.clientName || 'Internal'}: ${appt.title}`,
+                    title: `${appt.clientName || 'Internal'}: ${appt.title}${appt.timeAtSite ? ` (${appt.timeAtSite})` : ''}`,
                 });
             });
         });
 
-        // Meetings
         scheduledMeetingsForDate.forEach(meeting => {
             meeting.members?.forEach(member => {
                 addUserActivity(member.uid, member.displayName, {
                     type: 'Meeting',
-                    title: `${meeting.clientName || 'Internal'}: ${meeting.title}`,
+                    title: `${meeting.clientName || 'Internal'}: ${meeting.title}${meeting.timeAtSite ? ` (${meeting.timeAtSite})` : ''}`,
                 });
             });
         });
         
-        // Site Visits
         scheduledSiteVisitsForDate.forEach(visit => {
             visit.members?.forEach(member => {
                 addUserActivity(member.uid, member.displayName, {
                     type: 'Site Visit',
-                    title: `${visit.clientName || 'Internal'}: ${visit.title}`,
+                    title: `${visit.clientName || 'Internal'}: ${visit.title}${visit.timeAtSite ? ` (${visit.timeAtSite})` : ''}`,
                 });
             });
         });
 
-        // Tickets
         scheduledTicketsForDate.forEach(ticket => {
             if (ticket.assignedTo && ticket.assignedTo.length > 0) {
                 ticket.assignedTo.forEach(assignee => {
                     addUserActivity(assignee.uid, assignee.displayName, {
                         type: 'Ticket',
-                        title: `${ticket.clientName}: ${ticket.title}`,
+                        title: `${ticket.clientName}: ${ticket.title}${ticket.timeAtSite ? ` (${ticket.timeAtSite})` : ''}`,
                     });
                 });
             }
         });
 
-        // Troubleshooting
         scheduledTroubleshootingsForDate.forEach(session => {
             session.members?.forEach(member => {
                  addUserActivity(member.uid, member.displayName, {
                     type: 'Troubleshooting',
-                    title: `${session.clientName || 'Internal'}: ${session.title}`,
+                    title: `${session.clientName || 'Internal'}: ${session.title}${session.timeAtSite ? ` (${session.timeAtSite})` : ''}`,
                 });
             });
             if(session.assistanceUid && session.assistanceName) {
                  addUserActivity(session.assistanceUid, session.assistanceName, {
                     type: 'Troubleshooting',
-                    title: `Assistance for ${session.title}`,
+                    title: `Assistance for ${session.title}${session.timeAtSite ? ` (${session.timeAtSite})` : ''}`,
                 });
             }
         });
 
-        // General Tasks
         scheduledGeneralTasksForDate.forEach(task => {
             if (task.assignedTo && task.assignedTo.length > 0) {
                 task.assignedTo.forEach(assignee => {
                     addUserActivity(assignee.uid, assignee.displayName, {
                         type: 'General Task',
-                        title: task.title,
+                        title: `${task.title}${task.timeAtSite ? ` (${task.timeAtSite})` : ''}`,
                     });
                 });
             }
         });
 
-        // Inspections
         scheduledInspectionsForDate.forEach(inspection => {
             if (inspection.inspectors && inspection.inspectors.length > 0) {
                 inspection.inspectors.forEach(inspector => {
                     addUserActivity(inspector.uid, inspector.displayName, {
                         type: 'Inspection',
-                        title: `${inspection.siteName}: ${inspection.title}`,
+                        title: `${inspection.siteName}: ${inspection.title}${inspection.timeAtSite ? ` (${inspection.timeAtSite})` : ''}`,
                     });
                 });
             }
         });
 
-        // Projects
         Object.values(scheduledTasksByProject).forEach(data => {
             data.projectMembers.forEach(member => {
                 addUserActivity(member.uid, member.displayName || '', {
                     type: 'Project',
-                    title: `Work on ${data.projectName}`,
+                    title: `Work on ${data.projectName}${data.timeAtSite ? ` (${data.timeAtSite})` : ''}`,
                 });
             });
         });

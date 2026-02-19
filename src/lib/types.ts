@@ -1,3 +1,4 @@
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -432,15 +433,25 @@ export type Schedule = {
     displayName: string;
   };
   assignments?: {
-    projects?: Record<string, string[]>; // projectId -> memberUids
-    ppmVisits?: Record<string, string[]>; // visitId -> memberUids
-    meetings?: Record<string, string[]>; // meetingId -> memberUids
-    siteVisits?: Record<string, string[]>; // visitId -> memberUids
-    tickets?: Record<string, string[]>; // ticketId -> memberUids
-    troubleshootings?: Record<string, string[]>; // tsId -> memberUids
-    generalTasks?: Record<string, string[]>; // taskId -> memberUids
-    inspections?: Record<string, string[]>; // inspectionId -> memberUids
-  }
+    projects?: Record<string, string[]>;
+    ppmVisits?: Record<string, string[]>;
+    meetings?: Record<string, string[]>;
+    siteVisits?: Record<string, string[]>;
+    tickets?: Record<string, string[]>;
+    troubleshootings?: Record<string, string[]>;
+    generalTasks?: Record<string, string[]>;
+    inspections?: Record<string, string[]>;
+  };
+  times?: {
+    projects?: Record<string, string>;
+    ppmVisits?: Record<string, string>;
+    meetings?: Record<string, string>;
+    siteVisits?: Record<string, string>;
+    tickets?: Record<string, string>;
+    troubleshootings?: Record<string, string>;
+    generalTasks?: Record<string, string>;
+    inspections?: Record<string, string>;
+  };
 };
 
 export type CompanyProfile = {

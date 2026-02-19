@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -103,7 +104,6 @@ export default function CreateSchedulePage() {
 
   useLeavePrompt(isDirty);
 
-  // Decoupled Helper: Upsert Schedule with new assignment
   const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
     if (!firestore || !profile || !date) return;
 
@@ -133,6 +133,42 @@ export default function CreateSchedulePage() {
             assignments: {
                 [category]: {
                     [entityId]: memberIds
+                }
+            }
+        };
+        addDocumentNonBlocking(collection(firestore, 'schedules'), newScheduleData);
+    }
+  };
+
+  const updateScheduleTime = (category: string, entityId: string, timeAtSite: string) => {
+    if (!firestore || !profile || !date) return;
+
+    if (scheduleForDate) {
+        const currentTimes = (scheduleForDate as any).times || {};
+        const currentCategoryTimes = currentTimes[category] || {};
+        
+        const updatedTimes = {
+            ...currentTimes,
+            [category]: {
+                ...currentCategoryTimes,
+                [entityId]: timeAtSite
+            }
+        };
+        
+        updateDocumentNonBlocking(doc(firestore, 'schedules', scheduleForDate.id), {
+            times: updatedTimes
+        });
+    } else {
+        const newScheduleData = {
+            date,
+            createdAt: new Date().toISOString(),
+            createdBy: {
+                uid: profile.uid,
+                displayName: profile.displayName || profile.email,
+            },
+            times: {
+                [category]: {
+                    [entityId]: timeAtSite
                 }
             }
         };
@@ -335,6 +371,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Client Name</TableHead>
                                       <TableHead>Title</TableHead>
                                       <TableHead>Members</TableHead>
+                                      <TableHead>Time at Site</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -351,6 +388,14 @@ export default function CreateSchedulePage() {
                                                   placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                                   className="w-full"
                                                   disabled={isUsersLoading}
+                                              />
+                                          </TableCell>
+                                          <TableCell>
+                                              <Input
+                                                  placeholder="e.g. 10:00 AM"
+                                                  value={visit.timeAtSite || ''}
+                                                  onChange={(e) => updateScheduleTime('ppmVisits', visit.id, e.target.value)}
+                                                  className="w-28"
                                               />
                                           </TableCell>
                                           <TableCell>
@@ -389,11 +434,11 @@ export default function CreateSchedulePage() {
                                       <TableHead>Client Name</TableHead>
                                       <TableHead>Title</TableHead>
                                       <TableHead>Members</TableHead>
+                                      <TableHead>Time at Site</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
                               <TableBody>
-                                  {/* Merge both meetings and legacy appointments into one list */}
                                   {[...scheduledMeetingsForDate, ...scheduledAppointmentsForDate].map(meeting => (
                                       <TableRow key={meeting.id}>
                                           <TableCell>{meeting.clientName || 'N/A'}</TableCell>
@@ -410,6 +455,14 @@ export default function CreateSchedulePage() {
                                                   placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                                   className="w-full"
                                                   disabled={isUsersLoading}
+                                              />
+                                          </TableCell>
+                                          <TableCell>
+                                              <Input
+                                                  placeholder="e.g. 11:30 AM"
+                                                  value={meeting.timeAtSite || ''}
+                                                  onChange={(e) => updateScheduleTime('meetings', meeting.id, e.target.value)}
+                                                  className="w-28"
                                               />
                                           </TableCell>
                                           <TableCell>
@@ -448,6 +501,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Client Name</TableHead>
                                       <TableHead>Title</TableHead>
                                       <TableHead>Members</TableHead>
+                                      <TableHead>Time at Site</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -468,6 +522,14 @@ export default function CreateSchedulePage() {
                                               placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                               className="w-full"
                                               disabled={isUsersLoading}
+                                          />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              placeholder="e.g. 02:00 PM"
+                                              value={visit.timeAtSite || ''}
+                                              onChange={(e) => updateScheduleTime('siteVisits', visit.id, e.target.value)}
+                                              className="w-28"
                                           />
                                       </TableCell>
                                       <TableCell>
@@ -506,6 +568,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Project</TableHead>
                                       <TableHead>Tasks for {date}</TableHead>
                                       <TableHead>Staff Members</TableHead>
+                                      <TableHead>Time at Site</TableHead>
                                   </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -514,7 +577,8 @@ export default function CreateSchedulePage() {
                                     .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
                                     .filter(t => t.dueDate === date);
                                 
-                                const effectiveMembers = scheduledTasksByProject[project.id]?.projectMembers || [];
+                                const projectData = scheduledTasksByProject[project.id];
+                                const effectiveMembers = projectData?.projectMembers || [];
                                 
                                 return (
                                   <TableRow key={project.id}>
@@ -541,6 +605,14 @@ export default function CreateSchedulePage() {
                                               placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
                                               className="w-full"
                                               disabled={isUsersLoading}
+                                          />
+                                      </TableCell>
+                                      <TableCell className='align-top'>
+                                          <Input
+                                              placeholder="e.g. Full Day"
+                                              value={projectData?.timeAtSite || ''}
+                                              onChange={(e) => updateScheduleTime('projects', project.id, e.target.value)}
+                                              className="w-28"
                                           />
                                       </TableCell>
                                   </TableRow>
@@ -571,6 +643,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Client Name</TableHead>
                                       <TableHead>Title</TableHead>
                                       <TableHead>Assigned To</TableHead>
+                                      <TableHead>Time at Site</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -591,6 +664,14 @@ export default function CreateSchedulePage() {
                                               placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
                                               className="w-full"
                                               disabled={isUsersLoading}
+                                          />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              placeholder="e.g. 09:00 AM"
+                                              value={ticket.timeAtSite || ''}
+                                              onChange={(e) => updateScheduleTime('tickets', ticket.id, e.target.value)}
+                                              className="w-28"
                                           />
                                       </TableCell>
                                       <TableCell>
@@ -629,6 +710,7 @@ export default function CreateSchedulePage() {
                             <TableHead>Client Name</TableHead>
                             <TableHead>Title</TableHead>
                             <TableHead>Members</TableHead>
+                            <TableHead>Time at Site</TableHead>
                             <TableHead>Date</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -650,6 +732,14 @@ export default function CreateSchedulePage() {
                                   className="w-full"
                                   disabled={isUsersLoading}
                                 />
+                              </TableCell>
+                              <TableCell>
+                                  <Input
+                                      placeholder="e.g. Morning"
+                                      value={session.timeAtSite || ''}
+                                      onChange={(e) => updateScheduleTime('troubleshootings', session.id, e.target.value)}
+                                      className="w-28"
+                                  />
                               </TableCell>
                               <TableCell>
                                 <Input
@@ -687,6 +777,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Title</TableHead>
                                       <TableHead>Assigned To</TableHead>
                                       <TableHead>Priority</TableHead>
+                                      <TableHead>Time at Site</TableHead>
                                       <TableHead>Due Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -706,6 +797,14 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell>
                                         <Badge variant="outline">{task.priority}</Badge>
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              placeholder="e.g. 10:00 AM"
+                                              value={task.timeAtSite || ''}
+                                              onChange={(e) => updateScheduleTime('generalTasks', task.id, e.target.value)}
+                                              className="w-28"
+                                          />
                                       </TableCell>
                                       <TableCell>
                                           <Input
@@ -743,6 +842,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Title</TableHead>
                                       <TableHead>Site</TableHead>
                                       <TableHead>Inspectors</TableHead>
+                                      <TableHead>Time at Site</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -760,6 +860,14 @@ export default function CreateSchedulePage() {
                                           className="w-full"
                                           disabled={isUsersLoading}
                                         />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              placeholder="e.g. 01:00 PM"
+                                              value={inspection.timeAtSite || ''}
+                                              onChange={(e) => updateScheduleTime('inspections', inspection.id, e.target.value)}
+                                              className="w-28"
+                                          />
                                       </TableCell>
                                       <TableCell>
                                           <Input
