@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useSearchParams } from 'next/navigation';
@@ -7,7 +6,6 @@ import { Button } from '@/components/ui/button';
 import { ArrowLeft, Printer } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { format } from 'date-fns';
@@ -97,21 +95,29 @@ function ScheduleReportContent() {
                      <CardContent className={cn("p-6 print:p-0", !hasContent && "text-center py-12")}>
                         {hasContent ? (
                              activitiesByMember.map(memberData => (
-                                <section key={memberData.userId} className="mb-6">
-                                    <h2 className="text-xl font-semibold mb-4 border-b pb-2 flex items-center gap-3">
-                                        <Avatar className="h-8 w-8">
+                                <section key={memberData.userId} className="mb-8 break-inside-avoid">
+                                    <h2 className="text-xl font-bold mb-4 border-b pb-2 flex items-center gap-3">
+                                        <Avatar className="h-10 w-10">
                                             <AvatarImage src={memberData.photoURL || undefined} alt={memberData.userName} />
                                             <AvatarFallback>{memberData.userName.charAt(0)}</AvatarFallback>
                                         </Avatar>
                                         {memberData.userName}
                                     </h2>
-                                    <ul className="space-y-3 pl-4">
-                                        {memberData.activities.map((activity, index) => (
-                                            <li key={index}>
-                                                <p><span className="font-semibold">{activity.type}:</span> {activity.title}</p>
-                                            </li>
+                                    <div className="space-y-4 pl-4">
+                                        {Object.entries(memberData.groupedActivities).map(([type, items]) => (
+                                            <div key={type}>
+                                                <p className="font-bold text-xs text-primary uppercase tracking-widest mb-1">{type}</p>
+                                                <ul className="space-y-1">
+                                                    {items.map((title, index) => (
+                                                        <li key={index} className="text-sm flex gap-2">
+                                                            <span className="text-muted-foreground">•</span>
+                                                            <span>{title}</span>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
                                         ))}
-                                    </ul>
+                                    </div>
                                 </section>
                             ))
                         ) : (
