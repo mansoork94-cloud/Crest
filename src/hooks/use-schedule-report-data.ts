@@ -14,6 +14,11 @@ function getOrdinalSuffix(i: number) {
     return "th";
 }
 
+const isStaff = (user?: UserProfile) => {
+    if (!user) return false;
+    return ['admin', 'manager', 'staff', 'sales'].includes(user.role);
+}
+
 export function useScheduleReportData(date: string | null, filterUnassigned = false) {
   const firestore = useFirestore();
 
@@ -85,14 +90,15 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                         .filter(uid => !offDayUids.includes(uid)) // Filter off-day users
                         .map(uid => {
                             const user = allUsers.find(u => u.uid === uid);
+                            if (!isStaff(user)) return null;
                             return { uid, displayName: user?.displayName || user?.email || '' };
-                        }).filter(m => m.displayName);
+                        }).filter((m): m is WorkLogUser => !!m && !!m.displayName);
                 } else {
                     membersToShow = (visit.members || [])
                         .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                         .filter(member => {
                             const userProfile = allUsers.find(u => u.uid === member.uid);
-                            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+                            return isStaff(userProfile);
                         });
                 }
                 
@@ -127,14 +133,15 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             memberUids = assignedUids.filter(uid => !offDayUids.includes(uid)); // Filter off-day users
             members = memberUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
+                if (!isStaff(user)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
-            }).filter(m => m.displayName);
+            }).filter(m => m && m.displayName);
         } else {
             members = (appointment.members || [])
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+                    return isStaff(userProfile);
                 });
             memberUids = members.map(m => m.uid);
         }
@@ -166,14 +173,15 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             memberUids = assignedUids.filter(uid => !offDayUids.includes(uid)); // Filter off-day users
             members = memberUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
+                if (!isStaff(user)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
-            }).filter(m => m.displayName);
+            }).filter(m => m && m.displayName);
         } else {
             members = (meeting.members || [])
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+                    return isStaff(userProfile);
                 });
             memberUids = members.map(m => m.uid);
         }
@@ -199,14 +207,15 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             memberUids = assignedUids.filter(uid => !offDayUids.includes(uid)); // Filter off-day users
             members = memberUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
+                if (!isStaff(user)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
-            }).filter(m => m.displayName);
+            }).filter(m => m && m.displayName);
         } else {
             members = (visit.members || [])
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+                    return isStaff(userProfile);
                 });
             memberUids = members.map(m => m.uid);
         }
@@ -230,10 +239,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
         const assignedTo = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
+            if (!isStaff(user)) return null;
             return { uid, displayName: user?.displayName || user?.email || '' };
-        }).filter(m => m.displayName);
+        }).filter((m): m is {uid: string, displayName: string} => !!m && !!m.displayName);
 
-        return { ...ticket, assignedTo, assignedToUids: effectiveIds, timeAtSite: timeAtSite || '' };
+        return { ...ticket, assignedTo, assignedToUids: assignedTo.map(m => m.uid), timeAtSite: timeAtSite || '' };
     });
     
     if (filterUnassigned) {
@@ -262,19 +272,21 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             memberUids = assignedUids.filter(uid => !offDayUids.includes(uid));
             members = memberUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
+                if (!isStaff(user)) return null;
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
-            }).filter(m => m.displayName);
+            }).filter(m => m && m.displayName);
         } else {
             members = (troubleshooting.members || [])
                 .filter(member => !offDayUids.includes(member.uid))
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
-                    return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+                    return isStaff(userProfile);
                 });
             memberUids = members.map(m => m.uid);
         }
 
-        const effectiveAssistanceUid = troubleshooting.assistanceUid && !offDayUids.includes(troubleshooting.assistanceUid) ? troubleshooting.assistanceUid : undefined;
+        const assistanceUser = troubleshooting.assistanceUid ? allUsers.find(u => u.uid === troubleshooting.assistanceUid) : undefined;
+        const effectiveAssistanceUid = troubleshooting.assistanceUid && !offDayUids.includes(troubleshooting.assistanceUid) && isStaff(assistanceUser) ? troubleshooting.assistanceUid : undefined;
         const effectiveAssistanceName = effectiveAssistanceUid ? troubleshooting.assistanceName : undefined;
 
         return { ...troubleshooting, members, memberUids, assistanceUid: effectiveAssistanceUid, assistanceName: effectiveAssistanceName, timeAtSite: timeAtSite || '' };
@@ -303,10 +315,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
         const assignedTo = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
+            if (!isStaff(user)) return null;
             return { uid, displayName: user?.displayName || user?.email || '' };
-        }).filter(m => m.displayName);
+        }).filter((m): m is {uid: string, displayName: string} => !!m && !!m.displayName);
 
-        return { ...task, assignedTo, assignedToUids: effectiveIds, timeAtSite: timeAtSite || '' };
+        return { ...task, assignedTo, assignedToUids: assignedTo.map(m => m.uid), timeAtSite: timeAtSite || '' };
     });
 
     if (filterUnassigned) {
@@ -329,10 +342,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
         const inspectors = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
+            if (!isStaff(user)) return null;
             return { uid, displayName: user?.displayName || user?.email || '' };
-        }).filter(m => m.displayName);
+        }).filter((m): m is {uid: string, displayName: string} => !!m && !!m.displayName);
 
-        return { ...inspection, inspectors, inspectorUids: effectiveIds, timeAtSite: timeAtSite || '' };
+        return { ...inspection, inspectors, inspectorUids: inspectors.map(m => m.uid), timeAtSite: timeAtSite || '' };
     });
 
     if (filterUnassigned) {
@@ -382,9 +396,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
       membersToShow = effectiveIds.map(uid => {
           const user = allUsers.find(u => u.uid === uid);
-          if (!user) return null;
-          // Filter out admins and clients from report/schedule view
-          if (user.role === 'admin' || user.role === 'client') return null;
+          if (!isStaff(user)) return null;
 
           return {
               uid: user.uid,
@@ -440,7 +452,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const addUserActivity = (userId: string, userName: string | null, type: string, title: string) => {
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
-            if (userProfile?.role === 'client') return;
+            if (!isStaff(userProfile)) return;
 
             if (!members[userId]) {
                 members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, groupedActivities: {} };
@@ -456,7 +468,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         // Add OFF DAY for users in offDayUids
         offDayUids.forEach(uid => {
             const user = allUsers.find(u => u.uid === uid);
-            if (user) {
+            if (user && isStaff(user)) {
                 addUserActivity(uid, user.displayName || user.email, 'Status', 'OFF DAY');
             }
         });

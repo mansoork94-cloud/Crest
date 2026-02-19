@@ -66,19 +66,9 @@ export default function CreateSchedulePage() {
 
   const offDayUids = useMemo(() => scheduleForDate?.offDayUids || [], [scheduleForDate]);
 
-  const userOptions: OptionType[] = useMemo(() => {
-    if (!allUsers) return [];
-    return allUsers
-        .filter(user => user.status === 'active' && user.role !== 'client')
-        .map(user => ({
-            value: user.uid,
-            label: user.displayName || user.email || '',
-        }));
-  }, [allUsers]);
-
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.role === 'staff' || user.role === 'admin' || user.role === 'manager' || user.role === 'sales');
+    return allUsers.filter(user => user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role));
   }, [allUsers]);
 
   const staffUserOptions: OptionType[] = useMemo(() => {
@@ -89,10 +79,6 @@ export default function CreateSchedulePage() {
   }, [staffUsers]);
 
   // Options filtered to exclude members on Off-Day
-  const availableUserOptions = useMemo(() => {
-    return userOptions.filter(opt => !offDayUids.includes(opt.value));
-  }, [userOptions, offDayUids]);
-
   const availableStaffOptions = useMemo(() => {
     return staffUserOptions.filter(opt => !offDayUids.includes(opt.value));
   }, [staffUserOptions, offDayUids]);
@@ -456,7 +442,7 @@ export default function CreateSchedulePage() {
                                           </TableCell>
                                           <TableCell>
                                               <MultiSelect
-                                                  options={availableUserOptions}
+                                                  options={availableStaffOptions}
                                                   selected={meeting.members?.map((m: any) => m.uid) || []}
                                                   onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
                                                   placeholder={isUsersLoading ? "Loading..." : "Select members..."}
@@ -523,7 +509,7 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell>
                                           <MultiSelect
-                                              options={availableUserOptions}
+                                              options={availableStaffOptions}
                                               selected={visit.members?.map((m: any) => m.uid) || []}
                                               onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
                                               placeholder={isUsersLoading ? "Loading..." : "Select members..."}
@@ -724,7 +710,7 @@ export default function CreateSchedulePage() {
                               <TableCell className="font-medium">{session.title}</TableCell>
                               <TableCell>
                                 <MultiSelect
-                                  options={availableUserOptions}
+                                  options={availableStaffOptions}
                                   selected={session.members?.map((m: any) => m.uid) || []}
                                   onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
                                   placeholder={isUsersLoading ? 'Loading...' : 'Select members...'}
