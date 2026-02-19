@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -129,7 +130,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m.displayName);
         } else {
-            members = appointment.members
+            members = (appointment.members || [])
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
@@ -168,7 +169,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m.displayName);
         } else {
-            members = meeting.members
+            members = (meeting.members || [])
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
@@ -201,7 +202,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m.displayName);
         } else {
-            members = visit.members
+            members = (visit.members || [])
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
@@ -264,7 +265,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
             }).filter(m => m.displayName);
         } else {
-            members = troubleshooting.members
+            members = (troubleshooting.members || [])
                 .filter(member => !offDayUids.includes(member.uid))
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
@@ -528,7 +529,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     }, [
         date,
         allUsers,
-        scheduleForDate,
+        offDayUids,
         scheduledVisitsForDate, 
         scheduledAppointmentsForDate,
         scheduledMeetingsForDate,
@@ -538,7 +539,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         scheduledTroubleshootingsForDate,
         scheduledGeneralTasksForDate,
         scheduledInspectionsForDate,
-        offDayUids,
     ]);
 
   const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isSchedulesLoading;

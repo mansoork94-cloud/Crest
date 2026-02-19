@@ -64,6 +64,8 @@ export default function CreateSchedulePage() {
 
   const isEditing = !!scheduleForDate;
 
+  const offDayUids = useMemo(() => scheduleForDate?.offDayUids || [], [scheduleForDate]);
+
   const userOptions: OptionType[] = useMemo(() => {
     if (!allUsers) return [];
     return allUsers
@@ -85,6 +87,15 @@ export default function CreateSchedulePage() {
             label: user.displayName || user.email || '',
         }));
   }, [staffUsers]);
+
+  // Options filtered to exclude members on Off-Day
+  const availableUserOptions = useMemo(() => {
+    return userOptions.filter(opt => !offDayUids.includes(opt.value));
+  }, [userOptions, offDayUids]);
+
+  const availableStaffOptions = useMemo(() => {
+    return staffUserOptions.filter(opt => !offDayUids.includes(opt.value));
+  }, [staffUserOptions, offDayUids]);
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
@@ -378,7 +389,7 @@ export default function CreateSchedulePage() {
                                           <TableCell className="font-medium">{visit.title}</TableCell>
                                           <TableCell>
                                               <MultiSelect
-                                                  options={staffUserOptions}
+                                                  options={availableStaffOptions}
                                                   selected={visit.members?.map((m: WorkLogUser) => m.uid) || []}
                                                   onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
                                                   placeholder={isUsersLoading ? "Loading..." : "Select members..."}
@@ -445,7 +456,7 @@ export default function CreateSchedulePage() {
                                           </TableCell>
                                           <TableCell>
                                               <MultiSelect
-                                                  options={userOptions}
+                                                  options={availableUserOptions}
                                                   selected={meeting.members?.map((m: any) => m.uid) || []}
                                                   onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
                                                   placeholder={isUsersLoading ? "Loading..." : "Select members..."}
@@ -512,7 +523,7 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell>
                                           <MultiSelect
-                                              options={userOptions}
+                                              options={availableUserOptions}
                                               selected={visit.members?.map((m: any) => m.uid) || []}
                                               onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
                                               placeholder={isUsersLoading ? "Loading..." : "Select members..."}
@@ -595,7 +606,7 @@ export default function CreateSchedulePage() {
                                       </TableCell>
                                       <TableCell className='align-top'>
                                           <MultiSelect
-                                              options={staffUserOptions}
+                                              options={availableStaffOptions}
                                               selected={effectiveMembers.map((m: any) => m.uid)}
                                               onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
                                               placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
@@ -650,7 +661,7 @@ export default function CreateSchedulePage() {
                                       <TableCell className="font-medium">{ticket.title}</TableCell>
                                       <TableCell>
                                           <MultiSelect
-                                              options={staffUserOptions}
+                                              options={availableStaffOptions}
                                               selected={ticket.assignedToUids || []}
                                               onChange={(newIds) => handleTicketAssignmentChange(ticket.id, newIds)}
                                               placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
@@ -713,7 +724,7 @@ export default function CreateSchedulePage() {
                               <TableCell className="font-medium">{session.title}</TableCell>
                               <TableCell>
                                 <MultiSelect
-                                  options={userOptions}
+                                  options={availableUserOptions}
                                   selected={session.members?.map((m: any) => m.uid) || []}
                                   onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
                                   placeholder={isUsersLoading ? 'Loading...' : 'Select members...'}
@@ -775,7 +786,7 @@ export default function CreateSchedulePage() {
                                       <TableCell className="font-medium">{task.title}</TableCell>
                                       <TableCell>
                                           <MultiSelect
-                                              options={staffUserOptions}
+                                              options={availableStaffOptions}
                                               selected={task.assignedToUids || []}
                                               onChange={(newIds) => handleGeneralTaskAssignmentChange(task.id, newIds)}
                                               placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
@@ -841,7 +852,7 @@ export default function CreateSchedulePage() {
                                       <TableCell>{inspection.siteName}</TableCell>
                                       <TableCell>
                                         <MultiSelect
-                                          options={staffUserOptions}
+                                          options={availableStaffOptions}
                                           selected={inspection.inspectorUids || []}
                                           onChange={(newUids) => handleInspectionAssignmentChange(inspection.id, newUids)}
                                           placeholder={isUsersLoading ? "Loading..." : "Select inspectors..."}
