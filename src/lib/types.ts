@@ -1,4 +1,5 @@
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -452,6 +453,7 @@ export type Schedule = {
     generalTasks?: Record<string, string>;
     inspections?: Record<string, string>;
   };
+  offDayUids?: string[];
 };
 
 export type CompanyProfile = {

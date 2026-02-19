@@ -4,7 +4,7 @@
 import { useSearchParams } from 'next/navigation';
 import React, { Suspense, useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Users } from 'lucide-react';
+import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Users, Moon } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -32,11 +32,30 @@ function ScheduleReportContent() {
         scheduledTroubleshootingsForDate,
         scheduledGeneralTasksForDate,
         scheduledInspectionsForDate,
+        scheduleForDate,
+        allUsers
     } = useScheduleReportData(date, true);
 
     const activitiesByCategory = useMemo(() => {
         if (!date) return [];
         const cats: any[] = [];
+
+        // Off Days
+        if (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) {
+            const offStaff = scheduleForDate.offDayUids.map(uid => {
+                const u = allUsers?.find(user => user.uid === uid);
+                return u?.displayName || u?.email || 'Unknown';
+            });
+            cats.push({
+                type: 'Off Days',
+                icon: <Moon className="h-5 w-5" />,
+                items: [{
+                    title: 'Staff on Leave',
+                    staff: offStaff,
+                    timeAtSite: ''
+                }]
+            });
+        }
 
         if (scheduledVisitsForDate.length > 0) {
             cats.push({
@@ -141,7 +160,7 @@ function ScheduleReportContent() {
         }
 
         return cats;
-    }, [date, scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, scheduledTasksByProject, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
+    }, [date, scheduleForDate, allUsers, scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, scheduledTasksByProject, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
     if (isLoading) {
         return <Skeleton className="h-[500px] w-full" />;
@@ -239,12 +258,15 @@ function ScheduleReportContent() {
                                     <div className="space-y-4 pl-4">
                                         {Object.entries(memberData.groupedActivities).map(([type, items]) => (
                                             <div key={type}>
-                                                <p className="font-bold text-xs text-primary uppercase tracking-widest mb-1">{type}</p>
+                                                <p className={cn(
+                                                    "font-bold text-xs uppercase tracking-widest mb-1",
+                                                    type === 'Status' ? "text-destructive" : "text-primary"
+                                                )}>{type}</p>
                                                 <ul className="space-y-1">
                                                     {items.map((title, index) => (
                                                         <li key={index} className="text-sm flex gap-2">
                                                             <span className="text-muted-foreground">•</span>
-                                                            <span>{title}</span>
+                                                            <span className={cn(title === 'OFF DAY' && "font-bold text-destructive")}>{title}</span>
                                                         </li>
                                                     ))}
                                                 </ul>

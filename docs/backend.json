@@ -1087,6 +1087,11 @@
               "additionalProperties": { "type": "string" }
             }
           }
+        },
+        "offDayUids": {
+          "type": "array",
+          "description": "UIDs of staff members who are off on this day.",
+          "items": { "type": "string" }
         }
       },
       "required": ["date", "createdAt", "createdBy"]

@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
@@ -95,7 +95,8 @@ export default function CreateSchedulePage() {
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
     (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
     (scheduledInspectionsForDate.length > 0 ? 'inspections' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
+    (scheduleForDate?.offDayUids?.length ? 'off-days' : undefined),
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, scheduleForDate]);
 
   const isDirty = useMemo(() => {
     const isDateChanged = date !== initialDate;
@@ -136,6 +137,19 @@ export default function CreateSchedulePage() {
                 [entityId]: memberIds
             }
         }
+    }, { merge: true });
+  };
+
+  const updateOffDays = (uids: string[]) => {
+    if (!firestore || !profile || !date) return;
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const baseData = getBaseScheduleData();
+    if (!baseData) return;
+
+    setDocumentNonBlocking(scheduleRef, {
+        ...baseData,
+        offDayUids: uids
     }, { merge: true });
   };
 
@@ -311,6 +325,31 @@ export default function CreateSchedulePage() {
             </div>
             
             <Accordion type="multiple" defaultValue={defaultOpen} className="w-full space-y-4">
+              <Card>
+                <AccordionItem value="off-days" className="border-b-0">
+                  <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
+                    <div className="flex items-center gap-3">
+                      <Moon className="h-5 w-5 text-muted-foreground"/>
+                      <span>Off Days</span>
+                      <Badge variant="secondary">{scheduleForDate?.offDayUids?.length || 0}</Badge>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="px-6 pb-6 pt-0">
+                    <div className="space-y-4">
+                      <Label>Select Staff on Off-Day</Label>
+                      <MultiSelect
+                        options={staffUserOptions}
+                        selected={scheduleForDate?.offDayUids || []}
+                        onChange={updateOffDays}
+                        placeholder="Select staff who are off today..."
+                        className="w-full"
+                        disabled={isUsersLoading}
+                      />
+                    </div>
+                  </AccordionContent>
+                </AccordionItem>
+              </Card>
+
               <Card>
                 <AccordionItem value="ppm-visits" className="border-b-0">
                   <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
