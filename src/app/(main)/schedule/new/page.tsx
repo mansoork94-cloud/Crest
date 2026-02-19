@@ -87,7 +87,7 @@ export default function CreateSchedulePage() {
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
-    (scheduledMeetingsForDate.length > 0 || scheduledAppointmentsForDate.length > 0 ? 'meetings' : undefined),
+    (scheduledMeetingsForDate.length > 0 || (scheduledAppointmentsForDate?.length || 0) > 0 ? 'meetings' : undefined),
     (scheduledSiteVisitsForDate.length > 0 ? 'site-visits' : undefined),
     (activeProjects.length > 0 ? 'projects' : undefined),
     (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
@@ -672,7 +672,7 @@ export default function CreateSchedulePage() {
                               <TableCell>
                                 <MultiSelect
                                   options={userOptions}
-                                  selected={session.memberUids || []}
+                                  selected={session.members?.map((m: any) => m.uid) || []}
                                   onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
                                   placeholder={isUsersLoading ? 'Loading...' : 'Select members...'}
                                   className="w-full"

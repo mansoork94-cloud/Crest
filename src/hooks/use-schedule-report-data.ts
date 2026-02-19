@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -116,7 +115,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const timeAtSite = scheduleForDate?.times?.meetings?.[appointment.id];
         
         let members: any[] = [];
+        let memberUids: string[] = [];
         if (assignedUids) {
+            memberUids = assignedUids;
             members = assignedUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
@@ -126,9 +127,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 const userProfile = allUsers.find(u => u.uid === member.uid);
                 return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
             });
+            memberUids = members.map(m => m.uid);
         }
 
-        return { ...appointment, members, timeAtSite: timeAtSite || '' };
+        return { ...appointment, members, memberUids, timeAtSite: timeAtSite || '' };
     });
     
     if (filterUnassigned) {
@@ -150,7 +152,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const timeAtSite = scheduleForDate?.times?.meetings?.[meeting.id];
         
         let members: any[] = [];
+        let memberUids: string[] = [];
         if (assignedUids) {
+            memberUids = assignedUids;
             members = assignedUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
@@ -160,9 +164,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 const userProfile = allUsers.find(u => u.uid === member.uid);
                 return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
             });
+            memberUids = members.map(m => m.uid);
         }
 
-        return { ...meeting, members, timeAtSite: timeAtSite || '' };
+        return { ...meeting, members, memberUids, timeAtSite: timeAtSite || '' };
       });
 
     if (filterUnassigned) {
@@ -178,7 +183,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const timeAtSite = scheduleForDate?.times?.siteVisits?.[visit.id];
         
         let members: any[] = [];
+        let memberUids: string[] = [];
         if (assignedUids) {
+            memberUids = assignedUids;
             members = assignedUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
@@ -188,9 +195,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 const userProfile = allUsers.find(u => u.uid === member.uid);
                 return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
             });
+            memberUids = members.map(m => m.uid);
         }
 
-        return { ...visit, members, timeAtSite: timeAtSite || '' };
+        return { ...visit, members, memberUids, timeAtSite: timeAtSite || '' };
     });
 
     if (filterUnassigned) {
@@ -236,7 +244,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const timeAtSite = scheduleForDate?.times?.troubleshootings?.[troubleshooting.id];
         
         let members: any[] = [];
+        let memberUids: string[] = [];
         if (assignedUids) {
+            memberUids = assignedUids;
             members = assignedUids.map(uid => {
                 const user = allUsers.find(u => u.uid === uid);
                 return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
@@ -246,9 +256,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 const userProfile = allUsers.find(u => u.uid === member.uid);
                 return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
             });
+            memberUids = members.map(m => m.uid);
         }
 
-        return { ...troubleshooting, members, timeAtSite: timeAtSite || '' };
+        return { ...troubleshooting, members, memberUids, timeAtSite: timeAtSite || '' };
       });
       
     if (filterUnassigned) {
