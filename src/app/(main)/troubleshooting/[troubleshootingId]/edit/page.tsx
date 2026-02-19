@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -42,7 +43,8 @@ const troubleshootingSchema = z.object({
   timeOut: z.string().optional(),
   assistanceUid: z.string().optional(),
   supportType: z.enum(['Online', 'Onsite']).optional(),
-  notes: z.string().optional(),
+  issueNotes: z.string().optional(),
+  resolvedSummary: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
 }).refine(data => {
     if (data.status === 'In Progress' || data.status === 'Resolved') {
@@ -145,7 +147,8 @@ export default function EditTroubleshootingPage() {
       date: '',
       timeIn: '',
       timeOut: '',
-      notes: '',
+      issueNotes: '',
+      resolvedSummary: '',
       assistanceUid: '',
       supportType: undefined,
       status: 'Pending',
@@ -178,7 +181,8 @@ export default function EditTroubleshootingPage() {
         date: troubleshooting.date,
         timeIn: troubleshooting.timeIn || '',
         timeOut: troubleshooting.timeOut || '',
-        notes: troubleshooting.notes || '',
+        issueNotes: troubleshooting.issueNotes || '',
+        resolvedSummary: troubleshooting.resolvedSummary || '',
         assistanceUid: troubleshooting.assistanceUid || '',
         supportType: troubleshooting.supportType,
         status: troubleshooting.status || 'Pending',
@@ -218,7 +222,8 @@ export default function EditTroubleshootingPage() {
         date: values.date,
         timeIn: values.timeIn || '',
         timeOut: values.timeOut || '',
-        notes: values.notes || '',
+        issueNotes: values.issueNotes || '',
+        resolvedSummary: values.resolvedSummary || '',
         assistanceUid: values.assistanceUid || '',
         assistanceName: assistanceUser?.displayName || assistanceUser?.email || '',
         supportType: values.supportType || null,
@@ -669,19 +674,34 @@ export default function EditTroubleshootingPage() {
                                     )}
                                 />
                             </div>
-                            <FormField
-                                control={form.control}
-                                name="notes"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Notes (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Textarea placeholder="Enter any notes for the session..." {...field} value={field.value ?? ''} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <FormField
+                                    control={form.control}
+                                    name="issueNotes"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Issue Notes (Optional)</FormLabel>
+                                        <FormControl>
+                                            <Textarea placeholder="Describe the problem..." {...field} value={field.value ?? ''} rows={6} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="resolvedSummary"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Resolved Summary (Optional)</FormLabel>
+                                        <FormControl>
+                                            <Textarea placeholder="Describe how it was fixed..." {...field} value={field.value ?? ''} rows={6} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
                             <div className="flex justify-end pt-4">
                                 <Button type="submit" disabled={form.formState.isSubmitting}>
                                     {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}

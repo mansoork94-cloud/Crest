@@ -1156,8 +1156,8 @@
         "id": { "type": "string", "description": "Unique identifier for the troubleshooting session." },
         "title": { "type": "string", "description": "Title of the troubleshooting session." },
         "date": { "type": "string", "format": "date", "description": "Date of the session." },
-        "timeIn": { "type": "string", "format": "time", "description": "Time in of the session." },
-        "timeOut": { "type": "string", "format": "time", "description": "Time out of the session." },
+        "timeIn": { "type": "string", "format": "date-time", "description": "Time in of the session." },
+        "timeOut": { "type": "string", "format": "date-time", "description": "Time out of the session." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
         "clientName": { "type": "string", "description": "The name of the associated client." },
         "concernPerson": { "type": "string", "description": "The person to contact for this troubleshooting session." },
@@ -1170,7 +1170,8 @@
           "enum": ["Online", "Onsite"],
           "description": "The type of support provided."
         },
-        "notes": { "type": "string", "description": "Notes for the session." },
+        "issueNotes": { "type": "string", "description": "Notes describing the issue." },
+        "resolvedSummary": { "type": "string", "description": "Summary of how the issue was resolved." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the session was created."},
         "status": {
           "type": "string",
@@ -1233,8 +1234,8 @@
         "title": { "type": "string" },
         "description": { "type": "string" },
         "clientId": { "type": "string", "description": "The ID of the associated client." },
-        "clientName": { "type": "string", "description": "The name of the associated client." },
-        "projectId": { "type": "string", "description": "The ID of the associated project." },
+        "clientName": { "type": "string" },
+        "projectId": { "type": "string", "description": "Optional ID of the project this task relates to." },
         "projectName": { "type": "string", "description": "The name of the associated project." },
         "status": {
           "type": "string",

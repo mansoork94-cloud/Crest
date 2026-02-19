@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -40,7 +41,8 @@ const troubleshootingSchema = z.object({
   date: z.string().min(1, { message: 'Please select a date.' }),
   timeIn: z.string().optional(),
   timeOut: z.string().optional(),
-  notes: z.string().optional(),
+  issueNotes: z.string().optional(),
+  resolvedSummary: z.string().optional(),
   assistanceUid: z.string().optional(),
   supportType: z.enum(['Online', 'Onsite']).optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
@@ -118,7 +120,8 @@ export default function NewTroubleshootingPage() {
       date: new Date().toISOString().split('T')[0],
       timeIn: '',
       timeOut: '',
-      notes: '',
+      issueNotes: '',
+      resolvedSummary: '',
       assistanceUid: '',
       status: 'Pending',
       supportType: undefined,
@@ -197,7 +200,8 @@ export default function NewTroubleshootingPage() {
       date: values.date,
       timeIn: values.timeIn || '',
       timeOut: values.timeOut || '',
-      notes: values.notes || '',
+      issueNotes: values.issueNotes || '',
+      resolvedSummary: values.resolvedSummary || '',
       assistanceUid: values.assistanceUid || '',
       assistanceName: assistanceUser?.displayName || assistanceUser?.email || '',
       createdAt: new Date().toISOString(),
@@ -666,19 +670,34 @@ export default function NewTroubleshootingPage() {
                                 )}
                             />
                         )}
-                        <FormField
-                            control={form.control}
-                            name="notes"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Notes (Optional)</FormLabel>
-                                <FormControl>
-                                    <Textarea placeholder="Enter any notes for the session..." {...field} value={field.value ?? ''} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="issueNotes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Issue Notes (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Describe the problem..." {...field} value={field.value ?? ''} rows={6} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="resolvedSummary"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Resolved Summary (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Describe how it was fixed..." {...field} value={field.value ?? ''} rows={6} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting ? 'Creating...' : 'Create Session'}

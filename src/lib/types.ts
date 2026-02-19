@@ -1,4 +1,5 @@
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -505,7 +506,8 @@ export type Troubleshooting = {
   date: string;
   timeIn: string;
   timeOut?: string;
-  notes?: string;
+  issueNotes?: string;
+  resolvedSummary?: string;
   createdAt: string;
   status: TroubleshootingStatus;
   members: TroubleshootingMember[];
@@ -650,3 +652,4 @@ export type GeneralTask = {
   createdAt: string;
   updatedAt: string;
 };
+
