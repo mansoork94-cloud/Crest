@@ -3,7 +3,7 @@
 import { useSearchParams } from 'next/navigation';
 import React, { Suspense, useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Users, Moon } from 'lucide-react';
+import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Moon } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -12,6 +12,7 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Badge } from '@/components/ui/badge';
 
 function ScheduleReportContent() {
     const searchParams = useSearchParams();
@@ -176,7 +177,7 @@ function ScheduleReportContent() {
     }
     
     const reportDate = format(new Date(date), 'PPP');
-    const hasContent = activitiesByMember.length > 0;
+    const hasContent = activitiesByMember.length > 0 || (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0);
 
     return (
         <>
@@ -245,35 +246,61 @@ function ScheduleReportContent() {
                         {!hasContent ? (
                             <p className="text-muted-foreground">No activities scheduled for {reportDate}.</p>
                         ) : viewMode === 'members' ? (
-                             activitiesByMember.map(memberData => (
-                                <section key={memberData.userId} className="mb-8 break-inside-avoid">
-                                    <h2 className="text-xl font-bold mb-4 border-b pb-2 flex items-center gap-3">
-                                        <Avatar className="h-10 w-10">
-                                            <AvatarImage src={memberData.photoURL || undefined} alt={memberData.userName} />
-                                            <AvatarFallback>{memberData.userName.charAt(0)}</AvatarFallback>
-                                        </Avatar>
-                                        {memberData.userName}
-                                    </h2>
-                                    <div className="space-y-4 pl-4">
-                                        {Object.entries(memberData.groupedActivities).map(([type, items]) => (
-                                            <div key={type}>
-                                                <p className={cn(
-                                                    "font-bold text-xs uppercase tracking-widest mb-1",
-                                                    type === 'Status' ? "text-destructive" : "text-primary"
-                                                )}>{type}</p>
-                                                <ul className="space-y-1">
-                                                    {items.map((title, index) => (
-                                                        <li key={index} className="text-sm flex gap-2">
-                                                            <span className="text-muted-foreground">•</span>
-                                                            <span className={cn(title === 'OFF DAY' && "font-bold text-destructive")}>{title}</span>
-                                                        </li>
-                                                    ))}
-                                                </ul>
+                            <div className="space-y-8">
+                                {/* Single OFF DAY category grouped together */}
+                                {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 && (
+                                    <section className="break-inside-avoid bg-destructive/5 p-6 rounded-lg border border-destructive/20">
+                                        <h2 className="text-xl font-bold mb-4 flex items-center gap-3 text-destructive uppercase tracking-widest">
+                                            <Moon className="h-6 w-6" />
+                                            Staff on Off Day
+                                        </h2>
+                                        <div className="flex flex-wrap gap-2">
+                                            {scheduleForDate.offDayUids.map(uid => {
+                                                const user = allUsers?.find(u => u.uid === uid);
+                                                if (!user) return null;
+                                                return (
+                                                    <Badge key={uid} variant="outline" className="bg-background border-destructive/30 text-destructive font-bold py-1.5 px-4 text-sm">
+                                                        {user.displayName || user.email}
+                                                    </Badge>
+                                                );
+                                            })}
+                                        </div>
+                                    </section>
+                                )}
+
+                                {/* Working Members with assignments */}
+                                {activitiesByMember
+                                    .filter(m => !scheduleForDate?.offDayUids?.includes(m.userId))
+                                    .map(memberData => (
+                                    <section key={memberData.userId} className="break-inside-avoid p-6 border rounded-lg bg-card">
+                                        <h2 className="text-xl font-bold mb-6 border-b pb-3 flex items-center gap-4">
+                                            <Avatar className="h-12 w-12 border-2 border-primary/20">
+                                                <AvatarImage src={memberData.photoURL || undefined} alt={memberData.userName} />
+                                                <AvatarFallback className="bg-primary/10 text-primary">{memberData.userName.charAt(0)}</AvatarFallback>
+                                            </Avatar>
+                                            <div>
+                                                <span className="text-foreground">{memberData.userName}</span>
+                                                <p className="text-xs text-muted-foreground font-normal mt-0.5 uppercase tracking-tighter">Daily Plan</p>
                                             </div>
-                                        ))}
-                                    </div>
-                                </section>
-                            ))
+                                        </h2>
+                                        <div className="grid gap-6">
+                                            {Object.entries(memberData.groupedActivities).map(([type, items]) => (
+                                                <div key={type} className="space-y-2">
+                                                    <p className="font-black text-[10px] uppercase tracking-[0.2em] text-primary/70">{type}</p>
+                                                    <ul className="space-y-2">
+                                                        {items.map((title, index) => (
+                                                            <li key={index} className="text-sm flex gap-3 leading-relaxed">
+                                                                <span className="text-primary mt-1">•</span>
+                                                                <span className="text-foreground/90 font-medium">{title}</span>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </section>
+                                ))}
+                            </div>
                         ) : (
                             activitiesByCategory.map(catData => (
                                 <section key={catData.type} className="mb-8 break-inside-avoid">
@@ -285,10 +312,16 @@ function ScheduleReportContent() {
                                         {catData.items.map((item: any, idx: number) => (
                                             <div key={idx} className="text-sm">
                                                 <p className="font-bold">{item.title} {item.timeAtSite && <span className="text-primary">({item.timeAtSite})</span>}</p>
-                                                <p className="text-muted-foreground flex gap-2">
+                                                <div className="text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 mt-1">
                                                     <span className="font-medium">Staff:</span>
-                                                    <span>{item.staff.join(', ') || 'Unassigned'}</span>
-                                                </p>
+                                                    {item.staff.length > 0 ? (
+                                                        item.staff.map((s: string, i: number) => (
+                                                            <span key={i} className="bg-muted px-2 py-0.5 rounded text-xs">
+                                                                {s}{i < item.staff.length - 1 ? ',' : ''}
+                                                            </span>
+                                                        ))
+                                                    ) : <span>Unassigned</span>}
+                                                </div>
                                             </div>
                                         ))}
                                     </div>

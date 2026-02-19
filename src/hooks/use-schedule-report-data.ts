@@ -15,7 +15,7 @@ function getOrdinalSuffix(i: number) {
 
 const isStaff = (user?: UserProfile) => {
     if (!user) return false;
-    // Strictly filter to internal operational roles, excluding sales and client
+    // Strictly filter to internal operational roles: Admin, Manager, Staff
     return ['admin', 'manager', 'staff'].includes(user.role);
 }
 
@@ -465,14 +465,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }
         };
 
-        // Add OFF DAY for users in offDayUids
-        offDayUids.forEach(uid => {
-            const user = allUsers.find(u => u.uid === uid);
-            if (user && isStaff(user)) {
-                addUserActivity(uid, user.displayName || user.email, 'Status', 'OFF DAY');
-            }
-        });
-
         scheduledVisitsForDate.forEach(visit => {
             visit.members?.forEach(member => {
                 addUserActivity(member.uid, member.displayName, 'PPM Visit', `${visit.clientName}: ${visit.title}${visit.timeAtSite ? ` (${visit.timeAtSite})` : ''}`);
@@ -541,7 +533,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     }, [
         date,
         allUsers,
-        offDayUids,
         scheduledVisitsForDate, 
         scheduledAppointmentsForDate,
         scheduledMeetingsForDate,
