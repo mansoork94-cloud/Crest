@@ -88,14 +88,14 @@ export default function CreateSchedulePage() {
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
-    (scheduledMeetingsForDate.length > 0 ? 'meetings' : undefined),
+    (scheduledMeetingsForDate.length > 0 || scheduledAppointmentsForDate.length > 0 ? 'meetings' : undefined),
     (scheduledSiteVisitsForDate.length > 0 ? 'site-visits' : undefined),
     (activeProjects.length > 0 ? 'projects' : undefined),
     (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
     (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
     (scheduledInspectionsForDate.length > 0 ? 'inspections' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
+  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
   const isDirty = useMemo(() => {
     const isDateChanged = date !== initialDate;
@@ -651,11 +651,7 @@ export default function CreateSchedulePage() {
                               {scheduledTicketsForDate.map(ticket => (
                                   <TableRow key={ticket.id}>
                                       <TableCell>{ticket.clientName}</TableCell>
-                                      <TableCell className="font-medium">
-                                          <Link href={`/tickets/${ticket.id}`} className="hover:underline">
-                                              {ticket.title}
-                                          </Link>
-                                      </TableCell>
+                                      <TableCell className="font-medium">{ticket.title}</TableCell>
                                       <TableCell>
                                           <MultiSelect
                                               options={staffUserOptions}
@@ -718,15 +714,11 @@ export default function CreateSchedulePage() {
                           {scheduledTroubleshootingsForDate.map(session => (
                             <TableRow key={session.id}>
                               <TableCell>{session.clientName || 'N/A'}</TableCell>
-                              <TableCell className="font-medium">
-                                <Link href={`/troubleshooting/${session.id}/edit`} className="hover:underline">
-                                  {session.title}
-                                </Link>
-                              </TableCell>
+                              <TableCell className="font-medium">{session.title}</TableCell>
                               <TableCell>
                                 <MultiSelect
                                   options={userOptions}
-                                  selected={session.members?.map((m: any) => m.uid) || []}
+                                  selected={session.memberUids || []}
                                   onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
                                   placeholder={isUsersLoading ? 'Loading...' : 'Select members...'}
                                   className="w-full"
