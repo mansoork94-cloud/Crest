@@ -1016,8 +1016,23 @@
         "updatedAt": { "type": "string", "format": "date-time" },
         "submittedByUid": { "type": "string" },
         "submittedByName": { "type": "string" },
-        "assignedToUid": { "type": "string" },
-        "assignedToName": { "type": "string" },
+        "assignedTo": {
+          "type": "array",
+          "description": "Users assigned to the ticket.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "displayName": { "type": "string" }
+            },
+            "required": ["uid", "displayName"]
+          }
+        },
+        "assignedToUids": {
+          "type": "array",
+          "description": "A flat list of UIDs of assigned users, for querying.",
+          "items": { "type": "string" }
+        },
         "scheduledDate": { "type": "string", "format": "date", "description": "The date scheduled for addressing the ticket." }
       },
       "required": ["id", "title", "description", "clientId", "clientName", "status", "priority", "createdAt", "updatedAt", "submittedByUid", "submittedByName"]
@@ -1329,7 +1344,7 @@
       "schema": {
         "$ref": "#/backend/entities/NVRBrand"
       },
-      "description": "Collection of NVR brands and their models."
+      "description": "Collection of nvr brands and their models."
     },
     "/otherDeviceBrands/{brandId}": {
       "schema": {

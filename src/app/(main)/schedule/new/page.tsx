@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -9,12 +10,11 @@ import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember, GeneralTask, Inspection } from '@/lib/types';
+import type { Project, ProjectMember, Schedule, UserProfile, WorkLogUser, TroubleshootingMember, MeetingMember, GeneralTask, Inspection, Ticket } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck } from 'lucide-react';
 import Link from 'next/link';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useProjects } from '@/context/projects-context';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
@@ -51,6 +51,9 @@ export default function CreateSchedulePage() {
     meetings,
     scheduledGeneralTasksForDate,
     scheduledInspectionsForDate,
+    tickets,
+    generalTasks,
+    inspections,
   } = useScheduleReportData(date);
 
   const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
@@ -95,7 +98,6 @@ export default function CreateSchedulePage() {
 
   const isDirty = useMemo(() => {
     const isDateChanged = date !== initialDate;
-    // We could add more complex checks here if needed
     return isDateChanged;
   }, [date, initialDate]);
 
@@ -140,9 +142,7 @@ export default function CreateSchedulePage() {
     if (updatedVisits) {
         const amcRef = doc(firestore, 'amcs', amcId);
         updateDocumentNonBlocking(amcRef, { ppmVisits: updatedVisits });
-        toast({
-            title: "PPM Visit Members Updated",
-        });
+        toast({ title: "PPM Visit Members Updated" });
     }
   };
 
@@ -175,9 +175,7 @@ export default function CreateSchedulePage() {
       });
 
       updateDocumentNonBlocking(meetingRef, { members: newMembers, memberUids: newMemberIds });
-      toast({
-          title: "Meeting Members Updated",
-      });
+      toast({ title: "Meeting Members Updated" });
   };
 
   const handleSiteVisitDateChange = (visitId: string, newDate: string) => {
@@ -209,9 +207,7 @@ export default function CreateSchedulePage() {
       });
 
       updateDocumentNonBlocking(siteVisitRef, { members: newMembers, memberUids: newMemberIds });
-      toast({
-          title: "Site Visit Members Updated",
-      });
+      toast({ title: "Site Visit Members Updated" });
   };
 
   const handleTicketDateChange = (ticketId: string, newDate: string) => {
@@ -224,21 +220,22 @@ export default function CreateSchedulePage() {
     });
   };
 
-  const handleTicketAssignmentChange = (ticketId: string, newAssigneeId: string) => {
-      if (!firestore || !staffUsers) return;
+  const handleTicketAssignmentChange = (ticketId: string, newAssigneeIds: string[]) => {
+      if (!firestore || !staffUsers || !tickets) return;
       const ticketRef = doc(firestore, 'tickets', ticketId);
-      const assignedUser = staffUsers.find(u => u.uid === newAssigneeId);
+      
+      const assignedTo = staffUsers
+        .filter(u => newAssigneeIds.includes(u.uid))
+        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email || '' }));
 
       const updateData = {
-          assignedToUid: newAssigneeId,
-          assignedToName: assignedUser?.displayName || assignedUser?.email || '',
+          assignedTo,
+          assignedToUids: newAssigneeIds,
           updatedAt: new Date().toISOString(),
       };
 
       updateDocumentNonBlocking(ticketRef, updateData);
-      toast({
-          title: "Ticket Reassigned",
-      });
+      toast({ title: "Ticket Assignments Updated" });
   };
 
   const handleTroubleshootingDateChange = (troubleshootingId: string, newDate: string) => {
@@ -270,9 +267,7 @@ export default function CreateSchedulePage() {
       });
 
       updateDocumentNonBlocking(troubleshootingRef, { members: newMembers, memberUids: newMemberIds });
-      toast({
-          title: "Troubleshooting Members Updated",
-      });
+      toast({ title: "Troubleshooting Members Updated" });
   };
 
   const handleProjectMembersChange = (projectId: string, newMemberIds: string[]) => {
@@ -284,13 +279,6 @@ export default function CreateSchedulePage() {
     const ownerIds = owners.map(o => o.uid);
 
     const finalMemberIds = [...new Set([...ownerIds, ...newMemberIds])];
-
-    if (ownerIds.some(id => !selectedMemberIds.includes(id))) {
-      toast({
-        title: 'Info',
-        description: 'Project owners cannot be unassigned from this view.',
-      });
-    }
 
     const newMembers = finalMemberIds.map(uid => {
       const user = allUsers.find(u => u.uid === uid);
@@ -306,9 +294,7 @@ export default function CreateSchedulePage() {
     const updatedProject = { ...project, members: newMembers, memberUids: newMembers.map(m => m.uid) };
     updateProject(updatedProject);
 
-    toast({
-      title: 'Project Members Updated',
-    });
+    toast({ title: 'Project Members Updated' });
   };
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
@@ -321,21 +307,22 @@ export default function CreateSchedulePage() {
     });
   };
 
-  const handleGeneralTaskAssignmentChange = (taskId: string, newAssigneeId: string) => {
-      if (!firestore || !staffUsers) return;
+  const handleGeneralTaskAssignmentChange = (taskId: string, newAssigneeIds: string[]) => {
+      if (!firestore || !staffUsers || !generalTasks) return;
       const taskRef = doc(firestore, 'generalTasks', taskId);
-      const assignedUser = staffUsers.find(u => u.uid === newAssigneeId);
+      
+      const assignedTo = staffUsers
+        .filter(u => newAssigneeIds.includes(u.uid))
+        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email || '' }));
 
       const updateData = {
-          assignedToUid: newAssigneeId,
-          assignedToName: assignedUser?.displayName || assignedUser?.email || '',
+          assignedTo,
+          assignedToUids: newAssigneeIds,
           updatedAt: new Date().toISOString(),
       };
 
       updateDocumentNonBlocking(taskRef, updateData);
-      toast({
-          title: "Task Reassigned",
-      });
+      toast({ title: "Task Assignments Updated" });
   };
 
   const handleInspectionDateChange = (inspectionId: string, newDate: string) => {
@@ -349,7 +336,7 @@ export default function CreateSchedulePage() {
   };
 
   const handleInspectionAssignmentChange = (inspectionId: string, newInspectorUids: string[]) => {
-    if (!firestore || !allUsers) return;
+    if (!firestore || !allUsers || !inspections) return;
     const inspectionRef = doc(firestore, 'inspections', inspectionId);
     
     const inspectors = allUsers
@@ -361,9 +348,7 @@ export default function CreateSchedulePage() {
       inspectorUids: newInspectorUids,
       updatedAt: new Date().toISOString() 
     });
-    toast({
-        title: "Inspection Reassigned",
-    });
+    toast({ title: "Inspection Reassigned" });
   };
 
   const handleSaveOrUpdate = () => {
@@ -653,7 +638,7 @@ export default function CreateSchedulePage() {
                                           />
                                       </TableCell>
                                   </TableRow>
-                              )})}
+                                )})}
                               </TableBody>
                           </Table>
                       ) : (
@@ -693,20 +678,14 @@ export default function CreateSchedulePage() {
                                           </Link>
                                       </TableCell>
                                       <TableCell>
-                                          <Select
-                                              value={ticket.assignedToUid}
-                                              onValueChange={(value) => handleTicketAssignmentChange(ticket.id, value)}
+                                          <MultiSelect
+                                              options={staffUserOptions}
+                                              selected={ticket.assignedToUids || []}
+                                              onChange={(newIds) => handleTicketAssignmentChange(ticket.id, newIds)}
+                                              placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
+                                              className="w-full"
                                               disabled={isUsersLoading}
-                                          >
-                                              <SelectTrigger className="w-[180px]">
-                                                  <SelectValue placeholder="Unassigned" />
-                                              </SelectTrigger>
-                                              <SelectContent>
-                                                  {staffUsers.map(user => (
-                                                      <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                                  ))}
-                                              </SelectContent>
-                                          </Select>
+                                          />
                                       </TableCell>
                                       <TableCell>
                                           <Input
@@ -814,20 +793,14 @@ export default function CreateSchedulePage() {
                                           </Link>
                                       </TableCell>
                                       <TableCell>
-                                          <Select
-                                              value={task.assignedToUid}
-                                              onValueChange={(value) => handleGeneralTaskAssignmentChange(task.id, value)}
+                                          <MultiSelect
+                                              options={staffUserOptions}
+                                              selected={task.assignedToUids || []}
+                                              onChange={(newIds) => handleGeneralTaskAssignmentChange(task.id, newIds)}
+                                              placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
+                                              className="w-full"
                                               disabled={isUsersLoading}
-                                          >
-                                              <SelectTrigger className="w-[180px]">
-                                                  <SelectValue placeholder="Unassigned" />
-                                              </SelectTrigger>
-                                              <SelectContent>
-                                                  {staffUsers.map(user => (
-                                                      <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                                  ))}
-                                              </SelectContent>
-                                          </Select>
+                                          />
                                       </TableCell>
                                       <TableCell>
                                         <Badge variant="outline">{task.priority}</Badge>
@@ -879,7 +852,7 @@ export default function CreateSchedulePage() {
                                       <TableCell>
                                         <MultiSelect
                                           options={staffUserOptions}
-                                          selected={inspection.inspectors?.map(i => i.uid) || []}
+                                          selected={inspection.inspectorUids || []}
                                           onChange={(newUids) => handleInspectionAssignmentChange(inspection.id, newUids)}
                                           placeholder={isUsersLoading ? "Loading..." : "Select inspectors..."}
                                           className="w-full"

@@ -1,3 +1,4 @@
+
 'use client';
 import { useParams } from 'next/navigation';
 import { useFirestore, useDoc, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking, addDocumentNonBlocking } from '@/firebase';
@@ -19,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { sendNotification } from '@/app/notifications/actions';
 import { cn } from '@/lib/utils';
+import { MultiSelect } from '@/components/ui/multi-select';
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -57,10 +59,12 @@ export default function TicketDetailsPage() {
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
-    const assignedUser = useMemo(() => {
-        if (!ticket?.assignedToUid || !allUsers) return null;
-        return allUsers.find(u => u.uid === ticket.assignedToUid);
-    }, [ticket, allUsers]);
+    const staffOptions = useMemo(() => {
+        return (staffUsers || []).map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email,
+        }));
+    }, [staffUsers]);
 
     const client = useMemo(() => {
       if (!ticket || !clients) return null;
@@ -80,28 +84,31 @@ export default function TicketDetailsPage() {
             createdAt: new Date().toISOString(),
         };
         addDocumentNonBlocking(commentsCollectionRef, commentData);
-        // Also update the ticket's `updatedAt` field
         updateDocumentNonBlocking(ticketRef, { updatedAt: new Date().toISOString() });
         setNewComment('');
         toast({ title: 'Comment Added' });
     };
 
-    const handleTicketUpdate = (field: keyof Ticket, value: string) => {
+    const handleTicketUpdate = (field: string, value: any) => {
         if (!ticketRef || !canManageTicket) return;
         
         let updateData: any = { [field]: value, updatedAt: new Date().toISOString() };
 
-        if (field === 'assignedToUid') {
-            const assignedUser = staffUsers?.find(u => u.uid === value);
-            updateData.assignedToName = assignedUser?.displayName || assignedUser?.email || '';
+        if (field === 'assignedToUids') {
+            const newIds = value as string[];
+            const assignedTo = staffUsers?.filter(u => newIds.includes(u.uid)).map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
+            updateData.assignedTo = assignedTo;
             
-            if (value && ticket) {
-                sendNotification(value, {
+            // Notify newly assigned users
+            const oldIds = ticket?.assignedToUids || [];
+            const freshIds = newIds.filter(id => !oldIds.includes(id));
+            freshIds.forEach(uid => {
+                sendNotification(uid, {
                     title: "New Ticket Assigned",
-                    body: `You have been assigned a new ticket: "${ticket.title}"`,
-                    url: `/tickets/${ticket.id}`
+                    body: `You have been assigned to: "${ticket?.title}"`,
+                    url: `/tickets/${ticket?.id}`
                 });
-            }
+            });
         }
 
         updateDocumentNonBlocking(ticketRef, updateData);
@@ -143,7 +150,6 @@ export default function TicketDetailsPage() {
         return <div>Ticket not found.</div>;
     }
 
-    // Security check
     if (profile?.role === 'client' && profile?.clientId !== ticket.clientId) {
         return <div>You do not have permission to view this ticket.</div>
     }
@@ -281,27 +287,34 @@ export default function TicketDetailsPage() {
                                 </div>
                                 <div className="grid gap-2">
                                     <Label>Assign To</Label>
-                                    <Select value={ticket.assignedToUid} onValueChange={(value: string) => handleTicketUpdate('assignedToUid', value)}>
-                                        <SelectTrigger><SelectValue placeholder="Unassigned" /></SelectTrigger>
-                                        <SelectContent>
-                                            {staffUsers?.map(user => <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
+                                    <MultiSelect
+                                        options={staffOptions}
+                                        selected={ticket.assignedToUids || []}
+                                        onChange={(newIds) => handleTicketUpdate('assignedToUids', newIds)}
+                                        placeholder="Unassigned"
+                                    />
                                 </div>
                             </CardContent>
                          </Card>
                      )}
-                     {assignedUser && (
+                     {ticket.assignedTo && ticket.assignedTo.length > 0 && (
                           <Card>
                             <CardHeader><CardTitle>Assigned To</CardTitle></CardHeader>
-                            <CardContent>
-                                <p className="font-medium">{assignedUser.displayName}</p>
-                                {assignedUser.phoneNumber && (
-                                    <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
-                                      <Phone className="h-4 w-4" />
-                                      <a href={`tel:${assignedUser.phoneNumber}`}>{assignedUser.phoneNumber}</a>
-                                    </div>
-                                )}
+                            <CardContent className="space-y-4">
+                                {ticket.assignedTo.map(assignee => {
+                                    const user = allUsers?.find(u => u.uid === assignee.uid);
+                                    return (
+                                        <div key={assignee.uid} className="flex flex-col border-b last:border-0 pb-2 last:pb-0">
+                                            <p className="font-medium">{assignee.displayName}</p>
+                                            {user?.phoneNumber && (
+                                                <div className="flex items-center gap-2 text-sm text-muted-foreground mt-1">
+                                                  <Phone className="h-4 w-4" />
+                                                  <a href={`tel:${user.phoneNumber}`}>{user.phoneNumber}</a>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )
+                                })}
                             </CardContent>
                           </Card>
                      )}

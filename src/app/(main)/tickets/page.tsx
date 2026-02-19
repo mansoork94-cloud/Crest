@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -51,7 +52,7 @@ export default function TicketsPage() {
   
   const [columnVisibility, setColumnVisibility] = useState({
     clientName: true,
-    userName: false,
+    assignedTo: true,
     project: true,
     status: true,
     priority: true,
@@ -65,7 +66,7 @@ export default function TicketsPage() {
       return query(baseQuery, where('clientId', '==', profile.clientId));
     }
     if (profile.role === 'staff' || profile.role === 'sales') {
-        return query(baseQuery, where('assignedToUid', '==', profile.uid));
+        return query(baseQuery, where('assignedToUids', 'array-contains', profile.uid));
     }
     return baseQuery;
   }, [firestore, profile]);
@@ -173,7 +174,7 @@ export default function TicketsPage() {
             <div>
               <CardTitle>Your Tickets</CardTitle>
               <CardDescription>
-                {profile?.role === 'client' ? 'Here are all the support tickets you have submitted.' : 'Manage all user-submitted tickets.'}
+                {profile?.role === 'client' ? 'Here are all the support tickets you have submitted.' : 'Manage all user-assigned tickets.'}
               </CardDescription>
             </div>
             <DropdownMenu>
@@ -223,7 +224,7 @@ export default function TicketsPage() {
                   )}
                   <TableHead>Title</TableHead>
                   {columnVisibility.clientName && <TableHead className="hidden sm:table-cell">Client Name</TableHead>}
-                  {columnVisibility.userName && <TableHead className="hidden lg:table-cell">User Name</TableHead>}
+                  {columnVisibility.assignedTo && <TableHead className="hidden lg:table-cell">Assigned To</TableHead>}
                   {columnVisibility.project && <TableHead className="hidden md:table-cell">Project</TableHead>}
                   {columnVisibility.status && <TableHead>Status</TableHead>}
                   {columnVisibility.priority && <TableHead className="hidden md:table-cell">Priority</TableHead>}
@@ -254,7 +255,13 @@ export default function TicketsPage() {
                       )}
                       <TableCell className="font-medium">{ticket.title}</TableCell>
                       {columnVisibility.clientName && <TableCell className="hidden sm:table-cell">{ticket.clientData?.name || 'N/A'}</TableCell>}
-                      {columnVisibility.userName && <TableCell className="hidden lg:table-cell">{ticket.submittedByName}</TableCell>}
+                      {columnVisibility.assignedTo && (
+                        <TableCell className="hidden lg:table-cell">
+                          {ticket.assignedTo && ticket.assignedTo.length > 0 
+                            ? ticket.assignedTo.map(a => a.displayName).join(', ') 
+                            : 'Unassigned'}
+                        </TableCell>
+                      )}
                       {columnVisibility.project && <TableCell className="hidden md:table-cell">{ticket.projectName || 'N/A'}</TableCell>}
                       {columnVisibility.status && 
                         <TableCell>

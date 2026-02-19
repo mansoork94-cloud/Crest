@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -64,7 +65,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             const isOngoing = visit.status === 'Scheduled';
             const isAfterStartDate = date >= visit.scheduledDate;
 
-            if (isOngoing && isAfterStartDate) {
+            if (isOnDate || (isOngoing && isAfterStartDate)) {
                 const nonAdminMembers = visit.members?.filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
                     return userProfile?.role !== 'admin';
@@ -110,7 +111,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
       .filter(meeting => {
         const isOngoing = meeting.status === 'unattended' || meeting.status === 'postponed';
         const isAfterStartDate = date >= meeting.date;
-        return isOngoing && isAfterStartDate;
+        return meeting.date === date || (isOngoing && isAfterStartDate);
       })
       .map(meeting => ({
         ...meeting,
@@ -147,7 +148,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     let filteredTickets = tickets.filter(ticket => ticket.scheduledDate === date);
     
     if (filterUnassigned) {
-        return filteredTickets.filter(ticket => ticket.assignedToUid);
+        return filteredTickets.filter(ticket => ticket.assignedToUids && ticket.assignedToUids.length > 0);
     }
     return filteredTickets;
   }, [tickets, date, filterUnassigned]);
@@ -160,7 +161,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const isOngoing = troubleshooting.status === 'Pending' || troubleshooting.status === 'In Progress';
         const isAfterStartDate = date >= troubleshooting.date;
 
-        return isOngoing && isAfterStartDate;
+        return troubleshooting.date === date || (isOngoing && isAfterStartDate);
       })
       .map(troubleshooting => ({
         ...troubleshooting,
@@ -179,15 +180,16 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const scheduledGeneralTasksForDate = useMemo(() => {
     if (!generalTasks || !date) return [];
     let filteredTasks = generalTasks.filter(task => {
+        const isOnDate = task.dueDate === date;
         const isOngoing = task.status !== 'Done';
-        if (!task.createdAt) return false;
+        if (!task.createdAt) return isOnDate;
         const taskCreationDate = task.createdAt.split('T')[0];
         const isAfterCreationDate = date >= taskCreationDate;
-        return isOngoing && isAfterCreationDate;
+        return isOnDate || (isOngoing && isAfterCreationDate);
     });
 
     if (filterUnassigned) {
-        return filteredTasks.filter(task => task.assignedToUid);
+        return filteredTasks.filter(task => task.assignedToUids && task.assignedToUids.length > 0);
     }
     return filteredTasks;
   }, [generalTasks, date, filterUnassigned]);
@@ -201,7 +203,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     });
 
     if (filterUnassigned) {
-        return inspectionsForDate.filter(i => i.inspectorUid);
+        return inspectionsForDate.filter(i => i.inspectorUids && i.inspectorUids.length > 0);
     }
     return inspectionsForDate;
   }, [inspections, date, allUsers, filterUnassigned]);
@@ -316,10 +318,12 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
         // Tickets
         scheduledTicketsForDate.forEach(ticket => {
-            if (ticket.assignedToUid && ticket.assignedToName) {
-                addUserActivity(ticket.assignedToUid, ticket.assignedToName, {
-                    type: 'Ticket',
-                    title: `${ticket.clientName}: ${ticket.title}`,
+            if (ticket.assignedTo && ticket.assignedTo.length > 0) {
+                ticket.assignedTo.forEach(assignee => {
+                    addUserActivity(assignee.uid, assignee.displayName, {
+                        type: 'Ticket',
+                        title: `${ticket.clientName}: ${ticket.title}`,
+                    });
                 });
             }
         });
@@ -342,20 +346,24 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
         // General Tasks
         scheduledGeneralTasksForDate.forEach(task => {
-            if (task.assignedToUid && task.assignedToName) {
-                addUserActivity(task.assignedToUid, task.assignedToName, {
-                    type: 'General Task',
-                    title: task.title,
+            if (task.assignedTo && task.assignedTo.length > 0) {
+                task.assignedTo.forEach(assignee => {
+                    addUserActivity(assignee.uid, assignee.displayName, {
+                        type: 'General Task',
+                        title: task.title,
+                    });
                 });
             }
         });
 
         // Inspections
         scheduledInspectionsForDate.forEach(inspection => {
-            if (inspection.inspectorUid && inspection.inspectorName) {
-                addUserActivity(inspection.inspectorUid, inspection.inspectorName, {
-                    type: 'Inspection',
-                    title: `${inspection.siteName}: ${inspection.title}`,
+            if (inspection.inspectors && inspection.inspectors.length > 0) {
+                inspection.inspectors.forEach(inspector => {
+                    addUserActivity(inspector.uid, inspector.displayName, {
+                        type: 'Inspection',
+                        title: `${inspection.siteName}: ${inspection.title}`,
+                    });
                 });
             }
         });
@@ -363,7 +371,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         // Projects
         Object.values(scheduledTasksByProject).forEach(data => {
             data.projectMembers.forEach(member => {
-                addUserActivity(member.uid, member.displayName, {
+                addUserActivity(member.uid, member.displayName || '', {
                     type: 'Project',
                     title: `Work on ${data.projectName}`,
                 });
@@ -405,6 +413,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     meetings,
     siteVisits,
     troubleshootings,
+    tickets,
+    generalTasks,
+    inspections,
     scheduledTroubleshootingsForDate,
     scheduledGeneralTasksForDate,
     scheduledInspectionsForDate,

@@ -1,7 +1,8 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType, Meeting } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -52,7 +53,7 @@ const leaveStatusColors: Record<LeaveRequestStatus, string> = {
     Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
-type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'widgetAnimations'>;
+type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'widgetAnimations' | 'groupTaskHistoryColumns' | 'siteDetailsCameraColumns' | 'siteDetailsNvrColumns' | 'siteDetailsOtherDeviceColumns'>;
 
 const dashboardItems: { key: SettingsKeys; label: string; description: string }[] = [
     { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
@@ -96,7 +97,7 @@ export default function DashboardPage() {
 
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000); // update every second
+    const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -125,7 +126,7 @@ export default function DashboardPage() {
         
         let layoutsToLoad;
         if (activeSlot === 'layout_1') {
-            layoutsToLoad = settings.layouts_1 ?? settings.layouts;
+            layoutsToLoad = settings.layouts_1 || settings.layouts;
         } else {
             layoutsToLoad = settings.layouts_2;
         }
@@ -186,7 +187,7 @@ export default function DashboardPage() {
           if (!profile.clientId) return null;
           return query(baseQuery, where('clientId', '==', profile.clientId));
       }
-      return query(baseQuery, where('assignedToUid', '==', profile.uid));
+      return query(baseQuery, where('assignedToUids', 'array-contains', profile.uid));
   }, [firestore, profile]);
   const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsQuery);
   
@@ -296,10 +297,9 @@ export default function DashboardPage() {
             }
         });
 
-    // Sort all activities by timestamp descending
     return activities
       .sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime())
-      .slice(0, 7); // Show top 7 recent activities
+      .slice(0, 7);
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp, isAdmin]);
 
   const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading;
@@ -408,10 +408,9 @@ export default function DashboardPage() {
       const isRecentCreation = createdAtTime > twentyFourHoursAgoTime;
       const isRecentUpdate = updatedAtTime > twentyFourHoursAgoTime;
       
-      const wasJustCreated = Math.abs(updatedAtTime - createdAtTime) < 60000; // less than a minute difference
+      const wasJustCreated = Math.abs(updatedAtTime - createdAtTime) < 60000;
 
       if (isRecentUpdate && !wasJustCreated && u.status !== 'active') {
-        // This is a genuine update, only show if status is NOT active
         activities.push({
             id: `user-update-${u.uid}`,
             type: 'User Update',
@@ -422,7 +421,6 @@ export default function DashboardPage() {
             icon: <UserCog className="h-4 w-4 text-orange-500"/>
         });
       } else if (isRecentCreation) {
-        // This is a new creation event, always show
         activities.push({
           id: `user-new-${u.uid}`,
           type: 'New User',
@@ -444,10 +442,10 @@ export default function DashboardPage() {
     return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
   }, [projects]);
 
-  const totalTasks = useMemo(() => allTasks?.length || 0, [allTasks]);
-  const completedTasks = useMemo(() => allTasks?.filter(t => t.status === 'Done').length || 0, [allTasks]);
-  const completionPercentage = useMemo(() => totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0, [totalTasks, completedTasks]);
-  const overdueTasks = useMemo(() => allTasks?.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length || 0, [allTasks, now]);
+  const totalTasks = allTasks?.length || 0;
+  const completedTasks = allTasks?.filter(t => t.status === 'Done').length || 0;
+  const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
+  const overdueTasks = allTasks?.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length || 0;
   
   const upcomingVisits = useMemo(() => {
     if (!amcs || !isAdmin) return [];
@@ -501,7 +499,7 @@ export default function DashboardPage() {
         userTickets = tickets.filter(t => t.clientId === profile.clientId);
       }
     } else if (profile.role === 'staff' || profile.role === 'sales') {
-      userTickets = tickets.filter(t => t.assignedToUid === profile.uid);
+      userTickets = tickets.filter(t => t.assignedToUids?.includes(profile.uid));
     }
 
     return userTickets.filter(t => t.status === 'Open' || t.status === 'In Progress');
@@ -532,9 +530,7 @@ export default function DashboardPage() {
     const today = new Date();
     today.setHours(0,0,0,0);
 
-    // User-specific schedule for non-admins
     if (profile && !isAdmin) {
-        // Only show project tasks to staff, not to 'sales' or 'client' roles
         if (profile.role === 'staff' || profile.role === 'manager') {
             projects.forEach(project => {
                 const upcomingTasks = (project.workScopes || [])
@@ -588,7 +584,7 @@ export default function DashboardPage() {
                 });
             }
         });
-    } else if (isAdmin) { // Admin schedule combines multiple sources
+    } else if (isAdmin) {
         (upcomingAppointments || []).slice(0,3).forEach(appt => items.push({
             key: `appt-${appt.id}`, sortDate: new Date(`${appt.date}T${appt.time}`), type: 'Appointment', title: appt.title, context: appt.clientName || 'N/A', link: `/appointment/${appt.id}/edit`, icon: <CalendarPlus className="h-4 w-4 text-muted-foreground" />
         }));
@@ -621,14 +617,12 @@ export default function DashboardPage() {
     if (isLoading || !isAdmin) return [];
     const combined = [];
 
-    // New Signups and Disabled Users
     (allUsers || [])
         .filter(u => u.status === 'disabled' && u.createdAt && u.updatedAt)
         .forEach(user => {
             const createdAt = new Date(user.createdAt!).getTime();
             const updatedAt = user.updatedAt ? new Date(user.updatedAt).getTime() : createdAt;
             
-            // If updated more than a minute after creation, consider it a "disabled" event.
             if (updatedAt > createdAt + 60000) {
                  combined.push({
                     id: `disabled-user-${user.uid}`,
@@ -652,7 +646,6 @@ export default function DashboardPage() {
             }
         });
 
-    // Leave Requests
     (leaveRequests || []).forEach(req => {
         combined.push({
             id: `leave-${req.id}`,
@@ -665,7 +658,6 @@ export default function DashboardPage() {
         });
     });
 
-    // Purchase Requests
     (purchaseRequests || []).forEach(req => {
         combined.push({
             id: `purchase-${req.id}`,
@@ -1099,7 +1091,7 @@ export default function DashboardPage() {
                         <TableBody className="text-xs">
                             {tickets && tickets.length > 0 ? tickets
                                 .sort((a,b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
-                                .slice(0, 5) // Show latest 5
+                                .slice(0, 5)
                                 .map(ticket => {
                                 return (
                                 <TableRow key={ticket.id} className="cursor-pointer" onClick={() => router.push(`/tickets/${ticket.id}`)}>
@@ -1374,7 +1366,7 @@ export default function DashboardPage() {
                                 </div>
                                 <Switch
                                     id={key as string}
-                                    checked={settings[key as keyof DashboardSettings]}
+                                    checked={settings[key as keyof DashboardSettings] as boolean}
                                     onCheckedChange={() => handleToggle(key as SettingsKeys)}
                                 />
                             </div>
@@ -1419,7 +1411,6 @@ export default function DashboardPage() {
     );
   }
 
-  // Compact dashboard for User/Staff/Client
   return (
     <div>
         <div className="flex items-center gap-4 mb-6">

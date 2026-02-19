@@ -400,6 +400,11 @@ export type TicketComment = {
   createdAt: string;
 };
 
+export type TicketAssignee = {
+  uid: string;
+  displayName: string;
+};
+
 export type Ticket = {
   id: string;
   title: string;
@@ -414,8 +419,8 @@ export type Ticket = {
   updatedAt: string;
   submittedByUid: string;
   submittedByName: string;
-  assignedToUid?: string;
-  assignedToName?: string;
+  assignedTo?: TicketAssignee[];
+  assignedToUids?: string[];
   scheduledDate?: string;
 };
 
