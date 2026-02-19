@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -68,7 +67,8 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role));
+    // Exclude 'sales' and 'client' roles from scheduling
+    return allUsers.filter(user => user.status === 'active' && ['admin', 'manager', 'staff'].includes(user.role));
   }, [allUsers]);
 
   const staffUserOptions: OptionType[] = useMemo(() => {
