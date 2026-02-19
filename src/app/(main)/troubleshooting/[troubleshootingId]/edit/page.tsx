@@ -97,7 +97,7 @@ export default function EditTroubleshootingPage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.role === 'staff');
+    return allUsers.filter(user => user.role === 'staff' || user.role === 'manager' || user.role === 'admin');
   }, [allUsers]);
 
   const currentUserTroubleshootingRole = useMemo(() => {
@@ -530,9 +530,9 @@ export default function EditTroubleshootingPage() {
                                             name="timeIn"
                                             render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Time In</FormLabel>
+                                                <FormLabel>Time In (Date & Time)</FormLabel>
                                                 <FormControl>
-                                                    <Input type="time" {...field} value={field.value ?? ''} />
+                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -545,9 +545,9 @@ export default function EditTroubleshootingPage() {
                                             name="timeOut"
                                             render={({ field }) => (
                                             <FormItem>
-                                                <FormLabel>Time Out</FormLabel>
+                                                <FormLabel>Time Out (Date & Time)</FormLabel>
                                                 <FormControl>
-                                                    <Input type="time" {...field} value={field.value ?? ''} />
+                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>

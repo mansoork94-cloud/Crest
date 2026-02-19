@@ -190,9 +190,9 @@ export default function TroubleshootingPage() {
   const handleSelectAll = (sessions: Troubleshooting[]) => (checked: boolean | 'indeterminate') => {
     const sessionIds = sessions.map(s => s.id);
     if (checked === true) {
-      setSelectedTroubleshootingIds(prev => [...new Set([...prev, ...sessionIds])]);
+      setSelectedMeetingIds(prev => [...new Set([...prev, ...sessionIds])]);
     } else {
-      setSelectedTroubleshootingIds(prev => prev.filter(id => !sessionIds.includes(id)));
+      setSelectedMeetingIds(prev => prev.filter(id => !sessionIds.includes(id)));
     }
   };
 
@@ -225,6 +225,15 @@ export default function TroubleshootingPage() {
   });
   const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
 
+  const formatDateTime = (val: string | undefined) => {
+    if (!val) return 'N/A';
+    try {
+        return format(new Date(val), 'MMM dd, p');
+    } catch (e) {
+        return val;
+    }
+  }
+
   const renderTroubleshootingTable = (sessions: Troubleshooting[]) => {
     const allSelected = sessions.length > 0 && sessions.every(s => selectedTroubleshootingIds.includes(s.id));
     const isIndeterminate = sessions.some(s => selectedTroubleshootingIds.includes(s.id)) && !allSelected;
@@ -248,7 +257,7 @@ export default function TroubleshootingPage() {
             {columnVisibility.assignedTo && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('assistanceName')}>Assigned To {getSortIndicator('assistanceName')}</Button></TableHead>}
             {canManageGlobal && columnVisibility.members && <TableHead>Members</TableHead>}
             <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-            {columnVisibility.time && <TableHead>Time</TableHead>}
+            {columnVisibility.time && <TableHead>Time In - Out</TableHead>}
             {columnVisibility.supportType && <TableHead>Support Type</TableHead>}
             {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
           </TableRow>
@@ -296,7 +305,12 @@ export default function TroubleshootingPage() {
                   </TableCell>
                 )}
                 <TableCell>{troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                {columnVisibility.time && <TableCell>{troubleshooting.timeIn}{troubleshooting.timeOut ? ` - ${troubleshooting.timeOut}` : ''}</TableCell>}
+                {columnVisibility.time && (
+                    <TableCell className="text-xs">
+                        {formatDateTime(troubleshooting.timeIn)}
+                        {troubleshooting.timeOut ? ` - ${formatDateTime(troubleshooting.timeOut)}` : ''}
+                    </TableCell>
+                )}
                 {columnVisibility.supportType && <TableCell>{troubleshooting.supportType || 'N/A'}</TableCell>}
                   {columnVisibility.status && <TableCell>
                   <Badge variant={getBadgeVariant(troubleshooting.status)} className="capitalize">
@@ -314,8 +328,8 @@ export default function TroubleshootingPage() {
           )}
         </TableBody>
       </Table>
-    )
-  }
+    );
+  };
 
   return (
     <div>

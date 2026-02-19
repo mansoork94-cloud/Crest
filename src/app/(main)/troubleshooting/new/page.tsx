@@ -505,9 +505,9 @@ export default function NewTroubleshootingPage() {
                                         name="timeIn"
                                         render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Time In</FormLabel>
+                                            <FormLabel>Time In (Date & Time)</FormLabel>
                                             <FormControl>
-                                                <Input type="time" {...field} value={field.value ?? ''} />
+                                                <Input type="datetime-local" {...field} value={field.value ?? ''} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -520,9 +520,9 @@ export default function NewTroubleshootingPage() {
                                         name="timeOut"
                                         render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Time Out</FormLabel>
+                                            <FormLabel>Time Out (Date & Time)</FormLabel>
                                             <FormControl>
-                                                <Input type="time" {...field} value={field.value ?? ''} />
+                                                <Input type="datetime-local" {...field} value={field.value ?? ''} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -617,7 +617,6 @@ export default function NewTroubleshootingPage() {
                                                     <CommandGroup>
                                                         {supportTypeOptions.map(option => (
                                                             <CommandItem
-                                                                value={option.label}
                                                                 key={option.value}
                                                                 onSelect={() => {
                                                                     form.setValue("supportType", option.value)
