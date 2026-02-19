@@ -630,6 +630,19 @@ export default function EditMeetingPage() {
                                         )}
                                     />
                             )}
+                            <FormField
+                                control={form.control}
+                                name="notes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Planning &amp; Internal Notes (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Internal planning notes or pre-meeting thoughts..." {...field} value={field.value ?? ''} rows={5}/>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                         </CardContent>
                     </Card>
 
@@ -663,27 +676,6 @@ export default function EditMeetingPage() {
                     </Card>
 
                     {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="font-headline text-xl">Planning & Internal Notes</CardTitle>
-                            <CardDescription>Pre-meeting preparation or internal follow-up notes.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FormField
-                                control={form.control}
-                                name="notes"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <Textarea placeholder="Internal planning notes..." {...field} value={field.value ?? ''} rows={10}/>
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </CardContent>
-                    </Card>
 
                     <div className="flex justify-end gap-4">
                         <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>

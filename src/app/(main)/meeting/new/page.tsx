@@ -231,8 +231,6 @@ export default function NewMeetingPage() {
       title: values.title,
       clientId: values.clientId || '',
       clientName: selectedClient?.name || '',
-      projectId: values.projectId || '',
-      projectName: selectedProject?.name || '',
       concernPerson: values.concernPerson || '',
       contactNumber: values.contactNumber || '',
       date: date,
@@ -619,6 +617,19 @@ export default function NewMeetingPage() {
                                         )}
                                     />
                             )}
+                            <FormField
+                                control={form.control}
+                                name="notes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Planning &amp; Internal Notes (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Internal planning notes or pre-meeting thoughts..." {...field} value={field.value ?? ''} rows={5} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                         </CardContent>
                     </Card>
 
@@ -678,27 +689,6 @@ export default function NewMeetingPage() {
                                     )}
                                 />
                             )}
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="font-headline text-xl">Planning & Internal Notes</CardTitle>
-                            <CardDescription>Pre-meeting preparation or internal follow-up notes.</CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FormField
-                                control={form.control}
-                                name="notes"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <Textarea placeholder="Internal planning notes..." {...field} value={field.value ?? ''} rows={10} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
                         </CardContent>
                     </Card>
 
