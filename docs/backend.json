@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "TaskTemplate": {
@@ -849,7 +850,8 @@
         "clientName": { "type": "string", "description": "The name of the associated client." },
         "projectId": { "type": "string", "description": "The ID of the associated project." },
         "projectName": { "type": "string", "description": "The name of the associated project." },
-        "notes": { "type": "string", "description": "Notes for the meeting." },
+        "notes": { "type": "string", "description": "Planning notes for the meeting." },
+        "minutes": { "type": "string", "description": "Official minutes of the meeting." },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the meeting was created."},
         "status": {
           "type": "string",

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -40,6 +41,7 @@ const meetingSchema = z.object({
   contactNumber: z.string().optional(),
   dateTime: z.string().min(1, { message: 'Please select a date and time.' }),
   notes: z.string().optional(),
+  minutes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().url().optional().or(z.literal('')),
@@ -115,6 +117,7 @@ export default function NewMeetingPage() {
       contactNumber: '',
       dateTime: '',
       notes: '',
+      minutes: '',
       status: 'unattended',
       meetingType: 'Offline',
       meetingLink: '',
@@ -236,6 +239,7 @@ export default function NewMeetingPage() {
       date: date,
       time: time,
       notes: values.notes,
+      minutes: values.minutes,
       createdAt: new Date().toISOString(),
       status: values.status,
       meetingType: values.meetingType,
@@ -322,7 +326,7 @@ export default function NewMeetingPage() {
                                         control={form.control}
                                         name="clientId"
                                         render={({ field }) => (
-                                        <FormItem>
+                                        <FormItem className="flex flex-col">
                                             <FormLabel>Client (Optional)</FormLabel>
                                             <div className="flex items-center gap-2">
                                                 <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -417,7 +421,7 @@ export default function NewMeetingPage() {
                                         control={form.control}
                                         name="projectId"
                                         render={({ field }) => (
-                                        <FormItem>
+                                        <FormItem className="flex flex-col">
                                             <FormLabel>Project (Optional)</FormLabel>
                                             <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
                                                 <PopoverTrigger asChild>
@@ -648,6 +652,19 @@ export default function NewMeetingPage() {
                                         )}
                                     />
                                 )}
+                                <FormField
+                                    control={form.control}
+                                    name="minutes"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Minutes of Meeting</FormLabel>
+                                        <FormControl>
+                                            <Textarea placeholder="Enter detailed minutes of the meeting..." {...field} value={field.value ?? ''} rows={10} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                             </div>
                             <div className="lg:col-span-1">
                                 <FormField
@@ -655,9 +672,9 @@ export default function NewMeetingPage() {
                                     name="notes"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Notes (Optional)</FormLabel>
+                                        <FormLabel>Planning Notes (Optional)</FormLabel>
                                         <FormControl>
-                                            <Textarea placeholder="Enter any notes for the meeting..." {...field} value={field.value ?? ''} rows={15} />
+                                            <Textarea placeholder="Pre-meeting notes or planning information..." {...field} value={field.value ?? ''} rows={20} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

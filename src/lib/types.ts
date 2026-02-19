@@ -1,60 +1,4 @@
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -387,6 +331,7 @@ export type Meeting = {
   date: string;
   time: string;
   notes?: string;
+  minutes?: string;
   createdAt: string;
   status: MeetingStatus;
   members: MeetingMember[];

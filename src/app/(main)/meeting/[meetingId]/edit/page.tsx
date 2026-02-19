@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -40,6 +41,7 @@ const meetingSchema = z.object({
   contactNumber: z.string().optional(),
   dateTime: z.string().min(1, { message: 'Please select a date and time.' }),
   notes: z.string().optional(),
+  minutes: z.string().optional(),
   status: z.enum(['attended', 'unattended', 'postponed']),
   meetingType: z.enum(['Online', 'Offline']).optional(),
   meetingLink: z.string().url().optional().or(z.literal('')),
@@ -122,6 +124,7 @@ export default function EditMeetingPage() {
       contactNumber: '',
       dateTime: '',
       notes: '',
+      minutes: '',
       status: 'unattended',
       meetingType: 'Offline',
       meetingLink: '',
@@ -162,6 +165,7 @@ export default function EditMeetingPage() {
         contactNumber: meeting.contactNumber || '',
         dateTime: meeting.date && meeting.time ? `${meeting.date}T${meeting.time}` : '',
         notes: meeting.notes || '',
+        minutes: meeting.minutes || '',
         status: meeting.status || 'unattended',
         meetingType: meeting.meetingType || 'Offline',
         meetingLink: meeting.meetingLink || '',
@@ -244,6 +248,7 @@ export default function EditMeetingPage() {
         date: date,
         time: time,
         notes: values.notes,
+        minutes: values.minutes,
         status: values.status,
         meetingType: values.meetingType,
         meetingLink: values.meetingType === 'Online' ? (values.meetingLink || '') : '',
@@ -456,7 +461,7 @@ export default function EditMeetingPage() {
                                                                             value={project.name}
                                                                             key={project.id}
                                                                             onSelect={() => {
-                                                                                form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                                form.setValue("projectId", project.id === field.value ? "" : client.id)
                                                                                 setOpenProjectPopover(false)
                                                                             }}
                                                                         >
@@ -637,21 +642,35 @@ export default function EditMeetingPage() {
                                                 )}
                                             />
                                     )}
-                                </div>
-                                <div className="lg:col-span-1">
                                     <FormField
                                         control={form.control}
-                                        name="notes"
+                                        name="minutes"
                                         render={({ field }) => (
                                         <FormItem>
-                                            <FormLabel>Notes (Optional)</FormLabel>
+                                            <FormLabel>Minutes of Meeting</FormLabel>
                                             <FormControl>
-                                                <Textarea placeholder="Enter any notes for the meeting..." {...field} value={field.value ?? ''} rows={15}/>
+                                                <Textarea placeholder="Enter detailed minutes of the meeting..." {...field} value={field.value ?? ''} rows={10} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
                                         )}
                                     />
+                                </div>
+                                <div className="lg:col-span-1 space-y-6">
+                                    <FormField
+                                        control={form.control}
+                                        name="notes"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Planning Notes (Optional)</FormLabel>
+                                            <FormControl>
+                                                <Textarea placeholder="Pre-meeting notes or planning information..." {...field} value={field.value ?? ''} rows={15}/>
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                    {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
                                 </div>
                             </div>
                             <div className="flex justify-end pt-4">
@@ -663,8 +682,6 @@ export default function EditMeetingPage() {
                     </Form>
                 </CardContent>
             </Card>
-
-            {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
         </div>
     </>
   );
