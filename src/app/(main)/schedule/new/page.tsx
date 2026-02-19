@@ -67,7 +67,7 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    // Exclude 'sales' and 'client' roles from scheduling
+    // Strictly filter to Admin, Manager, and Staff roles
     return allUsers.filter(user => user.status === 'active' && ['admin', 'manager', 'staff'].includes(user.role));
   }, [allUsers]);
 
@@ -92,7 +92,7 @@ export default function CreateSchedulePage() {
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
     (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
     (scheduledInspectionsForDate.length > 0 ? 'inspections' : undefined),
-    (scheduleForDate?.offDayUids?.length ? 'off-days' : undefined),
+    (scheduleForDate?.offDayUids?.length ? 'off-day' : undefined),
   ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, scheduleForDate]);
 
   const isDirty = useMemo(() => {
@@ -323,11 +323,11 @@ export default function CreateSchedulePage() {
             
             <Accordion type="multiple" defaultValue={defaultOpen} className="w-full space-y-4">
               <Card>
-                <AccordionItem value="off-days" className="border-b-0">
+                <AccordionItem value="off-day" className="border-b-0">
                   <AccordionTrigger className="p-6 text-lg font-semibold hover:no-underline">
                     <div className="flex items-center gap-3">
                       <Moon className="h-5 w-5 text-muted-foreground"/>
-                      <span>Off Days</span>
+                      <span>Off Day</span>
                       <Badge variant="secondary">{scheduleForDate?.offDayUids?.length || 0}</Badge>
                     </div>
                   </AccordionTrigger>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useSearchParams } from 'next/navigation';
@@ -40,14 +39,14 @@ function ScheduleReportContent() {
         if (!date) return [];
         const cats: any[] = [];
 
-        // Off Days
+        // Off Day
         if (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) {
             const offStaff = scheduleForDate.offDayUids.map(uid => {
                 const u = allUsers?.find(user => user.uid === uid);
                 return u?.displayName || u?.email || 'Unknown';
             });
             cats.push({
-                type: 'Off Days',
+                type: 'Off Day',
                 icon: <Moon className="h-5 w-5" />,
                 items: [{
                     title: 'Staff on Leave',
