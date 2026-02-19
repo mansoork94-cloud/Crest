@@ -1065,6 +1065,18 @@
             "displayName": { "type": "string" }
           },
           "required": ["uid", "displayName"]
+        },
+        "assignments": {
+          "type": "object",
+          "properties": {
+            "projects": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "array",
+                "items": { "type": "string" }
+              }
+            }
+          }
         }
       },
       "required": ["date", "createdAt", "createdBy"]

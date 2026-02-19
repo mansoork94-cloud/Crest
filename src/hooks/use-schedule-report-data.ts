@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask, Inspection } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask, Inspection, Schedule } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -19,6 +19,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
   const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
   const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsCollection);
+
+  const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
+  const { data: schedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
 
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
@@ -52,6 +55,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
   const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
   const { data: inspections, isLoading: areInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
+
+  const scheduleForDate = useMemo(() => {
+    if (!schedules || !date) return null;
+    return schedules.find(s => s.date === date);
+  }, [schedules, date]);
 
   const scheduledVisitsForDate = useMemo(() => {
     if (!amcs || !date || !allUsers) return [];
@@ -241,10 +249,30 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     return activeProjects.reduce((acc, project) => {
       const projectId = project.id;
       
-      const membersToShow = (project.members || []).filter((member: ProjectMember) => {
-        const userProfile = allUsers.find(u => u.uid === member.uid);
-        return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
-      });
+      // NEW: Check schedule assignments first
+      const assignedUids = scheduleForDate?.assignments?.projects?.[projectId];
+      
+      let membersToShow: ProjectMember[] = [];
+      
+      if (assignedUids) {
+          // Use schedule-specific assignments
+          membersToShow = assignedUids.map(uid => {
+              const user = allUsers.find(u => u.uid === uid);
+              if (!user) return null;
+              return {
+                  uid: user.uid,
+                  email: user.email,
+                  displayName: user.displayName || user.email,
+                  role: 'viewer' as const
+              } as ProjectMember;
+          }).filter((m): m is ProjectMember => m !== null);
+      } else {
+          // Fallback to project members
+          membersToShow = (project.members || []).filter((member: ProjectMember) => {
+            const userProfile = allUsers.find(u => u.uid === member.uid);
+            return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
+          });
+      }
 
       const shouldInclude = filterUnassigned ? membersToShow.length > 0 : true;
 
@@ -261,7 +289,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
       }
       return acc;
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[] }>);
-  }, [activeProjects, allUsers, filterUnassigned]);
+  }, [activeProjects, allUsers, filterUnassigned, scheduleForDate]);
 
     const activitiesByMember = useMemo(() => {
         if (!date || !allUsers) return [];
@@ -398,7 +426,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         scheduledInspectionsForDate,
     ]);
 
-  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading;
+  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isSchedulesLoading;
 
   return {
     isLoading,
@@ -423,5 +451,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     scheduledGeneralTasksForDate,
     scheduledInspectionsForDate,
     activitiesByMember,
+    scheduleForDate,
   };
 }

@@ -29,7 +29,7 @@ export default function CreateSchedulePage() {
   const [date, setDate] = useState(initialDate || new Date().toISOString().split('T')[0]);
   const firestore = useFirestore();
   const { profile } = useAuth();
-  const { projects, updateProject } = useProjects();
+  const { projects } = useProjects();
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
   const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
@@ -54,14 +54,13 @@ export default function CreateSchedulePage() {
     tickets,
     generalTasks,
     inspections,
+    scheduleForDate,
+    scheduledTasksByProject,
   } = useScheduleReportData(date);
 
   const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
 
-  const isEditing = useMemo(() => {
-    if (!date || !existingSchedules) return false;
-    return existingSchedules.some(s => s.date === date);
-  }, [date, existingSchedules]);
+  const isEditing = !!scheduleForDate;
 
   const userOptions: OptionType[] = useMemo(() => {
     if (!allUsers) return [];
@@ -271,30 +270,43 @@ export default function CreateSchedulePage() {
   };
 
   const handleProjectMembersChange = (projectId: string, newMemberIds: string[]) => {
-    if (!firestore || !allUsers) return;
-    const project = projects.find(p => p.id === projectId);
-    if (!project) return;
-    
-    // We allow full management of members here including owners
-    const finalMemberIds = [...new Set(newMemberIds)];
+    if (!firestore || !profile || !date) return;
 
-    const newMembers = finalMemberIds.map(uid => {
-      const existingMember = project.members.find(m => m.uid === uid);
-      if (existingMember) return existingMember;
+    if (scheduleForDate) {
+        // Update existing schedule
+        const currentAssignments = scheduleForDate.assignments || {};
+        const currentProjectAssignments = currentAssignments.projects || {};
+        
+        const updatedAssignments = {
+            ...currentAssignments,
+            projects: {
+                ...currentProjectAssignments,
+                [projectId]: newMemberIds
+            }
+        };
+        
+        updateDocumentNonBlocking(doc(firestore, 'schedules', scheduleForDate.id), {
+            assignments: updatedAssignments
+        });
+    } else {
+        // Create new schedule doc with this assignment
+        const newScheduleData = {
+            date,
+            createdAt: new Date().toISOString(),
+            createdBy: {
+                uid: profile.uid,
+                displayName: profile.displayName || profile.email,
+            },
+            assignments: {
+                projects: {
+                    [projectId]: newMemberIds
+                }
+            }
+        };
+        addDocumentNonBlocking(collection(firestore, 'schedules'), newScheduleData);
+    }
 
-      const user = allUsers.find(u => u.uid === uid);
-      return {
-        uid,
-        email: user?.email || '',
-        displayName: user?.displayName || user?.email || '',
-        role: 'viewer',
-      } as ProjectMember;
-    }).filter((m): m is ProjectMember => m !== null);
-
-    const updatedProject = { ...project, members: newMembers, memberUids: newMembers.map(m => m.uid) };
-    updateProject(updatedProject);
-
-    toast({ title: 'Project Members Updated' });
+    toast({ title: 'Schedule updated for this project' });
   };
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
@@ -605,10 +617,7 @@ export default function CreateSchedulePage() {
                                     .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
                                     .filter(t => t.dueDate === date);
                                 
-                                const nonAdminOrClientMembers = (project.members || []).filter((member: ProjectMember) => {
-                                    const userProfile = allUsers?.find(u => u.uid === member.uid);
-                                    return userProfile?.role !== 'admin' && userProfile?.role !== 'client';
-                                });
+                                const effectiveMembers = scheduledTasksByProject[project.id]?.projectMembers || [];
                                 
                                 return (
                                   <TableRow key={project.id}>
@@ -630,7 +639,7 @@ export default function CreateSchedulePage() {
                                       <TableCell className='align-top'>
                                           <MultiSelect
                                               options={staffUserOptions}
-                                              selected={nonAdminOrClientMembers.map((m: ProjectMember) => m.uid)}
+                                              selected={effectiveMembers.map((m: ProjectMember) => m.uid)}
                                               onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
                                               placeholder={isUsersLoading ? "Loading..." : "Select members..."}
                                               className="w-full"

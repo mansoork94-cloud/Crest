@@ -432,6 +432,9 @@ export type Schedule = {
     uid: string;
     displayName: string;
   };
+  assignments?: {
+    projects?: Record<string, string[]>; // projectId -> memberUids
+  }
 };
 
 export type CompanyProfile = {
