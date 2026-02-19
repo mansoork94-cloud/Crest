@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState } from 'react';
@@ -66,8 +67,8 @@ export default function SchedulePage() {
               aValue = a.createdBy.displayName;
               bValue = b.createdBy.displayName;
             } else {
-              aValue = a[sortConfig.key];
-              bValue = b[sortConfig.key];
+              aValue = a[sortConfig.key] || '';
+              bValue = b[sortConfig.key] || '';
             }
 
             if (aValue < bValue) {
@@ -169,10 +170,21 @@ export default function SchedulePage() {
     
     const numSelected = selectedScheduleIds.length;
     const allSelected = sortedSchedules && sortedSchedules.length > 0 && numSelected === sortedSchedules.length;
-    const isIndeterminate = numSelected > 0 && numSelected < (sortedSchedules?.length || 0);
+    const isIndeterminate = numSelected > 0 && numSelected < sortedSchedules.length;
 
     const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
     const colSpan = (canEditSchedules ? 3 : 2) + visibleColumns.length;
+
+    const formatSafeDate = (dateStr: string | undefined, formatStr: string) => {
+        if (!dateStr) return 'N/A';
+        try {
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return 'N/A';
+            return format(d, formatStr);
+        } catch (e) {
+            return 'N/A';
+        }
+    };
 
     if (isLoading) {
         return (
@@ -285,12 +297,12 @@ export default function SchedulePage() {
                                                 <Checkbox
                                                     checked={selectedScheduleIds.includes(schedule.id)}
                                                     onCheckedChange={(checked) => handleSelect(schedule.id, !!checked)}
-                                                    aria-label={`Select schedule for ${format(new Date(schedule.date), 'PPP')}`}
+                                                    aria-label={`Select schedule for ${formatSafeDate(schedule.date, 'PPP')}`}
                                                 />
                                             </TableCell>
                                         )}
                                         <TableCell>
-                                            <span className="font-medium">{format(new Date(schedule.date), 'PPP')}</span>
+                                            <span className="font-medium">{formatSafeDate(schedule.date, 'PPP')}</span>
                                         </TableCell>
                                         <TableCell>
                                             <div className="flex items-center gap-2">
@@ -302,7 +314,7 @@ export default function SchedulePage() {
                                                 <span>{schedule.createdBy.displayName}</span>
                                             </div>
                                         </TableCell>
-                                        {columnVisibility.createdAt && <TableCell className="hidden md:table-cell">{format(new Date(schedule.createdAt), 'PP p')}</TableCell>}
+                                        {columnVisibility.createdAt && <TableCell className="hidden md:table-cell">{formatSafeDate(schedule.createdAt, 'PP p')}</TableCell>}
                                         <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
                                             <Button variant="ghost" size="icon" asChild>
                                                 <Link href={`/schedule/report?date=${schedule.date}`}>

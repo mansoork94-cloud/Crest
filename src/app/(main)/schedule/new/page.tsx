@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -103,21 +104,30 @@ export default function CreateSchedulePage() {
 
   useLeavePrompt(isDirty);
 
-  const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
-    if (!firestore || !profile || !date) return;
-
-    // Use date as deterministic ID to prevent duplicates and race conditions
-    const scheduleId = date;
-    const scheduleRef = doc(firestore, 'schedules', scheduleId);
-
-    const baseData = {
+  const getBaseScheduleData = () => {
+    if (!profile) return null;
+    const now = new Date().toISOString();
+    const baseData: any = {
         date,
-        updatedAt: new Date().toISOString(),
+        updatedAt: now,
         createdBy: {
             uid: profile.uid,
             displayName: profile.displayName || profile.email,
         },
     };
+    if (!scheduleForDate) {
+        baseData.createdAt = now;
+    }
+    return baseData;
+  };
+
+  const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
+    if (!firestore || !profile || !date) return;
+
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const baseData = getBaseScheduleData();
+    if (!baseData) return;
 
     setDocumentNonBlocking(scheduleRef, {
         ...baseData,
@@ -134,15 +144,8 @@ export default function CreateSchedulePage() {
 
     const scheduleId = date;
     const scheduleRef = doc(firestore, 'schedules', scheduleId);
-
-    const baseData = {
-        date,
-        updatedAt: new Date().toISOString(),
-        createdBy: {
-            uid: profile.uid,
-            displayName: profile.displayName || profile.email,
-        },
-    };
+    const baseData = getBaseScheduleData();
+    if (!baseData) return;
 
     setDocumentNonBlocking(scheduleRef, {
         ...baseData,
