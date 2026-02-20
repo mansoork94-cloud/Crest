@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import {
   Form,
   FormControl,
@@ -46,7 +47,6 @@ import {
   DialogTrigger,
   DialogClose
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const clientSchema = z.object({
