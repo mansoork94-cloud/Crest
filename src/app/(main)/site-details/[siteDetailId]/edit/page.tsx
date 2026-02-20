@@ -95,6 +95,20 @@ export default function EditSiteDetailPage() {
   const siteType = form.watch('siteType');
   const amcType = form.watch('amcType');
 
+  // Autofill logic for ADMCC clients
+  useEffect(() => {
+    if (selectedClientId && clients && !isSiteDetailLoading) {
+      const client = clients.find(c => c.id === selectedClientId);
+      if (client?.amcType === 'ADMCC') {
+        form.setValue('siteType', 'CCTV');
+        form.setValue('amcType', 'ADMCC');
+        if (client.mccId) {
+          form.setValue('mccId', client.mccId);
+        }
+      }
+    }
+  }, [selectedClientId, clients, form, isSiteDetailLoading]);
+
   const clientProjects = useMemo(() => {
     if (!selectedClientId || !projects) return [];
     return projects.filter(p => p.clientId === selectedClientId);
@@ -150,7 +164,7 @@ export default function EditSiteDetailPage() {
     Object.keys(updatedData).forEach(keyStr => {
       const key = keyStr as keyof typeof updatedData;
       if (updatedData[key] === undefined) {
-        delete updatedData[key];
+        delete (updatedData as any)[key];
       }
     });
     
@@ -472,9 +486,14 @@ export default function EditSiteDetailPage() {
                                     name="mccId"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Entity No (Optional)</FormLabel>
+                                        <FormLabel>Entity ID (Optional)</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="Enter Entity No" {...field} />
+                                            <Input 
+                                                placeholder="Enter Entity ID" 
+                                                {...field} 
+                                                readOnly={amcType === 'ADMCC'}
+                                                className={cn(amcType === 'ADMCC' && "bg-muted")}
+                                            />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

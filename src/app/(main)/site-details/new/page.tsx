@@ -104,6 +104,21 @@ export default function NewSiteDetailPage() {
 
   const selectedClientId = form.watch('clientId');
   const siteType = form.watch('siteType');
+  const amcType = form.watch('amcType');
+
+  // Autofill logic for ADMCC clients
+  useEffect(() => {
+    if (selectedClientId && clients) {
+      const client = clients.find(c => c.id === selectedClientId);
+      if (client?.amcType === 'ADMCC') {
+        form.setValue('siteType', 'CCTV');
+        form.setValue('amcType', 'ADMCC');
+        if (client.mccId) {
+          form.setValue('mccId', client.mccId);
+        }
+      }
+    }
+  }, [selectedClientId, clients, form]);
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || !projects) return [];
@@ -169,7 +184,7 @@ export default function NewSiteDetailPage() {
     Object.keys(newSiteDetailData).forEach(keyStr => {
       const key = keyStr as keyof typeof newSiteDetailData;
       if (newSiteDetailData[key] === undefined) {
-        delete newSiteDetailData[key];
+        delete (newSiteDetailData as any)[key];
       }
     });
 
@@ -510,7 +525,12 @@ export default function NewSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Entity ID (Optional)</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="Enter Entity ID" {...field} />
+                                            <Input 
+                                                placeholder="Enter Entity ID" 
+                                                {...field} 
+                                                readOnly={amcType === 'ADMCC'}
+                                                className={cn(amcType === 'ADMCC' && "bg-muted")}
+                                            />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -523,7 +543,7 @@ export default function NewSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total Cameras (Optional)</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" {...field} />
+                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -536,7 +556,7 @@ export default function NewSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total NVRs (Optional)</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" {...field} />
+                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
