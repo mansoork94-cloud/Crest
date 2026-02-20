@@ -203,7 +203,7 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                         <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                           <Checkbox
                             checked={selectedWorkScopeIds.includes(ws.id)}
-                            onCheckedChange={(checked) => handleSelect(workScope.id, !!checked)}
+                            onCheckedChange={(checked) => handleSelect(ws.id, !!checked)}
                             aria-label={`Select work scope "${ws.name}"`}
                           />
                         </TableCell>
