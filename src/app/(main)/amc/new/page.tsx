@@ -510,7 +510,7 @@ export default function NewAmcPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={{
+                <AlertDialogAction onClick={() => {
                     if (pendingData) {
                         proceedWithSubmit(pendingData);
                     }

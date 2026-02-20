@@ -60,6 +60,8 @@ export default function NewSiteDetailPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openSiteTypePopover, setOpenSiteTypePopover] = useState(false);
+  const [showWarning, setShowWarning] = useState(false);
+  const [pendingData, setPendingData] = useState<z.infer<typeof siteDetailSchema> | null>(null);
   
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -134,7 +136,7 @@ export default function NewSiteDetailPage() {
   const latitude = form.watch('latitude');
   const longitude = form.watch('longitude');
 
-  function onSubmit(values: z.infer<typeof siteDetailSchema>) {
+  const proceedWithSubmit = (values: z.infer<typeof siteDetailSchema>) => {
     if (!firestore) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
@@ -169,6 +171,22 @@ export default function NewSiteDetailPage() {
     });
     form.reset({}, { keepValues: true });
     router.push('/site-details');
+  };
+
+  function onSubmit(values: z.infer<typeof siteDetailSchema>) {
+    const optionalFields: (keyof z.infer<typeof siteDetailSchema>)[] = ['address', 'contactPerson', 'contactPhone', 'notes', 'mccId', 'totalCameras', 'totalNvrs', 'siteType', 'amcType'];
+    
+    const hasEmptyFields = optionalFields.some(field => {
+      const value = values[field];
+      return !value && value !== 0;
+    });
+    
+    if (hasEmptyFields) {
+      setPendingData(values);
+      setShowWarning(true);
+    } else {
+      proceedWithSubmit(values);
+    }
   }
 
   const isLoading = isClientsLoading || isProjectsLoading || isAuthLoading;
@@ -206,6 +224,7 @@ export default function NewSiteDetailPage() {
   }
 
   return (
+    <>
     <Form {...form}>
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/site-details">
@@ -420,32 +439,6 @@ export default function NewSiteDetailPage() {
                             </FormItem>
                             )}
                         />
-                        <FormField
-                            control={form.control}
-                            name="contactPerson"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>On-site Contact (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="John Doe" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="contactPhone"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Contact Phone (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="+971 50 123 4567" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
                         <div className="grid gap-2">
                             <FormLabel>Location (Optional)</FormLabel>
                             <div className="flex items-center gap-4">
@@ -567,5 +560,26 @@ export default function NewSiteDetailPage() {
             </CardContent>
         </Card>
     </Form>
+    <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Incomplete Fields</AlertDialogTitle>
+                <AlertDialogDescription>
+                    Some optional fields are empty. Are you sure you want to continue?
+                </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={() => {
+                    if (pendingData) {
+                        proceedWithSubmit(pendingData);
+                    }
+                }}>
+                    Continue
+                </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+    </>
   );
 }

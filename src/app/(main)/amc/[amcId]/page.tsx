@@ -59,7 +59,8 @@ export default function AmcDetailsPage() {
                         <Skeleton className="h-10 w-full" />
                         <Skeleton className="h-96 w-full" />
                     </CardContent>
-                </div>
+                </Card>
+            </div>
         );
     }
     
