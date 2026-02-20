@@ -49,7 +49,7 @@ export default function TroubleshootingPage() {
 
   type SortableKey = keyof Troubleshooting;
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
-    key: 'date',
+    key: 'createdAt',
     direction: 'descending'
   });
 
@@ -62,6 +62,7 @@ export default function TroubleshootingPage() {
     duration: true,
     supportType: true,
     status: true,
+    createdAt: true,
   });
 
   const troubleshootingsCollection = useMemoFirebase(() => {
@@ -276,6 +277,7 @@ export default function TroubleshootingPage() {
             {columnVisibility.duration && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('timeIn')}>On-Site Time {getSortIndicator('timeIn')}</Button></TableHead>}
             {columnVisibility.supportType && <TableHead className="hidden md:table-cell">Support Type</TableHead>}
             {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+            {columnVisibility.createdAt && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -339,6 +341,11 @@ export default function TroubleshootingPage() {
                     {troubleshooting.status}
                   </Badge>
                 </TableCell>}
+                {columnVisibility.createdAt && (
+                  <TableCell className="text-sm">
+                    {troubleshooting.createdAt ? format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p') : 'N/A'}
+                  </TableCell>
+                )}
               </TableRow>
             )})
           ) : (
@@ -406,7 +413,7 @@ export default function TroubleshootingPage() {
                         setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
                       }
                     >
-                      {key.replace(/([A-Z])/g, ' $1')}
+                      {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
                     </DropdownMenuCheckboxItem>
                   );
                 })}

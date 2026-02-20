@@ -22,7 +22,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType } from '@/lib/types';
@@ -31,7 +31,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import TroubleshootingMembers from '@/components/troubleshooting/troubleshooting-members';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { differenceInMinutes } from 'date-fns';
+import { differenceInMinutes, format } from 'date-fns';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 const troubleshootingSchema = z.object({
@@ -315,12 +315,22 @@ export default function EditTroubleshootingPage() {
         <div className="space-y-6">
             <Card>
                 <CardHeader>
-                    <CardTitle className="font-headline text-2xl">
-                        {isReadOnly ? 'View Troubleshooting Session' : 'Edit Troubleshooting Details'}
-                    </CardTitle>
-                    <CardDescription>
-                        {isReadOnly ? 'Viewing session details as assistant.' : 'Update details for the session.'}
-                    </CardDescription>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle className="font-headline text-2xl">
+                                {isReadOnly ? 'View Troubleshooting Session' : 'Edit Troubleshooting Details'}
+                            </CardTitle>
+                            <CardDescription>
+                                {isReadOnly ? 'Viewing session details as assistant.' : 'Update details for the session.'}
+                            </CardDescription>
+                        </div>
+                        {troubleshooting.createdAt && (
+                            <div className="text-right text-sm text-muted-foreground flex items-center gap-2">
+                                <Calendar className="h-4 w-4" />
+                                <span>Created: {format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p')}</span>
+                            </div>
+                        )}
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <Form {...form}>
@@ -534,8 +544,7 @@ export default function EditTroubleshootingPage() {
                                                         <CommandGroup>
                                                             {troubleshootingStatusOptions.map(option => (
                                                                 <CommandItem
-                                                                    value={option.label}
-                                                                    key={option.value}
+                                                                    key={option.label}
                                                                     onSelect={() => {
                                                                         form.setValue("status", option.value)
                                                                         setOpenStatusPopover(false)
