@@ -199,7 +199,7 @@ export default function AmcReportsPage() {
                                 <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Report Date {getSortIndicator('createdAt')}</Button></TableHead>
                                 <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('amcName')}>AMC Name {getSortIndicator('amcName')}</Button></TableHead>
                                 <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client Name {getSortIndicator('clientName')}</Button></TableHead>
-                                <TableHead>Entity No</TableHead>
+                                <TableHead>Entity ID</TableHead>
                                 <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('visitDate')}>Visit Date {getSortIndicator('visitDate')}</Button></TableHead>
                                 <TableHead>Technicians</TableHead>
                             </TableRow>

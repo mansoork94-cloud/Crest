@@ -162,7 +162,7 @@ export default function AmcPage() {
   };
 
   const handleSelect = (amcId: string, checked: boolean) => {
-    setSelectedAmcIds(prev =>
+    setSelectedUserIds(prev =>
       checked ? [...prev, amcId] : prev.filter(id => id !== amcId)
     );
   };
@@ -216,7 +216,7 @@ export default function AmcPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by name, client, type, or Entity No..."
+                          placeholder="Search by name, client, type, or Entity ID..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
@@ -240,7 +240,7 @@ export default function AmcPage() {
                             setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
                           }
                         >
-                          {key.replace(/([A-Z])/g, ' $1')}
+                          {key === 'mccId' ? 'Entity ID' : key.replace(/([A-Z])/g, ' $1')}
                         </DropdownMenuCheckboxItem>
                       ))}
                     </DropdownMenuContent>
@@ -261,7 +261,7 @@ export default function AmcPage() {
                     <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
                     <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
                     {columnVisibility.amcType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
-                    {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('mccId')}>Entity No {getSortIndicator('mccId')}</Button></TableHead>}
+                    {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('mccId')}>Entity ID {getSortIndicator('mccId')}</Button></TableHead>}
                     {columnVisibility.ppmLevel && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('ppmFrequency')}>PPM Level {getSortIndicator('ppmFrequency')}</Button></TableHead>}
                     {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
                     {columnVisibility.entityStatus && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}

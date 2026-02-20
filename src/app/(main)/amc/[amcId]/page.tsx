@@ -1,4 +1,3 @@
-
 'use client';
 import { useParams } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
@@ -60,8 +59,7 @@ export default function AmcDetailsPage() {
                         <Skeleton className="h-10 w-full" />
                         <Skeleton className="h-96 w-full" />
                     </CardContent>
-                </Card>
-            </div>
+                </div>
         );
     }
     
@@ -97,7 +95,7 @@ export default function AmcDetailsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm pt-4">
                         <div><span className="font-semibold">Client: </span>{amc.clientName}</div>
                         <div><span className="font-semibold">AMC Type: </span>{amc.amcType}</div>
-                        {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Entity No: </span>{amc.mccId}</div>}
+                        {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Entity ID: </span>{amc.mccId}</div>}
                         {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Total Cameras: </span>{amc.totalCamera ?? 'N/A'}</div>}
                         {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Total NVRs: </span>{amc.totalNVR ?? 'N/A'}</div>}
                         <div><span className="font-semibold">Start Date: </span>{amc.startDate ? format(new Date(amc.startDate), 'MMM dd, yyyy') : 'N/A'}</div>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -166,7 +165,7 @@ export default function PpmReportPage() {
             <div><span className="font-semibold">AMC Type:</span> {amc?.amcType || 'N/A'}</div>
             {amc?.amcType === 'ADMCC' && (
                 <>
-                    <div><span className="font-semibold">MCC ID:</span> {amc.mccId || 'N/A'}</div>
+                    <div><span className="font-semibold">Entity ID:</span> {amc.mccId || 'N/A'}</div>
                     <div><span className="font-semibold">Total Cameras:</span> {amc.totalCamera ?? 'N/A'}</div>
                     <div><span className="font-semibold">Total NVRs:</span> {amc.totalNVR ?? 'N/A'}</div>
                 </>

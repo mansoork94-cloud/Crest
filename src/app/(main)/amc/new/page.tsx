@@ -61,7 +61,7 @@ const amcSchema = z.object({
     }
     return true;
 }, {
-    message: 'MCC ID is required for ADMCC type.',
+    message: 'Entity ID is required for ADMCC type.',
     path: ['mccId'],
 });
 
@@ -329,9 +329,9 @@ export default function NewAmcPage() {
                                 name="mccId"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>MCC ID</FormLabel>
+                                    <FormLabel>Entity ID</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Enter MCC ID" {...field} value={field.value ?? ''} />
+                                        <Input placeholder="Enter Entity ID" {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -510,7 +510,7 @@ export default function NewAmcPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => {
+                <AlertDialogAction onClick={{
                     if (pendingData) {
                         proceedWithSubmit(pendingData);
                     }
