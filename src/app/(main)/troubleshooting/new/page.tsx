@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -43,7 +44,7 @@ const troubleshootingSchema = z.object({
   timeOut: z.string().optional(),
   issueNotes: z.string().optional(),
   resolvedSummary: z.string().optional(),
-  assistanceUid: z.string().optional(),
+  assistanceUids: z.array(z.string()).optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
   supportType: z.enum(['Online', 'Onsite']).optional(),
   memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
@@ -78,8 +79,6 @@ export default function NewTroubleshootingPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
-  const [openAssistancePopover, setOpenAssistancePopover] = useState(false);
-  const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -127,7 +126,7 @@ export default function NewTroubleshootingPage() {
       timeOut: '',
       issueNotes: '',
       resolvedSummary: '',
-      assistanceUid: '',
+      assistanceUids: [],
       status: 'Pending',
       supportType: undefined,
       memberUids: profile ? [profile.uid] : [],
@@ -176,9 +175,13 @@ export default function NewTroubleshootingPage() {
         }));
   }, [allUsers]);
 
-  const staffUsers = useMemo(() => {
-    if (!allUsers) return [];
-    return allUsers.filter(user => user.role === 'staff');
+  const staffOptions: OptionType[] = useMemo(() => {
+    return (allUsers || [])
+        .filter(user => user.status === 'active' && (user.role === 'staff' || user.role === 'manager' || user.role === 'admin'))
+        .map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email,
+        }));
   }, [allUsers]);
 
   const troubleshootingStatusOptions = troubleshootingStatuses.map(status => ({
@@ -191,7 +194,6 @@ export default function NewTroubleshootingPage() {
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
-    const assistanceUser = staffUsers.find(u => u.uid === values.assistanceUid);
     
     const troubleshootingCollectionRef = collection(firestore, 'troubleshooting');
 
@@ -225,8 +227,7 @@ export default function NewTroubleshootingPage() {
       timeOut: values.timeOut || '',
       issueNotes: values.issueNotes || '',
       resolvedSummary: values.resolvedSummary || '',
-      assistanceUid: values.assistanceUid || '',
-      assistanceName: assistanceUser?.displayName || assistanceUser?.email || '',
+      assistanceUids: values.assistanceUids || [],
       createdAt: new Date().toISOString(),
       supportType: values.supportType || null,
       status: values.status,
@@ -566,65 +567,26 @@ export default function NewTroubleshootingPage() {
                         )}
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            {isManagerOrAdmin && (
-                                <FormField
-                                    control={form.control}
-                                    name="assistanceUid"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Assistance (Optional)</FormLabel>
-                                        <Popover open={openAssistancePopover} onOpenChange={setOpenAssistancePopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                        disabled={isUsersLoading}
-                                                    >
-                                                        {field.value
-                                                            ? staffUsers.find(user => user.uid === field.value)?.displayName
-                                                            : "Select staff for assistance"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandInput placeholder="Search staff..." />
-                                                    <CommandList>
-                                                        <CommandEmpty>No staff found.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {staffUsers.map(user => (
-                                                                <CommandItem
-                                                                    value={user.displayName || user.email}
-                                                                    key={user.uid}
-                                                                    onSelect={() => {
-                                                                        form.setValue("assistanceUid", user.uid === field.value ? '' : user.uid)
-                                                                        setOpenAssistancePopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            user.uid === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {user.displayName || user.email}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
+                            <FormField
+                                control={form.control}
+                                name="assistanceUids"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Assistance (Optional)</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={staffOptions}
+                                            selected={field.value || []}
+                                            onChange={field.onChange}
+                                            placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="supportType"

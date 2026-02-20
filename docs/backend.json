@@ -1185,7 +1185,9 @@
         "contactNumber": { "type": "string", "description": "The contact number of the concern person." },
         "projectId": { "type": "string", "description": "The ID of the associated project." },
         "projectName": { "type": "string", "description": "The name of the associated project." },
-        "assistanceName": { "type": "string", "description": "The name of the staff member assigned for assistance." },
+        "assistanceName": { "type": "string", "description": "Deprecated: The name of the staff member assigned for assistance. Use assistanceNames." },
+        "assistanceUid": { "type": "string", "description": "Deprecated: Use assistanceUids." },
+        "assistanceUids": { "type": "array", "items": { "type": "string" }, "description": "The UIDs of the staff members assigned for assistance." },
         "supportType": {
           "type": "string",
           "enum": ["Online", "Onsite"],
