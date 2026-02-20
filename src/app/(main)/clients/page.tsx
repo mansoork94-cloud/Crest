@@ -53,6 +53,7 @@ export default function ClientsPage() {
   const [columnVisibility, setColumnVisibility] = useState({
     companyName: true,
     representedProjects: true,
+    mccId: true,
   });
 
   const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
@@ -80,11 +81,13 @@ export default function ClientsPage() {
           const email = client.email?.toLowerCase() || '';
           const company = client.companyName?.toLowerCase() || '';
           const place = client.place?.toLowerCase() || '';
+          const mccId = client.mccId?.toLowerCase() || '';
 
           return name.includes(lowercasedFilter) ||
                  email.includes(lowercasedFilter) ||
                  company.includes(lowercasedFilter) ||
-                 place.includes(lowercasedFilter);
+                 place.includes(lowercasedFilter) ||
+                 mccId.includes(lowercasedFilter);
         });
     }
     
@@ -237,7 +240,7 @@ export default function ClientsPage() {
             <div className="relative w-full max-w-sm">
               <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
               <Input
-                placeholder="Search by name, email, company..."
+                placeholder="Search by name, email, company, entity ID..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 className="pl-8"
@@ -261,7 +264,7 @@ export default function ClientsPage() {
                       setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
                     }
                   >
-                    {key.replace(/([A-Z])/g, ' $1')}
+                    {key === 'mccId' ? 'Entity ID' : key.replace(/([A-Z])/g, ' $1')}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuContent>
@@ -290,6 +293,14 @@ export default function ClientsPage() {
                     <Button variant="ghost" onClick={() => requestSort('companyName')} className="-ml-4 hover:bg-transparent">
                         Company Name
                         {getSortIndicator('companyName')}
+                    </Button>
+                  </TableHead>
+                )}
+                {columnVisibility.mccId && (
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('mccId')} className="-ml-4 hover:bg-transparent">
+                        Entity ID
+                        {getSortIndicator('mccId')}
                     </Button>
                   </TableHead>
                 )}
@@ -326,6 +337,9 @@ export default function ClientsPage() {
                       <TableCell className="font-medium">{client.name}</TableCell>
                       {columnVisibility.companyName && (
                         <TableCell>{client.companyName || 'N/A'}</TableCell>
+                      )}
+                      {columnVisibility.mccId && (
+                        <TableCell>{client.mccId || 'N/A'}</TableCell>
                       )}
                       {columnVisibility.representedProjects && 
                         <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
