@@ -392,7 +392,7 @@ export default function EditAmcPage() {
                                 <FormItem>
                                     <FormLabel>Entity ID</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Enter Entity ID" {...field} value={field.value ?? ''} />
+                                        <Input placeholder="Entity ID autofilled from client" {...field} value={field.value ?? ''} readOnly className="bg-muted" />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>

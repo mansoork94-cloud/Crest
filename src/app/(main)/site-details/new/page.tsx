@@ -31,6 +31,16 @@ import { cn } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
@@ -498,9 +508,9 @@ export default function NewSiteDetailPage() {
                                     name="mccId"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>MCC ID (Optional)</FormLabel>
+                                        <FormLabel>Entity ID (Optional)</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="Enter MCC ID" {...field} />
+                                            <Input placeholder="Enter Entity ID" {...field} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
