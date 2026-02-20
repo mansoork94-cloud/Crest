@@ -56,11 +56,15 @@ export default function NewGeneralTaskPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openPriorityPopover, setOpenPriorityPopover] = useState(false);
 
+  const isManagerOrAdmin = useMemo(() => {
+    return profile?.role === 'admin' || profile?.role === 'manager';
+  }, [profile]);
+
   const canCreate = useMemo(() => {
     if (!profile) return false;
     return ['admin', 'manager', 'staff'].includes(profile.role);
   }, [profile]);
-
+  
   useEffect(() => {
     if (!isAuthLoading && !canCreate) {
       toast({
@@ -93,6 +97,12 @@ export default function NewGeneralTaskPage() {
       assignedToUids: [],
     },
   });
+
+  useEffect(() => {
+    if (profile && !isManagerOrAdmin && form.getValues('assignedToUids').length === 0) {
+      form.setValue('assignedToUids', [profile.uid]);
+    }
+  }, [profile, isManagerOrAdmin, form]);
 
   const selectedClientId = form.watch('clientId');
 
@@ -343,26 +353,28 @@ export default function NewGeneralTaskPage() {
                                 )}
                             />
                         </div>
-                         <FormField
-                            control={form.control}
-                            name="assignedToUids"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assign To</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder="Select users..."
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                         {isManagerOrAdmin && (
+                            <FormField
+                                control={form.control}
+                                name="assignedToUids"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Assign To</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={userOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                         )}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <FormField
                                 control={form.control}

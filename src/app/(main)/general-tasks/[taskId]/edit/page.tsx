@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -56,10 +55,15 @@ export default function EditGeneralTaskPage() {
   const { taskId } = params;
   const { toast } = useToast();
   const { projects, isLoading: isProjectsLoading } = useProjects();
+  const { profile } = useAuth();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openPriorityPopover, setOpenPriorityPopover] = useState(false);
+
+  const isManagerOrAdmin = useMemo(() => {
+    return profile?.role === 'admin' || profile?.role === 'manager';
+  }, [profile]);
 
   const taskRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -367,26 +371,28 @@ export default function EditGeneralTaskPage() {
                             )}
                         />
                     </div>
-                    <FormField
-                        control={form.control}
-                        name="assignedToUids"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Assign To</FormLabel>
-                            <FormControl>
-                                <MultiSelect
-                                    options={userOptions}
-                                    selected={field.value || []}
-                                    onChange={field.onChange}
-                                    placeholder="Select users..."
-                                    className="w-full"
-                                    disabled={isUsersLoading}
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
+                    {isManagerOrAdmin && (
+                        <FormField
+                            control={form.control}
+                            name="assignedToUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Assign To</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={userOptions}
+                                        selected={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder="Select users..."
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    )}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                          <FormField
                             control={form.control}
