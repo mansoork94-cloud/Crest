@@ -70,6 +70,17 @@ export type DashboardSettings = {
         model: boolean;
         firmware: boolean;
     };
+    troubleshootingColumns?: {
+        client: boolean;
+        project: boolean;
+        assignedTo: boolean;
+        members: boolean;
+        time: boolean;
+        duration: boolean;
+        supportType: boolean;
+        status: boolean;
+        createdAt: boolean;
+    };
 };
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
