@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -57,6 +58,7 @@ export default function SiteVisitPage() {
     members: true,
     location: false,
     status: true,
+    createdAt: true,
   });
 
   const siteVisitsCollection = useMemoFirebase(() => {
@@ -185,8 +187,8 @@ export default function SiteVisitPage() {
   const allSelected = sortedSiteVisits && sortedSiteVisits.length > 0 && numSelected === sortedSiteVisits.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedSiteVisits?.length || 0);
 
-  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
+  const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
+  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumnsCount;
 
   return (
     <div>
@@ -214,10 +216,35 @@ export default function SiteVisitPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Site Visit Management</CardTitle>
-          <CardDescription>
-            Manage all site visits.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Site Visit Management</CardTitle>
+              <CardDescription>Manage all site visits.</CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Columns className="mr-2 h-4 w-4" /> Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -238,29 +265,6 @@ export default function SiteVisitPage() {
                           className="pl-8"
                       />
                   </div>
-                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="ml-auto">
-                        Columns <Columns className="ml-2 h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {Object.keys(columnVisibility).map((key) => (
-                        <DropdownMenuCheckboxItem
-                          key={key}
-                          className="capitalize"
-                          checked={columnVisibility[key as keyof typeof columnVisibility]}
-                          onCheckedChange={(value) =>
-                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                          }
-                        >
-                          {key.replace(/([A-Z])/g, ' $1')}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
               </div>
               <Table>
                 <TableHeader>
@@ -274,13 +278,14 @@ export default function SiteVisitPage() {
                         />
                       </TableHead>
                     )}
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                    {columnVisibility.client && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
-                    {columnVisibility.project && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                    {columnVisibility.client && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+                    {columnVisibility.project && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
                     {columnVisibility.members && <TableHead className="hidden lg:table-cell">Members</TableHead>}
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date & Time {getSortIndicator('date')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('date')}>Date & Time {getSortIndicator('date')}</Button></TableHead>
                     {columnVisibility.location && <TableHead className="hidden xl:table-cell">Location</TableHead>}
-                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+                    {columnVisibility.createdAt && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -349,6 +354,11 @@ export default function SiteVisitPage() {
                             </Badge>
                           </TableCell>
                         }
+                        {columnVisibility.createdAt && (
+                          <TableCell className="text-sm">
+                            {visit.createdAt ? format(new Date(visit.createdAt), 'MMM dd, yyyy p') : 'N/A'}
+                          </TableCell>
+                        )}
                       </TableRow>
                     )})
                   ) : (

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -178,6 +179,7 @@ export default function NewSiteDetailPage() {
       clientName: selectedClient.name,
       projectName: selectedProject?.name || '',
       amcType: values.siteType === 'CCTV' ? values.amcType : undefined,
+      createdAt: new Date().toISOString(),
     };
     
     // Clean up undefined values before sending to Firestore
@@ -266,7 +268,7 @@ export default function NewSiteDetailPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                        <FormField
                             control={form.control}
                             name="name"

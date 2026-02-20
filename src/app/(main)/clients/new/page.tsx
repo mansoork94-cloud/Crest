@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -112,9 +113,12 @@ export default function NewClientPage() {
     if (!firestore) return;
     const clientsCollectionRef = collection(firestore, 'clients');
     
-    const dataToSave = { ...values };
+    const dataToSave = { 
+      ...values,
+      createdAt: new Date().toISOString()
+    };
     if (values.amcType !== 'ADMCC') {
-        delete dataToSave.mccId;
+        delete (dataToSave as any).mccId;
     }
 
     addDocumentNonBlocking(clientsCollectionRef, dataToSave);

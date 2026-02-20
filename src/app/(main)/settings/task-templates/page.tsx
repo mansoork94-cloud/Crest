@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -90,7 +91,10 @@ export default function ManageTaskTemplatesPage() {
     } else {
       // Adding
        try {
-        await addDoc(collection(firestore, 'taskTemplates'), values);
+        await addDoc(collection(firestore, 'taskTemplates'), {
+          ...values,
+          createdAt: new Date().toISOString()
+        });
         toast({ title: 'Template Added' });
       } catch (e: any) {
         toast({ variant: 'destructive', title: 'Error', description: e.message });

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -25,6 +26,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { Input } from '@/components/ui/input';
+import { format } from 'date-fns';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -46,14 +48,15 @@ export default function ClientsPage() {
   
   type SortableKey = keyof Client | 'representedProjects';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
-    key: 'name',
-    direction: 'ascending'
+    key: 'createdAt',
+    direction: 'descending'
   });
 
   const [columnVisibility, setColumnVisibility] = useState({
     companyName: true,
     representedProjects: true,
     mccId: true,
+    createdAt: true,
   });
 
   const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
@@ -264,7 +267,7 @@ export default function ClientsPage() {
                       setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
                     }
                   >
-                    {key === 'mccId' ? 'Entity ID' : key.replace(/([A-Z])/g, ' $1')}
+                    {key === 'mccId' ? 'Entity ID' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuContent>
@@ -312,6 +315,14 @@ export default function ClientsPage() {
                       </Button>
                   </TableHead>
                 }
+                {columnVisibility.createdAt && (
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent">
+                        Created At
+                        {getSortIndicator('createdAt')}
+                    </Button>
+                  </TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -357,6 +368,11 @@ export default function ClientsPage() {
                           )}
                         </TableCell>
                       }
+                      {columnVisibility.createdAt && (
+                        <TableCell className="text-sm">
+                          {client.createdAt ? format(new Date(client.createdAt), 'MMM dd, yyyy p') : 'N/A'}
+                        </TableCell>
+                      )}
                     </TableRow>
                   );
                 })

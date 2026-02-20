@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -56,6 +57,7 @@ export default function AppointmentPage() {
     client: true,
     rescheduledTo: false,
     status: true,
+    createdAt: true,
   });
 
   const appointmentsCollection = useMemoFirebase(() => {
@@ -194,8 +196,8 @@ export default function AppointmentPage() {
     }
   };
 
-  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canManageGlobal ? 2 : 1) + visibleColumns.length;
+  const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
+  const colSpan = (canManageGlobal ? 2 : 1) + visibleColumnsCount;
 
   return (
     <div>
@@ -223,10 +225,35 @@ export default function AppointmentPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Appointment Management</CardTitle>
-          <CardDescription>
-            Manage all appointments.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Appointment Management</CardTitle>
+              <CardDescription>Manage all appointments.</CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Columns className="mr-2 h-4 w-4" /> Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -247,29 +274,6 @@ export default function AppointmentPage() {
                           className="pl-8"
                       />
                   </div>
-                   <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="ml-auto">
-                        Columns <Columns className="ml-2 h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {Object.keys(columnVisibility).map((key) => (
-                        <DropdownMenuCheckboxItem
-                          key={key}
-                          className="capitalize"
-                          checked={columnVisibility[key as keyof typeof columnVisibility]}
-                          onCheckedChange={(value) =>
-                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                          }
-                        >
-                          {key.replace(/([A-Z])/g, ' $1')}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
               </div>
               <Table>
                 <TableHeader>
@@ -283,11 +287,12 @@ export default function AppointmentPage() {
                         />
                       </TableHead>
                     )}
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                    {columnVisibility.client && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date & Time {getSortIndicator('date')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                    {columnVisibility.client && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('date')}>Date & Time {getSortIndicator('date')}</Button></TableHead>
                     {columnVisibility.rescheduledTo && <TableHead className="hidden lg:table-cell">Rescheduled To</TableHead>}
-                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+                    {columnVisibility.createdAt && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -329,6 +334,11 @@ export default function AppointmentPage() {
                             </Badge>
                           </TableCell>
                         }
+                        {columnVisibility.createdAt && (
+                          <TableCell className="text-sm">
+                            {appointment.createdAt ? format(new Date(appointment.createdAt), 'MMM dd, yyyy p') : 'N/A'}
+                          </TableCell>
+                        )}
                       </TableRow>
                     )})
                   ) : (

@@ -1,7 +1,4 @@
 
-
-
-
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -142,6 +139,7 @@ export type TaskTemplate = {
   name: string;
   defaultMinutesPerQty?: number;
   workScopeTemplateName: string;
+  createdAt: string;
 };
 
 export type WorkScope = {
@@ -155,6 +153,7 @@ export type WorkScopeTemplate = {
   id: string;
   name: string;
   description?: string;
+  createdAt: string;
 };
 
 export type ProjectMember = {
@@ -175,8 +174,8 @@ export type Project = {
   clientName: string;
   members: ProjectMember[];
   memberUids: string[];
-  createdAt?: string;
-  updatedAt?: string;
+  createdAt: string;
+  updatedAt: string;
   groupWorkLogs?: GroupWorkLog[];
 };
 
@@ -192,6 +191,7 @@ export type Client = {
   mapLocation?: string | null;
   amcType?: AMCType | null;
   mccId?: string | null;
+  createdAt: string;
 };
 
 export type UserProfile = {
@@ -582,6 +582,7 @@ export type SiteDetail = {
   totalNvrs?: number;
   siteType?: SiteDetailType;
   amcType?: AMCType;
+  createdAt: string;
 };
 
 export type Camera = {
@@ -600,12 +601,14 @@ export type Camera = {
   location?: string;
   username?: string;
   password?: string;
+  createdAt: string;
 };
 
 export type CameraBrand = {
   id: string;
   name: string;
   models: string[];
+  createdAt: string;
 };
 
 export type HDD = {
@@ -624,12 +627,14 @@ export type NVR = {
   username?: string;
   password?: string;
   hdds?: HDD[];
+  createdAt: string;
 };
 
 export type NVRBrand = {
   id: string;
   name: string;
   models: string[];
+  createdAt: string;
 };
 
 export type OtherDeviceBrand = {
@@ -637,6 +642,7 @@ export type OtherDeviceBrand = {
   name: string;
   models: string[];
   deviceType?: string;
+  createdAt: string;
 };
 
 export type OtherDevice = {
@@ -646,6 +652,7 @@ export type OtherDevice = {
   quantity?: number;
   model?: string;
   firmware?: string;
+  createdAt: string;
 };
 
 export type GeneralTool = {
@@ -657,6 +664,7 @@ export type GeneralTool = {
   toolType?: 'general' | 'personal';
   assignedToUid?: string;
   assignedToName?: string;
+  createdAt: string;
 };
 
 export type GeneralTask = {
@@ -675,4 +683,3 @@ export type GeneralTask = {
   createdAt: string;
   updatedAt: string;
 };
-

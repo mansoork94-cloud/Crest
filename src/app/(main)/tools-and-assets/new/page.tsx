@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -99,12 +100,14 @@ export default function NewGeneralToolPage() {
     if (!firestore) return;
     const batch = writeBatch(firestore);
     const generalToolsCollectionRef = collection(firestore, 'generalTools');
+    const now = new Date().toISOString();
 
     values.tools.forEach(tool => {
         const docRef = doc(generalToolsCollectionRef);
         let dataToSave: any = { 
             ...tool,
             toolType: values.toolType,
+            createdAt: now,
          };
         
         if (values.toolType === 'personal' && values.assignedToUid) {
@@ -253,7 +256,7 @@ export default function NewGeneralToolPage() {
                                             />
                                         </TableCell>
                                         <TableCell>
-                                            <Button variant="ghost" size="icon" onClick={() => remove(index)} disabled={fields.length <= 1}>
+                                            <Button variant="ghost" size="icon" onClick={() => remove(index)} disabled={loggedTasks.length <= 1}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>
                                         </TableCell>

@@ -58,6 +58,7 @@ export default function MeetingPage() {
     locationLink: true,
     rescheduledTo: false,
     status: true,
+    createdAt: true,
   });
 
   const meetingsCollection = useMemoFirebase(() => {
@@ -221,8 +222,8 @@ export default function MeetingPage() {
     }
   };
 
-  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumns.length;
+  const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
+  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumnsCount;
 
   const renderMeetingTable = (meetings: Meeting[]) => {
     const allSelected = meetings.length > 0 && meetings.every(m => selectedMeetingIds.includes(m.id));
@@ -271,6 +272,13 @@ export default function MeetingPage() {
               <TableHead>
                 <Button variant="ghost" onClick={() => requestSort('status')} className="hover:bg-transparent -ml-4">
                   Status {getSortIndicator('status', sortConfig)}
+                </Button>
+              </TableHead>
+            )}
+            {columnVisibility.createdAt && (
+              <TableHead>
+                <Button variant="ghost" onClick={() => requestSort('createdAt')} className="hover:bg-transparent -ml-4">
+                  Created At {getSortIndicator('createdAt', sortConfig)}
                 </Button>
               </TableHead>
             )}
@@ -335,6 +343,11 @@ export default function MeetingPage() {
                     </Badge>
                   </TableCell>
                 }
+                {columnVisibility.createdAt && (
+                  <TableCell className="text-sm">
+                    {meeting.createdAt ? format(new Date(meeting.createdAt), 'MMM dd, yyyy p') : 'N/A'}
+                  </TableCell>
+                )}
               </TableRow>
             )})
           ) : (
@@ -385,7 +398,7 @@ export default function MeetingPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
-                  Columns <Columns className="ml-2 h-4 w-4" />
+                  <Columns className="mr-2 h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -400,7 +413,7 @@ export default function MeetingPage() {
                       setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
                     }
                   >
-                    {key.replace(/([A-Z])/g, ' $1')}
+                    {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuContent>

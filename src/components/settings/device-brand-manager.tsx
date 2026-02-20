@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState } from 'react';
@@ -60,7 +61,11 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
     const handleAddBrand = async () => {
         if (!firestore || !newBrandName.trim()) return;
         
-        const brandData: any = { name: newBrandName.trim(), models: [] };
+        const brandData: any = { 
+          name: newBrandName.trim(), 
+          models: [],
+          createdAt: new Date().toISOString()
+        };
 
         if (collectionName === 'otherDeviceBrands') {
             if (!newDeviceType) {

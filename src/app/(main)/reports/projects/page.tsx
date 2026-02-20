@@ -1,24 +1,83 @@
+
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, FileText } from 'lucide-react';
+import { ArrowLeft, FileText, Search, Columns, ArrowUp, ArrowDown } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useRouter } from 'next/navigation';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { format } from 'date-fns';
+import { Progress } from '@/components/ui/progress';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import type { Project } from '@/lib/types';
 
 export default function ProjectReportsPage() {
     const { projects, isLoading } = useProjects();
-    const [selectedProjectId, setSelectedProjectId] = useState<string>('');
     const router = useRouter();
+    const [searchTerm, setSearchTerm] = useState('');
+    
+    type SortableKey = keyof Project;
+    const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+      key: 'createdAt',
+      direction: 'descending'
+    });
 
-    const handleViewReport = () => {
-        if (selectedProjectId) {
-            router.push(`/reports/projects/${selectedProjectId}`);
+    const [columnVisibility, setColumnVisibility] = useState({
+      client: true,
+      category: true,
+      createdAt: true,
+      progress: true,
+    });
+
+    const filteredAndSortedProjects = useMemo(() => {
+        let filtered = projects;
+        if (searchTerm) {
+            const lower = searchTerm.toLowerCase();
+            filtered = filtered.filter(p => 
+                p.name.toLowerCase().includes(lower) || 
+                p.clientName.toLowerCase().includes(lower) ||
+                p.category.toLowerCase().includes(lower)
+            );
         }
-    }
+
+        if (sortConfig !== null) {
+            filtered = [...filtered].sort((a, b) => {
+                const aValue = a[sortConfig.key] || '';
+                const bValue = b[sortConfig.key] || '';
+                if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+                if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+                return 0;
+            });
+        }
+        return filtered;
+    }, [projects, searchTerm, sortConfig]);
+
+    const requestSort = (key: SortableKey) => {
+      let direction: 'ascending' | 'descending' = 'ascending';
+      if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+        direction = 'descending';
+      }
+      setSortConfig({ key, direction });
+    };
+
+    const getSortIndicator = (key: SortableKey) => {
+      if (!sortConfig || sortConfig.key !== key) return null;
+      return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+    };
+
+    const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
+    const colSpan = 1 + visibleColumnsCount;
 
     return (
         <div>
@@ -30,24 +89,114 @@ export default function ProjectReportsPage() {
             </Button>
             <Card>
                 <CardHeader>
-                    <CardTitle>Project Reports</CardTitle>
-                    <CardDescription>Select a project to view its detailed report.</CardDescription>
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <CardTitle>Project Reports</CardTitle>
+                      <CardDescription>Select a project to view its detailed report.</CardDescription>
+                    </div>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="outline">
+                          <Columns className="mr-2 h-4 w-4" /> Columns
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {Object.keys(columnVisibility).map((key) => (
+                          <DropdownMenuCheckboxItem
+                            key={key}
+                            className="capitalize"
+                            checked={columnVisibility[key as keyof typeof columnVisibility]}
+                            onCheckedChange={(value) =>
+                              setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                            }
+                          >
+                            {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                          </DropdownMenuCheckboxItem>
+                        ))}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </CardHeader>
-                <CardContent className="flex flex-col items-start gap-4">
-                    <Select value={selectedProjectId} onValueChange={setSelectedProjectId} disabled={isLoading}>
-                        <SelectTrigger className="w-full max-w-sm">
-                            <SelectValue placeholder={isLoading ? 'Loading projects...' : 'Select a project'} />
-                        </SelectTrigger>
-                        <SelectContent>
-                            {projects.map(project => (
-                                <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                    <Button onClick={handleViewReport} disabled={!selectedProjectId}>
-                        <FileText className="mr-2 h-4 w-4" />
-                        Generate Report
-                    </Button>
+                <CardContent>
+                    <div className="flex items-center py-4">
+                        <div className="relative w-full max-w-sm">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search by name, client, or category..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-8"
+                            />
+                        </div>
+                    </div>
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead>
+                                    <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent">
+                                        Project Name {getSortIndicator('name')}
+                                    </Button>
+                                </TableHead>
+                                {columnVisibility.client && (
+                                    <TableHead>
+                                        <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent">
+                                            Client {getSortIndicator('clientName')}
+                                        </Button>
+                                    </TableHead>
+                                )}
+                                {columnVisibility.category && (
+                                    <TableHead>
+                                        <Button variant="ghost" onClick={() => requestSort('category')} className="-ml-4 hover:bg-transparent">
+                                            Category {getSortIndicator('category')}
+                                        </Button>
+                                    </TableHead>
+                                )}
+                                {columnVisibility.progress && <TableHead>Progress</TableHead>}
+                                {columnVisibility.createdAt && (
+                                    <TableHead>
+                                        <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent">
+                                            Created At {getSortIndicator('createdAt')}
+                                        </Button>
+                                    </TableHead>
+                                )}
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {filteredAndSortedProjects.length > 0 ? filteredAndSortedProjects.map(project => {
+                                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                                const totalQty = allTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+                                const totalDone = allTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+                                const progress = totalQty > 0 ? (totalDone / totalQty) * 100 : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
+
+                                return (
+                                    <TableRow key={project.id} onClick={() => router.push(`/reports/projects/${project.id}`)} className="cursor-pointer">
+                                        <TableCell className="font-medium">{project.name}</TableCell>
+                                        {columnVisibility.client && <TableCell>{project.clientName}</TableCell>}
+                                        {columnVisibility.category && <TableCell>{project.category}</TableCell>}
+                                        {columnVisibility.progress && (
+                                            <TableCell>
+                                                <div className="flex items-center gap-2">
+                                                    <Progress value={progress} className="h-2 w-24" />
+                                                    <span className="text-xs">{progress.toFixed(0)}%</span>
+                                                </div>
+                                            </TableCell>
+                                        )}
+                                        {columnVisibility.createdAt && (
+                                            <TableCell className="text-sm">
+                                                {project.createdAt ? format(new Date(project.createdAt), 'MMM dd, yyyy') : 'N/A'}
+                                            </TableCell>
+                                        )}
+                                    </TableRow>
+                                );
+                            }) : (
+                                <TableRow>
+                                    <TableCell colSpan={colSpan} className="text-center h-24">No projects found.</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         </div>

@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -24,6 +25,15 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { format } from 'date-fns';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 export default function SiteDetailsPage() {
   const firestore = useFirestore();
@@ -34,6 +44,20 @@ export default function SiteDetailsPage() {
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
+  type SortableKey = keyof SiteDetail;
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'createdAt',
+    direction: 'descending'
+  });
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    clientName: true,
+    projectName: true,
+    siteType: true,
+    address: true,
+    createdAt: true,
+  });
+
   const siteDetailsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'siteDetails');
@@ -43,16 +67,42 @@ export default function SiteDetailsPage() {
   
   const filteredSiteDetails = useMemo(() => {
     if (!siteDetails) return [];
-    if (!searchTerm) return siteDetails;
+    let filtered = siteDetails;
+    if (searchTerm) {
+        const lowercasedFilter = searchTerm.toLowerCase();
+        filtered = filtered.filter(detail => 
+          detail.name.toLowerCase().includes(lowercasedFilter) ||
+          detail.clientName.toLowerCase().includes(lowercasedFilter) ||
+          (detail.projectName || '').toLowerCase().includes(lowercasedFilter) ||
+          (detail.address || '').toLowerCase().includes(lowercasedFilter)
+        );
+    }
 
-    const lowercasedFilter = searchTerm.toLowerCase();
-    return siteDetails.filter(detail => 
-      detail.name.toLowerCase().includes(lowercasedFilter) ||
-      detail.clientName.toLowerCase().includes(lowercasedFilter) ||
-      (detail.projectName || '').toLowerCase().includes(lowercasedFilter) ||
-      (detail.address || '').toLowerCase().includes(lowercasedFilter)
-    );
-  }, [siteDetails, searchTerm]);
+    if (sortConfig !== null) {
+        filtered = [...filtered].sort((a, b) => {
+            const aValue = a[sortConfig.key] || '';
+            const bValue = b[sortConfig.key] || '';
+            if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
+            if (aValue > bValue) return sortConfig.direction === 'ascending' ? 1 : -1;
+            return 0;
+        });
+    }
+
+    return filtered;
+  }, [siteDetails, searchTerm, sortConfig]);
+
+  const requestSort = (key: SortableKey) => {
+    let direction: 'ascending' | 'descending' = 'ascending';
+    if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
+      direction = 'descending';
+    }
+    setSortConfig({ key, direction });
+  };
+
+  const getSortIndicator = (key: SortableKey) => {
+    if (!sortConfig || sortConfig.key !== key) return null;
+    return sortConfig.direction === 'ascending' ? <ArrowUp className="ml-2 h-4 w-4" /> : <ArrowDown className="ml-2 h-4 w-4" />;
+  };
 
   const isLoading = isSiteDetailsLoading || isAuthLoading;
   
@@ -103,6 +153,8 @@ export default function SiteDetailsPage() {
   const allSelected = filteredSiteDetails && filteredSiteDetails.length > 0 && numSelected === filteredSiteDetails.length;
   const isIndeterminate = numSelected > 0 && numSelected < (filteredSiteDetails?.length || 0);
 
+  const colSpan = (canBatchManage ? 1 : 0) + 1 + Object.values(columnVisibility).filter(Boolean).length;
+
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
@@ -129,10 +181,35 @@ export default function SiteDetailsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Site Detail Management</CardTitle>
-          <CardDescription>
-            Manage all site-specific details.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Site Detail Management</CardTitle>
+              <CardDescription>Manage all site-specific details.</CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Columns className="mr-2 h-4 w-4" /> Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -166,11 +243,40 @@ export default function SiteDetailsPage() {
                         />
                       </TableHead>
                     )}
-                    <TableHead>Site Name</TableHead>
-                    <TableHead>Client</TableHead>
-                    <TableHead>Project</TableHead>
-                    <TableHead>Site Type</TableHead>
-                    <TableHead>Location</TableHead>
+                    <TableHead>
+                      <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent">
+                        Site Name {getSortIndicator('name')}
+                      </Button>
+                    </TableHead>
+                    {columnVisibility.clientName && (
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent">
+                          Client {getSortIndicator('clientName')}
+                        </Button>
+                      </TableHead>
+                    )}
+                    {columnVisibility.projectName && (
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => requestSort('projectName')} className="-ml-4 hover:bg-transparent">
+                          Project {getSortIndicator('projectName')}
+                        </Button>
+                      </TableHead>
+                    )}
+                    {columnVisibility.siteType && (
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => requestSort('siteType')} className="-ml-4 hover:bg-transparent">
+                          Site Type {getSortIndicator('siteType')}
+                        </Button>
+                      </TableHead>
+                    )}
+                    {columnVisibility.address && <TableHead>Location</TableHead>}
+                    {columnVisibility.createdAt && (
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent">
+                          Created At {getSortIndicator('createdAt')}
+                        </Button>
+                      </TableHead>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -192,30 +298,37 @@ export default function SiteDetailsPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{detail.name}</TableCell>
-                        <TableCell>{detail.clientName}</TableCell>
-                        <TableCell>{detail.projectName || 'N/A'}</TableCell>
-                        <TableCell>{detail.siteType || 'N/A'}</TableCell>
-                        <TableCell>
-                            {detail.latitude && detail.longitude ? (
-                                <a
-                                    href={`https://www.google.com/maps/search/?api=1&query=${detail.latitude},${detail.longitude}`}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-1 text-primary hover:underline"
-                                    onClick={(e) => e.stopPropagation()}
-                                >
-                                    <MapPin className="h-4 w-4" />
-                                    View Map
-                                </a>
-                            ) : (
-                                detail.address || 'N/A'
-                            )}
-                        </TableCell>
+                        {columnVisibility.clientName && <TableCell>{detail.clientName}</TableCell>}
+                        {columnVisibility.projectName && <TableCell>{detail.projectName || 'N/A'}</TableCell>}
+                        {columnVisibility.siteType && <TableCell>{detail.siteType || 'N/A'}</TableCell>}
+                        {columnVisibility.address && (
+                          <TableCell>
+                              {detail.latitude && detail.longitude ? (
+                                  <a
+                                      href={`https://www.google.com/maps/search/?api=1&query=${detail.latitude},${detail.longitude}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="flex items-center gap-1 text-primary hover:underline"
+                                      onClick={(e) => e.stopPropagation()}
+                                  >
+                                      <MapPin className="h-4 w-4" />
+                                      View Map
+                                  </a>
+                              ) : (
+                                  detail.address || 'N/A'
+                              )}
+                          </TableCell>
+                        )}
+                        {columnVisibility.createdAt && (
+                          <TableCell className="text-sm">
+                            {detail.createdAt ? format(new Date(detail.createdAt), 'MMM dd, yyyy p') : 'N/A'}
+                          </TableCell>
+                        )}
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
-                      <TableCell colSpan={canBatchManage ? 6 : 5} className="text-center h-24">
+                      <TableCell colSpan={colSpan} className="text-center h-24">
                         {searchTerm ? 'No results found.' : 'No site details have been created yet.'}
                       </TableCell>
                     </TableRow>

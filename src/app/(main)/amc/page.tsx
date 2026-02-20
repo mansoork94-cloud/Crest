@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -25,6 +26,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
+import { format } from 'date-fns';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -55,6 +57,7 @@ export default function AmcPage() {
     ppmLevel: true,
     status: true,
     entityStatus: false,
+    createdAt: true,
   });
 
   const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
@@ -162,7 +165,7 @@ export default function AmcPage() {
   };
 
   const handleSelect = (amcId: string, checked: boolean) => {
-    setSelectedUserIds(prev =>
+    setSelectedAmcIds(prev =>
       checked ? [...prev, amcId] : prev.filter(id => id !== amcId)
     );
   };
@@ -171,8 +174,8 @@ export default function AmcPage() {
   const allSelected = sortedAmcs && sortedAmcs.length > 0 && numSelected === sortedAmcs.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedAmcs?.length || 0);
   
-  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canManage ? 1 : 0) + 2 + visibleColumns.length;
+  const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
+  const colSpan = (canManage ? 1 : 0) + 2 + visibleColumnsCount;
 
   return (
     <div>
@@ -198,10 +201,35 @@ export default function AmcPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>AMC Management</CardTitle>
-          <CardDescription>
-            Manage all Annual Maintenance Contracts.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>AMC Management</CardTitle>
+              <CardDescription>Manage all Annual Maintenance Contracts.</CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Columns className="mr-2 h-4 w-4" /> Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key === 'mccId' ? 'Entity ID' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -222,29 +250,6 @@ export default function AmcPage() {
                           className="pl-8"
                       />
                   </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="ml-auto">
-                        Columns <Columns className="ml-2 h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {Object.keys(columnVisibility).map((key) => (
-                        <DropdownMenuCheckboxItem
-                          key={key}
-                          className="capitalize"
-                          checked={columnVisibility[key as keyof typeof columnVisibility]}
-                          onCheckedChange={(value) =>
-                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                          }
-                        >
-                          {key === 'mccId' ? 'Entity ID' : key.replace(/([A-Z])/g, ' $1')}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
               </div>
               <Table>
                 <TableHeader>
@@ -265,6 +270,7 @@ export default function AmcPage() {
                     {columnVisibility.ppmLevel && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('ppmFrequency')}>PPM Level {getSortIndicator('ppmFrequency')}</Button></TableHead>}
                     {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
                     {columnVisibility.entityStatus && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}
+                    {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -304,6 +310,7 @@ export default function AmcPage() {
                           </TableCell>
                         }
                         {columnVisibility.entityStatus && <TableCell className="hidden lg:table-cell">{amc.entityStatus || 'N/A'}</TableCell>}
+                        {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell text-xs">{amc.createdAt ? format(new Date(amc.createdAt), 'MMM dd, yyyy p') : 'N/A'}</TableCell>}
                       </TableRow>
                     ))
                   ) : (

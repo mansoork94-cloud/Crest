@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -20,7 +21,6 @@ import {
   DialogTitle,
   DialogFooter,
   DialogClose,
-  DialogDescription
 } from '@/components/ui/dialog';
 import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -116,9 +116,12 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
     if (!firestore) return;
     const clientsCollectionRef = collection(firestore, 'clients');
     
-    const dataToSave = { ...values };
+    const dataToSave = { 
+      ...values,
+      createdAt: new Date().toISOString()
+    };
     if (values.amcType !== 'ADMCC') {
-        delete dataToSave.mccId;
+        delete (dataToSave as any).mccId;
     }
 
     addDocumentNonBlocking(clientsCollectionRef, dataToSave);

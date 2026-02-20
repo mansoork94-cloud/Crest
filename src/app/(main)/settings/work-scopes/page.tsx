@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -96,7 +97,10 @@ export default function ManageWorkScopesPage() {
     } else {
       // Adding
        try {
-        await addDoc(collection(firestore, 'workScopeTemplates'), values);
+        await addDoc(collection(firestore, 'workScopeTemplates'), {
+          ...values,
+          createdAt: new Date().toISOString()
+        });
         toast({ title: 'Template Added' });
       } catch (e: any) {
         toast({ variant: 'destructive', title: 'Error', description: e.message });
