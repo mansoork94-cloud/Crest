@@ -127,22 +127,29 @@ export default function EditTroubleshootingPage() {
   
   const canEditDetails = useMemo(() => {
     if (isManagerOrAdmin) return true;
-    if (isAssignedAssistant) return true;
     if (!currentUserTroubleshootingRole) return false;
     return currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor';
-  }, [currentUserTroubleshootingRole, isManagerOrAdmin, isAssignedAssistant]);
+  }, [currentUserTroubleshootingRole, isManagerOrAdmin]);
+
+  const canAccessSession = useMemo(() => {
+    return canEditDetails || isAssignedAssistant;
+  }, [canEditDetails, isAssignedAssistant]);
+
+  const isReadOnly = useMemo(() => {
+    return isAssignedAssistant && !canEditDetails;
+  }, [isAssignedAssistant, canEditDetails]);
 
 
   useEffect(() => {
-    if (!isTroubleshootingLoading && !isAuthLoading && troubleshooting && !canEditDetails) {
+    if (!isTroubleshootingLoading && !isAuthLoading && troubleshooting && !canAccessSession) {
         toast({
             variant: 'destructive',
             title: 'Permission Denied',
-            description: 'You do not have permission to edit this session.',
+            description: 'You do not have permission to access this session.',
         });
         router.push('/troubleshooting');
     }
-  }, [isTroubleshootingLoading, isAuthLoading, canEditDetails, router, toast, troubleshooting]);
+  }, [isTroubleshootingLoading, isAuthLoading, canAccessSession, router, toast, troubleshooting]);
 
   const form = useForm<z.infer<typeof troubleshootingSchema>>({
     resolver: zodResolver(troubleshootingSchema),
@@ -163,7 +170,7 @@ export default function EditTroubleshootingPage() {
     },
   });
   
-  useLeavePrompt(form.formState.isDirty);
+  useLeavePrompt(form.formState.isDirty && !isReadOnly);
   
   const selectedClientId = form.watch('clientId');
   const status = form.watch('status');
@@ -266,9 +273,9 @@ export default function EditTroubleshootingPage() {
 
   const isLoading = isClientsLoading || isTroubleshootingLoading || isAuthLoading || isProjectsLoading || isUsersLoading;
 
-  if (isLoading || !canEditDetails) {
+  if (isLoading || !canAccessSession) {
     return (
-      <div>
+      <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/troubleshooting">
                 <ArrowLeft />
@@ -308,9 +315,11 @@ export default function EditTroubleshootingPage() {
         <div className="space-y-6">
             <Card>
                 <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Edit Troubleshooting Details</CardTitle>
+                    <CardTitle className="font-headline text-2xl">
+                        {isReadOnly ? 'View Troubleshooting Session' : 'Edit Troubleshooting Details'}
+                    </CardTitle>
                     <CardDescription>
-                        Update details for the session.
+                        {isReadOnly ? 'Viewing session details as assistant.' : 'Update details for the session.'}
                     </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -324,7 +333,7 @@ export default function EditTroubleshootingPage() {
                                     <FormItem>
                                         <FormLabel>Title</FormLabel>
                                         <FormControl>
-                                            <Input placeholder="e.g. Server Connection Issue" {...field} />
+                                            <Input placeholder="e.g. Server Connection Issue" {...field} disabled={isReadOnly} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -344,6 +353,7 @@ export default function EditTroubleshootingPage() {
                                                             variant="outline"
                                                             role="combobox"
                                                             className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                            disabled={isReadOnly}
                                                         >
                                                             {field.value
                                                                 ? clients?.find(client => client.id === field.value)?.name
@@ -384,7 +394,7 @@ export default function EditTroubleshootingPage() {
                                                 </PopoverContent>
                                             </Popover>
                                             {isManagerOrAdmin && (
-                                                <Button variant="outline" size="icon" asChild type="button">
+                                                <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly}>
                                                     <Link href="/clients/new">
                                                         <PlusCircle className="h-4 w-4" />
                                                     </Link>
@@ -402,7 +412,7 @@ export default function EditTroubleshootingPage() {
                                     <FormItem>
                                         <FormLabel>Concern Person (Optional)</FormLabel>
                                         <FormControl>
-                                        <Input placeholder="e.g. John Doe" {...field} value={field.value ?? ''} />
+                                        <Input placeholder="e.g. John Doe" {...field} value={field.value ?? ''} disabled={isReadOnly} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -415,7 +425,7 @@ export default function EditTroubleshootingPage() {
                                     <FormItem>
                                         <FormLabel>Contact Number (Optional)</FormLabel>
                                         <FormControl>
-                                        <Input placeholder="e.g. +971 50 123 4567" {...field} value={field.value ?? ''} />
+                                        <Input placeholder="e.g. +971 50 123 4567" {...field} value={field.value ?? ''} disabled={isReadOnly} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -435,6 +445,7 @@ export default function EditTroubleshootingPage() {
                                                             variant="outline"
                                                             role="combobox"
                                                             className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                            disabled={isReadOnly}
                                                         >
                                                             {field.value
                                                                 ? clientProjects.find(project => project.id === field.value)?.name
@@ -488,7 +499,7 @@ export default function EditTroubleshootingPage() {
                                     <FormItem>
                                         <FormLabel>Date</FormLabel>
                                         <FormControl>
-                                            <Input type="date" {...field} />
+                                            <Input type="date" {...field} disabled={isReadOnly} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -507,6 +518,7 @@ export default function EditTroubleshootingPage() {
                                                         variant="outline"
                                                         role="combobox"
                                                         className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        disabled={isReadOnly}
                                                     >
                                                         {field.value
                                                             ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
@@ -561,7 +573,7 @@ export default function EditTroubleshootingPage() {
                                             <FormItem>
                                                 <FormLabel>Time In (Date & Time)</FormLabel>
                                                 <FormControl>
-                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={isReadOnly} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -576,7 +588,7 @@ export default function EditTroubleshootingPage() {
                                             <FormItem>
                                                 <FormLabel>Time Out (Date & Time)</FormLabel>
                                                 <FormControl>
-                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={isReadOnly} />
                                                 </FormControl>
                                                 <FormMessage />
                                             </FormItem>
@@ -606,7 +618,7 @@ export default function EditTroubleshootingPage() {
                                                 onChange={field.onChange}
                                                 placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
                                                 className="w-full"
-                                                disabled={isUsersLoading}
+                                                disabled={isUsersLoading || isReadOnly}
                                             />
                                         </FormControl>
                                         <FormMessage />
@@ -626,6 +638,7 @@ export default function EditTroubleshootingPage() {
                                                         variant="outline"
                                                         role="combobox"
                                                         className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        disabled={isReadOnly}
                                                     >
                                                         {field.value
                                                             ? supportTypeOptions.find(option => option.value === field.value)?.label
@@ -675,7 +688,7 @@ export default function EditTroubleshootingPage() {
                                     <FormItem>
                                         <FormLabel>Issue Notes (Optional)</FormLabel>
                                         <FormControl>
-                                            <Textarea placeholder="Describe the problem..." {...field} value={field.value ?? ''} rows={6} />
+                                            <Textarea placeholder="Describe the problem..." {...field} value={field.value ?? ''} rows={6} disabled={isReadOnly} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -688,18 +701,20 @@ export default function EditTroubleshootingPage() {
                                     <FormItem>
                                         <FormLabel>Resolved Summary (Optional)</FormLabel>
                                         <FormControl>
-                                            <Textarea placeholder="Describe how it was fixed..." {...field} value={field.value ?? ''} rows={6} />
+                                            <Textarea placeholder="Describe how it was fixed..." {...field} value={field.value ?? ''} rows={6} disabled={isReadOnly} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
                                 />
                             </div>
-                            <div className="flex justify-end pt-4">
-                                <Button type="submit" disabled={form.formState.isSubmitting}>
-                                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                                </Button>
-                            </div>
+                            {!isReadOnly && (
+                                <div className="flex justify-end pt-4">
+                                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                                    </Button>
+                                </div>
+                            )}
                         </form>
                     </Form>
                 </CardContent>

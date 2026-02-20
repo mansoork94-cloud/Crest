@@ -283,13 +283,13 @@ export default function TroubleshootingPage() {
             sessions.map(troubleshooting => {
               const currentUserTroubleshootingRole = troubleshooting.members.find(m => m.uid === profile?.uid)?.role;
               const isAssignedAssistant = troubleshooting.assistanceUids?.includes(profile?.uid || '');
-              const canEditTroubleshooting = canManageGlobal || currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor' || isAssignedAssistant;
+              const canAccessTroubleshooting = canManageGlobal || currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor' || isAssignedAssistant;
               return (
               <TableRow 
                 key={troubleshooting.id} 
                 data-state={selectedTroubleshootingIds.includes(troubleshooting.id) ? "selected" : ""}
-                onClick={() => canEditTroubleshooting && router.push(`/troubleshooting/${troubleshooting.id}/edit`)}
-                className={canEditTroubleshooting ? 'cursor-pointer' : ''}
+                onClick={() => canAccessTroubleshooting && router.push(`/troubleshooting/${troubleshooting.id}/edit`)}
+                className={canAccessTroubleshooting ? 'cursor-pointer' : ''}
               >
                 {canManageGlobal && (
                   <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
