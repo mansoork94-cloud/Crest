@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -37,6 +36,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { cn } from '@/lib/utils';
+
+const statusStyles: Record<string, string> = {
+  'Pending': 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 border-red-200',
+  'In Progress': 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300 border-orange-200',
+  'Resolved': 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300 border-green-200',
+  'Cancelled': 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+};
 
 export default function TroubleshootingPage() {
   const firestore = useFirestore();
@@ -205,21 +212,6 @@ export default function TroubleshootingPage() {
 
   const numSelected = selectedTroubleshootingIds.length;
   
-  const getBadgeVariant = (status: Troubleshooting['status']) => {
-    switch (status) {
-      case 'Resolved':
-        return 'default';
-      case 'Pending':
-        return 'secondary';
-      case 'In Progress':
-        return 'outline';
-      case 'Cancelled':
-        return 'destructive';
-      default:
-        return 'secondary';
-    }
-  };
-  
   const visibleColumnsCount = Object.keys(columnVisibility).filter(key => {
     if (key === 'members' && !canManageGlobal) return false;
     return columnVisibility[key as keyof typeof columnVisibility];
@@ -337,7 +329,7 @@ export default function TroubleshootingPage() {
                 )}
                 {columnVisibility.supportType && <TableCell className="hidden md:table-cell">{troubleshooting.supportType || 'N/A'}</TableCell>}
                   {columnVisibility.status && <TableCell>
-                  <Badge variant={getBadgeVariant(troubleshooting.status)} className="capitalize">
+                  <Badge variant="outline" className={cn("capitalize", statusStyles[troubleshooting.status])}>
                     {troubleshooting.status}
                   </Badge>
                 </TableCell>}

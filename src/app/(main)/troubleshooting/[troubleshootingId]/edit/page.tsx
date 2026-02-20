@@ -32,6 +32,7 @@ import TroubleshootingMembers from '@/components/troubleshooting/troubleshooting
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { differenceInMinutes, format, isAfter, startOfDay } from 'date-fns';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import { Badge } from '@/components/ui/badge';
 
 const troubleshootingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -68,6 +69,12 @@ const troubleshootingSchema = z.object({
 const troubleshootingStatuses: TroubleshootingStatus[] = ['Pending', 'In Progress', 'Resolved', 'Cancelled'];
 const supportTypeOptions: {value: TroubleshootingSupportType, label: string}[] = [{value: 'Online', label: 'Online'}, {value: 'Onsite', label: 'Onsite'}];
 
+const statusStyles: Record<string, string> = {
+  'Pending': 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300 border-red-200',
+  'In Progress': 'bg-orange-100 text-orange-800 dark:bg-orange-900/50 dark:text-orange-300 border-orange-200',
+  'Resolved': 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300 border-green-200',
+  'Cancelled': 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
+};
 
 export default function EditTroubleshootingPage() {
   const firestore = useFirestore();
@@ -336,10 +343,15 @@ export default function EditTroubleshootingPage() {
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div>
-                                <CardTitle className="font-headline text-2xl">
-                                    {isReadOnly ? 'View Troubleshooting Session' : 'Edit Troubleshooting Details'}
-                                </CardTitle>
-                                <CardDescription>
+                                <div className="flex items-center gap-3">
+                                    <CardTitle className="font-headline text-2xl">
+                                        {isReadOnly ? 'View Troubleshooting Session' : 'Edit Troubleshooting Details'}
+                                    </CardTitle>
+                                    <Badge variant="outline" className={cn("capitalize", statusStyles[status])}>
+                                        {status}
+                                    </Badge>
+                                </div>
+                                <CardDescription className="mt-1">
                                     {isReadOnly ? 'Viewing session details as assistant.' : 'Update details for the session.'}
                                 </CardDescription>
                             </div>
