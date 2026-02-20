@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -285,15 +286,16 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             memberUids = members.map(m => m.uid);
         }
 
-        const assistanceUser = troubleshooting.assistanceUid ? allUsers.find(u => u.uid === troubleshooting.assistanceUid) : undefined;
-        const effectiveAssistanceUid = troubleshooting.assistanceUid && !offDayUids.includes(troubleshooting.assistanceUid) && isStaff(assistanceUser) ? troubleshooting.assistanceUid : undefined;
-        const effectiveAssistanceName = effectiveAssistanceUid ? troubleshooting.assistanceName : undefined;
+        const effectiveAssistanceUids = (troubleshooting.assistanceUids || []).filter(uid => {
+            const user = allUsers.find(u => u.uid === uid);
+            return !offDayUids.includes(uid) && isStaff(user);
+        });
 
-        return { ...troubleshooting, members, memberUids, assistanceUid: effectiveAssistanceUid, assistanceName: effectiveAssistanceName, timeAtSite: timeAtSite || '' };
+        return { ...troubleshooting, members, memberUids, assistanceUids: effectiveAssistanceUids, timeAtSite: timeAtSite || '' };
       });
       
     if (filterUnassigned) {
-        return filteredSessions.filter(session => (session.members && session.members.length > 0) || session.assistanceUid);
+        return filteredSessions.filter(session => (session.members && session.members.length > 0) || (session.assistanceUids && session.assistanceUids.length > 0));
     }
     return filteredSessions;
   }, [troubleshootings, date, allUsers, filterUnassigned, scheduleForDate, offDayUids]);
@@ -501,9 +503,12 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             session.members?.forEach(member => {
                  addUserActivity(member.uid, member.displayName, 'Troubleshooting', `${session.clientName || 'Internal'}: ${session.title}${session.timeAtSite ? ` (${session.timeAtSite})` : ''}`);
             });
-            if(session.assistanceUid && session.assistanceName) {
-                 addUserActivity(session.assistanceUid, session.assistanceName, 'Troubleshooting', `Assistance for ${session.title}${session.timeAtSite ? ` (${session.timeAtSite})` : ''}`);
-            }
+            session.assistanceUids?.forEach(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                if (user) {
+                    addUserActivity(uid, user.displayName || user.email, 'Troubleshooting', `Assistance for ${session.title}${session.timeAtSite ? ` (${session.timeAtSite})` : ''}`);
+                }
+            });
         });
 
         scheduledGeneralTasksForDate.forEach(task => {

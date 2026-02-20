@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -87,7 +88,7 @@ export default function TroubleshootingPage() {
     }
     return allTroubleshootings.filter(troubleshooting => {
         const isMember = troubleshooting.memberUids?.includes(profile.uid);
-        const isAssistant = troubleshooting.assistanceUid === profile.uid;
+        const isAssistant = troubleshooting.assistanceUids?.includes(profile.uid);
         return isMember || isAssistant;
     });
   }, [allTroubleshootings, profile]);
@@ -103,13 +104,11 @@ export default function TroubleshootingPage() {
       const clientName = troubleshooting.clientName?.toLowerCase() || '';
       const projectName = troubleshooting.projectName?.toLowerCase() || '';
       const members = troubleshooting.members?.map(m => m.displayName?.toLowerCase() || '').join(' ') || '';
-      const assistanceName = troubleshooting.assistanceName?.toLowerCase() || '';
       const supportType = troubleshooting.supportType?.toLowerCase() || '';
       
       return title.includes(lowercasedFilter) ||
              clientName.includes(lowercasedFilter) ||
              projectName.includes(lowercasedFilter) ||
-             assistanceName.includes(lowercasedFilter) ||
              supportType.includes(lowercasedFilter) ||
              members.includes(lowercasedFilter);
     });
@@ -271,7 +270,6 @@ export default function TroubleshootingPage() {
             <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
             {columnVisibility.client && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
             {columnVisibility.project && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
-            {columnVisibility.assignedTo && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('assistanceName')}>Assigned To {getSortIndicator('assistanceName')}</Button></TableHead>}
             {canManageGlobal && columnVisibility.members && <TableHead>Members</TableHead>}
             <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
             {columnVisibility.time && <TableHead className="hidden xl:table-cell">Time In - Out</TableHead>}
@@ -284,7 +282,7 @@ export default function TroubleshootingPage() {
           {sessions && sessions.length > 0 ? (
             sessions.map(troubleshooting => {
               const currentUserTroubleshootingRole = troubleshooting.members.find(m => m.uid === profile?.uid)?.role;
-              const isAssignedAssistant = troubleshooting.assistanceUid === profile?.uid;
+              const isAssignedAssistant = troubleshooting.assistanceUids?.includes(profile?.uid || '');
               const canEditTroubleshooting = canManageGlobal || currentUserTroubleshootingRole === 'owner' || currentUserTroubleshootingRole === 'editor' || isAssignedAssistant;
               return (
               <TableRow 
@@ -305,7 +303,6 @@ export default function TroubleshootingPage() {
                 <TableCell className="font-medium">{troubleshooting.title}</TableCell>
                 {columnVisibility.client && <TableCell>{troubleshooting.clientName || 'N/A'}</TableCell>}
                 {columnVisibility.project && <TableCell className="hidden md:table-cell">{troubleshooting.projectName || 'N/A'}</TableCell>}
-                {columnVisibility.assignedTo && <TableCell className="hidden lg:table-cell">{troubleshooting.assistanceName || 'N/A'}</TableCell>}
                 {canManageGlobal && columnVisibility.members && (
                   <TableCell>
                     <div className="flex items-center -space-x-2">
