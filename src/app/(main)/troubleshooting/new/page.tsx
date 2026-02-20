@@ -79,6 +79,7 @@ export default function NewTroubleshootingPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
