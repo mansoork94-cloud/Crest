@@ -1,10 +1,9 @@
-
 'use client';
 
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ChevronRight, Wifi, UserCheck, Database, ClipboardList } from 'lucide-react';
+import { ChevronRight, Wifi, UserCheck, Database, ClipboardList, Building, FolderKanban, Wrench } from 'lucide-react';
 import { useAuth } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
@@ -48,20 +47,17 @@ export default function SettingsPage() {
       <h1 className="text-3xl font-headline font-bold mb-6">Settings</h1>
       <div className="space-y-8">
         <div>
-          <h2 className="text-2xl font-headline font-semibold mb-4">General</h2>
+          <h2 className="text-2xl font-headline font-semibold mb-4">Core Management</h2>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             <Card>
                 <CardHeader>
-                    <CardTitle>Manage Projects</CardTitle>
+                    <CardTitle className="flex items-center gap-2"><FolderKanban className="h-5 w-5" /> Manage Projects</CardTitle>
                     <CardDescription>
                         Create, edit, and delete all projects in the system.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Manage all system projects.</p>
-                </CardContent>
                 <CardFooter>
-                    <Button asChild>
+                    <Button asChild className="w-full">
                         <Link href="/settings/projects">
                             Manage Projects <ChevronRight className="ml-2 h-4 w-4" />
                         </Link>
@@ -70,16 +66,66 @@ export default function SettingsPage() {
             </Card>
             <Card>
                 <CardHeader>
-                    <CardTitle>Company Profile</CardTitle>
+                    <CardTitle className="flex items-center gap-2"><Building className="h-5 w-5" /> Manage Clients</CardTitle>
                     <CardDescription>
-                        Manage your company's profile information.
+                        Manage your client database and associated companies.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Update your company logo, address, and contact details.</p>
-                </CardContent>
                 <CardFooter>
-                    <Button asChild>
+                    <Button asChild variant="outline" className="w-full">
+                        <Link href="/clients">
+                            Manage Clients <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5" /> Work Scope Templates</CardTitle>
+                    <CardDescription>
+                        Manage reusable work scope templates for projects.
+                    </CardDescription>
+                </CardHeader>
+                <CardFooter>
+                    <Button asChild variant="outline" className="w-full">
+                        <Link href="/settings/work-scopes">
+                            Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+             <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><ClipboardList className="h-5 w-5" /> Task Templates</CardTitle>
+                    <CardDescription>
+                        Manage reusable task templates.
+                    </CardDescription>
+                </CardHeader>
+                <CardFooter>
+                    <Button asChild variant="outline" className="w-full">
+                        <Link href="/settings/task-templates">
+                            Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
+                        </Link>
+                    </Button>
+                </CardFooter>
+            </Card>
+          </div>
+        </div>
+
+        <Separator className="my-8" />
+
+        <div>
+          <h2 className="text-2xl font-headline font-semibold mb-4">Application & Assets</h2>
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            <Card>
+                <CardHeader>
+                    <CardTitle className="flex items-center gap-2"><Building className="h-5 w-5" /> Company Profile</CardTitle>
+                    <CardDescription>
+                        Manage your company's profile, logo, and address.
+                    </CardDescription>
+                </CardHeader>
+                <CardFooter>
+                    <Button asChild variant="outline" className="w-full">
                         <Link href="/settings/company-profile">
                             Manage Profile <ChevronRight className="ml-2 h-4 w-4" />
                         </Link>
@@ -88,54 +134,15 @@ export default function SettingsPage() {
             </Card>
             <Card>
                 <CardHeader>
-                    <CardTitle>Device Database</CardTitle>
+                    <CardTitle className="flex items-center gap-2"><Database className="h-5 w-5" /> Device Database</CardTitle>
                     <CardDescription>
                         Manage brands and models for cameras and NVRs.
                     </CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Centralize your device hardware information.</p>
-                </CardContent>
                 <CardFooter>
-                    <Button asChild>
+                    <Button asChild variant="outline" className="w-full">
                         <Link href="/settings/devices">
                             Manage Devices <ChevronRight className="ml-2 h-4 w-4" />
-                        </Link>
-                    </Button>
-                </CardFooter>
-            </Card>
-             <Card>
-                <CardHeader>
-                    <CardTitle>Work Scope Templates</CardTitle>
-                    <CardDescription>
-                        Manage reusable work scope templates for projects.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Create and edit a central library of work scopes.</p>
-                </CardContent>
-                <CardFooter>
-                    <Button asChild>
-                        <Link href="/settings/work-scopes">
-                            Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
-                        </Link>
-                    </Button>
-                </CardFooter>
-            </Card>
-            <Card>
-                <CardHeader>
-                    <CardTitle>Task Templates</CardTitle>
-                    <CardDescription>
-                        Manage reusable task templates.
-                    </CardDescription>
-                </CardHeader>
-                <CardContent>
-                    <p className="text-muted-foreground">Create and edit a central library of tasks to speed up project creation.</p>
-                </CardContent>
-                <CardFooter>
-                    <Button asChild>
-                        <Link href="/settings/task-templates">
-                            Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
                         </Link>
                     </Button>
                 </CardFooter>
@@ -151,7 +158,7 @@ export default function SettingsPage() {
             <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                <Wifi />
+                <Wifi className="h-5 w-5" />
                 Data & Sync Issues
                 </CardTitle>
                 <CardDescription>
@@ -159,14 +166,14 @@ export default function SettingsPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <Button onClick={() => handleRunDiagnostics('Sync')}>Force Re-sync</Button>
+                <Button variant="secondary" onClick={() => handleRunDiagnostics('Sync')}>Force Re-sync</Button>
             </CardContent>
             </Card>
 
             <Card>
             <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                <UserCheck />
+                <UserCheck className="h-5 w-5" />
                 Permission Problems
                 </CardTitle>
                 <CardDescription>
@@ -174,7 +181,7 @@ export default function SettingsPage() {
                 </CardDescription>
             </CardHeader>
             <CardContent>
-                <Button onClick={() => handleRunDiagnostics('Permissions')}>Check Permissions</Button>
+                <Button variant="secondary" onClick={() => handleRunDiagnostics('Permissions')}>Check Permissions</Button>
             </CardContent>
             </Card>
         </div>

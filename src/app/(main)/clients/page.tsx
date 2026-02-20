@@ -45,9 +45,13 @@ export default function ClientsPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   
   type SortableKey = keyof Client | 'representedProjects';
-  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
+  const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
+    key: 'name',
+    direction: 'ascending'
+  });
 
   const [columnVisibility, setColumnVisibility] = useState({
+    companyName: true,
     representedProjects: true,
   });
 
@@ -99,10 +103,12 @@ export default function ClientsPage() {
         }
 
         const key = sortConfig.key as keyof Client;
-        if (a[key]! < b[key]!) {
+        const aValue = a[key] || '';
+        const bValue = b[key] || '';
+        if (aValue < bValue) {
           return sortConfig.direction === 'ascending' ? -1 : 1;
         }
-        if (a[key]! > b[key]!) {
+        if (aValue > bValue) {
           return sortConfig.direction === 'ascending' ? 1 : -1;
         }
         return 0;
@@ -274,14 +280,22 @@ export default function ClientsPage() {
                     </TableHead>
                 )}
                 <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('name')}>
-                        Name
+                    <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent">
+                        Client Name
                         {getSortIndicator('name')}
                     </Button>
                 </TableHead>
+                {columnVisibility.companyName && (
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('companyName')} className="-ml-4 hover:bg-transparent">
+                        Company Name
+                        {getSortIndicator('companyName')}
+                    </Button>
+                  </TableHead>
+                )}
                 {columnVisibility.representedProjects && 
                   <TableHead className="hidden md:table-cell">
-                      <Button variant="ghost" onClick={() => requestSort('representedProjects')}>
+                      <Button variant="ghost" onClick={() => requestSort('representedProjects')} className="-ml-4 hover:bg-transparent">
                           Represented Projects
                           {getSortIndicator('representedProjects')}
                       </Button>
@@ -310,6 +324,9 @@ export default function ClientsPage() {
                           </TableCell>
                       )}
                       <TableCell className="font-medium">{client.name}</TableCell>
+                      {columnVisibility.companyName && (
+                        <TableCell>{client.companyName || 'N/A'}</TableCell>
+                      )}
                       {columnVisibility.representedProjects && 
                         <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
                           {clientProjects.length > 0 ? (
