@@ -600,8 +600,8 @@ export default function DashboardPage() {
   }, [profile, projects, appointments, allSiteVisits, isLoading, isAdmin, amcs, upcomingAppointments, upcomingVisits]);
   
   const activeProjects = useMemo(() => {
-    if (!isAdmin || !projects || !allHandoversData) return [];
-    return projects.filter(p => {
+    if (!projects || !allHandoversData) return [];
+    const filtered = projects.filter(p => {
        const handoverAccepted = (allHandoversData || []).some(h => h.projectId === p.id && (h.status === 'accepted' || h.status === 'acknowledged'));
        const allTasks = (p.workScopes || []).flatMap(ws => ws.tasks || []);
        if (allTasks.length === 0) return !handoverAccepted;
@@ -610,7 +610,9 @@ export default function DashboardPage() {
        const isComplete = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 >= 100 : allTasks.every(t => t.status === 'Done');
        return !(isComplete && handoverAccepted);
     });
-  }, [projects, allHandoversData, isAdmin]);
+
+    return filtered.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  }, [projects, allHandoversData]);
 
   const recentRequests = useMemo(() => {
     if (isLoading || !isAdmin) return [];
