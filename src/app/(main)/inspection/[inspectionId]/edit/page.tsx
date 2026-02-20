@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, InspectionInspector } from '@/lib/types';
+import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC, InspectionInspector } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -80,6 +80,11 @@ export default function EditInspectionPage() {
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
   
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
   ), [allUsers]);
@@ -371,28 +376,30 @@ export default function EditInspectionPage() {
                             )}
                         />
                     )}
-                     <div className="md:col-span-3">
-                         <FormField
-                            control={form.control}
-                            name="inspectorUids"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Site attended by</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={staffOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
+                     {isManagerOrAdmin && (
+                        <div className="md:col-span-3">
+                            <FormField
+                                control={form.control}
+                                name="inspectorUids"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Site attended by</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={staffOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                     )}
                 </div>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                      <FormField

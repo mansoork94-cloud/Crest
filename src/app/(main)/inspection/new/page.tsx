@@ -60,6 +60,16 @@ export default function NewInspectionPage() {
   const [openAmcPopover, setOpenAmcPopover] = useState(false);
   const [openMccIdPopover, setOpenMccIdPopover] = useState(false);
 
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
+  const canCreate = useMemo(() => {
+    if (!profile) return false;
+    return ['admin', 'manager', 'staff'].includes(profile.role);
+  }, [profile]);
+  
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
   ), [allUsers]);
@@ -76,13 +86,30 @@ export default function NewInspectionPage() {
     defaultValues: {
       title: '',
       date: new Date().toISOString().split('T')[0],
-      inspectorUids: [],
+      inspectorUids: profile ? [profile.uid] : [],
       status: 'Scheduled',
       inspectionType: undefined,
       siteId: '',
       mccId: '',
     },
   });
+
+  useEffect(() => {
+    if (profile && !isManagerOrAdmin && form.getValues('inspectorUids').length === 0) {
+      form.setValue('inspectorUids', [profile.uid]);
+    }
+  }, [profile, isManagerOrAdmin, form]);
+
+  useEffect(() => {
+    if (!isAuthLoading && !canCreate) {
+      toast({
+        variant: 'destructive',
+        title: 'Permission Denied',
+        description: 'You do not have permission to create inspections.',
+      });
+      router.push('/inspection');
+    }
+  }, [profile, isAuthLoading, canCreate, router, toast]);
 
   const amcType = form.watch('inspectionType');
   const selectedMccId = form.watch('mccId');
@@ -323,28 +350,30 @@ export default function NewInspectionPage() {
                                     )}
                                 />
                             )}
-                            <div className="md:col-span-3">
-                                <FormField
-                                    control={form.control}
-                                    name="inspectorUids"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Site attended by</FormLabel>
-                                        <FormControl>
-                                             <MultiSelect
-                                                options={staffOptions}
-                                                selected={field.value}
-                                                onChange={field.onChange}
-                                                placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                                className="w-full"
-                                                disabled={isUsersLoading}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            </div>
+                            {isManagerOrAdmin && (
+                                <div className="md:col-span-3">
+                                    <FormField
+                                        control={form.control}
+                                        name="inspectorUids"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Site attended by</FormLabel>
+                                            <FormControl>
+                                                <MultiSelect
+                                                    options={staffOptions}
+                                                    selected={field.value}
+                                                    onChange={field.onChange}
+                                                    placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                                    className="w-full"
+                                                    disabled={isUsersLoading}
+                                                />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                </div>
+                            )}
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                              <FormField

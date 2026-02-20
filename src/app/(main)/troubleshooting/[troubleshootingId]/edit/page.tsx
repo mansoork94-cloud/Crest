@@ -21,7 +21,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType } from '@/lib/types';
@@ -587,63 +587,65 @@ export default function EditTroubleshootingPage() {
                             )}
 
                              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <FormField
-                                    control={form.control}
-                                    name="assistanceUid"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Assistance (Optional)</FormLabel>
-                                        <Popover open={openAssistancePopover} onOpenChange={setOpenAssistancePopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                        disabled={isUsersLoading}
-                                                    >
-                                                        {field.value
-                                                            ? staffUsers.find(user => user.uid === field.value)?.displayName
-                                                            : "Select staff for assistance"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandInput placeholder="Search staff..." />
-                                                    <CommandList>
-                                                        <CommandEmpty>No staff found.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {staffUsers.map(user => (
-                                                                <CommandItem
-                                                                    value={user.displayName || user.email}
-                                                                    key={user.uid}
-                                                                    onSelect={() => {
-                                                                        form.setValue("assistanceUid", user.uid === field.value ? '' : user.uid)
-                                                                        setOpenAssistancePopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            user.uid === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {user.displayName || user.email}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                                {isManagerOrAdmin && (
+                                    <FormField
+                                        control={form.control}
+                                        name="assistanceUid"
+                                        render={({ field }) => (
+                                        <FormItem className="flex flex-col">
+                                            <FormLabel>Assistance (Optional)</FormLabel>
+                                            <Popover open={openAssistancePopover} onOpenChange={setOpenAssistancePopover}>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
+                                                        <Button
+                                                            variant="outline"
+                                                            role="combobox"
+                                                            className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                            disabled={isUsersLoading}
+                                                        >
+                                                            {field.value
+                                                                ? staffUsers.find(user => user.uid === field.value)?.displayName
+                                                                : "Select staff for assistance"}
+                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                    <Command>
+                                                        <CommandInput placeholder="Search staff..." />
+                                                        <CommandList>
+                                                            <CommandEmpty>No staff found.</CommandEmpty>
+                                                            <CommandGroup>
+                                                                {staffUsers.map(user => (
+                                                                    <CommandItem
+                                                                        value={user.displayName || user.email}
+                                                                        key={user.uid}
+                                                                        onSelect={() => {
+                                                                            form.setValue("assistanceUid", user.uid === field.value ? '' : user.uid)
+                                                                            setOpenAssistancePopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                user.uid === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {user.displayName || user.email}
+                                                                    </CommandItem>
+                                                                ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                )}
                                  <FormField
                                     control={form.control}
                                     name="supportType"
