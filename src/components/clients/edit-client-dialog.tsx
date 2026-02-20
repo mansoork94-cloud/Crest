@@ -36,6 +36,18 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogTrigger,
+  DialogClose
+} from '@/components/ui/dialog';
+import { Label } from '@/components/ui/label';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -83,7 +95,7 @@ export default function EditClientPage() {
 
   const companyNames = useMemo(() => {
     if (!allClients) return [];
-    return [...new Set(allClients.map(c => c.companyName).filter(Boolean))];
+    return [...new Set(allClients.map(c => c.companyName).filter(Boolean))].sort();
   }, [allClients]);
 
   const form = useForm<z.infer<typeof clientSchema>>({
@@ -99,6 +111,8 @@ export default function EditClientPage() {
       mapLocation: '',
     },
   });
+  
+  useLeavePrompt(form.formState.isDirty);
   
   useEffect(() => {
     if (client) {
@@ -139,7 +153,7 @@ export default function EditClientPage() {
 
     clientsToUpdate.forEach(client => {
         const clientRef = doc(firestore, 'clients', client.id);
-        batch.update(clientRef, { companyName: companyToEdit.newName });
+        batch.update(clientRef, { companyName: companyToEdit.newName.trim() });
     });
 
     try {
@@ -149,7 +163,7 @@ export default function EditClientPage() {
             description: `"${companyToEdit.oldName}" has been renamed to "${companyToEdit.newName}".`,
         });
         if (form.getValues('companyName') === companyToEdit.oldName) {
-            form.setValue('companyName', companyToEdit.newName);
+            form.setValue('companyName', companyToEdit.newName.trim());
         }
         setCompanyToEdit(null);
     } catch (error: any) {
@@ -279,9 +293,23 @@ export default function EditClientPage() {
                                                                   field.onChange(currentValue === field.value ? "" : currentValue)
                                                                   setOpenCompanyNamePopover(false);
                                                                 }}
+                                                                className="flex items-center justify-between"
                                                               >
-                                                                <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
-                                                                {name}
+                                                                <div className="flex items-center">
+                                                                    <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                    {name}
+                                                                </div>
+                                                                <Button 
+                                                                    variant="ghost" 
+                                                                    size="icon" 
+                                                                    className="h-6 w-6 ml-2" 
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        setCompanyToEdit({ oldName: name, newName: name });
+                                                                    }}
+                                                                >
+                                                                    <Edit className="h-3 w-3" />
+                                                                </Button>
                                                               </CommandItem>
                                                             ))}
                                                         </CommandGroup>
@@ -431,19 +459,24 @@ export default function EditClientPage() {
         <AlertDialog open={!!companyToEdit} onOpenChange={(isOpen) => !isOpen && setCompanyToEdit(null)}>
             <AlertDialogContent>
                 <AlertDialogHeader>
-                    <AlertDialogTitle>Edit Company Name</AlertDialogTitle>
+                    <AlertDialogTitle>Rename Company</AlertDialogTitle>
                     <AlertDialogDescription>
-                        This will update the company name for all clients associated with it.
+                        This will update the company name for ALL clients currently associated with "{companyToEdit?.oldName}".
                     </AlertDialogDescription>
                 </AlertDialogHeader>
-                <Input
-                    value={companyToEdit?.newName || ''}
-                    onChange={(e) => companyToEdit && setCompanyToEdit({ ...companyToEdit, newName: e.target.value })}
-                    placeholder="New Company Name"
-                />
+                <div className="py-4">
+                    <Label htmlFor="new-company-name-edit">New Company Name</Label>
+                    <Input
+                        id="new-company-name-edit"
+                        value={companyToEdit?.newName || ''}
+                        onChange={(e) => setCompanyToEdit(prev => prev ? ({ ...prev, newName: e.target.value }) : null)}
+                        placeholder="Enter new name"
+                        className="mt-2"
+                    />
+                </div>
                 <AlertDialogFooter>
                     <AlertDialogCancel onClick={() => setCompanyToEdit(null)}>Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleUpdateCompanyName}>Save</AlertDialogAction>
+                    <AlertDialogAction onClick={handleUpdateCompanyName}>Rename Globally</AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>
         </AlertDialog>

@@ -23,12 +23,12 @@ import {
   DialogDescription
 } from '@/components/ui/dialog';
 import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect, useState, useMemo } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { Check, ChevronsUpDown, PlusCircle, Edit } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Client } from '@/lib/types';
 import {
@@ -42,6 +42,7 @@ import {
   AlertDialogTrigger,
   AlertDialogDescription as AlertDialogDescriptionComponent
 } from '@/components/ui/alert-dialog';
+import { Label } from '@/components/ui/label';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -70,6 +71,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
   const [newCompanyName, setNewCompanyName] = useState('');
   const [showWarning, setShowWarning] = useState(false);
   const [pendingData, setPendingData] = useState<z.infer<typeof clientSchema> | null>(null);
+  const [companyToEdit, setCompanyToEdit] = useState<{oldName: string; newName: string} | null>(null);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -79,7 +81,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
 
   const companyNames = useMemo(() => {
     if (!clients) return [];
-    return [...new Set(clients.map(c => c.companyName).filter(Boolean))];
+    return [...new Set(clients.map(c => c.companyName).filter(Boolean))].sort();
   }, [clients]);
 
   const form = useForm<z.infer<typeof clientSchema>>({
@@ -138,6 +140,44 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
       setNewCompanyName('');
     }
   }
+
+  const handleUpdateCompanyName = async () => {
+    if (!firestore || !companyToEdit || !clients) return;
+    if (companyToEdit.newName.trim().length < 2) {
+        toast({
+            variant: 'destructive',
+            title: 'Invalid Name',
+            description: 'Company name must be at least 2 characters.',
+        });
+        return;
+    }
+
+    const batch = writeBatch(firestore);
+    const clientsToUpdate = clients.filter(c => c.companyName === companyToEdit.oldName);
+
+    clientsToUpdate.forEach(client => {
+        const clientRef = doc(firestore, 'clients', client.id);
+        batch.update(clientRef, { companyName: companyToEdit.newName.trim() });
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Company Name Updated',
+            description: `"${companyToEdit.oldName}" has been renamed to "${companyToEdit.newName}".`,
+        });
+        if (form.getValues('companyName') === companyToEdit.oldName) {
+            form.setValue('companyName', companyToEdit.newName.trim());
+        }
+        setCompanyToEdit(null);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Update Failed',
+            description: error.message,
+        });
+    }
+  };
 
   return (
     <>
@@ -208,9 +248,23 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                                                     form.setValue("companyName", currentValue === field.value ? "" : currentValue)
                                                     setOpenCompanyNamePopover(false)
                                                   }}
+                                                  className="flex items-center justify-between"
                                                 >
-                                                  <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
-                                                  {name}
+                                                  <div className="flex items-center">
+                                                    <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                    {name}
+                                                  </div>
+                                                  <Button 
+                                                        variant="ghost" 
+                                                        size="icon" 
+                                                        className="h-6 w-6 ml-2" 
+                                                        onClick={(e) => {
+                                                            e.stopPropagation();
+                                                            setCompanyToEdit({ oldName: name, newName: name });
+                                                        }}
+                                                    >
+                                                        <Edit className="h-3 w-3" />
+                                                    </Button>
                                                 </CommandItem>
                                               ))}
                                           </CommandGroup>
@@ -376,6 +430,31 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
                 }}>
                     Continue
                 </AlertDialogAction>
+            </AlertDialogFooter>
+        </AlertDialogContent>
+    </AlertDialog>
+
+    <AlertDialog open={!!companyToEdit} onOpenChange={(isOpen) => !isOpen && setCompanyToEdit(null)}>
+        <AlertDialogContent>
+            <AlertDialogHeader>
+                <AlertDialogTitle>Rename Company</AlertDialogTitle>
+                <AlertDialogDescriptionComponent>
+                    This will update the company name for ALL clients currently associated with "{companyToEdit?.oldName}".
+                </AlertDialogDescriptionComponent>
+            </AlertDialogHeader>
+            <div className="py-4">
+                <Label htmlFor="new-company-name-dialog">New Company Name</Label>
+                <Input
+                    id="new-company-name-dialog"
+                    value={companyToEdit?.newName || ''}
+                    onChange={(e) => setCompanyToEdit(prev => prev ? ({ ...prev, newName: e.target.value }) : null)}
+                    placeholder="Enter new name"
+                    className="mt-2"
+                />
+            </div>
+            <AlertDialogFooter>
+                <AlertDialogCancel onClick={() => setCompanyToEdit(null)}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleUpdateCompanyName}>Rename Globally</AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
