@@ -17,11 +17,13 @@ import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
 import type { Client } from '@/lib/types';
 import { collection } from 'firebase/firestore';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
-import { PlusCircle } from 'lucide-react';
+import { PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import Link from 'next/link';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 interface AddProjectDialogProps {
   open: boolean;
@@ -37,6 +39,7 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
   const [category, setCategory] = useState('');
   const [startDate, setStartDate] = useState('');
   const [selectedClientId, setSelectedClientId] = useState('');
+  const [openClientPopover, setOpenClientPopover] = useState(false);
   
   const isDirty = !!name || !!description || !!category || !!startDate || !!selectedClientId;
   useLeavePrompt(isDirty && open);
@@ -104,26 +107,52 @@ export default function AddProjectDialog({ open, onOpenChange }: AddProjectDialo
               <Textarea id="project-description" placeholder="Describe your new project..." value={description} onChange={e => setDescription(e.target.value)} />
             </div>
             <div className="grid gap-2">
-              <Label htmlFor="client-select">Assign Client</Label>
+              <Label htmlFor="client-select">Select Client</Label>
               <div className="flex items-center gap-2">
-                <Select value={selectedClientId} onValueChange={setSelectedClientId}>
-                  <SelectTrigger id="client-select" className="flex-1">
-                    <SelectValue placeholder="Select a client" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {clientsIsLoading ? (
-                      <SelectItem value="loading" disabled>Loading clients...</SelectItem>
-                    ) : (
-                      <>
-                        {clients?.map(client => (
-                          <SelectItem key={client.id} value={client.id}>
-                            {client.name}
-                          </SelectItem>
-                        ))}
-                      </>
-                    )}
-                  </SelectContent>
-                </Select>
+                <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                  <PopoverTrigger asChild>
+                    <Button
+                      variant="outline"
+                      role="combobox"
+                      aria-expanded={openClientPopover}
+                      className={cn("flex-1 justify-between", !selectedClientId && "text-muted-foreground")}
+                      disabled={clientsIsLoading}
+                    >
+                      {selectedClientId
+                        ? clients?.find((client) => client.id === selectedClientId)?.name
+                        : clientsIsLoading ? "Loading clients..." : "Select a client"}
+                      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                    <Command>
+                      <CommandInput placeholder="Search client..." />
+                      <CommandList>
+                        <CommandEmpty>No client found.</CommandEmpty>
+                        <CommandGroup>
+                          {clients?.map((client) => (
+                            <CommandItem
+                              key={client.id}
+                              value={client.name}
+                              onSelect={() => {
+                                setSelectedClientId(client.id === selectedClientId ? "" : client.id);
+                                setOpenClientPopover(false);
+                              }}
+                            >
+                              <Check
+                                className={cn(
+                                  "mr-2 h-4 w-4",
+                                  selectedClientId === client.id ? "opacity-100" : "opacity-0"
+                                )}
+                              />
+                              {client.name}
+                            </CommandItem>
+                          ))}
+                        </CommandGroup>
+                      </CommandList>
+                    </Command>
+                  </PopoverContent>
+                </Popover>
                 <Button variant="outline" size="icon" asChild type="button">
                   <Link href="/clients/new">
                     <PlusCircle className="h-4 w-4" />
