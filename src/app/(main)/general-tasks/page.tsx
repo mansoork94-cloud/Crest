@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown } from "lucide-react";
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -27,6 +28,14 @@ import { useToast } from '@/hooks/use-toast';
 import { Input } from '@/components/ui/input';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 const priorityStyles: Record<TaskPriority, string> = {
   High: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
@@ -53,6 +62,16 @@ export default function GeneralTasksPage() {
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
     key: 'createdAt',
     direction: 'descending'
+  });
+
+  const [columnVisibility, setColumnVisibility] = useState({
+    client: true,
+    project: true,
+    assignedTo: true,
+    dueDate: true,
+    createdAt: true,
+    priority: true,
+    status: true,
   });
 
   const generalTasksCollection = useMemoFirebase(() => {
@@ -168,7 +187,8 @@ export default function GeneralTasksPage() {
   const allSelected = sortedTasks && sortedTasks.length > 0 && numSelected === sortedTasks.length;
   const isIndeterminate = numSelected > 0 && numSelected < (sortedTasks?.length || 0);
 
-  const colSpan = (canBatchManage ? 1 : 0) + 6;
+  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
+  const colSpan = (canBatchManage ? 1 : 0) + 1 + visibleColumns.length;
 
   return (
     <div>
@@ -196,10 +216,38 @@ export default function GeneralTasksPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Task Management</CardTitle>
-          <CardDescription>
-            Manage all general tasks not assigned to a project.
-          </CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Task Management</CardTitle>
+              <CardDescription>
+                Manage all general tasks not assigned to a project.
+              </CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Columns className="mr-2 h-4 w-4" />
+                  Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -233,13 +281,14 @@ export default function GeneralTasksPage() {
                         />
                       </TableHead>
                     )}
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                    <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                    <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>
-                    <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('assignedTo')}>Assigned To {getSortIndicator('assignedTo')}</Button></TableHead>
-                    <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
-                    <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                    {columnVisibility.client && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+                    {columnVisibility.project && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
+                    {columnVisibility.assignedTo && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('assignedTo')}>Assigned To {getSortIndicator('assignedTo')}</Button></TableHead>}
+                    {columnVisibility.dueDate && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>}
+                    {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
+                    {columnVisibility.priority && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
+                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -261,22 +310,27 @@ export default function GeneralTasksPage() {
                           </TableCell>
                         )}
                         <TableCell className="font-medium">{task.title}</TableCell>
-                        <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>
-                        <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>
-                        <TableCell className="hidden md:table-cell">{task.assignedTo?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>
-                        <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>
-                        <TableCell className="hidden md:table-cell">
-                          <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="outline" className={cn(statusStyles[task.status])}>{task.status}</Badge>
-                        </TableCell>
+                        {columnVisibility.client && <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>}
+                        {columnVisibility.project && <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>}
+                        {columnVisibility.assignedTo && <TableCell className="hidden md:table-cell">{task.assignedTo?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>}
+                        {columnVisibility.dueDate && <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>}
+                        {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell">{task.createdAt ? format(new Date(task.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                        {columnVisibility.priority && 
+                          <TableCell className="hidden md:table-cell">
+                            <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
+                          </TableCell>
+                        }
+                        {columnVisibility.status && 
+                          <TableCell>
+                            <Badge variant="outline" className={cn(statusStyles[task.status])}>{task.status}</Badge>
+                          </TableCell>
+                        }
                       </TableRow>
                     ))
                   ) : (
                     <TableRow>
                       <TableCell colSpan={colSpan} className="text-center h-24">
-                        No general tasks found.
+                        {searchTerm ? 'No results found.' : 'No general tasks found.'}
                       </TableCell>
                     </TableRow>
                   )}

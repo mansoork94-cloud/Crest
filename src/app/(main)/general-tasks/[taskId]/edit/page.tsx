@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -18,7 +19,7 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { doc, collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client, Project } from '@/lib/types';
@@ -30,6 +31,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import { format } from 'date-fns';
 
 
 const generalTaskSchema = z.object({
@@ -117,14 +119,14 @@ export default function EditGeneralTaskPage() {
             status: task.status,
             dueDate: task.dueDate,
             assignedToUids: task.assignedToUids || [],
-            clientId: task.clientId,
-            projectId: task.projectId,
+            clientId: task.clientId || '',
+            projectId: task.projectId || '',
           });
       }
   }, [task, form]);
 
   useEffect(() => {
-    if (selectedClientId !== task?.clientId) {
+    if (task && selectedClientId !== task?.clientId) {
       form.setValue('projectId', '');
     }
   }, [selectedClientId, task, form]);
@@ -207,10 +209,20 @@ export default function EditGeneralTaskPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit General Task</CardTitle>
-                <CardDescription>
-                    Update details for {task.title}.
-                </CardDescription>
+                <div className="flex justify-between items-start">
+                    <div>
+                        <CardTitle className="font-headline text-2xl">Edit General Task</CardTitle>
+                        <CardDescription>
+                            Update details for {task.title}.
+                        </CardDescription>
+                    </div>
+                    {task.createdAt && (
+                        <div className="text-right text-sm text-muted-foreground flex items-center gap-2">
+                            <Calendar className="h-4 w-4" />
+                            <span>Created on: {format(new Date(task.createdAt), 'MMM dd, yyyy')}</span>
+                        </div>
+                    )}
+                </div>
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
@@ -364,7 +376,7 @@ export default function EditGeneralTaskPage() {
                             <FormControl>
                                 <MultiSelect
                                     options={userOptions}
-                                    selected={field.value}
+                                    selected={field.value || []}
                                     onChange={field.onChange}
                                     placeholder="Select users..."
                                     className="w-full"
