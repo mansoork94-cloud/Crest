@@ -26,7 +26,7 @@ export type OptionType = {
 
 interface MultiSelectProps {
   options: OptionType[];
-  selected: string[];
+  selected?: string[];
   onChange: (value: string[]) => void;
   className?: string;
   placeholder?: string;
@@ -35,7 +35,7 @@ interface MultiSelectProps {
 
 function MultiSelect({
   options,
-  selected,
+  selected = [],
   onChange,
   className,
   placeholder,

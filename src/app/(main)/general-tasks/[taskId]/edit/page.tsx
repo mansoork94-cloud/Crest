@@ -87,7 +87,16 @@ export default function EditGeneralTaskPage() {
 
   const form = useForm<z.infer<typeof generalTaskSchema>>({
     resolver: zodResolver(generalTaskSchema),
-    defaultValues: {},
+    defaultValues: {
+      title: '',
+      description: '',
+      priority: 'Medium',
+      status: 'To-do',
+      dueDate: '',
+      assignedToUids: [],
+      clientId: '',
+      projectId: '',
+    },
   });
   
   const selectedClientId = form.watch('clientId');
