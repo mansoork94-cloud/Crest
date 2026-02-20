@@ -66,21 +66,6 @@ export default function SettingsPage() {
             </Card>
             <Card>
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><Building className="h-5 w-5" /> Manage Clients</CardTitle>
-                    <CardDescription>
-                        Manage your client database and associated companies.
-                    </CardDescription>
-                </CardHeader>
-                <CardFooter>
-                    <Button asChild variant="outline" className="w-full">
-                        <Link href="/clients">
-                            Manage Clients <ChevronRight className="ml-2 h-4 w-4" />
-                        </Link>
-                    </Button>
-                </CardFooter>
-            </Card>
-            <Card>
-                <CardHeader>
                     <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5" /> Work Scope Templates</CardTitle>
                     <CardDescription>
                         Manage reusable work scope templates for projects.
