@@ -297,7 +297,7 @@ export default function ClientsPage() {
                   </TableHead>
                 )}
                 {columnVisibility.mccId && (
-                  <TableHead>
+                  <TableHead className="w-[180px]">
                     <Button variant="ghost" onClick={() => requestSort('mccId')} className="-ml-4 hover:bg-transparent">
                         Entity ID
                         {getSortIndicator('mccId')}
@@ -339,7 +339,7 @@ export default function ClientsPage() {
                         <TableCell>{client.companyName || 'N/A'}</TableCell>
                       )}
                       {columnVisibility.mccId && (
-                        <TableCell>{client.mccId || 'N/A'}</TableCell>
+                        <TableCell className="w-[180px] font-mono">{client.mccId || 'N/A'}</TableCell>
                       )}
                       {columnVisibility.representedProjects && 
                         <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
