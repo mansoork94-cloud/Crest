@@ -212,12 +212,45 @@ export default function ProjectsPage() {
     <Table>
         <TableHeader>
             <TableRow>
-            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('name')}>Name {getSortIndicator('name')}</Button></TableHead>
+            <TableHead>
+                <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent">
+                    Name
+                    {getSortIndicator('name')}
+                </Button>
+            </TableHead>
             {isManagerOrAdmin && columnVisibility.members && <TableHead className="hidden md:table-cell">Staff Members</TableHead>}
-            {columnVisibility.category && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('category')}>Category {getSortIndicator('category')}</Button></TableHead>}
-            {isManagerOrAdmin && columnVisibility.client && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
-            {columnVisibility.createdAt && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
-            {columnVisibility.startDate && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('startDate')}>Start Date {getSortIndicator('startDate')}</Button></TableHead>}
+            {columnVisibility.category && (
+                <TableHead className="hidden md:table-cell">
+                    <Button variant="ghost" onClick={() => requestSort('category')} className="-ml-4 hover:bg-transparent">
+                        Category
+                        {getSortIndicator('category')}
+                    </Button>
+                </TableHead>
+            )}
+            {isManagerOrAdmin && columnVisibility.client && (
+                <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent">
+                        Client
+                        {getSortIndicator('clientName')}
+                    </Button>
+                </TableHead>
+            )}
+            {columnVisibility.createdAt && (
+                <TableHead className="hidden md:table-cell">
+                    <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent">
+                        Created At
+                        {getSortIndicator('createdAt')}
+                    </Button>
+                </TableHead>
+            )}
+            {columnVisibility.startDate && (
+                <TableHead className="hidden md:table-cell">
+                    <Button variant="ghost" onClick={() => requestSort('startDate')} className="-ml-4 hover:bg-transparent">
+                        Start Date
+                        {getSortIndicator('startDate')}
+                    </Button>
+                </TableHead>
+            )}
             {columnVisibility.workScopes && <TableHead className="hidden lg:table-cell">Work Scopes</TableHead>}
             {columnVisibility.tasks && <TableHead className="hidden lg:table-cell">Tasks</TableHead>}
             <TableHead>Progress</TableHead>
@@ -230,11 +263,10 @@ export default function ProjectsPage() {
                   return user?.role !== 'client' && m.role !== 'owner' && user?.role !== 'admin';
                 });
                 const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                const totalTasks = allTasks.length;
                 
                 const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
                 const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+                const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
 
                 return (
                     <TableRow 
@@ -263,20 +295,20 @@ export default function ProjectsPage() {
                         }
                         {columnVisibility.tasks && 
                           <TableCell className="hidden lg:table-cell">
-                              {totalTasks}
+                              {allTasks.length}
                           </TableCell>
                         }
                         <TableCell>
                           <div className="flex items-center gap-2">
                               <Progress value={completionPercentage} className="h-2 w-24" />
-                              <span>{completionPercentage.toFixed(0)}%</span>
+                              <span className="text-xs font-semibold">{completionPercentage.toFixed(0)}%</span>
                           </div>
                         </TableCell>
                     </TableRow>
                 );
             }) : (
               <TableRow>
-                <TableCell colSpan={colSpan} className="h-24 text-center">
+                <TableCell colSpan={10} className="h-24 text-center">
                   No projects found.
                 </TableCell>
               </TableRow>
@@ -284,61 +316,6 @@ export default function ProjectsPage() {
         </TableBody>
     </Table>
   )};
-
-  if (isClient) {
-    return (
-      <div>
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-headline font-bold">Projects</h1>
-        </div>
-        <Card>
-           <CardHeader>
-              <CardTitle>Your Projects</CardTitle>
-              <CardDescription>View and search your assigned projects.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="flex items-center py-4">
-                <div className="relative w-full max-w-sm">
-                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                    <Input
-                        placeholder="Search projects..."
-                        value={searchTerm}
-                        onChange={(e) => setSearchTerm(e.target.value)}
-                        className="pl-8"
-                    />
-                </div>
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline" className="ml-auto">
-                        Columns <Columns className="ml-2 h-4 w-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {Object.keys(columnVisibility).map((key) => (
-                        <DropdownMenuCheckboxItem
-                          key={key}
-                          className="capitalize"
-                          checked={columnVisibility[key as keyof typeof columnVisibility]}
-                          onCheckedChange={(value) =>
-                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                          }
-                        >
-                          {key.replace(/([A-Z])/g, ' $1')}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-            </div>
-            <div className="rounded-md border">
-              {renderProjectTable(sortedProjects)}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
 
   return (
     <div>
@@ -361,8 +338,36 @@ export default function ProjectsPage() {
       
       <Card>
         <CardHeader>
-          <CardTitle>Projects</CardTitle>
-          <CardDescription>View, search, and manage projects.</CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Projects</CardTitle>
+              <CardDescription>View, search, and manage projects.</CardDescription>
+            </div>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline">
+                  <Columns className="mr-2 h-4 w-4" />
+                  Columns
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                {Object.keys(columnVisibility).map((key) => (
+                  <DropdownMenuCheckboxItem
+                    key={key}
+                    className="capitalize"
+                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                    onCheckedChange={(value) =>
+                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                    }
+                  >
+                    {key.replace(/([A-Z])/g, ' $1')}
+                  </DropdownMenuCheckboxItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="flex items-center py-4">
@@ -375,29 +380,6 @@ export default function ProjectsPage() {
                 className="pl-8"
               />
             </div>
-             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="outline" className="ml-auto">
-                    Columns <Columns className="ml-2 h-4 w-4" />
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {Object.keys(columnVisibility).map((key) => (
-                    <DropdownMenuCheckboxItem
-                      key={key}
-                      className="capitalize"
-                      checked={columnVisibility[key as keyof typeof columnVisibility]}
-                      onCheckedChange={(value) =>
-                        setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                      }
-                    >
-                      {key.replace(/([A-Z])/g, ' $1')}
-                    </DropdownMenuCheckboxItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
           </div>
           <Tabs defaultValue="active">
             <TabsList className="grid w-full grid-cols-2">
