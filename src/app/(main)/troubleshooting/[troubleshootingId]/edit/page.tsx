@@ -139,6 +139,18 @@ export default function EditTroubleshootingPage() {
     return isAssignedAssistant && !canEditDetails;
   }, [isAssignedAssistant, canEditDetails]);
 
+  // Determine if we should move Due Date to header area
+  const shouldMoveDueDate = useMemo(() => {
+    if (!profile || !troubleshooting || !allUsers) return false;
+    
+    const isCurrentUserStaff = profile.role === 'staff';
+    const ownerMember = troubleshooting.members.find(m => m.role === 'owner');
+    const ownerProfile = allUsers.find(u => u.uid === ownerMember?.uid);
+    const isEntryOwnedByAdmin = ownerProfile?.role === 'admin';
+    
+    return isCurrentUserStaff && isEntryOwnedByAdmin;
+  }, [profile, troubleshooting, allUsers]);
+
 
   useEffect(() => {
     if (!isTroubleshootingLoading && !isAuthLoading && troubleshooting && !canAccessSession) {
@@ -305,36 +317,45 @@ export default function EditTroubleshootingPage() {
   const showTimeOut = status === 'Resolved';
 
   return (
-    <>
+    <div className="max-w-7xl mx-auto space-y-6 pb-12">
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/troubleshooting">
                 <ArrowLeft />
                 Back to Troubleshooting
             </Link>
         </Button>
-        <div className="space-y-6">
-            <Card>
-                <CardHeader>
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <CardTitle className="font-headline text-2xl">
-                                {isReadOnly ? 'View Troubleshooting Session' : 'Edit Troubleshooting Details'}
-                            </CardTitle>
-                            <CardDescription>
-                                {isReadOnly ? 'Viewing session details as assistant.' : 'Update details for the session.'}
-                            </CardDescription>
-                        </div>
-                        {troubleshooting.createdAt && (
-                            <div className="text-right text-sm text-muted-foreground flex items-center gap-2">
-                                <Calendar className="h-4 w-4" />
-                                <span>Created: {format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p')}</span>
+        
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle className="font-headline text-2xl">
+                                    {isReadOnly ? 'View Troubleshooting Session' : 'Edit Troubleshooting Details'}
+                                </CardTitle>
+                                <CardDescription>
+                                    {isReadOnly ? 'Viewing session details as assistant.' : 'Update details for the session.'}
+                                </CardDescription>
                             </div>
-                        )}
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <Form {...form}>
-                        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                            <div className="text-right text-sm text-muted-foreground flex flex-col items-end gap-1">
+                                {troubleshooting.createdAt && (
+                                    <div className="flex items-center gap-2">
+                                        <Calendar className="h-4 w-4" />
+                                        <span>Created: {format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p')}</span>
+                                    </div>
+                                )}
+                                {shouldMoveDueDate && (
+                                    <div className="flex items-center gap-2 font-medium text-foreground">
+                                        <Clock className="h-4 w-4" />
+                                        <span>Due Date: {troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="space-y-6 pt-4">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <FormField
                                     control={form.control}
@@ -502,19 +523,21 @@ export default function EditTroubleshootingPage() {
                                 )}
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                 <FormField
-                                    control={form.control}
-                                    name="date"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Due Date</FormLabel>
-                                        <FormControl>
-                                            <Input type="date" {...field} disabled={isReadOnly} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                                 {!shouldMoveDueDate && (
+                                    <FormField
+                                        control={form.control}
+                                        name="date"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Due Date</FormLabel>
+                                            <FormControl>
+                                                <Input type="date" {...field} disabled={isReadOnly} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                                 )}
                                 <FormField
                                     control={form.control}
                                     name="status"
@@ -724,13 +747,13 @@ export default function EditTroubleshootingPage() {
                                     </Button>
                                 </div>
                             )}
-                        </form>
-                    </Form>
-                </CardContent>
-            </Card>
+                        </div>
+                    </CardContent>
+                </Card>
 
-            {isManagerOrAdmin && <TroubleshootingMembers troubleshooting={troubleshooting} />}
-        </div>
-    </>
+                {isManagerOrAdmin && <TroubleshootingMembers troubleshooting={troubleshooting} />}
+            </form>
+        </Form>
+    </div>
   );
 }
