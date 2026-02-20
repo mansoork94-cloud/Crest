@@ -78,11 +78,20 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
 
   const calculateHours = (start: string, end: string) => {
     if (!start || !end) return 0;
-    const startTime = new Date(`1970-01-01T${start}:00`);
-    const endTime = new Date(`1970-01-01T${end}:00`);
-    if (endTime <= startTime) return 0;
-    const diff = (endTime.getTime() - startTime.getTime()) / (1000 * 60 * 60);
-    return parseFloat(diff.toFixed(2));
+    
+    const [startH, startM] = start.split(':').map(Number);
+    const [endH, endM] = end.split(':').map(Number);
+    
+    let startMinutes = startH * 60 + startM;
+    let endMinutes = endH * 60 + endM;
+    
+    // If end time is earlier than or equal to start time, assume it's the next day
+    if (endMinutes <= startMinutes) {
+      endMinutes += 24 * 60;
+    }
+    
+    const diffHours = (endMinutes - startMinutes) / 60;
+    return parseFloat(diffHours.toFixed(2));
   };
   const hours = calculateHours(timeIn, timeOut);
 
