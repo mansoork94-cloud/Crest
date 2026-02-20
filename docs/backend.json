@@ -1189,7 +1189,7 @@
       "properties": {
         "id": { "type": "string", "description": "Unique identifier for the troubleshooting session." },
         "title": { "type": "string", "description": "Title of the troubleshooting session." },
-        "date": { "type": "string", "format": "date", "description": "Date of the session." },
+        "date": { "type": "string", "format": "date", "description": "Due Date of the session." },
         "timeIn": { "type": "string", "format": "date-time", "description": "Time in of the session." },
         "timeOut": { "type": "string", "format": "date-time", "description": "Time out of the session." },
         "clientId": { "type": "string", "description": "The ID of the associated client." },

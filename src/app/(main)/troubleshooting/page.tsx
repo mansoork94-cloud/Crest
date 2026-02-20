@@ -272,7 +272,7 @@ export default function TroubleshootingPage() {
             {columnVisibility.client && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
             {columnVisibility.project && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
             {canManageGlobal && columnVisibility.members && <TableHead>Members</TableHead>}
-            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Due Date {getSortIndicator('date')}</Button></TableHead>
             {columnVisibility.time && <TableHead className="hidden xl:table-cell">Time In - Out</TableHead>}
             {columnVisibility.duration && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('timeIn')}>On-Site Time {getSortIndicator('timeIn')}</Button></TableHead>}
             {columnVisibility.supportType && <TableHead className="hidden md:table-cell">Support Type</TableHead>}

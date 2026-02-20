@@ -40,7 +40,7 @@ const troubleshootingSchema = z.object({
   concernPerson: z.string().optional(),
   contactNumber: z.string().optional(),
   projectId: z.string().optional(),
-  date: z.string().min(1, { message: 'Please select a date.' }),
+  date: z.string().min(1, { message: 'Please select a due date.' }),
   timeIn: z.string().optional(),
   timeOut: z.string().optional(),
   assistanceUids: z.array(z.string()).optional(),
@@ -507,7 +507,7 @@ export default function EditTroubleshootingPage() {
                                     name="date"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Date</FormLabel>
+                                        <FormLabel>Due Date</FormLabel>
                                         <FormControl>
                                             <Input type="date" {...field} disabled={isReadOnly} />
                                         </FormControl>
@@ -546,7 +546,7 @@ export default function EditTroubleshootingPage() {
                                                                 <CommandItem
                                                                     key={option.label}
                                                                     onSelect={() => {
-                                                                        form.setValue("status", option.value)
+                                                                        form.setValue("status", option.value as TroubleshootingStatus)
                                                                         setOpenStatusPopover(false)
                                                                     }}
                                                                 >
