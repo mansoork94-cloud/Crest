@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -132,6 +131,24 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
   };
   
   function onSubmit(values: z.infer<typeof clientSchema>) {
+    // Check for Entity ID duplication
+    if (values.amcType === 'ADMCC' && values.mccId?.trim()) {
+        const trimmedId = values.mccId.trim().toLowerCase();
+        const isDuplicate = clients?.some(c => 
+            c.amcType === 'ADMCC' && 
+            c.mccId?.trim().toLowerCase() === trimmedId
+        );
+
+        if (isDuplicate) {
+            toast({
+                variant: 'destructive',
+                title: 'Duplicate Entity ID',
+                description: `The Entity ID "${values.mccId}" is already assigned to another client.`,
+            });
+            return;
+        }
+    }
+
     const optionalFields: (keyof z.infer<typeof clientSchema>)[] = ['email', 'clientRepresentative', 'mobileNumber', 'place', 'emirates', 'mapLocation'];
 
     const hasEmptyFields = optionalFields.some(field => {

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -186,6 +185,25 @@ export default function EditClientPage() {
   };
 
   function onSubmit(values: z.infer<typeof clientSchema>) {
+    // Check for Entity ID duplication (excluding current client)
+    if (values.amcType === 'ADMCC' && values.mccId?.trim()) {
+        const trimmedId = values.mccId.trim().toLowerCase();
+        const isDuplicate = allClients?.some(c => 
+            c.id !== clientId &&
+            c.amcType === 'ADMCC' && 
+            c.mccId?.trim().toLowerCase() === trimmedId
+        );
+
+        if (isDuplicate) {
+            toast({
+                variant: 'destructive',
+                title: 'Duplicate Entity ID',
+                description: `The Entity ID "${values.mccId}" is already assigned to another client.`,
+            });
+            return;
+        }
+    }
+
     if (!firestore || !client) return;
     const clientDocRef = doc(firestore, 'clients', client.id);
     
