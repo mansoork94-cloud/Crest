@@ -30,7 +30,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import TroubleshootingMembers from '@/components/troubleshooting/troubleshooting-members';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { differenceInMinutes, format } from 'date-fns';
+import { differenceInMinutes, format, isAfter, startOfDay } from 'date-fns';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 const troubleshootingSchema = z.object({
@@ -148,6 +148,13 @@ export default function EditTroubleshootingPage() {
     
     return isCurrentUserStaff && isEntryOwnedByAdmin;
   }, [profile, troubleshooting, allUsers]);
+
+  const isOverdue = useMemo(() => {
+    if (!troubleshooting?.date) return false;
+    const today = startOfDay(new Date());
+    const dueDate = startOfDay(new Date(troubleshooting.date));
+    return isAfter(today, dueDate);
+  }, [troubleshooting?.date]);
 
 
   useEffect(() => {
@@ -344,7 +351,10 @@ export default function EditTroubleshootingPage() {
                                     </div>
                                 )}
                                 {shouldMoveDueDate && (
-                                    <div className="flex items-center gap-2 font-bold text-destructive animate-blink">
+                                    <div className={cn(
+                                        "flex items-center gap-2 font-bold animate-blink",
+                                        isOverdue ? "text-destructive" : "text-primary"
+                                    )}>
                                         <Clock className="h-4 w-4" />
                                         <span>Due Date: {troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</span>
                                     </div>
