@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -103,6 +103,20 @@ export default function NewAmcPage() {
   useLeavePrompt(form.formState.isDirty);
 
   const amcType = form.watch('amcType');
+  const selectedClientId = form.watch('clientId');
+
+  // Autofill logic for ADMCC clients
+  useEffect(() => {
+    if (selectedClientId && clients) {
+      const client = clients.find(c => c.id === selectedClientId);
+      if (client?.amcType === 'ADMCC') {
+        form.setValue('amcType', 'ADMCC');
+        if (client.mccId) {
+          form.setValue('mccId', client.mccId);
+        }
+      }
+    }
+  }, [selectedClientId, clients, form]);
   
   const proceedWithSubmit = (values: z.infer<typeof amcSchema>) => {
     if (!firestore) return;

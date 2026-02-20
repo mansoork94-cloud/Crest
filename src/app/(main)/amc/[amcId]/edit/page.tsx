@@ -115,6 +115,7 @@ export default function EditAmcPage() {
   useLeavePrompt(form.formState.isDirty);
   
   const amcType = form.watch('amcType');
+  const selectedClientId = form.watch('clientId');
 
   useEffect(() => {
     if (amc) {
@@ -135,6 +136,19 @@ export default function EditAmcPage() {
       });
     }
   }, [amc, form]);
+
+  // Autofill logic for ADMCC clients
+  useEffect(() => {
+    if (selectedClientId && clients && !isAmcLoading) {
+      const client = clients.find(c => c.id === selectedClientId);
+      if (client?.amcType === 'ADMCC') {
+        form.setValue('amcType', 'ADMCC');
+        if (client.mccId) {
+          form.setValue('mccId', client.mccId);
+        }
+      }
+    }
+  }, [selectedClientId, clients, form, isAmcLoading]);
 
   const proceedWithSubmit = (values: z.infer<typeof amcSchema>) => {
     if (!firestore || !amc) return;
