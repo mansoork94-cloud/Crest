@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -139,7 +138,6 @@ export default function EditTroubleshootingPage() {
     return isAssignedAssistant && !canEditDetails;
   }, [isAssignedAssistant, canEditDetails]);
 
-  // Determine if we should move Due Date to header area
   const shouldMoveDueDate = useMemo(() => {
     if (!profile || !troubleshooting || !allUsers) return false;
     
@@ -346,7 +344,7 @@ export default function EditTroubleshootingPage() {
                                     </div>
                                 )}
                                 {shouldMoveDueDate && (
-                                    <div className="flex items-center gap-2 font-medium text-foreground">
+                                    <div className="flex items-center gap-2 font-bold text-destructive animate-blink">
                                         <Clock className="h-4 w-4" />
                                         <span>Due Date: {troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</span>
                                     </div>

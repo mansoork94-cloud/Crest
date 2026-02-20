@@ -107,6 +107,10 @@ export default {
         pulse: {
             '50%': { opacity: '.5' },
         },
+        blink: {
+          '0%, 100%': { opacity: '1' },
+          '50%': { opacity: '0.2' },
+        },
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
@@ -116,6 +120,7 @@ export default {
         'marquee-up': 'marquee-up 40s linear infinite',
         'marquee-down': 'marquee-down 40s linear infinite',
         pulse: 'pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite',
+        blink: 'blink 1.5s ease-in-out infinite',
       },
     },
   },
