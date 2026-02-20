@@ -1,5 +1,6 @@
 
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -188,6 +189,8 @@ export type Client = {
   place?: string | null;
   emirates?: string | null;
   mapLocation?: string | null;
+  amcType?: AMCType | null;
+  mccId?: string | null;
 };
 
 export type UserProfile = {

@@ -438,7 +438,13 @@
           "description": "The emirate where the client is located.",
           "enum": ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"]
         },
-        "mapLocation": { "type": "string", "format": "uri", "description": "A URL to the client's location on a map." }
+        "mapLocation": { "type": "string", "format": "uri", "description": "A URL to the client's location on a map." },
+        "amcType": {
+          "type": "string",
+          "enum": ["ADMCC", "non ADMCC"],
+          "description": "Whether the client is under ADMCC or Non ADMCC."
+        },
+        "mccId": { "type": "string", "description": "The Entity ID, only applicable for ADMCC type." }
       },
       "required": ["id", "name", "companyName"]
     },

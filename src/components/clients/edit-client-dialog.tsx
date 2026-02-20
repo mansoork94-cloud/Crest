@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -48,6 +49,7 @@ import {
   DialogClose
 } from '@/components/ui/dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -58,6 +60,8 @@ const clientSchema = z.object({
   place: z.string().optional().or(z.literal('')),
   emirates: z.string().optional().or(z.literal('')),
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
+  amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
+  mccId: z.string().optional(),
 });
 
 const emirates = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
@@ -109,6 +113,8 @@ export default function EditClientPage() {
       place: '',
       emirates: '',
       mapLocation: '',
+      amcType: 'non ADMCC',
+      mccId: '',
     },
   });
   
@@ -125,10 +131,14 @@ export default function EditClientPage() {
         place: client.place || '',
         emirates: client.emirates || '',
         mapLocation: client.mapLocation || '',
+        amcType: client.amcType || 'non ADMCC',
+        mccId: client.mccId || '',
       });
     }
   }, [client, form]);
   
+  const amcType = form.watch('amcType');
+
   const handleAddNewCompany = () => {
     if (newCompanyName.trim()) {
       form.setValue('companyName', newCompanyName.trim());
@@ -179,7 +189,12 @@ export default function EditClientPage() {
     if (!firestore || !client) return;
     const clientDocRef = doc(firestore, 'clients', client.id);
     
-    updateDocumentNonBlocking(clientDocRef, values);
+    const dataToSave = { ...values };
+    if (values.amcType !== 'ADMCC') {
+        dataToSave.mccId = '';
+    }
+
+    updateDocumentNonBlocking(clientDocRef, dataToSave);
     toast({
       title: 'Client Updated',
       description: 'The client details have been saved.',
@@ -447,6 +462,55 @@ export default function EditClientPage() {
                                 )}
                             />
                         </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 border rounded-lg bg-muted/20">
+                            <FormField
+                                control={form.control}
+                                name="amcType"
+                                render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Client Type</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex items-center space-x-4 pt-2"
+                                        >
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl>
+                                                    <RadioGroupItem value="ADMCC" />
+                                                </FormControl>
+                                                <FormLabel className="font-normal">ADMCC</FormLabel>
+                                            </FormItem>
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl>
+                                                    <RadioGroupItem value="non ADMCC" />
+                                                </FormControl>
+                                                <FormLabel className="font-normal">Non ADMCC</FormLabel>
+                                            </FormItem>
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            {amcType === 'ADMCC' && (
+                                <FormField
+                                    control={form.control}
+                                    name="mccId"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Entity ID</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="Enter Entity ID" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
+                        </div>
+
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
