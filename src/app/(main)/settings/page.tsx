@@ -47,16 +47,16 @@ export default function SettingsPage() {
       <h1 className="text-3xl font-headline font-bold mb-6">Settings</h1>
       <div className="space-y-8">
         <div>
-          <h2 className="text-2xl font-headline font-semibold mb-4">Core Management</h2>
+          <h2 className="text-2xl font-headline font-semibold mb-4">Manage Projects</h2>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <Card>
+            <Card className="flex flex-col shadow-sm border-primary/20 bg-primary/5">
                 <CardHeader>
-                    <CardTitle className="flex items-center gap-2"><FolderKanban className="h-5 w-5" /> Manage Projects</CardTitle>
+                    <CardTitle className="flex items-center gap-2"><FolderKanban className="h-5 w-5 text-primary" /> All Projects</CardTitle>
                     <CardDescription>
                         Create, edit, and delete all projects in the system.
                     </CardDescription>
                 </CardHeader>
-                <CardFooter>
+                <CardFooter className="mt-auto">
                     <Button asChild className="w-full">
                         <Link href="/settings/projects">
                             Manage Projects <ChevronRight className="ml-2 h-4 w-4" />
@@ -64,14 +64,14 @@ export default function SettingsPage() {
                     </Button>
                 </CardFooter>
             </Card>
-            <Card>
+            <Card className="flex flex-col">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><Wrench className="h-5 w-5" /> Work Scope Templates</CardTitle>
                     <CardDescription>
                         Manage reusable work scope templates for projects.
                     </CardDescription>
                 </CardHeader>
-                <CardFooter>
+                <CardFooter className="mt-auto">
                     <Button asChild variant="outline" className="w-full">
                         <Link href="/settings/work-scopes">
                             Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
@@ -79,14 +79,14 @@ export default function SettingsPage() {
                     </Button>
                 </CardFooter>
             </Card>
-             <Card>
+             <Card className="flex flex-col">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><ClipboardList className="h-5 w-5" /> Task Templates</CardTitle>
                     <CardDescription>
                         Manage reusable task templates.
                     </CardDescription>
                 </CardHeader>
-                <CardFooter>
+                <CardFooter className="mt-auto">
                     <Button asChild variant="outline" className="w-full">
                         <Link href="/settings/task-templates">
                             Manage Templates <ChevronRight className="ml-2 h-4 w-4" />
@@ -102,14 +102,14 @@ export default function SettingsPage() {
         <div>
           <h2 className="text-2xl font-headline font-semibold mb-4">Application & Assets</h2>
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            <Card>
+            <Card className="flex flex-col">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><Building className="h-5 w-5" /> Company Profile</CardTitle>
                     <CardDescription>
                         Manage your company's profile, logo, and address.
                     </CardDescription>
                 </CardHeader>
-                <CardFooter>
+                <CardFooter className="mt-auto">
                     <Button asChild variant="outline" className="w-full">
                         <Link href="/settings/company-profile">
                             Manage Profile <ChevronRight className="ml-2 h-4 w-4" />
@@ -117,14 +117,14 @@ export default function SettingsPage() {
                     </Button>
                 </CardFooter>
             </Card>
-            <Card>
+            <Card className="flex flex-col">
                 <CardHeader>
                     <CardTitle className="flex items-center gap-2"><Database className="h-5 w-5" /> Device Database</CardTitle>
                     <CardDescription>
                         Manage brands and models for cameras and NVRs.
                     </CardDescription>
                 </CardHeader>
-                <CardFooter>
+                <CardFooter className="mt-auto">
                     <Button asChild variant="outline" className="w-full">
                         <Link href="/settings/devices">
                             Manage Devices <ChevronRight className="ml-2 h-4 w-4" />
