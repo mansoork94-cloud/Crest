@@ -537,7 +537,7 @@ export default function NewMeetingPage() {
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
-                                                        ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
+                                                        ? meetingStatusOptions.find(option => option.value === field.value)?.label
                                                         : "Select a status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -549,7 +549,7 @@ export default function NewMeetingPage() {
                                                     <CommandGroup>
                                                         {meetingStatusOptions.map(option => (
                                                             <CommandItem
-                                                                key={option.label}
+                                                                key={option.value}
                                                                 onSelect={() => {
                                                                     form.setValue("status", option.value as MeetingStatus)
                                                                     setOpenStatusPopover(false)
@@ -579,18 +579,18 @@ export default function NewMeetingPage() {
                         
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
-                                control={form.control}
-                                name="rescheduledDateTime"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                    <FormControl>
-                                        <Input type="datetime-local" {...field} disabled={status !== 'postponed'} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                                    control={form.control}
+                                    name="rescheduledDateTime"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Rescheduled Date &amp; Time</FormLabel>
+                                        <FormControl>
+                                            <Input type="datetime-local" {...field} disabled={status !== 'postponed'} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                             <div />
                         </div>
 
@@ -627,7 +627,7 @@ export default function NewMeetingPage() {
                             control={form.control}
                             name="memberUids"
                             render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="pt-4 border-t">
                                 <FormLabel className="text-xl font-bold">Assign Members (Internal Staff)</FormLabel>
                                 <FormControl>
                                     <MultiSelect

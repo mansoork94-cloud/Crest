@@ -28,7 +28,6 @@ import type { Client, Meeting, MeetingStatus, MeetingType, UserProfile, MeetingM
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import MeetingMembers from '@/components/meetings/meeting-members';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
@@ -318,8 +317,6 @@ export default function EditMeetingPage() {
     return <div>Meeting not found.</div>;
   }
 
-  const showTimeIn = status === 'attended' || status === 'postponed'; // Example logic, usually status dependent
-
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
         <Button variant="ghost" asChild className="mb-6">
@@ -336,7 +333,7 @@ export default function EditMeetingPage() {
                         <div className="flex justify-between items-start">
                             <div>
                                 <CardTitle className="font-headline text-2xl">Meeting Info</CardTitle>
-                                <CardDescription>Basic details and scheduling for this meeting.</CardDescription>
+                                <CardDescription>Update details for this meeting.</CardDescription>
                             </div>
                             <div className="flex flex-col items-end gap-4">
                                 <FormField
@@ -614,7 +611,6 @@ export default function EditMeetingPage() {
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
                                                 <CommandList>
-                                                    <CommandEmpty>No status found.</CommandEmpty>
                                                     <CommandGroup>
                                                         {meetingStatusOptions.map(option => (
                                                             <CommandItem
@@ -696,7 +692,7 @@ export default function EditMeetingPage() {
                             control={form.control}
                             name="memberUids"
                             render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="pt-4 border-t">
                                 <FormLabel className="text-xl font-bold">Assign Members (Internal Staff)</FormLabel>
                                 <FormControl>
                                     <MultiSelect
@@ -723,8 +719,6 @@ export default function EditMeetingPage() {
                 </form>
             </Form>
         </Card>
-
-        {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
     </div>
   );
 }
