@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "TaskTemplate": {
@@ -1284,19 +1283,14 @@
         "dueDate": { "type": "string", "format": "date" },
         "timeIn": { "type": "string", "format": "date-time", "description": "Time in of the task." },
         "timeOut": { "type": "string", "format": "date-time", "description": "Time out of the task." },
-        "assignedTo": {
+        "members": {
           "type": "array",
-          "description": "Users assigned to the task.",
+          "description": "Users who are members of this task.",
           "items": {
-            "type": "object",
-            "properties": {
-              "uid": { "type": "string" },
-              "displayName": { "type": "string" }
-            },
-            "required": ["uid", "displayName"]
+            "$ref": "#/backend/entities/GeneralTaskMember"
           }
         },
-        "assignedToUids": {
+        "memberUids": {
           "type": "array",
           "description": "A flat list of UIDs of assigned users, for querying.",
           "items": { "type": "string" }
@@ -1321,7 +1315,21 @@
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["title", "status", "priority", "dueDate", "assignedTo", "assignedToUids", "createdAt", "updatedAt"]
+      "required": ["title", "status", "priority", "dueDate", "members", "memberUids", "createdAt", "updatedAt"]
+    },
+    "GeneralTaskMember": {
+      "title": "General Task Member",
+      "description": "Represents a user's membership in a general task.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The user's unique ID." },
+        "displayName": { "type": "string", "description": "The user's full name." },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "editor", "viewer"]
+        }
+      },
+      "required": ["uid", "displayName", "role"]
     }
   },
   "auth": {

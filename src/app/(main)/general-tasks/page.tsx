@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -58,7 +57,7 @@ export default function GeneralTasksPage() {
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   
-  type SortableKey = keyof Omit<GeneralTask, 'assignedTo'> | 'assignedTo';
+  type SortableKey = keyof Omit<GeneralTask, 'members'> | 'members';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
     key: 'createdAt',
     direction: 'descending'
@@ -67,7 +66,7 @@ export default function GeneralTasksPage() {
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
     project: true,
-    assignedTo: true,
+    members: true,
     dueDate: true,
     createdAt: true,
     priority: true,
@@ -81,31 +80,43 @@ export default function GeneralTasksPage() {
 
   const { data: tasks, isLoading: isTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
   
+  const visibleTasks = useMemo(() => {
+    if (!tasks || !profile) return [];
+    if (profile.role === 'admin' || profile.role === 'manager') {
+        return tasks;
+    }
+    return tasks.filter(task => {
+        const isMember = task.memberUids?.includes(profile.uid);
+        const isAssistant = task.assistanceUids?.includes(profile.uid);
+        return isMember || isAssistant;
+    });
+  }, [tasks, profile]);
+
   const filteredTasks = useMemo(() => {
-    if (!tasks) return [];
-    if (!searchTerm) return tasks;
+    if (!visibleTasks) return [];
+    if (!searchTerm) return visibleTasks;
 
     const lowercasedFilter = searchTerm.toLowerCase();
 
-    return tasks.filter(task => {
+    return visibleTasks.filter(task => {
       return (
         task.title?.toLowerCase().includes(lowercasedFilter) ||
         task.description?.toLowerCase().includes(lowercasedFilter) ||
-        task.assignedTo?.map(u => u.displayName).join(', ').toLowerCase().includes(lowercasedFilter) ||
+        task.members?.map(u => u.displayName).join(', ').toLowerCase().includes(lowercasedFilter) ||
         (task.clientName || '').toLowerCase().includes(lowercasedFilter) ||
         (task.projectName || '').toLowerCase().includes(lowercasedFilter)
       );
     });
-  }, [tasks, searchTerm]);
+  }, [visibleTasks, searchTerm]);
   
   const sortedTasks = useMemo(() => {
     let sortableItems = [...filteredTasks];
     if (sortConfig !== null) {
       sortableItems.sort((a, b) => {
         let aValue, bValue;
-        if (sortConfig.key === 'assignedTo') {
-          aValue = a.assignedTo?.map(u => u.displayName).join(', ') || '';
-          bValue = b.assignedTo?.map(u => u.displayName).join(', ') || '';
+        if (sortConfig.key === 'members') {
+          aValue = a.members?.map(u => u.displayName).join(', ') || '';
+          bValue = b.members?.map(u => u.displayName).join(', ') || '';
         } else {
             aValue = a[sortConfig.key as keyof GeneralTask] || '';
             bValue = b[sortConfig.key as keyof GeneralTask] || '';
@@ -284,7 +295,7 @@ export default function GeneralTasksPage() {
                     <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
                     {columnVisibility.client && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
                     {columnVisibility.project && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
-                    {columnVisibility.assignedTo && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('assignedTo')}>Assigned To {getSortIndicator('assignedTo')}</Button></TableHead>}
+                    {columnVisibility.members && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('members')}>Assign Members {getSortIndicator('members')}</Button></TableHead>}
                     {columnVisibility.dueDate && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>}
                     {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
                     {columnVisibility.priority && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
@@ -293,12 +304,16 @@ export default function GeneralTasksPage() {
                 </TableHeader>
                 <TableBody>
                   {sortedTasks && sortedTasks.length > 0 ? (
-                    sortedTasks.map(task => (
+                    sortedTasks.map(task => {
+                      const currentUserTaskRole = task.members?.find(m => m.uid === profile?.uid)?.role;
+                      const isAssignedAssistant = task.assistanceUids?.includes(profile?.uid || '');
+                      const canAccess = canManage || currentUserTaskRole || isAssignedAssistant;
+                      return (
                       <TableRow 
                         key={task.id} 
                         data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
-                        onClick={() => canManage && router.push(`/general-tasks/${task.id}/edit`)}
-                        className={canManage ? "cursor-pointer" : ""}
+                        onClick={() => canAccess && router.push(`/general-tasks/${task.id}/edit`)}
+                        className={canAccess ? "cursor-pointer" : ""}
                       >
                         {canBatchManage && (
                           <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -312,7 +327,7 @@ export default function GeneralTasksPage() {
                         <TableCell className="font-medium">{task.title}</TableCell>
                         {columnVisibility.client && <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>}
                         {columnVisibility.project && <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>}
-                        {columnVisibility.assignedTo && <TableCell className="hidden md:table-cell">{task.assignedTo?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>}
+                        {columnVisibility.members && <TableCell className="hidden md:table-cell">{task.members?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>}
                         {columnVisibility.dueDate && <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>}
                         {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell">{task.createdAt ? format(new Date(task.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
                         {columnVisibility.priority && 
@@ -326,7 +341,7 @@ export default function GeneralTasksPage() {
                           </TableCell>
                         }
                       </TableRow>
-                    ))
+                    )})
                   ) : (
                     <TableRow>
                       <TableCell colSpan={colSpan} className="text-center h-24">

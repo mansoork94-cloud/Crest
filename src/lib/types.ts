@@ -1,6 +1,3 @@
-
-
-
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -690,6 +687,14 @@ export type GeneralTool = {
   createdAt: string;
 };
 
+export type GeneralTaskRole = 'owner' | 'editor' | 'viewer';
+
+export type GeneralTaskMember = {
+  uid: string;
+  displayName: string;
+  role: GeneralTaskRole;
+};
+
 export type GeneralTask = {
   id: string;
   title: string;
@@ -703,8 +708,8 @@ export type GeneralTask = {
   dueDate: string;
   timeIn?: string;
   timeOut?: string;
-  assignedTo: { uid: string; displayName: string; }[];
-  assignedToUids: string[];
+  members: GeneralTaskMember[];
+  memberUids: string[];
   assistance?: { uid: string; displayName: string; }[];
   assistanceUids?: string[];
   createdAt: string;

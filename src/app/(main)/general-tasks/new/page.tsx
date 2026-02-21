@@ -19,10 +19,10 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, TaskPriority, TaskStatus, Client } from '@/lib/types';
+import type { UserProfile, TaskPriority, TaskStatus, Client, GeneralTaskMember } from '@/lib/types';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useMemo, useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -39,7 +39,7 @@ const generalTaskSchema = z.object({
   dueDate: z.string().min(1, { message: 'Due date is required.' }),
   timeIn: z.string().optional(),
   timeOut: z.string().optional(),
-  assignedToUids: z.array(z.string()).min(1, { message: 'Please assign at least one user.' }),
+  memberUids: z.array(z.string()).min(1, { message: 'Please assign at least one user.' }),
   assistanceUids: z.array(z.string()).optional(),
   clientId: z.string().optional(),
   projectId: z.string().optional(),
@@ -123,7 +123,7 @@ export default function NewGeneralTaskPage() {
       dueDate: new Date().toISOString().split('T')[0],
       timeIn: '',
       timeOut: '',
-      assignedToUids: profile ? [profile.uid] : [],
+      memberUids: profile ? [profile.uid] : [],
       assistanceUids: [],
     },
   });
@@ -148,8 +148,15 @@ export default function NewGeneralTaskPage() {
       return;
     }
     
-    const assignedUsers = staffAndUsers.filter(u => values.assignedToUids.includes(u.uid));
-    if (assignedUsers.length === 0) {
+    const taskMembers: GeneralTaskMember[] = staffAndUsers
+        .filter(u => values.memberUids.includes(u.uid))
+        .map(u => ({
+            uid: u.uid,
+            displayName: u.displayName || u.email,
+            role: u.uid === profile.uid ? 'owner' : 'viewer',
+        }));
+
+    if (taskMembers.length === 0) {
         toast({ variant: 'destructive', title: 'Error', description: 'Invalid user(s) selected.' });
         return;
     }
@@ -174,8 +181,8 @@ export default function NewGeneralTaskPage() {
       clientName: selectedClient?.name || '',
       projectId: selectedProject?.id || '',
       projectName: selectedProject?.name || '',
-      assignedTo: assignedUsers.map(u => ({ uid: u.uid, displayName: u.displayName || u.email })),
-      assignedToUids: values.assignedToUids,
+      members: taskMembers,
+      memberUids: values.memberUids,
       assistance: assistanceUsers.map(u => ({ uid: u.uid, displayName: u.displayName || u.email })),
       assistanceUids: values.assistanceUids || [],
       createdAt: now,
@@ -194,7 +201,7 @@ export default function NewGeneralTaskPage() {
 
   const isLoading = isAuthLoading || isUsersLoading || isClientsLoading || isProjectsLoading;
 
-  if (isLoading || !canCreate) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff')) {
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-48" />
@@ -226,7 +233,7 @@ export default function NewGeneralTaskPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Create New General Task</CardTitle>
+                <CardTitle className="font-headline text-2xl">New General Task</CardTitle>
                 <CardDescription>
                     Fill in the details to create a new standalone task.
                 </CardDescription>
@@ -511,7 +518,7 @@ export default function NewGeneralTaskPage() {
                         {isManagerOrAdmin && (
                             <FormField
                                 control={form.control}
-                                name="assignedToUids"
+                                name="memberUids"
                                 render={({ field }) => (
                                 <FormItem className="pt-4 border-t">
                                     <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
