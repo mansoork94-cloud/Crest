@@ -427,41 +427,13 @@ export default function EditMeetingPage() {
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <FormField
-                                control={form.control}
-                                name="concernPerson"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Met Person (Optional)</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="e.g. John Doe" {...field} value={field.value ?? ''} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="contactNumber"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Contact Number (Optional)</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="e.g. +971 50 123 4567" {...field} value={field.value ?? ''} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                        <div className={cn("grid grid-cols-1 gap-6", clientProjects.length > 0 ? "md:grid-cols-3" : "md:grid-cols-2")}>
                             {clientProjects.length > 0 &&
                                 <FormField
                                     control={form.control}
                                     name="projectId"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Project (Optional)</FormLabel>
                                         <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
                                             <PopoverTrigger asChild>
@@ -514,6 +486,34 @@ export default function EditMeetingPage() {
                                     )}
                                 />
                             }
+                            <FormField
+                                control={form.control}
+                                name="concernPerson"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Met Person (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="e.g. John Doe" {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="contactNumber"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Contact Number (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="e.g. +971 50 123 4567" {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
                             <FormField
                                 control={form.control}
                                 name="dateTime"

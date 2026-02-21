@@ -84,7 +84,7 @@ export default function NewMeetingPage() {
   }, [profile]);
   
   useEffect(() => {
-    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff') {
+    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff' && profile.role !== 'sales') {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -261,7 +261,7 @@ export default function NewMeetingPage() {
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff')) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff' && profile.role !== 'sales')) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
@@ -278,7 +278,7 @@ export default function NewMeetingPage() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild className="mb-2">
+        <Button variant="ghost" asChild className="mb-6">
             <Link href="/meeting">
                 <ArrowLeft />
                 Back to Meetings
@@ -392,48 +392,18 @@ export default function NewMeetingPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        {isManagerOrAdmin && (
-                                            <Button variant="outline" size="icon" asChild type="button">
-                                                <Link href="/clients/new">
-                                                    <PlusCircle className="h-4 w-4" />
-                                                </Link>
-                                            </Button>
-                                        )}
+                                        <Button variant="outline" size="icon" asChild type="button">
+                                            <Link href="/clients/new">
+                                                <PlusCircle className="h-4 w-4" />
+                                            </Link>
+                                        </Button>
                                     </div>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <FormField
-                                control={form.control}
-                                name="concernPerson"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Met Person (Optional)</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="e.g. John Doe" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="contactNumber"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Contact Number (Optional)</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="e.g. +971 50 123 4567" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className={cn("grid grid-cols-1 gap-6", clientProjects.length > 0 ? "md:grid-cols-3" : "md:grid-cols-2")}>
                             {clientProjects.length > 0 && (
                                 <FormField
                                     control={form.control}
@@ -492,6 +462,34 @@ export default function NewMeetingPage() {
                                     )}
                                 />
                             )}
+                            <FormField
+                                control={form.control}
+                                name="concernPerson"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Met Person (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="e.g. John Doe" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="contactNumber"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Contact Number (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="e.g. +971 50 123 4567" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="dateTime"
@@ -701,8 +699,7 @@ export default function NewMeetingPage() {
                                 )}
                             />
                         </CardContent>
-                    </Card>
-                </div>
+                    </div>
 
                 <div className="flex justify-end gap-4">
                     <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
