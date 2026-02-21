@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -103,7 +104,7 @@ export default function NewGeneralTaskPage() {
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
+    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
   ), [allUsers]);
 
   const staffOptions: OptionType[] = useMemo(() => {
@@ -224,23 +225,24 @@ export default function NewGeneralTaskPage() {
   const isTimeOutEditable = status === 'Done';
 
   return (
-    <>
+    <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/general-tasks">
                 <ArrowLeft />
                 Back to General Tasks
             </Link>
         </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">New General Task</CardTitle>
-                <CardDescription>
-                    Fill in the details to create a new standalone task.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+        
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="font-headline text-2xl">New General Task</CardTitle>
+                        <CardDescription>
+                            Fill in the details to create a new standalone task.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-6 pt-4">
                         <FormField
                             control={form.control}
                             name="title"
@@ -514,14 +516,21 @@ export default function NewGeneralTaskPage() {
                                 )}
                             />
                         </div>
+                    </CardContent>
+                </Card>
 
-                        {isManagerOrAdmin && (
+                {isManagerOrAdmin && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
+                            <CardDescription>Select primary assignees for this task.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
                             <FormField
                                 control={form.control}
                                 name="memberUids"
                                 render={({ field }) => (
-                                <FormItem className="pt-4 border-t">
-                                    <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
+                                <FormItem>
                                     <FormControl>
                                         <MultiSelect
                                             options={staffOptions}
@@ -536,17 +545,17 @@ export default function NewGeneralTaskPage() {
                                 </FormItem>
                                 )}
                             />
-                        )}
+                        </CardContent>
+                    </Card>
+                )}
 
-                        <div className="flex justify-end pt-4">
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Creating...' : 'Create Task'}
-                            </Button>
-                        </div>
-                    </form>
-                </Form>
-            </CardContent>
-        </Card>
-    </>
+                <div className="flex justify-end pt-4">
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? 'Creating...' : 'Create Task'}
+                    </Button>
+                </div>
+            </form>
+        </Form>
+    </div>
   );
 }
