@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -272,8 +271,8 @@ export default function NewTroubleshootingPage() {
     );
   }
 
-  const showTimeIn = status === 'In Progress' || status === 'Resolved';
-  const showTimeOut = status === 'Resolved';
+  const isTimeInEditable = status === 'In Progress' || status === 'Resolved';
+  const isTimeOutEditable = status === 'Resolved';
 
   return (
     <>
@@ -311,7 +310,7 @@ export default function NewTroubleshootingPage() {
                                 control={form.control}
                                 name="clientId"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -524,36 +523,32 @@ export default function NewTroubleshootingPage() {
                                 </FormItem>
                                 )}
                             />
-                            {showTimeIn && (
-                                <FormField
-                                    control={form.control}
-                                    name="timeIn"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time In (Date & Time)</FormLabel>
-                                        <FormControl>
-                                            <Input type="datetime-local" {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
-                            {showTimeOut && (
-                                <FormField
-                                    control={form.control}
-                                    name="timeOut"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time Out (Date & Time)</FormLabel>
-                                        <FormControl>
-                                            <Input type="datetime-local" {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
+                            <FormField
+                                control={form.control}
+                                name="timeIn"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Time In (Date & Time)</FormLabel>
+                                    <FormControl>
+                                        <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={!isTimeInEditable} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="timeOut"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Time Out (Date & Time)</FormLabel>
+                                    <FormControl>
+                                        <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                         </div>
 
                         {duration && (

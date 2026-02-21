@@ -325,8 +325,8 @@ export default function EditTroubleshootingPage() {
     return <div>Session not found.</div>;
   }
 
-  const showTimeIn = status === 'In Progress' || status === 'Resolved';
-  const showTimeOut = status === 'Resolved';
+  const isTimeInEditable = !isReadOnly && (status === 'In Progress' || status === 'Resolved');
+  const isTimeOutEditable = !isReadOnly && (status === 'Resolved');
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
@@ -614,36 +614,32 @@ export default function EditTroubleshootingPage() {
                                     </FormItem>
                                     )}
                                 />
-                                {showTimeIn && (
-                                    <FormField
-                                        control={form.control}
-                                        name="timeIn"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Time In (Date & Time)</FormLabel>
-                                            <FormControl>
-                                                <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={isReadOnly} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                )}
-                                {showTimeOut && (
-                                    <FormField
-                                        control={form.control}
-                                        name="timeOut"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Time Out (Date & Time)</FormLabel>
-                                            <FormControl>
-                                                <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={isReadOnly} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                )}
+                                <FormField
+                                    control={form.control}
+                                    name="timeIn"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time In (Date & Time)</FormLabel>
+                                        <FormControl>
+                                            <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={!isTimeInEditable} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="timeOut"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time Out (Date & Time)</FormLabel>
+                                        <FormControl>
+                                            <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
                             </div>
 
                             {duration && (
