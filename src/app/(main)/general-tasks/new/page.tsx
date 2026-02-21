@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -91,17 +92,6 @@ export default function NewGeneralTaskPage() {
     return ['admin', 'manager', 'staff'].includes(profile.role);
   }, [profile]);
 
-  useEffect(() => {
-    if (!isAuthLoading && !canCreate) {
-      toast({
-        variant: 'destructive',
-        title: 'Permission Denied',
-        description: 'You do not have permission to create general tasks.',
-      });
-      router.push('/general-tasks');
-    }
-  }, [profile, isAuthLoading, canCreate, router, toast]);
-
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
   
@@ -139,15 +129,31 @@ export default function NewGeneralTaskPage() {
     name: "members"
   });
 
+  // Safe initialization of the creator as owner
   useEffect(() => {
-    if (profile && memberFields.length === 0) {
-      appendMember({
-        uid: profile.uid,
-        displayName: profile.displayName || profile.email,
-        role: 'owner' as const
-      });
+    if (profile) {
+      const currentMembers = form.getValues('members') || [];
+      const isAlreadyAdded = currentMembers.some(m => m.uid === profile.uid);
+      if (!isAlreadyAdded) {
+        appendMember({
+          uid: profile.uid,
+          displayName: profile.displayName || profile.email,
+          role: 'owner' as const
+        });
+      }
     }
-  }, [profile, memberFields.length, appendMember]);
+  }, [profile, appendMember, form]);
+
+  useEffect(() => {
+    if (!isAuthLoading && !canCreate) {
+      toast({
+        variant: 'destructive',
+        title: 'Permission Denied',
+        description: 'You do not have permission to create general tasks.',
+      });
+      router.push('/general-tasks');
+    }
+  }, [profile, isAuthLoading, canCreate, router, toast]);
 
   const selectedClientId = form.watch('clientId');
   const status = form.watch('status');
@@ -164,15 +170,21 @@ export default function NewGeneralTaskPage() {
   useLeavePrompt(form.formState.isDirty);
 
   const potentialNewMembers = useMemo(() => {
-    return staffAndUsers.filter(user => 
-      !memberFields.some(m => m.uid === user.uid)
-    );
+    const currentMemberUids = new Set(memberFields.map(m => m.uid));
+    return staffAndUsers.filter(user => !currentMemberUids.has(user.uid));
   }, [staffAndUsers, memberFields]);
 
   const handleAddMember = () => {
     if (!newMemberId) return;
     const userToAdd = allUsers?.find(u => u.uid === newMemberId);
     if (!userToAdd) return;
+
+    // Preventive check for duplicates
+    const currentMembers = form.getValues('members') || [];
+    if (currentMembers.some(m => m.uid === userToAdd.uid)) {
+        setNewMemberId('');
+        return;
+    }
 
     appendMember({
       uid: userToAdd.uid,
