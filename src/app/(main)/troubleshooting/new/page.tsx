@@ -454,7 +454,8 @@ export default function NewTroubleshootingPage() {
                                 />
                             )}
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
                              <FormField
                                 control={form.control}
                                 name="date"
@@ -522,46 +523,42 @@ export default function NewTroubleshootingPage() {
                                 </FormItem>
                                 )}
                             />
+                            {showTimeIn && (
+                                <FormField
+                                    control={form.control}
+                                    name="timeIn"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time In (Date & Time)</FormLabel>
+                                        <FormControl>
+                                            <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
+                            {showTimeOut && (
+                                <FormField
+                                    control={form.control}
+                                    name="timeOut"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Time Out (Date & Time)</FormLabel>
+                                        <FormControl>
+                                            <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
                         </div>
 
-                        {(showTimeIn || showTimeOut) && (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 border rounded-lg bg-muted/20 relative">
-                                {showTimeIn && (
-                                    <FormField
-                                        control={form.control}
-                                        name="timeIn"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Time In (Date & Time)</FormLabel>
-                                            <FormControl>
-                                                <Input type="datetime-local" {...field} value={field.value ?? ''} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                )}
-                                {showTimeOut && (
-                                    <FormField
-                                        control={form.control}
-                                        name="timeOut"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Time Out (Date & Time)</FormLabel>
-                                            <FormControl>
-                                                <Input type="datetime-local" {...field} value={field.value ?? ''} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                )}
-                                {duration && (
-                                    <div className="md:col-span-2 flex items-center gap-2 pt-2 text-sm font-semibold text-primary">
-                                        <Clock className="h-4 w-4" />
-                                        <span>On-Site Duration: {duration}</span>
-                                    </div>
-                                )}
+                        {duration && (
+                            <div className="flex items-center gap-2 pt-2 text-sm font-semibold text-primary">
+                                <Clock className="h-4 w-4" />
+                                <span>On-Site Duration: {duration}</span>
                             </div>
                         )}
 
