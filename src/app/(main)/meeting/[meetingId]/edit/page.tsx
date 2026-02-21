@@ -72,6 +72,7 @@ export default function EditMeetingPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
 
   const meetingRef = useMemoFirebase(() => {
     if (!firestore || !meetingId) return null;
@@ -140,7 +141,7 @@ export default function EditMeetingPage() {
   const meetingType = form.watch('meetingType');
 
   useEffect(() => {
-    if (status !== 'postponed') {
+    if (status !== 'postponed' && !form.getValues('rescheduledDateTime')) {
       form.setValue('rescheduledDateTime', '');
     }
   }, [status, form]);
@@ -231,7 +232,7 @@ export default function EditMeetingPage() {
     
     const [date, time] = values.dateTime.split('T');
     
-    const rescheduledParts = (values.status === 'postponed' && values.rescheduledDateTime)
+    const rescheduledParts = values.rescheduledDateTime
         ? values.rescheduledDateTime.split('T')
         : [];
     const rescheduledDate = rescheduledParts[0] || '';
@@ -415,7 +416,7 @@ export default function EditMeetingPage() {
                                             </PopoverContent>
                                         </Popover>
                                         {isManagerOrAdmin && (
-                                            <Button variant="outline" size="icon" asChild type="button">
+                                            <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly}>
                                                 <Link href="/clients/new">
                                                     <PlusCircle className="h-4 w-4" />
                                                 </Link>
@@ -619,25 +620,21 @@ export default function EditMeetingPage() {
                             />
                         </div>
                         
-                        {status === 'postponed' && (
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div className="md:col-start-3">
-                                    <FormField
-                                            control={form.control}
-                                            name="rescheduledDateTime"
-                                            render={({ field }) => (
-                                            <FormItem>
-                                                <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                                <FormControl>
-                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} />
-                                                </FormControl>
-                                                <FormMessage />
-                                            </FormItem>
-                                            )}
-                                        />
-                                </div>
-                            </div>
-                        )}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <FormField
+                                    control={form.control}
+                                    name="rescheduledDateTime"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Rescheduled Date &amp; Time</FormLabel>
+                                        <FormControl>
+                                            <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                        </div>
                     </CardContent>
                 </Card>
 
@@ -696,8 +693,7 @@ export default function EditMeetingPage() {
                                 )}
                             />
                         </CardContent>
-                    </Card>
-                </div>
+                    </div>
 
                 {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
 

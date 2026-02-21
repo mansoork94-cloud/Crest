@@ -128,7 +128,7 @@ export default function NewMeetingPage() {
   const meetingType = form.watch('meetingType');
 
   useEffect(() => {
-    if (status !== 'postponed') {
+    if (status !== 'postponed' && !form.getValues('rescheduledDateTime')) {
         form.setValue('rescheduledDateTime', '');
     }
   }, [status, form]);
@@ -216,7 +216,7 @@ export default function NewMeetingPage() {
     
     const [date, time] = values.dateTime.split('T');
     
-    const rescheduledParts = (values.status === 'postponed' && values.rescheduledDateTime)
+    const rescheduledParts = values.rescheduledDateTime
         ? values.rescheduledDateTime.split('T')
         : [];
     const rescheduledDate = rescheduledParts[0] || '';
@@ -552,7 +552,7 @@ export default function NewMeetingPage() {
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
-                                                        ? meetingStatusOptions.find(option => option.value === field.value)?.label
+                                                        ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
                                                         : "Select a status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -563,7 +563,7 @@ export default function NewMeetingPage() {
                                                 <CommandList>
                                                     <CommandEmpty>No status found.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {meetingStatusOptions.map(option => (
+                                                        {troubleshootingStatusOptions.map(option => (
                                                             <CommandItem
                                                                 key={option.label}
                                                                 onSelect={() => {
@@ -593,25 +593,21 @@ export default function NewMeetingPage() {
                             />
                         </div>
                         
-                        {status === 'postponed' && (
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div className="md:col-start-3">
-                                    <FormField
-                                        control={form.control}
-                                        name="rescheduledDateTime"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                            <FormControl>
-                                                <Input type="datetime-local" {...field} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                </div>
-                            </div>
-                        )}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <FormField
+                                    control={form.control}
+                                    name="rescheduledDateTime"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Rescheduled Date &amp; Time</FormLabel>
+                                        <FormControl>
+                                            <Input type="datetime-local" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                        </div>
                         
                         <FormField
                             control={form.control}
