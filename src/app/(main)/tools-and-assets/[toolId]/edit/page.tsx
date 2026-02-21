@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -14,7 +13,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection, useAuth } from '@/firebase';
 import { doc, collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -56,7 +55,7 @@ export default function EditGeneralToolPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
 
   const toolRef = useMemoFirebase(() => {
-      if (!firestore) return null;
+      if (!firestore || !toolId) return null;
       return doc(firestore, 'generalTools', toolId);
   }, [firestore, toolId]);
   const { data: tool, isLoading: isToolLoading } = useDoc<GeneralTool>(toolRef);
@@ -112,10 +111,10 @@ export default function EditGeneralToolPage() {
     
     toast({
       title: 'Tool/Asset Updated',
-      description: `The tool/asset details have been updated.`,
+      description: 'The tool/asset details have been updated.',
     });
     form.reset({}, { keepValues: true });
-    router.push(`/tools-and-assets`);
+    router.push('/tools-and-assets');
   }
 
   const isLoading = isToolLoading || isUsersLoading || isAuthLoading;
@@ -141,7 +140,7 @@ export default function EditGeneralToolPage() {
   return (
     <Form {...form}>
         <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/tools-and-assets`}>
+            <Link href="/tools-and-assets">
                 <ArrowLeft />
                 Back to Tools & Assets
             </Link>

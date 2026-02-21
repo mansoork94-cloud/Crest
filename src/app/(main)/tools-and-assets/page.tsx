@@ -297,9 +297,9 @@ export default function ToolsAndAssetsPage() {
             </CardHeader>
             <CardContent>
               <div className="space-y-2">
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
+                <Skeleton key="loading-1" className="h-12 w-full" />
+                <Skeleton key="loading-2" className="h-12 w-full" />
+                <Skeleton key="loading-3" className="h-12 w-full" />
               </div>
             </CardContent>
           </Card>
