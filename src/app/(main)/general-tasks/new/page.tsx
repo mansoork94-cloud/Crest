@@ -101,6 +101,13 @@ export default function NewGeneralTaskPage() {
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
   ), [allUsers]);
 
+  const staffOptions: OptionType[] = useMemo(() => {
+    return staffAndUsers.map(user => ({
+        value: user.uid,
+        label: user.displayName || user.email,
+    }));
+  }, [staffAndUsers]);
+
   const form = useForm<z.infer<typeof generalTaskSchema>>({
     resolver: zodResolver(generalTaskSchema),
     defaultValues: {
@@ -129,13 +136,6 @@ export default function NewGeneralTaskPage() {
   }, [selectedClientId, form]);
 
   useLeavePrompt(form.formState.isDirty);
-  
-  const staffOptions: OptionType[] = useMemo(() => {
-    return (staffAndUsers || []).map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-    }));
-  }, [staffAndUsers]);
 
   function onSubmit(values: z.infer<typeof generalTaskSchema>) {
     if (!firestore || !profile) {
