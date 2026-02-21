@@ -59,7 +59,6 @@ const meetingSchema = z.object({
     path: ['rescheduledDateTime'],
 });
 
-
 const meetingStatuses: MeetingStatus[] = ['attended', 'unattended', 'postponed'];
 const meetingTypes: MeetingType[] = ['Online', 'Offline'];
 
@@ -136,7 +135,6 @@ export default function NewMeetingPage() {
     form.setValue('projectId', '');
   }, [selectedClientId, form]);
 
-
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
         .filter(user => user.status === 'active' && ['admin', 'staff', 'sales'].includes(user.role))
@@ -209,12 +207,7 @@ export default function NewMeetingPage() {
     }
     
     const [date, time] = values.dateTime.split('T');
-    
-    const rescheduledParts = values.rescheduledDateTime
-        ? values.rescheduledDateTime.split('T')
-        : [];
-    const rescheduledDate = rescheduledParts[0] || '';
-    const rescheduledTime = rescheduledParts[1] || '';
+    const [rescheduledDate, rescheduledTime] = values.rescheduledDateTime ? values.rescheduledDateTime.split('T') : ['', ''];
 
     const newMeetingData = {
       title: values.title,
@@ -253,7 +246,7 @@ export default function NewMeetingPage() {
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff' && profile.role !== 'sales')) {
+  if (isLoading || !canCreate) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
@@ -283,10 +276,8 @@ export default function NewMeetingPage() {
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div>
-                                <CardTitle className="font-headline text-2xl">Meeting Details</CardTitle>
-                                <CardDescription>
-                                    Create a new meeting entry.
-                                </CardDescription>
+                                <CardTitle className="font-headline text-2xl">New Meeting</CardTitle>
+                                <CardDescription>Fill in the details to create a new meeting.</CardDescription>
                             </div>
                             <FormField
                                 control={form.control}
@@ -589,108 +580,81 @@ export default function NewMeetingPage() {
                         
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
-                                    control={form.control}
-                                    name="rescheduledDateTime"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                        <FormControl>
-                                            <Input type="datetime-local" {...field} disabled={status !== 'postponed'} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            <FormField
                                 control={form.control}
-                                name="memberUids"
+                                name="rescheduledDateTime"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Assign Members (Internal Staff)</FormLabel>
+                                    <FormLabel>Rescheduled Date &amp; Time</FormLabel>
                                     <FormControl>
-                                        <MultiSelect
-                                            options={userOptions}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder="Select attendees..."
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
+                                        <Input type="datetime-local" {...field} disabled={status !== 'postponed'} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <div /> {/* Keeps rescheduled field half-size */}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="notes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Planning &amp; Internal Notes (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Internal notes..." {...field} value={field.value ?? ''} rows={6} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="minutes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Minutes of Meeting</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Document discussions..." {...field} value={field.value ?? ''} rows={6} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
-                    </CardContent>
-                </Card>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="font-headline text-xl">Planning &amp; Internal Notes (Optional)</CardTitle>
-                            <CardDescription>
-                                Prepare for the meeting with internal notes.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FormField
-                                control={form.control}
-                                name="notes"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <Textarea 
-                                            placeholder="Internal planning notes or pre-meeting thoughts..." 
-                                            {...field} 
-                                            value={field.value ?? ''} 
-                                            className="min-h-[300px]"
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </CardContent>
-                    </Card>
+                        <FormField
+                            control={form.control}
+                            name="memberUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Assign Members (Internal Staff)</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={userOptions}
+                                        selected={field.value}
+                                        onChange={field.onChange}
+                                        placeholder="Select attendees..."
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="font-headline text-xl">Minutes of Meeting</CardTitle>
-                            <CardDescription>
-                                Document discussions, decisions, and action items.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FormField
-                                control={form.control}
-                                name="minutes"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <Textarea 
-                                            placeholder="Write the minutes of the meeting here..." 
-                                            {...field} 
-                                            value={field.value ?? ''} 
-                                            className="min-h-[300px]"
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </CardContent>
-                    </Card>
-                </div>
-
-                <div className="flex justify-end gap-4">
-                    <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Creating...' : 'Create Meeting'}
-                    </Button>
-                </div>
-            </form>
-        </Form>
+                        <div className="flex justify-end gap-4">
+                            <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Creating...' : 'Create Meeting'}
+                            </Button>
+                        </div>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
     </div>
   );
 }

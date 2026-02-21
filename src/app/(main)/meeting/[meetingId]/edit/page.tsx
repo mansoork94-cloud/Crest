@@ -110,7 +110,6 @@ export default function EditMeetingPage() {
     return currentUserMeetingRole === 'owner' || currentUserMeetingRole === 'editor';
   }, [currentUserMeetingRole, isManagerOrAdmin]);
 
-
   useEffect(() => {
     if (!isMeetingLoading && !isAuthLoading && meeting && !canEditDetails) {
         toast({
@@ -233,7 +232,6 @@ export default function EditMeetingPage() {
   const latitude = form.watch('latitude');
   const longitude = form.watch('longitude');
 
-
   function onSubmit(values: z.infer<typeof meetingSchema>) {
     if (!firestore || !meeting || !canEditDetails) return;
 
@@ -243,14 +241,8 @@ export default function EditMeetingPage() {
     const meetingDocRef = doc(firestore, 'meetings', meeting.id);
     
     const [date, time] = values.dateTime.split('T');
-    
-    const rescheduledParts = values.rescheduledDateTime
-        ? values.rescheduledDateTime.split('T')
-        : [];
-    const rescheduledDate = rescheduledParts[0] || '';
-    const rescheduledTime = rescheduledParts[1] || '';
+    const [rescheduledDate, rescheduledTime] = values.rescheduledDateTime ? values.rescheduledDateTime.split('T') : ['', ''];
 
-    // Synchronize members if memberUids changed via MultiSelect
     let updatedMembers = [...(meeting.members || [])];
     if (values.memberUids) {
         const currentMemberIds = updatedMembers.map(m => m.uid);
@@ -669,96 +661,69 @@ export default function EditMeetingPage() {
                                     </FormItem>
                                     )}
                                 />
+                            <div />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
-                                name="memberUids"
+                                name="notes"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Assign Members (Internal Staff)</FormLabel>
+                                    <FormLabel>Planning &amp; Internal Notes (Optional)</FormLabel>
                                     <FormControl>
-                                        <MultiSelect
-                                            options={userOptions}
-                                            selected={field.value || []}
-                                            onChange={field.onChange}
-                                            placeholder="Select attendees..."
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
+                                        <Textarea placeholder="Internal notes..." {...field} value={field.value ?? ''} rows={6} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="minutes"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Minutes of Meeting</FormLabel>
+                                    <FormControl>
+                                        <Textarea placeholder="Document discussions..." {...field} value={field.value ?? ''} rows={6} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
+
+                        <FormField
+                            control={form.control}
+                            name="memberUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Assign Members (Internal Staff)</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={userOptions}
+                                        selected={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder="Select attendees..."
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+
+                        <div className="flex justify-end gap-4">
+                            <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
                     </CardContent>
                 </Card>
 
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="font-headline text-xl">Planning &amp; Internal Notes (Optional)</CardTitle>
-                            <CardDescription>
-                                Prepare for the meeting with internal notes.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FormField
-                                control={form.control}
-                                name="notes"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <Textarea 
-                                            placeholder="Internal planning notes or pre-meeting thoughts..." 
-                                            {...field} 
-                                            value={field.value ?? ''} 
-                                            className="min-h-[300px]"
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </CardContent>
-                    </Card>
-
-                    <Card>
-                        <CardHeader>
-                            <CardTitle className="font-headline text-xl">Minutes of Meeting</CardTitle>
-                            <CardDescription>
-                                Document discussions, decisions, and action items.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <FormField
-                                control={form.control}
-                                name="minutes"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormControl>
-                                        <Textarea 
-                                            placeholder="Write the minutes of the meeting here..." 
-                                            {...field} 
-                                            value={field.value ?? ''} 
-                                            className="min-h-[300px]"
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </CardContent>
-                    </Card>
-                </div>
-
                 {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
-
-                <div className="flex justify-end gap-4">
-                    <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                    </Button>
-                </div>
             </form>
         </Form>
     </div>
