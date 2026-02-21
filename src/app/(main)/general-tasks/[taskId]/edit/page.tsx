@@ -266,28 +266,29 @@ export default function EditGeneralTaskPage() {
                 Back to General Tasks
             </Link>
         </Button>
-        <Card>
-            <CardHeader>
-                <div className="flex justify-between items-start">
-                    <div>
-                        <CardTitle className="font-headline text-2xl">
-                            {isReadOnly ? 'View General Task' : 'Edit General Task'}
-                        </CardTitle>
-                        <CardDescription>
-                            {isReadOnly ? 'Viewing task details as assistant or viewer.' : `Update details for ${task.title}.`}
-                        </CardDescription>
-                    </div>
-                    {task.createdAt && (
-                        <div className="text-right text-sm text-muted-foreground flex items-center gap-2">
-                            <Calendar className="h-4 w-4" />
-                            <span>Created on: {format(new Date(task.createdAt), 'MMM dd, yyyy')}</span>
+        
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle className="font-headline text-2xl">
+                                    {isReadOnly ? 'View General Task' : 'Edit General Task'}
+                                </CardTitle>
+                                <CardDescription>
+                                    {isReadOnly ? 'Viewing task details as assistant or viewer.' : `Update details for ${task.title}.`}
+                                </CardDescription>
+                            </div>
+                            {task.createdAt && (
+                                <div className="text-right text-sm text-muted-foreground flex items-center gap-2">
+                                    <Calendar className="h-4 w-4" />
+                                    <span>Created on: {format(new Date(task.createdAt), 'MMM dd, yyyy')}</span>
+                                </div>
+                            )}
                         </div>
-                    )}
-                </div>
-            </CardHeader>
-            <CardContent>
-                <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+                    </CardHeader>
+                    <CardContent className="space-y-6 pt-4">
                         <FormField
                             control={form.control}
                             name="title"
@@ -562,20 +563,20 @@ export default function EditGeneralTaskPage() {
                                 )}
                             />
                         </div>
+                    </CardContent>
+                </Card>
 
-                        {!isReadOnly && (
-                            <div className="flex justify-end pt-4">
-                                <Button type="submit" disabled={form.formState.isSubmitting}>
-                                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                                </Button>
-                            </div>
-                        )}
-                    </form>
-                </Form>
-            </CardContent>
-        </Card>
+                {isManagerOrAdmin && <GeneralTaskMembers task={task} />}
 
-        {isManagerOrAdmin && <GeneralTaskMembers task={task} />}
+                {!isReadOnly && (
+                    <div className="flex justify-end pt-4">
+                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </div>
+                )}
+            </form>
+        </Form>
     </div>
   );
 }

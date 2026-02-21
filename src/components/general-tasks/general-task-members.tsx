@@ -161,7 +161,7 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
                   ))}
                 </SelectContent>
               </Select>
-              <Button onClick={handleAddMember} disabled={!newMemberId}>
+              <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
                 <UserPlus /> Add Member
               </Button>
             </div>
@@ -209,6 +209,7 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
                   {canManageMembers && (
                     <TableCell className="text-right">
                        <Button 
+                          type="button"
                           variant="ghost" 
                           size="icon" 
                           onClick={() => setMemberToRemove(member)} 
