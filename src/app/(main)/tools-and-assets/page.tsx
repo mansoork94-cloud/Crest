@@ -165,7 +165,7 @@ export default function ToolsAndAssetsPage() {
                 <TableRow 
                   key={userId} 
                   data-state={assets.some(a => selectedToolIds.includes(a.id)) ? "selected" : ""}
-                  onClick={() => router.push(canManage ? `/tools-and-assets/user/${userId}` : `/tools-and-assets/${assets[0].id}/edit`)}
+                  onClick={() => router.push(`/tools-and-assets/user/${userId}`)}
                   className='cursor-pointer'
                 >
                   {canManage && (
@@ -210,7 +210,7 @@ export default function ToolsAndAssetsPage() {
         }
     };
     
-    const colSpan = (canManage ? 1 : 0) + 4 + (canManage ? 1 : 1);
+    const colSpan = (canManage ? 1 : 0) + 4 + (!isStaffOrSales ? 1 : 0);
 
     return (
         <Table>
@@ -229,7 +229,7 @@ export default function ToolsAndAssetsPage() {
                     <TableHead className="hidden md:table-cell">Brand</TableHead>
                     <TableHead className="hidden lg:table-cell">Model Number</TableHead>
                     <TableHead>Quantity</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
+                    {!isStaffOrSales && <TableHead className="text-right">Actions</TableHead>}
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -238,8 +238,8 @@ export default function ToolsAndAssetsPage() {
                         <TableRow 
                             key={tool.id} 
                             data-state={selectedToolIds.includes(tool.id) ? "selected" : ""}
-                            className='cursor-pointer'
-                            onClick={() => router.push(`/tools-and-assets/${tool.id}/edit`)}
+                            className={cn(!isStaffOrSales && 'cursor-pointer')}
+                            onClick={() => !isStaffOrSales && router.push(`/tools-and-assets/${tool.id}/edit`)}
                         >
                             {canManage && (
                                 <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -254,20 +254,22 @@ export default function ToolsAndAssetsPage() {
                             <TableCell className="hidden md:table-cell">{tool.brand || '-'}</TableCell>
                             <TableCell className="hidden lg:table-cell">{tool.modelNumber || '-'}</TableCell>
                             <TableCell>{tool.quantity}</TableCell>
-                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                <div className="flex justify-end gap-2">
-                                  <Button variant="ghost" size="icon" asChild title={canManage ? "Edit" : "View"}>
-                                      <Link href={`/tools-and-assets/${tool.id}/edit`}>
-                                          {canManage ? <Edit className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                      </Link>
-                                  </Button>
-                                  {canManage && (
-                                    <Button variant="ghost" size="icon" onClick={() => setToolToDelete(tool)}>
-                                        <Trash2 className="text-destructive h-4 w-4" />
+                            {!isStaffOrSales && (
+                                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                    <div className="flex justify-end gap-2">
+                                    <Button variant="ghost" size="icon" asChild title={canManage ? "Edit" : "View"}>
+                                        <Link href={`/tools-and-assets/${tool.id}/edit`}>
+                                            {canManage ? <Edit className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                        </Link>
                                     </Button>
-                                  )}
-                                </div>
-                            </TableCell>
+                                    {canManage && (
+                                        <Button variant="ghost" size="icon" onClick={() => setToolToDelete(tool)}>
+                                            <Trash2 className="text-destructive h-4 w-4" />
+                                        </Button>
+                                    )}
+                                    </div>
+                                </TableCell>
+                            )}
                         </TableRow>
                     ))
                 ) : (
