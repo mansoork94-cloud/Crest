@@ -86,6 +86,7 @@ export default function NewTroubleshootingPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
   
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<TroubleshootingRole>('viewer');
@@ -190,7 +191,7 @@ export default function NewTroubleshootingPage() {
   }, [selectedClientId, form]);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'staff'].includes(user.role)
+    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
   ), [allUsers]);
 
   const potentialNewMembers = useMemo(() => {
@@ -204,6 +205,35 @@ export default function NewTroubleshootingPage() {
         label: user.displayName || user.email,
     }));
   }, [staffAndUsers]);
+
+  const handlePinLocation = () => {
+    if (!navigator.geolocation) {
+        toast({
+            variant: 'destructive',
+            title: 'Geolocation not supported',
+            description: 'Your browser does not support geolocation.',
+        });
+        return;
+    }
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            const { latitude, longitude } = position.coords;
+            form.setValue('latitude', latitude);
+            form.setValue('longitude', longitude);
+            toast({
+                title: 'Location Pinned',
+                description: 'Your current location has been attached to the meeting.',
+            });
+        },
+        (error) => {
+            toast({
+                variant: 'destructive',
+                title: 'Location Error',
+                description: `Could not get location: ${error.message}. Please check your browser permissions.`,
+            });
+        }
+    );
+  };
 
   const handleAddMember = () => {
     if (!newMemberId) return;
