@@ -57,7 +57,6 @@ export default function NewGeneralTaskPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openPriorityPopover, setOpenPriorityPopover] = useState(false);
 
-  // Updated to include staff role as requested
   const isManagerOrAdmin = useMemo(() => {
     return profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
   }, [profile]);
@@ -120,7 +119,7 @@ export default function NewGeneralTaskPage() {
 
   useLeavePrompt(form.formState.isDirty);
   
-  const userOptions: OptionType[] = useMemo(() => {
+  const staffOptions: OptionType[] = useMemo(() => {
     return (staffAndUsers || []).map(user => ({
         value: user.uid,
         label: user.displayName || user.email,
@@ -475,7 +474,7 @@ export default function NewGeneralTaskPage() {
                                         <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
                                         <FormControl>
                                             <MultiSelect
-                                                options={userOptions}
+                                                options={staffOptions}
                                                 selected={field.value}
                                                 onChange={field.onChange}
                                                 placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
