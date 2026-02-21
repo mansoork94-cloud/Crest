@@ -31,7 +31,7 @@ interface GeneralTaskMembersProps {
 const generalTaskRoles: GeneralTaskRole[] = ['owner', 'editor', 'viewer'];
 
 export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
-  const firestore = useFirebase().firestore;
+  const firestore = useFirestore();
   const { profile: currentUser } = useAuth();
   const { toast } = useToast();
 
@@ -245,5 +245,3 @@ export default function GeneralTaskMembers({ task }: GeneralTaskMembersProps) {
     </>
   );
 }
-
-import { useFirebase } from '@/firebase/provider';

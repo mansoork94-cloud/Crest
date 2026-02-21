@@ -21,7 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ArrowLeft, Check, ChevronsUpDown, Calendar, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client, GeneralTaskMember } from '@/lib/types';
+import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client } from '@/lib/types';
 import { useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -74,7 +74,7 @@ export default function EditGeneralTaskPage() {
   const { taskId } = params;
   const { toast } = useToast();
   const { projects, isLoading: isProjectsLoading } = useProjects();
-  const { profile } = useAuth();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
@@ -113,18 +113,32 @@ export default function EditGeneralTaskPage() {
     return task.members?.find(m => m.uid === profile.uid)?.role;
   }, [task, profile]);
 
-  const canEditDetails = useMemo(() => {
+  const canEdit = useMemo(() => {
     if (isManagerOrAdmin) return true;
-    if (!currentUserTaskRole) return false;
     return currentUserTaskRole === 'owner' || currentUserTaskRole === 'editor';
   }, [currentUserTaskRole, isManagerOrAdmin]);
 
-  const isReadOnly = useMemo(() => {
-    if (!task || !profile || isManagerOrAdmin) return false;
-    const isAssistant = task.assistanceUids?.includes(profile.uid);
-    // If they are an assistant but NOT an owner/editor, they are read-only
-    return !!isAssistant && !canEditDetails;
-  }, [task, profile, isManagerOrAdmin, canEditDetails]);
+  const isAssignedAssistant = useMemo(() => {
+    if (!task || !profile) return false;
+    return task.assistanceUids?.includes(profile.uid);
+  }, [task, profile]);
+
+  const canAccess = useMemo(() => {
+    return canEdit || currentUserTaskRole === 'viewer' || isAssignedAssistant;
+  }, [canEdit, currentUserTaskRole, isAssignedAssistant]);
+
+  const isReadOnly = !canEdit;
+
+  useEffect(() => {
+    if (!isTaskLoading && !isAuthLoading && task && !canAccess) {
+        toast({
+            variant: 'destructive',
+            title: 'Permission Denied',
+            description: 'You do not have permission to access this task.',
+        });
+        router.push('/general-tasks');
+    }
+  }, [isTaskLoading, isAuthLoading, canAccess, router, toast, task]);
 
   const form = useForm<z.infer<typeof generalTaskSchema>>({
     resolver: zodResolver(generalTaskSchema),
@@ -237,8 +251,8 @@ export default function EditGeneralTaskPage() {
       )
   }
 
-  if (!task) {
-      return <div>Task not found</div>
+  if (!task || !canAccess) {
+      return <div>Task not found or access denied.</div>
   }
 
   const isTimeInEditable = !isReadOnly && (status === 'In Progress' || status === 'Done');
@@ -260,7 +274,7 @@ export default function EditGeneralTaskPage() {
                             {isReadOnly ? 'View General Task' : 'Edit General Task'}
                         </CardTitle>
                         <CardDescription>
-                            {isReadOnly ? 'Viewing task details as assistant.' : `Update details for ${task.title}.`}
+                            {isReadOnly ? 'Viewing task details as assistant or viewer.' : `Update details for ${task.title}.`}
                         </CardDescription>
                     </div>
                     {task.createdAt && (

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -81,11 +80,6 @@ export default function NewGeneralTaskPage() {
     return ['admin', 'manager', 'staff'].includes(profile.role);
   }, [profile]);
 
-  const isManagerOrAdmin = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
-  
   useEffect(() => {
     if (!isAuthLoading && !canCreate) {
       toast({
@@ -519,11 +513,11 @@ export default function NewGeneralTaskPage() {
                     </CardContent>
                 </Card>
 
-                {isManagerOrAdmin && (
+                {canCreate && (
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
-                            <CardDescription>Select primary assignees for this task.</CardDescription>
+                            <CardDescription>Manage who has primary access to this task.</CardDescription>
                         </CardHeader>
                         <CardContent>
                             <FormField
