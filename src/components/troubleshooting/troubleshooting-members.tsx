@@ -132,7 +132,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Members</CardTitle>
+          <CardTitle>Assign Members</CardTitle>
           <CardDescription>Manage who has access to this troubleshooting session.</CardDescription>
         </CardHeader>
         <CardContent>
