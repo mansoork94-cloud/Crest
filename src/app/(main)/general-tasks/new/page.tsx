@@ -22,7 +22,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, TaskPriority, TaskStatus, Client, Project } from '@/lib/types';
+import type { UserProfile, TaskPriority, TaskStatus, Client } from '@/lib/types';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useMemo, useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -353,28 +353,6 @@ export default function NewGeneralTaskPage() {
                                 )}
                             />
                         </div>
-                         {isManagerOrAdmin && (
-                            <FormField
-                                control={form.control}
-                                name="assignedToUids"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Assign To</FormLabel>
-                                    <FormControl>
-                                        <MultiSelect
-                                            options={userOptions}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                         )}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <FormField
                                 control={form.control}
@@ -458,6 +436,29 @@ export default function NewGeneralTaskPage() {
                                 )}
                             />
                         </div>
+
+                        {isManagerOrAdmin && (
+                            <FormField
+                                control={form.control}
+                                name="assignedToUids"
+                                render={({ field }) => (
+                                <FormItem className="pt-4 border-t">
+                                    <FormLabel className="text-xl font-bold">Assign To</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={userOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                         )}
 
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>

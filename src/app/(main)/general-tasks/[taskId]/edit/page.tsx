@@ -21,7 +21,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { ArrowLeft, Check, ChevronsUpDown, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client, Project } from '@/lib/types';
+import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client } from '@/lib/types';
 import { useEffect, useMemo, useState } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -371,28 +371,6 @@ export default function EditGeneralTaskPage() {
                             )}
                         />
                     </div>
-                    {isManagerOrAdmin && (
-                        <FormField
-                            control={form.control}
-                            name="assignedToUids"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assign To</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value || []}
-                                        onChange={field.onChange}
-                                        placeholder="Select users..."
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    )}
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                          <FormField
                             control={form.control}
@@ -476,6 +454,30 @@ export default function EditGeneralTaskPage() {
                             )}
                         />
                     </div>
+
+                    {isManagerOrAdmin && (
+                        <FormField
+                            control={form.control}
+                            name="assignedToUids"
+                            render={({ field }) => (
+                            <FormItem className="pt-4 border-t">
+                                <FormLabel className="text-xl font-bold">Assign To</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={userOptions}
+                                        selected={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder="Select users..."
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    )}
+
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
                             {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
