@@ -246,7 +246,7 @@ export default function NewMeetingPage() {
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
-  if (isLoading || !canCreate) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff' && profile.role !== 'sales')) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
@@ -546,7 +546,6 @@ export default function NewMeetingPage() {
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
                                                 <CommandList>
-                                                    <CommandEmpty>No status found.</CommandEmpty>
                                                     <CommandGroup>
                                                         {meetingStatusOptions.map(option => (
                                                             <CommandItem
@@ -651,10 +650,10 @@ export default function NewMeetingPage() {
                                 {form.formState.isSubmitting ? 'Creating...' : 'Create Meeting'}
                             </Button>
                         </div>
-                    </form>
-                </Form>
-            </CardContent>
-        </Card>
+                    </CardContent>
+                </Card>
+            </form>
+        </Form>
     </div>
   );
 }
