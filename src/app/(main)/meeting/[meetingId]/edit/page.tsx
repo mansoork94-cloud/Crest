@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -161,9 +160,9 @@ export default function EditMeetingPage() {
         }));
   }, [allUsers]);
 
-  const meetingStatusOptions = meetingStatuses.map(status => ({
-    value: status,
-    label: status.charAt(0).toUpperCase() + status.slice(1)
+  const meetingStatusOptions = meetingStatuses.map(s => ({
+    value: s,
+    label: s.charAt(0).toUpperCase() + s.slice(1)
   }));
 
   useEffect(() => {
@@ -372,8 +371,8 @@ export default function EditMeetingPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        {/* Row 1: Title and Client */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Row 1: Title and Client - Deep Alignment Check */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="title"
@@ -391,7 +390,7 @@ export default function EditMeetingPage() {
                                 control={form.control}
                                 name="clientId"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
+                                <FormItem>
                                     <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -400,7 +399,7 @@ export default function EditMeetingPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
                                                             ? clients?.find(client => client.id === field.value)?.name
@@ -441,7 +440,7 @@ export default function EditMeetingPage() {
                                             </PopoverContent>
                                         </Popover>
                                         {isManagerOrAdmin && (
-                                            <Button variant="outline" size="icon" asChild type="button">
+                                            <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
                                                 <Link href="/clients/new">
                                                     <PlusCircle className="h-4 w-4" />
                                                 </Link>
@@ -455,7 +454,7 @@ export default function EditMeetingPage() {
                         </div>
                         
                         {/* Row 2: Project, Met Person, Contact */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="projectId"
@@ -468,7 +467,7 @@ export default function EditMeetingPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     disabled={!selectedClientId}
                                                 >
                                                     {field.value
@@ -542,7 +541,7 @@ export default function EditMeetingPage() {
                         </div>
 
                         {/* Row 3: Date/Time, Link/Location, Status */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="dateTime"
@@ -571,7 +570,7 @@ export default function EditMeetingPage() {
                                             />
                                         </FormControl>
                                         {meetingType === 'Offline' && (
-                                            <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">
+                                            <Button variant="outline" type="button" onClick={handlePinLocation} size="icon" className="h-10 w-10 flex-shrink-0">
                                                 <MapPin className="h-4 w-4" />
                                             </Button>
                                         )}
@@ -603,7 +602,7 @@ export default function EditMeetingPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? meetingStatusOptions.find(option => option.value === field.value)?.label
@@ -646,8 +645,8 @@ export default function EditMeetingPage() {
                             />
                         </div>
                         
-                        {/* Row 4: Rescheduled Date & Time (Half size) */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Row 4: Rescheduled Date & Time (Half size, left-aligned) */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                     control={form.control}
                                     name="rescheduledDateTime"
@@ -665,7 +664,7 @@ export default function EditMeetingPage() {
                         </div>
 
                         {/* Row 5: Notes and Minutes */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="notes"
@@ -694,7 +693,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
-                        {/* Final Row: Assign Members (Internal Staff) */}
+                        {/* Final Row: Assign Members (Internal Staff) - Enlarged Label */}
                         <FormField
                             control={form.control}
                             name="memberUids"
