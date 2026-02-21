@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -92,7 +91,7 @@ export default function NewTroubleshootingPage() {
   }, [profile]);
   
   useEffect(() => {
-    if (!isAuthLoading && !canCreate) {
+    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff') {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -100,7 +99,7 @@ export default function NewTroubleshootingPage() {
       });
       router.push('/troubleshooting');
     }
-  }, [profile, isAuthLoading, canCreate, router, toast]);
+  }, [profile, isAuthLoading, router, toast]);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -169,7 +168,7 @@ export default function NewTroubleshootingPage() {
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-        .filter(user => user.status === 'active' && user.role !== 'client')
+        .filter(user => user.status === 'active' && ['admin', 'manager', 'staff'].includes(user.role)) // Restricted to internal roles
         .map(user => ({
             value: user.uid,
             label: user.displayName || user.email,
@@ -335,26 +334,26 @@ export default function NewTroubleshootingPage() {
                                                     <CommandList>
                                                         <CommandEmpty>No client found.</CommandEmpty>
                                                         <CommandGroup>
-                                                            {clients?.map(client => (
-                                                                <CommandItem
-                                                                    value={client.name}
-                                                                    key={client.id}
-                                                                    onSelect={() => {
-                                                                        form.setValue("clientId", client.id === field.value ? "" : client.id)
-                                                                        setOpenClientPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            client.id === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {client.name}
-                                                                </CommandItem>
-                                                            ))}
+                                                                {clients?.map(client => (
+                                                                    <CommandItem
+                                                                        value={client.name}
+                                                                        key={client.id}
+                                                                        onSelect={() => {
+                                                                            form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                            setOpenClientPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                client.id === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {client.name}
+                                                                    </CommandItem>
+                                                                ))}
                                                         </CommandGroup>
                                                     </CommandList>
                                                 </Command>
@@ -424,26 +423,26 @@ export default function NewTroubleshootingPage() {
                                                     <CommandList>
                                                         <CommandEmpty>No projects found for this client.</CommandEmpty>
                                                         <CommandGroup>
-                                                            {clientProjects.map(project => (
-                                                                <CommandItem
-                                                                    value={project.name}
-                                                                    key={project.id}
-                                                                    onSelect={() => {
-                                                                        form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                        setOpenProjectPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            project.id === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {project.name}
-                                                                </CommandItem>
-                                                            ))}
+                                                                {clientProjects.map(project => (
+                                                                    <CommandItem
+                                                                        value={project.name}
+                                                                        key={project.id}
+                                                                        onSelect={() => {
+                                                                            form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                            setOpenProjectPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                project.id === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {project.name}
+                                                                    </CommandItem>
+                                                                ))}
                                                         </CommandGroup>
                                                     </CommandList>
                                                 </Command>
@@ -497,7 +496,7 @@ export default function NewTroubleshootingPage() {
                                                     <CommandGroup>
                                                         {troubleshootingStatusOptions.map(option => (
                                                             <CommandItem
-                                                                key={option.value}
+                                                                key={option.label}
                                                                 onSelect={() => {
                                                                     form.setValue("status", option.value as TroubleshootingStatus)
                                                                     setOpenStatusPopover(false)

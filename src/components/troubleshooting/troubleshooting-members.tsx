@@ -52,7 +52,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' &&
-    user.role !== 'admin' &&
+    ['admin', 'manager', 'staff'].includes(user.role) && // Only internal roles
     !members.some(member => member.uid === user.uid)
   ) || [];
 
@@ -148,7 +148,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                       <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
                     ))
                   ) : (
-                    <div className="p-2 text-sm text-muted-foreground">No new users to add.</div>
+                    <div className="p-2 text-sm text-muted-foreground">No internal users to add.</div>
                   )}
                 </SelectContent>
               </Select>
