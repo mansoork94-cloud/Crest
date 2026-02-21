@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, Edit } from "lucide-react";
+import { PlusCircle, Trash2, Search, Edit, Eye } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -44,17 +45,28 @@ export default function ToolsAndAssetsPage() {
 
   const { data: tools, isLoading: isToolsLoading } = useCollection<GeneralTool>(toolsCollection);
   
+  const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+  const isStaffOrSales = useMemo(() => profile?.role === 'staff' || profile?.role === 'sales', [profile]);
+
   const { generalTools, personalAssets } = useMemo(() => {
-    if (!tools) {
+    if (!tools || !profile) {
       return { generalTools: [], personalAssets: [] };
     }
     
     const toolsWithDefaults = tools.map(t => ({...t, toolType: t.toolType || 'general'}));
     
     let filtered = toolsWithDefaults;
+
+    // Visibility filtering for staff/sales
+    if (isStaffOrSales) {
+        filtered = toolsWithDefaults.filter(tool => 
+            tool.toolType === 'personal' && tool.assignedToUid === profile.uid
+        );
+    }
+
     if (searchTerm) {
       const lowercasedFilter = searchTerm.toLowerCase();
-      filtered = toolsWithDefaults.filter(tool => 
+      filtered = filtered.filter(tool => 
         tool.assetType.toLowerCase().includes(lowercasedFilter) ||
         (tool.brand || '').toLowerCase().includes(lowercasedFilter) ||
         (tool.modelNumber || '').toLowerCase().includes(lowercasedFilter) ||
@@ -66,11 +78,9 @@ export default function ToolsAndAssetsPage() {
     const personal = filtered.filter(t => t.toolType === 'personal');
     
     return { generalTools: general, personalAssets: personal };
-  }, [tools, searchTerm]);
+  }, [tools, searchTerm, profile, isStaffOrSales]);
 
   const isLoading = isToolsLoading || isAuthLoading;
-  
-  const canManage = profile?.role === 'admin' || profile?.role === 'manager';
 
   const handleDelete = async () => {
       if (!firestore || !toolToDelete) return;
@@ -118,8 +128,6 @@ export default function ToolsAndAssetsPage() {
     }
   };
 
-  const numSelected = selectedToolIds.length;
-  
   const handleSelect = (toolId: string, checked: boolean) => {
     setSelectedToolIds(prev =>
       checked ? [...prev, toolId] : prev.filter(id => id !== toolId)
@@ -127,7 +135,7 @@ export default function ToolsAndAssetsPage() {
   };
   
   const renderToolsTable = (data: GeneralTool[], type: 'general' | 'personal') => {
-    if (type === 'personal') {
+    if (type === 'personal' && !isStaffOrSales) {
       const personalAssetsByUser = data.reduce((acc, asset) => {
         const userId = asset.assignedToUid || 'unassigned';
         if (!acc[userId]) {
@@ -157,8 +165,8 @@ export default function ToolsAndAssetsPage() {
                 <TableRow 
                   key={userId} 
                   data-state={assets.some(a => selectedToolIds.includes(a.id)) ? "selected" : ""}
-                  onClick={() => canManage && router.push(`/tools-and-assets/user/${userId}`)}
-                  className={canManage ? 'cursor-pointer' : ''}
+                  onClick={() => router.push(canManage ? `/tools-and-assets/user/${userId}` : `/tools-and-assets/${assets[0].id}/edit`)}
+                  className='cursor-pointer'
                 >
                   {canManage && (
                     <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -182,7 +190,7 @@ export default function ToolsAndAssetsPage() {
             ) : (
                 <TableRow>
                     <TableCell colSpan={canManage ? 3 : 2} className="text-center h-24">
-                        {searchTerm ? 'No results found.' : `No personal assets have been created yet.`}
+                        {searchTerm ? 'No results found.' : `No personal assets found.`}
                     </TableCell>
                 </TableRow>
             )}
@@ -202,7 +210,7 @@ export default function ToolsAndAssetsPage() {
         }
     };
     
-    const colSpan = (canManage ? 1 : 0) + 4 + (canManage ? 1 : 0);
+    const colSpan = (canManage ? 1 : 0) + 4 + (canManage ? 1 : 1);
 
     return (
         <Table>
@@ -221,7 +229,7 @@ export default function ToolsAndAssetsPage() {
                     <TableHead className="hidden md:table-cell">Brand</TableHead>
                     <TableHead className="hidden lg:table-cell">Model Number</TableHead>
                     <TableHead>Quantity</TableHead>
-                    {canManage && <TableHead className="text-right">Actions</TableHead>}
+                    <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
             </TableHeader>
             <TableBody>
@@ -230,8 +238,8 @@ export default function ToolsAndAssetsPage() {
                         <TableRow 
                             key={tool.id} 
                             data-state={selectedToolIds.includes(tool.id) ? "selected" : ""}
-                            className={canManage ? 'cursor-pointer' : ''}
-                            onClick={() => canManage && router.push(`/tools-and-assets/${tool.id}/edit`)}
+                            className='cursor-pointer'
+                            onClick={() => router.push(`/tools-and-assets/${tool.id}/edit`)}
                         >
                             {canManage && (
                                 <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -246,26 +254,26 @@ export default function ToolsAndAssetsPage() {
                             <TableCell className="hidden md:table-cell">{tool.brand || '-'}</TableCell>
                             <TableCell className="hidden lg:table-cell">{tool.modelNumber || '-'}</TableCell>
                             <TableCell>{tool.quantity}</TableCell>
-                            {canManage && 
-                                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                                    <div className="flex justify-end">
-                                      <Button variant="ghost" size="icon" asChild>
-                                          <Link href={`/tools-and-assets/${tool.id}/edit`}>
-                                              <Edit className="h-4 w-4" />
-                                          </Link>
-                                      </Button>
-                                      <Button variant="ghost" size="icon" onClick={() => setToolToDelete(tool)}>
-                                          <Trash2 className="text-destructive h-4 w-4" />
-                                      </Button>
-                                    </div>
-                                </TableCell>
-                            }
+                            <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                                <div className="flex justify-end gap-2">
+                                  <Button variant="ghost" size="icon" asChild title={canManage ? "Edit" : "View"}>
+                                      <Link href={`/tools-and-assets/${tool.id}/edit`}>
+                                          {canManage ? <Edit className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                      </Link>
+                                  </Button>
+                                  {canManage && (
+                                    <Button variant="ghost" size="icon" onClick={() => setToolToDelete(tool)}>
+                                        <Trash2 className="text-destructive h-4 w-4" />
+                                    </Button>
+                                  )}
+                                </div>
+                            </TableCell>
                         </TableRow>
                     ))
                 ) : (
                     <TableRow>
                         <TableCell colSpan={colSpan} className="text-center h-24">
-                            {searchTerm ? 'No results found.' : `No ${type} tools or assets have been created yet.`}
+                            {searchTerm ? 'No results found.' : `No ${type} tools or assets found.`}
                         </TableCell>
                     </TableRow>
                 )}
@@ -315,9 +323,9 @@ export default function ToolsAndAssetsPage() {
         )}
       </div>
 
-       {canManage && numSelected > 0 && (
+       {canManage && selectedToolIds.length > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{numSelected} item{numSelected > 1 ? 's' : ''} selected</span>
+            <span className="text-sm font-medium pl-2">{selectedToolIds.length} item{selectedToolIds.length > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
                 <Trash2 className="mr-2 h-4 w-4" />
                 Delete Selected
@@ -329,7 +337,7 @@ export default function ToolsAndAssetsPage() {
         <CardHeader>
           <CardTitle>Tools &amp; Assets Management</CardTitle>
           <CardDescription>
-            Manage all general tools and assets.
+            {isStaffOrSales ? "View your assigned tools and assets." : "Manage all general tools and assets."}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -338,21 +346,23 @@ export default function ToolsAndAssetsPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by asset type, brand, model, or user..."
+                          placeholder={isStaffOrSales ? "Search your assets..." : "Search by asset type, brand, model, or user..."}
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
                       />
                   </div>
               </div>
-              <Tabs defaultValue="general">
-                  <TabsList className="grid w-full grid-cols-2">
-                      <TabsTrigger value="general">General Tools</TabsTrigger>
+              <Tabs defaultValue={isStaffOrSales ? "personal" : "general"}>
+                  <TabsList className={cn("grid w-full", isStaffOrSales ? "grid-cols-1" : "grid-cols-2")}>
+                      {!isStaffOrSales && <TabsTrigger value="general">General Tools</TabsTrigger>}
                       <TabsTrigger value="personal">Personal Assets</TabsTrigger>
                   </TabsList>
-                  <TabsContent value="general" className="mt-4">
-                      {renderToolsTable(generalTools, 'general')}
-                  </TabsContent>
+                  {!isStaffOrSales && (
+                    <TabsContent value="general" className="mt-4">
+                        {renderToolsTable(generalTools, 'general')}
+                    </TabsContent>
+                  )}
                   <TabsContent value="personal" className="mt-4">
                       {renderToolsTable(personalAssets, 'personal')}
                   </TabsContent>
@@ -383,7 +393,7 @@ export default function ToolsAndAssetsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete {numSelected} item(s). This action cannot be undone.
+              This will permanently delete {selectedToolIds.length} item(s). This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -53,6 +53,7 @@ export default function EditGeneralToolPage() {
   const params = useParams<{ toolId: string }>();
   const { toolId } = params;
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
 
   const toolRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -70,12 +71,15 @@ export default function EditGeneralToolPage() {
     user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager' || user.role === 'sales')
   ), [allUsers]);
 
+  const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
+  const isReadOnly = !canManage;
+
   const form = useForm<z.infer<typeof generalToolSchema>>({
     resolver: zodResolver(generalToolSchema),
     defaultValues: {},
   });
   
-  useLeavePrompt(form.formState.isDirty);
+  useLeavePrompt(form.formState.isDirty && !isReadOnly);
   
   useEffect(() => {
       if (tool) {
@@ -92,7 +96,7 @@ export default function EditGeneralToolPage() {
   const toolType = form.watch('toolType');
   
   function onSubmit(values: z.infer<typeof generalToolSchema>) {
-    if (!firestore || !toolRef) return;
+    if (!firestore || !toolRef || isReadOnly) return;
 
     let dataToUpdate: any = { ...values };
     
@@ -114,7 +118,7 @@ export default function EditGeneralToolPage() {
     router.push(`/tools-and-assets`);
   }
 
-  const isLoading = isToolLoading || isUsersLoading;
+  const isLoading = isToolLoading || isUsersLoading || isAuthLoading;
 
   if (isLoading) {
       return <Skeleton className="h-screen w-full" />
@@ -122,6 +126,16 @@ export default function EditGeneralToolPage() {
 
   if (!tool) {
       return <div>Tool/Asset not found</div>
+  }
+
+  // Permission check for viewing
+  if (isReadOnly && tool.toolType === 'personal' && tool.assignedToUid !== profile?.uid) {
+      return (
+          <div className="text-center py-12">
+              <p className="text-muted-foreground">You do not have permission to view this asset.</p>
+              <Button variant="link" asChild className="mt-4"><Link href="/tools-and-assets">Back to Tools & Assets</Link></Button>
+          </div>
+      )
   }
 
   return (
@@ -134,9 +148,9 @@ export default function EditGeneralToolPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit Tool/Asset</CardTitle>
+                <CardTitle className="font-headline text-2xl">{isReadOnly ? 'View Tool/Asset' : 'Edit Tool/Asset'}</CardTitle>
                 <CardDescription>
-                    Update details for {tool.assetType}.
+                    {isReadOnly ? `Details for your assigned ${tool.assetType}.` : `Update details for ${tool.assetType}.`}
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -153,6 +167,7 @@ export default function EditGeneralToolPage() {
                                         onValueChange={field.onChange}
                                         value={field.value}
                                         className="flex space-x-4 pt-2"
+                                        disabled={isReadOnly}
                                     >
                                     <FormItem className="flex items-center space-x-3 space-y-0">
                                         <FormControl>
@@ -180,7 +195,7 @@ export default function EditGeneralToolPage() {
                           <FormField control={form.control} name="assignedToUid" render={({ field }) => (
                               <FormItem>
                                 <FormLabel>Assign to User</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading}>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={isUsersLoading || isReadOnly}>
                                   <FormControl>
                                     <SelectTrigger>
                                       <SelectValue placeholder={isUsersLoading ? "Loading users..." : "Select a user"} />
@@ -199,32 +214,34 @@ export default function EditGeneralToolPage() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                         <FormField control={form.control} name="assetType" render={({ field }) => (
-                            <FormItem><FormLabel>Asset Type</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Asset Type</FormLabel><FormControl><Input {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="brand" render={({ field }) => (
-                            <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Brand</FormLabel><FormControl><Input {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="modelNumber" render={({ field }) => (
-                            <FormItem><FormLabel>Model Number</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Model Number</FormLabel><FormControl><Input {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="quantity" render={({ field }) => (
-                          <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                          <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <FormField control={form.control} name="description" render={({ field }) => (
                         <FormItem>
                             <FormLabel>Description / Notes (Optional)</FormLabel>
                             <FormControl>
-                                <Textarea placeholder="Provide additional details..." {...field} value={field.value ?? ''} rows={4} />
+                                <Textarea placeholder="Provide additional details..." {...field} value={field.value ?? ''} rows={4} disabled={isReadOnly} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                        </Button>
-                    </div>
+                    {!isReadOnly && (
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
+                    )}
                 </form>
             </CardContent>
         </Card>

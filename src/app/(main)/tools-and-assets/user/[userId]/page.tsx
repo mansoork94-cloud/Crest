@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
-import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, writeBatch, doc, query, where } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -17,7 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, GeneralTool } from '@/lib/types';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 
 const toolRowSchema = z.object({
   id: z.string().optional(), // Existing tools will have an ID
@@ -38,6 +38,13 @@ export default function UserAssetsPage() {
   const params = useParams<{ userId: string }>();
   const { userId } = params;
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+
+  useEffect(() => {
+    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager') {
+        router.push('/dashboard');
+    }
+  }, [profile, isAuthLoading, router]);
 
   const userRef = useMemoFirebase(() => (firestore ? doc(firestore, 'users', userId) : null), [firestore, userId]);
   const { data: user, isLoading: isUserLoading } = useDoc<UserProfile>(userRef);
@@ -121,9 +128,9 @@ export default function UserAssetsPage() {
     router.push('/tools-and-assets');
   }
 
-  const isLoading = isUserLoading || areAssetsLoading;
+  const isLoading = isUserLoading || areAssetsLoading || isAuthLoading;
 
-  if (isLoading) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
     return <Skeleton className="h-screen w-full" />;
   }
   
