@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -39,7 +40,7 @@ function ReportContent({ date }: { date: string | null }) {
     }
 
     if (!date) {
-        return <p>No date selected.</p>;
+        return <p className="text-base">No date selected.</p>;
     }
     
     const reportDate = format(new Date(date), 'PPP');
@@ -57,7 +58,7 @@ function ReportContent({ date }: { date: string | null }) {
             <style type="text/css" media="print">
             {`
                 @page { size: auto;  margin: 20mm; }
-                body { -webkit-print-color-adjust: exact; }
+                body { -webkit-print-color-adjust: exact; font-size: 11pt; }
                 .no-print { display: none !important; }
                 #report-dialog-content { 
                     border: none !important;
@@ -66,108 +67,108 @@ function ReportContent({ date }: { date: string | null }) {
             `}
             </style>
             <Card id="report-dialog-content" className="print:shadow-none print:border-none">
-                <CardContent className={cn("p-6 print:p-0 space-y-6", !hasContent && "text-center py-12")}>
+                <CardContent className={cn("p-6 print:p-0 space-y-8", !hasContent && "text-center py-12")}>
                     {hasContent ? (
                     <>
                         <section>
-                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">PPM Visits</h2>
+                            <h2 className="text-2xl font-bold mb-4 border-b pb-2">PPM Visits</h2>
                             {scheduledVisitsForDate.length > 0 ? (
-                                <ul className="space-y-3">
-                                    {scheduledVisitsForDate.map(visit => (
-                                        <li key={visit.id}>
-                                            <p>
-                                                <span className="font-semibold">{visit.clientName}:</span> {visit.title}
-                                                {visit.timeAtSite && <span className="ml-2 text-primary font-medium">({visit.timeAtSite})</span>}
-                                            </p>
-                                            {visit.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {visit.note}</p>}
-                                            <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : <p className="text-muted-foreground">No PPM visits scheduled.</p>}
-                        </section>
-                        <Separator className="my-6" />
-
-                        <section>
-                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">Meetings & Appointments</h2>
-                            {scheduledAppointmentsForDate.length > 0 ? (
-                                <ul className="space-y-3">
-                                    {scheduledAppointmentsForDate.map(appt => (
-                                        <li key={appt.id}>
-                                            <p>
-                                                <span className="font-semibold">{appt.clientName || 'Internal'}:</span> {appt.title}
-                                                {appt.timeAtSite && <span className="ml-2 text-primary font-medium">({appt.timeAtSite})</span>}
-                                            </p>
-                                            {appt.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {appt.note}</p>}
-                                            <p className="text-sm text-muted-foreground pl-2">Members: {appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : <p className="text-muted-foreground">No appointments scheduled.</p>}
-                        </section>
-                        <Separator className="my-6" />
-
-                        <section>
-                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">Site Visits</h2>
-                            {scheduledSiteVisitsForDate.length > 0 ? (
-                                <ul className="space-y-3">
-                                    {scheduledSiteVisitsForDate.map(visit => (
-                                        <li key={visit.id}>
-                                            <p>
-                                                <span className="font-semibold">{visit.clientName || 'Internal'}:</span> {visit.title}
-                                                {visit.timeAtSite && <span className="ml-2 text-primary font-medium">({visit.timeAtSite})</span>}
-                                            </p>
-                                            {visit.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {visit.note}</p>}
-                                            <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
-                                        </li>
-                                    ))}
-                                </ul>
-                            ) : <p className="text-muted-foreground">No site visits scheduled.</p>}
-                        </section>
-                        <Separator className="my-6" />
-
-                        <section>
-                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">Project Work</h2>
-                            {Object.keys(scheduledTasksByClient).length > 0 ? (
                                 <ul className="space-y-4">
-                                    {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
-                                        <li key={clientName}>
+                                    {scheduledVisitsForDate.map(visit => (
+                                        <li key={visit.id} className="text-base">
                                             <p>
-                                                <span className="font-semibold">{clientName}</span>
-                                                {data.timeAtSite && <span className="ml-2 text-primary font-medium">({data.timeAtSite})</span>}
+                                                <span className="font-bold">{visit.clientName}:</span> {visit.title}
+                                                {visit.timeAtSite && <span className="ml-2 text-primary font-bold">({visit.timeAtSite})</span>}
                                             </p>
-                                            {data.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {data.note}</p>}
+                                            {visit.note && <p className="text-sm text-muted-foreground italic pl-3 mt-1 border-l-2 border-primary/20">Note: {visit.note}</p>}
+                                            <p className="text-sm text-muted-foreground pl-3 mt-1">Staff: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : <p className="text-muted-foreground text-base">No PPM visits scheduled.</p>}
+                        </section>
+                        <Separator className="my-8" />
+
+                        <section>
+                            <h2 className="text-2xl font-bold mb-4 border-b pb-2">Meetings & Appointments</h2>
+                            {scheduledAppointmentsForDate.length > 0 ? (
+                                <ul className="space-y-4">
+                                    {scheduledAppointmentsForDate.map(appt => (
+                                        <li key={appt.id} className="text-base">
+                                            <p>
+                                                <span className="font-bold">{appt.clientName || 'Internal'}:</span> {appt.title}
+                                                {appt.timeAtSite && <span className="ml-2 text-primary font-bold">({appt.timeAtSite})</span>}
+                                            </p>
+                                            {appt.note && <p className="text-sm text-muted-foreground italic pl-3 mt-1 border-l-2 border-primary/20">Note: {appt.note}</p>}
+                                            <p className="text-sm text-muted-foreground pl-3 mt-1">Staff: {appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : <p className="text-muted-foreground text-base">No appointments scheduled.</p>}
+                        </section>
+                        <Separator className="my-8" />
+
+                        <section>
+                            <h2 className="text-2xl font-bold mb-4 border-b pb-2">Site Visits</h2>
+                            {scheduledSiteVisitsForDate.length > 0 ? (
+                                <ul className="space-y-4">
+                                    {scheduledSiteVisitsForDate.map(visit => (
+                                        <li key={visit.id} className="text-base">
+                                            <p>
+                                                <span className="font-bold">{visit.clientName || 'Internal'}:</span> {visit.title}
+                                                {visit.timeAtSite && <span className="ml-2 text-primary font-bold">({visit.timeAtSite})</span>}
+                                            </p>
+                                            {visit.note && <p className="text-sm text-muted-foreground italic pl-3 mt-1 border-l-2 border-primary/20">Note: {visit.note}</p>}
+                                            <p className="text-sm text-muted-foreground pl-3 mt-1">Staff: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                                        </li>
+                                    ))}
+                                </ul>
+                            ) : <p className="text-muted-foreground text-base">No site visits scheduled.</p>}
+                        </section>
+                        <Separator className="my-8" />
+
+                        <section>
+                            <h2 className="text-2xl font-bold mb-4 border-b pb-2">Project Work</h2>
+                            {Object.keys(scheduledTasksByClient).length > 0 ? (
+                                <ul className="space-y-6">
+                                    {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
+                                        <li key={clientName} className="text-base">
+                                            <p>
+                                                <span className="font-bold text-lg">{clientName}</span>
+                                                {data.timeAtSite && <span className="ml-2 text-primary font-bold">({data.timeAtSite})</span>}
+                                            </p>
+                                            {data.note && <p className="text-sm text-muted-foreground italic pl-3 mt-1 border-l-2 border-primary/20">Note: {data.note}</p>}
                                             <div className="pl-4 mt-2">
-                                                <p className="text-sm font-medium">Members:</p>
-                                                <p className="text-sm text-muted-foreground pl-2 mb-2">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>
+                                                <p className="text-sm font-semibold">Staff Assigned:</p>
+                                                <p className="text-sm text-muted-foreground pl-3">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>
                                             </div>
                                         </li>
                                     ))}
                                 </ul>
-                            ) : <p className="text-muted-foreground">No project work scheduled for this date.</p>}
+                            ) : <p className="text-muted-foreground text-base">No project work scheduled for this date.</p>}
                         </section>
-                        <Separator className="my-6" />
+                        <Separator className="my-8" />
 
                         <section>
-                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">Tickets</h2>
+                            <h2 className="text-2xl font-bold mb-4 border-b pb-2">Tickets</h2>
                             {scheduledTicketsForDate.length > 0 ? (
-                                <ul className="space-y-3">
+                                <ul className="space-y-4">
                                     {scheduledTicketsForDate.map(ticket => (
-                                        <li key={ticket.id}>
+                                        <li key={ticket.id} className="text-base">
                                             <p>
-                                                <span className="font-semibold">{ticket.clientName}:</span> {ticket.title}
-                                                {ticket.timeAtSite && <span className="ml-2 text-primary font-medium">({ticket.timeAtSite})</span>}
+                                                <span className="font-bold">{ticket.clientName}:</span> {ticket.title}
+                                                {ticket.timeAtSite && <span className="ml-2 text-primary font-bold">({ticket.timeAtSite})</span>}
                                             </p>
-                                            {ticket.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {ticket.note}</p>}
-                                            <p className="text-sm text-muted-foreground pl-2">Assigned To: {ticket.assignedTo?.map(a => a.displayName).join(', ') || 'Unassigned'}</p>
+                                            {ticket.note && <p className="text-sm text-muted-foreground italic pl-3 mt-1 border-l-2 border-primary/20">Note: {ticket.note}</p>}
+                                            <p className="text-sm text-muted-foreground pl-3 mt-1">Staff Assigned: {ticket.assignedTo?.map(a => a.displayName).join(', ') || 'Unassigned'}</p>
                                         </li>
                                     ))}
                                 </ul>
-                            ) : <p className="text-muted-foreground">No tickets scheduled for this date.</p>}
+                            ) : <p className="text-muted-foreground text-base">No tickets scheduled for this date.</p>}
                         </section>
                     </>
                     ) : (
-                        <p className="text-muted-foreground">No activities scheduled for {reportDate}.</p>
+                        <p className="text-muted-foreground text-lg">No activities scheduled for {reportDate}.</p>
                     )}
                 </CardContent>
             </Card>
@@ -186,8 +187,8 @@ export default function ReportDialog({ date, open, onOpenChange }: ReportDialogP
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-4xl">
         <DialogHeader>
-          <DialogTitle>Daily Schedule Report</DialogTitle>
-          <DialogDescription>
+          <DialogTitle className="text-2xl font-bold">Daily Schedule Report</DialogTitle>
+          <DialogDescription className="text-base">
             Report for {format(new Date(date), 'PPP')}
           </DialogDescription>
         </DialogHeader>
@@ -196,10 +197,10 @@ export default function ReportDialog({ date, open, onOpenChange }: ReportDialogP
         </div>
         <DialogFooter className="no-print">
             <DialogClose asChild>
-                <Button variant="outline">Close</Button>
+                <Button variant="outline" className="text-base">Close</Button>
             </DialogClose>
-            <Button onClick={handlePrint}>
-                <Printer className="mr-2 h-4 w-4" />
+            <Button onClick={handlePrint} className="text-base">
+                <Printer className="mr-2 h-5 w-5" />
                 Print
             </Button>
         </DialogFooter>
