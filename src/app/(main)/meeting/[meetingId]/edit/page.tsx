@@ -21,7 +21,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Meeting, MeetingStatus, MeetingType } from '@/lib/types';
@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import MeetingMembers from '@/components/meetings/meeting-members';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { format } from 'date-fns';
 
 const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -302,10 +303,20 @@ export default function EditMeetingPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="font-headline text-2xl">Meeting Info</CardTitle>
-                        <CardDescription>
-                            Basic details and scheduling for this meeting.
-                        </CardDescription>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle className="font-headline text-2xl">Meeting Info</CardTitle>
+                                <CardDescription>
+                                    Basic details and scheduling for this meeting.
+                                </CardDescription>
+                            </div>
+                            {meeting.createdAt && (
+                                <div className="text-right text-sm text-muted-foreground flex items-center gap-2">
+                                    <Calendar className="h-4 w-4" />
+                                    <span>Created: {format(new Date(meeting.createdAt), 'MMM dd, yyyy p')}</span>
+                                </div>
+                            )}
+                        </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
