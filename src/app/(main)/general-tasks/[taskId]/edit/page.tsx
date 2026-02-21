@@ -461,7 +461,7 @@ export default function EditGeneralTaskPage() {
                             name="assignedToUids"
                             render={({ field }) => (
                             <FormItem className="pt-4 border-t">
-                                <FormLabel className="text-xl font-bold">Assign To</FormLabel>
+                                <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
                                 <FormControl>
                                     <MultiSelect
                                         options={userOptions}
