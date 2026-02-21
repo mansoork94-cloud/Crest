@@ -483,12 +483,12 @@ export default function EditGeneralTaskPage() {
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
                         <FormField
                             control={form.control}
                             name="assistanceUids"
                             render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="md:col-span-2">
                                 <FormLabel>Assistance (Optional)</FormLabel>
                                 <FormControl>
                                     <MultiSelect
@@ -508,7 +508,7 @@ export default function EditGeneralTaskPage() {
                             control={form.control}
                             name="timeIn"
                             render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="md:col-span-1">
                                 <FormLabel>Time In (Date & Time)</FormLabel>
                                 <FormControl>
                                     <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeInEditable} />
@@ -521,7 +521,7 @@ export default function EditGeneralTaskPage() {
                             control={form.control}
                             name="timeOut"
                             render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="md:col-span-2">
                                 <FormLabel>Time Out (Date & Time)</FormLabel>
                                 <FormControl>
                                     <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} />
