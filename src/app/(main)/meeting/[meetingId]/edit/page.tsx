@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -371,6 +372,7 @@ export default function EditMeetingPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6">
+                        {/* Row 1: Title and Client */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
@@ -452,6 +454,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
                         
+                        {/* Row 2: Project, Met Person, Contact */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
@@ -538,6 +541,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
+                        {/* Row 3: Date/Time, Link/Location, Status */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
@@ -642,6 +646,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
                         
+                        {/* Row 4: Rescheduled Date & Time (Half size) */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                     control={form.control}
@@ -659,6 +664,7 @@ export default function EditMeetingPage() {
                             <div />
                         </div>
 
+                        {/* Row 5: Notes and Minutes */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
@@ -688,6 +694,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
+                        {/* Final Row: Assign Members (Internal Staff) */}
                         <FormField
                             control={form.control}
                             name="memberUids"
