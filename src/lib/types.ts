@@ -1,3 +1,4 @@
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -698,6 +699,7 @@ export type GeneralTool = {
   brand?: string;
   modelNumber?: string;
   quantity?: number;
+  description?: string | null;
   toolType?: 'general' | 'personal';
   assignedToUid?: string;
   assignedToName?: string;

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -21,18 +22,20 @@ import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { GeneralTool, UserProfile } from '@/lib/types';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Textarea } from '@/components/ui/textarea';
 
 const generalToolSchema = z.object({
   toolType: z.enum(['general', 'personal']),
   assetType: z.string().min(1, { message: 'Asset type is required.' }),
   brand: z.string().optional(),
   modelNumber: z.string().optional(),
-  quantity: z.coerce.number().optional(),
+  quantity: z.coerce.number().min(1, { message: 'Quantity must be at least 1.' }),
+  description: z.string().optional(),
   assignedToUid: z.string().optional(),
 }).refine(data => {
     if (data.toolType === 'personal') {
@@ -64,7 +67,7 @@ export default function EditGeneralToolPage() {
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
+    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager' || user.role === 'sales')
   ), [allUsers]);
 
   const form = useForm<z.infer<typeof generalToolSchema>>({
@@ -78,6 +81,9 @@ export default function EditGeneralToolPage() {
       if (tool) {
           form.reset({
               ...tool,
+              brand: tool.brand || '',
+              modelNumber: tool.modelNumber || '',
+              description: tool.description || '',
               assignedToUid: tool.assignedToUid || '',
           });
       }
@@ -85,12 +91,6 @@ export default function EditGeneralToolPage() {
 
   const toolType = form.watch('toolType');
   
-  useEffect(() => {
-    if (toolType === 'personal') {
-        form.setValue('quantity', 1);
-    }
-  }, [toolType, form]);
-
   function onSubmit(values: z.infer<typeof generalToolSchema>) {
     if (!firestore || !toolRef) return;
 
@@ -99,7 +99,6 @@ export default function EditGeneralToolPage() {
     if (values.toolType === 'personal' && values.assignedToUid) {
         const assignedUser = staffAndUsers.find(u => u.uid === values.assignedToUid);
         dataToUpdate.assignedToName = assignedUser?.displayName || assignedUser?.email;
-        dataToUpdate.quantity = 1;
     } else {
         dataToUpdate.assignedToUid = null;
         dataToUpdate.assignedToName = null;
@@ -212,6 +211,15 @@ export default function EditGeneralToolPage() {
                           <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
+                    <FormField control={form.control} name="description" render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Description / Notes (Optional)</FormLabel>
+                            <FormControl>
+                                <Textarea placeholder="Provide additional details..." {...field} value={field.value ?? ''} rows={4} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                    )} />
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
                             {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}

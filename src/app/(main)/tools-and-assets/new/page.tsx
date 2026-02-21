@@ -22,7 +22,7 @@ import { ArrowLeft, PlusCircle, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
-import { useMemo, useEffect } from 'react';
+import { useMemo } from 'react';
 import type { UserProfile } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
@@ -32,7 +32,8 @@ const toolRowSchema = z.object({
   assetType: z.string().min(1, { message: 'Required' }),
   brand: z.string().optional(),
   modelNumber: z.string().optional(),
-  quantity: z.coerce.number().optional(),
+  quantity: z.coerce.number().min(1, { message: 'Minimum 1' }),
+  description: z.string().optional(),
 });
 
 const bulkToolsSchema = z.object({
@@ -62,7 +63,7 @@ export default function NewGeneralToolPage() {
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
+    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager' || user.role === 'sales')
   ), [allUsers]);
 
   const form = useForm<z.infer<typeof bulkToolsSchema>>({
@@ -75,6 +76,7 @@ export default function NewGeneralToolPage() {
         brand: '',
         modelNumber: '',
         quantity: 1,
+        description: '',
       }],
     },
   });
@@ -87,14 +89,6 @@ export default function NewGeneralToolPage() {
   });
 
   const toolType = form.watch('toolType');
-
-  useEffect(() => {
-    if (toolType === 'personal') {
-        fields.forEach((field, index) => {
-            form.setValue(`tools.${index}.quantity`, 1);
-        });
-    }
-  }, [toolType, fields, form]);
 
   function onSubmit(values: z.infer<typeof bulkToolsSchema>) {
     if (!firestore) return;
@@ -114,7 +108,6 @@ export default function NewGeneralToolPage() {
             const assignedUser = staffAndUsers.find(u => u.uid === values.assignedToUid);
             dataToSave.assignedToUid = values.assignedToUid;
             dataToSave.assignedToName = assignedUser?.displayName || assignedUser?.email;
-            dataToSave.quantity = 1;
         } else {
             dataToSave.assignedToUid = null;
             dataToSave.assignedToName = null;
@@ -223,6 +216,7 @@ export default function NewGeneralToolPage() {
                                     <TableHead>Brand</TableHead>
                                     <TableHead>Model Number</TableHead>
                                     <TableHead>Quantity</TableHead>
+                                    <TableHead>Description</TableHead>
                                     <TableHead className="w-[50px]"></TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -248,6 +242,7 @@ export default function NewGeneralToolPage() {
                                                             <Input 
                                                                 type="number" 
                                                                 {...field}
+                                                                className="w-20"
                                                             />
                                                         </FormControl>
                                                         <FormMessage />
@@ -256,7 +251,10 @@ export default function NewGeneralToolPage() {
                                             />
                                         </TableCell>
                                         <TableCell>
-                                            <Button variant="ghost" size="icon" onClick={() => remove(index)} disabled={loggedTasks.length <= 1}>
+                                            <FormField control={form.control} name={`tools.${index}.description`} render={({ field }) => (<FormItem><FormControl><Input {...field} placeholder="Notes..." /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length <= 1}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>
                                         </TableCell>
@@ -268,7 +266,7 @@ export default function NewGeneralToolPage() {
                     <Button
                         type="button"
                         variant="outline"
-                        onClick={() => append({ assetType: '', brand: '', modelNumber: '', quantity: 1 })}
+                        onClick={() => append({ assetType: '', brand: '', modelNumber: '', quantity: 1, description: '' })}
                     >
                         <PlusCircle className="mr-2 h-4 w-4" />
                         Add Row

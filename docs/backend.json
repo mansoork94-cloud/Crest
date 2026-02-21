@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "TaskTemplate": {
@@ -24,6 +25,7 @@
         "brand": { "type": "string", "description": "The brand of the tool." },
         "modelNumber": { "type": "string", "description": "The model number of the tool." },
         "quantity": { "type": "number", "description": "The quantity of the tool." },
+        "description": { "type": "string", "description": "Detailed description or notes about the tool." },
         "assignedToUid": { "type": "string", "description": "The UID of the user this asset is assigned to (if personal)." },
         "assignedToName": { "type": "string", "description": "The name of the user this asset is assigned to (if personal)." },
         "createdAt": { "type": "string", "format": "date-time" }

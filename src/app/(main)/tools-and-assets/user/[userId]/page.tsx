@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -23,6 +24,8 @@ const toolRowSchema = z.object({
   assetType: z.string().min(1, { message: 'Required' }),
   brand: z.string().optional(),
   modelNumber: z.string().optional(),
+  quantity: z.coerce.number().min(1, { message: 'Required' }),
+  description: z.string().optional(),
 });
 
 const userAssetsSchema = z.object({
@@ -59,6 +62,8 @@ export default function UserAssetsPage() {
           assetType: asset.assetType,
           brand: asset.brand || '',
           modelNumber: asset.modelNumber || '',
+          quantity: asset.quantity || 1,
+          description: asset.description || '',
         }))
       });
     }
@@ -89,12 +94,13 @@ export default function UserAssetsPage() {
     values.tools.forEach(tool => {
         const dataToSave = {
             assetType: tool.assetType,
-            brand: tool.brand,
-            modelNumber: tool.modelNumber,
+            brand: tool.brand || null,
+            modelNumber: tool.modelNumber || null,
+            quantity: Number(tool.quantity) || 1,
+            description: tool.description || null,
             toolType: 'personal' as const,
             assignedToUid: userId,
             assignedToName: user.displayName || user.email,
-            quantity: 1,
         };
 
         if (tool.id) {
@@ -102,7 +108,7 @@ export default function UserAssetsPage() {
             batch.update(doc(toolsCollectionRef, tool.id), dataToSave);
         } else {
             // Create new asset
-            batch.set(doc(toolsCollectionRef), dataToSave);
+            batch.set(doc(toolsCollectionRef), { ...dataToSave, createdAt: new Date().toISOString() });
         }
     });
     
@@ -149,6 +155,8 @@ export default function UserAssetsPage() {
                                     <TableHead>Asset Type</TableHead>
                                     <TableHead>Brand</TableHead>
                                     <TableHead>Model Number</TableHead>
+                                    <TableHead>Qty</TableHead>
+                                    <TableHead>Description</TableHead>
                                     <TableHead className="w-[50px]"></TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -165,6 +173,12 @@ export default function UserAssetsPage() {
                                             <FormField control={form.control} name={`tools.${index}.modelNumber`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
+                                            <FormField control={form.control} name={`tools.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-20" /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
+                                            <FormField control={form.control} name={`tools.${index}.description`} render={({ field }) => (<FormItem><FormControl><Input {...field} placeholder="Notes..." /></FormControl><FormMessage /></FormItem>)} />
+                                        </TableCell>
+                                        <TableCell>
                                             <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
                                                 <Trash2 className="h-4 w-4 text-destructive" />
                                             </Button>
@@ -177,7 +191,7 @@ export default function UserAssetsPage() {
                     <Button
                         type="button"
                         variant="outline"
-                        onClick={() => append({ assetType: '', brand: '', modelNumber: '' })}
+                        onClick={() => append({ assetType: '', brand: '', modelNumber: '', quantity: 1, description: '' })}
                     >
                         <PlusCircle className="mr-2 h-4 w-4" />
                         Add Row
