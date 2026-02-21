@@ -64,7 +64,6 @@ export default function TroubleshootingPage() {
   const [columnVisibility, setColumnVisibility] = useState({
     client: true,
     project: true,
-    assignedTo: true,
     members: false,
     time: true,
     duration: true,
@@ -410,7 +409,7 @@ export default function TroubleshootingPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
-                  <Columns className="mr-2 h-4 w-4" /> Columns
+                  <Columns className="mr-2 h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
