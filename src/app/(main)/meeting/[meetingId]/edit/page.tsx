@@ -301,12 +301,7 @@ export default function EditMeetingPage() {
   if (isLoading || !canEditDetails) {
     return (
       <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/meeting">
-                <ArrowLeft />
-                Back to Meetings
-            </Link>
-        </Button>
+        <Skeleton className="h-10 w-48" />
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-96 w-full" />
       </div>
@@ -371,7 +366,7 @@ export default function EditMeetingPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        {/* Row 1: Title and Client - Deep Alignment Check */}
+                        {/* Row 1: Title and Client */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -540,8 +535,8 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
-                        {/* Row 3: Date/Time, Link/Location, Status */}
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                        {/* Row 3: Date & Time, Link/Location, Status, Rescheduled (Merged Row) */}
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="dateTime"
@@ -549,7 +544,7 @@ export default function EditMeetingPage() {
                                 <FormItem>
                                     <FormLabel>Date &amp; Time</FormLabel>
                                     <FormControl>
-                                        <Input type="datetime-local" {...field} />
+                                        <Input type="datetime-local" className="h-10" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -564,6 +559,7 @@ export default function EditMeetingPage() {
                                     <div className="flex items-center gap-2">
                                         <FormControl>
                                             <Input 
+                                                className="h-10"
                                                 placeholder={meetingType === 'Online' ? "https://meet.google.com/..." : "https://maps.google.com/..."} 
                                                 {...field} 
                                                 value={field.value ?? ''} 
@@ -575,17 +571,6 @@ export default function EditMeetingPage() {
                                             </Button>
                                         )}
                                     </div>
-                                    {meetingType === 'Offline' && latitude && longitude && (
-                                        <div className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
-                                            <span>Pinned: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
-                                            <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
-                                                form.setValue('latitude', undefined);
-                                                form.setValue('longitude', undefined);
-                                            }}>
-                                                <X className="h-4 w-4"/>
-                                            </Button>
-                                        </div>
-                                    )}
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -643,27 +628,22 @@ export default function EditMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-                        
-                        {/* Row 4: Rescheduled Date & Time (Half size, left-aligned) */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
-                                    control={form.control}
-                                    name="rescheduledDateTime"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                        <FormControl>
-                                            <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={status !== 'postponed'} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            <div />
+                                control={form.control}
+                                name="rescheduledDateTime"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Rescheduled Date &amp; Time</FormLabel>
+                                    <FormControl>
+                                        <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={status !== 'postponed'} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                         </div>
 
-                        {/* Row 5: Notes and Minutes */}
+                        {/* Row 4: Notes and Minutes */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -693,7 +673,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
-                        {/* Final Row: Assign Members (Internal Staff) - Enlarged Label */}
+                        {/* Final Row: Assign Members (Internal Staff) */}
                         <FormField
                             control={form.control}
                             name="memberUids"
