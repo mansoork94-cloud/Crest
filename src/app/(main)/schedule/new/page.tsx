@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -605,7 +604,6 @@ export default function CreateSchedulePage() {
                               <TableHeader>
                                   <TableRow>
                                       <TableHead>Project</TableHead>
-                                      <TableHead>Tasks for {date}</TableHead>
                                       <TableHead>Staff Members</TableHead>
                                       <TableHead>Time at Site</TableHead>
                                       <TableHead>Notes</TableHead>
@@ -613,30 +611,12 @@ export default function CreateSchedulePage() {
                               </TableHeader>
                               <TableBody>
                               {activeProjects.map((project) => {
-                                const tasksForDate = (project.workScopes || [])
-                                    .flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id, workScopeName: ws.name})))
-                                    .filter(t => t.dueDate === date);
-                                
                                 const projectData = scheduledTasksByProject[project.id];
                                 const effectiveMembers = projectData?.projectMembers || [];
                                 
                                 return (
                                   <TableRow key={project.id}>
                                       <TableCell className='font-semibold align-top'>{project.name}<br/><span className='text-xs text-muted-foreground font-normal'>{project.clientName}</span></TableCell>
-                                      <TableCell className='align-top'>
-                                          {tasksForDate.length > 0 ? (
-                                              <div className="flex flex-col gap-1">
-                                                  {tasksForDate.map(task => (
-                                                      <div key={task.id}>
-                                                          <Link href={`/projects/${project.id}/work-scopes/${task.workScopeId}/tasks/${task.id}`} className="hover:underline text-sm font-medium">
-                                                              {task.name}
-                                                          </Link>
-                                                          <span className="text-xs text-muted-foreground ml-2">({task.workScopeName})</span>
-                                                      </div>
-                                                  ))}
-                                              </div>
-                                          ) : <p className="text-xs text-muted-foreground">No tasks due today.</p>}
-                                      </TableCell>
                                       <TableCell className='align-top'>
                                           <MultiSelect
                                               options={availableStaffOptions}

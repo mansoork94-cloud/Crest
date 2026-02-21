@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -128,7 +127,7 @@ function ReportContent({ date }: { date: string | null }) {
                         <Separator className="my-6" />
 
                         <section>
-                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">Project Tasks</h2>
+                            <h2 className="text-xl font-semibold mb-3 border-b pb-2">Project Work</h2>
                             {Object.keys(scheduledTasksByClient).length > 0 ? (
                                 <ul className="space-y-4">
                                     {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
@@ -145,7 +144,7 @@ function ReportContent({ date }: { date: string | null }) {
                                         </li>
                                     ))}
                                 </ul>
-                            ) : <p className="text-muted-foreground">No tasks due for this date.</p>}
+                            ) : <p className="text-muted-foreground">No project work scheduled for this date.</p>}
                         </section>
                         <Separator className="my-6" />
 
