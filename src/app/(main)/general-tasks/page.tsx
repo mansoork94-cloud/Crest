@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns } from "lucide-react";
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { GeneralTask, TaskStatus, TaskPriority } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -72,6 +72,27 @@ export default function GeneralTasksPage() {
     priority: true,
     status: true,
   });
+
+  useEffect(() => {
+    if (profile?.dashboardSettings?.generalTaskColumns) {
+      setColumnVisibility(profile.dashboardSettings.generalTaskColumns);
+    }
+  }, [profile]);
+
+  const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
+    if (!profile || !firestore) return;
+
+    const newVisibility = {
+        ...columnVisibility,
+        [key]: value,
+    };
+    setColumnVisibility(newVisibility);
+
+    const userDocRef = doc(firestore, 'users', profile.uid);
+    updateDocumentNonBlocking(userDocRef, {
+        'dashboardSettings.generalTaskColumns': newVisibility,
+    });
+  };
 
   const generalTasksCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -249,11 +270,9 @@ export default function GeneralTasksPage() {
                     key={key}
                     className="capitalize"
                     checked={columnVisibility[key as keyof typeof columnVisibility]}
-                    onCheckedChange={(value) =>
-                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                    }
+                    onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
                   >
-                    {key.replace(/([A-Z])/g, ' $1')}
+                    {key === 'dueDate' ? 'Due Date' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuContent>

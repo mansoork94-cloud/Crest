@@ -80,6 +80,23 @@ export type DashboardSettings = {
         status: boolean;
         createdAt: boolean;
     };
+    meetingColumns?: {
+        client: boolean;
+        meetingType: boolean;
+        locationLink: boolean;
+        rescheduledTo: boolean;
+        status: boolean;
+        createdAt: boolean;
+    };
+    generalTaskColumns?: {
+        client: boolean;
+        project: boolean;
+        members: boolean;
+        dueDate: boolean;
+        createdAt: boolean;
+        priority: boolean;
+        status: boolean;
+    };
 };
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
