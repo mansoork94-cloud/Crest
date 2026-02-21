@@ -757,18 +757,19 @@ export default function EditTroubleshootingPage() {
                                     )}
                                 />
                             </div>
-                            {!isReadOnly && (
-                                <div className="flex justify-end pt-4">
-                                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                                    </Button>
-                                </div>
-                            )}
                         </div>
                     </CardContent>
                 </Card>
 
                 {isManagerOrAdmin && <TroubleshootingMembers troubleshooting={troubleshooting} />}
+
+                {!isReadOnly && (
+                    <div className="flex justify-end pt-4">
+                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </div>
+                )}
             </form>
         </Form>
     </div>
