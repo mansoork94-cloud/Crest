@@ -123,15 +123,8 @@ export default function NewMeetingPage() {
   
   useLeavePrompt(form.formState.isDirty);
   
-  const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
   const meetingType = form.watch('meetingType');
-
-  useEffect(() => {
-    if (status !== 'postponed' && !form.getValues('rescheduledDateTime')) {
-        form.setValue('rescheduledDateTime', '');
-    }
-  }, [status, form]);
 
   const clientProjects = useMemo(() => {
       if (!selectedClientId || isProjectsLoading) return [];
@@ -259,7 +252,7 @@ export default function NewMeetingPage() {
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
-  if (isLoading || (profile && !canCreate)) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff' && profile.role !== 'sales')) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
@@ -524,7 +517,7 @@ export default function NewMeetingPage() {
                                     </div>
                                     {meetingType === 'Offline' && latitude && longitude && (
                                         <div className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
-                                            <span>Pinned: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                            <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
                                             <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
                                                 form.setValue('latitude', undefined);
                                                 form.setValue('longitude', undefined);
@@ -552,7 +545,7 @@ export default function NewMeetingPage() {
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
-                                                        ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
+                                                        ? meetingStatusOptions.find(option => option.value === field.value)?.label
                                                         : "Select a status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -563,7 +556,7 @@ export default function NewMeetingPage() {
                                                 <CommandList>
                                                     <CommandEmpty>No status found.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {troubleshootingStatusOptions.map(option => (
+                                                        {meetingStatusOptions.map(option => (
                                                             <CommandItem
                                                                 key={option.label}
                                                                 onSelect={() => {

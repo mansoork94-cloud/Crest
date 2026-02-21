@@ -72,7 +72,6 @@ export default function EditMeetingPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
-  const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
 
   const meetingRef = useMemoFirebase(() => {
     if (!firestore || !meetingId) return null;
@@ -136,15 +135,8 @@ export default function EditMeetingPage() {
   
   useLeavePrompt(form.formState.isDirty);
   
-  const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
   const meetingType = form.watch('meetingType');
-
-  useEffect(() => {
-    if (status !== 'postponed' && !form.getValues('rescheduledDateTime')) {
-      form.setValue('rescheduledDateTime', '');
-    }
-  }, [status, form]);
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || isProjectsLoading) return [];
@@ -416,7 +408,7 @@ export default function EditMeetingPage() {
                                             </PopoverContent>
                                         </Popover>
                                         {isManagerOrAdmin && (
-                                            <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly}>
+                                            <Button variant="outline" size="icon" asChild type="button">
                                                 <Link href="/clients/new">
                                                     <PlusCircle className="h-4 w-4" />
                                                 </Link>
@@ -693,7 +685,8 @@ export default function EditMeetingPage() {
                                 )}
                             />
                         </CardContent>
-                    </div>
+                    </Card>
+                </div>
 
                 {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
 
