@@ -394,7 +394,7 @@ export default function EditTroubleshootingPage() {
                                     control={form.control}
                                     name="clientId"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Client (Optional)</FormLabel>
                                         <div className="flex items-center gap-2">
                                             <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -403,7 +403,7 @@ export default function EditTroubleshootingPage() {
                                                         <Button
                                                             variant="outline"
                                                             role="combobox"
-                                                            className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                            className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                             disabled={isReadOnly}
                                                         >
                                                             {field.value
@@ -487,7 +487,7 @@ export default function EditTroubleshootingPage() {
                                         control={form.control}
                                         name="projectId"
                                         render={({ field }) => (
-                                        <FormItem>
+                                        <FormItem className="flex flex-col">
                                             <FormLabel>Project (Optional)</FormLabel>
                                             <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
                                                 <PopoverTrigger asChild>
@@ -495,7 +495,7 @@ export default function EditTroubleshootingPage() {
                                                         <Button
                                                             variant="outline"
                                                             role="combobox"
-                                                            className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                            className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                             disabled={isReadOnly}
                                                         >
                                                             {field.value
@@ -563,7 +563,7 @@ export default function EditTroubleshootingPage() {
                                     control={form.control}
                                     name="status"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Status</FormLabel>
                                         <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                             <PopoverTrigger asChild>
@@ -571,7 +571,7 @@ export default function EditTroubleshootingPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                         disabled={isReadOnly}
                                                     >
                                                         {field.value
@@ -674,7 +674,7 @@ export default function EditTroubleshootingPage() {
                                     control={form.control}
                                     name="supportType"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Support Type</FormLabel>
                                         <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
                                             <PopoverTrigger asChild>
@@ -682,7 +682,7 @@ export default function EditTroubleshootingPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                         disabled={isReadOnly}
                                                     >
                                                         {field.value

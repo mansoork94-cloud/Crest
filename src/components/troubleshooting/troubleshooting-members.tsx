@@ -132,8 +132,8 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Assign Members</CardTitle>
-          <CardDescription>Manage who has access to this troubleshooting session.</CardDescription>
+          <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
+          <CardDescription>Manage who has primary access to this troubleshooting session.</CardDescription>
         </CardHeader>
         <CardContent>
           {canManageMembers && (
