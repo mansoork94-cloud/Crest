@@ -526,7 +526,7 @@ export default function EditMeetingPage() {
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             {meetingType === 'Online' ? (
                                 <FormField
                                     control={form.control}
@@ -625,22 +625,22 @@ export default function EditMeetingPage() {
                                 </FormItem>
                                 )}
                             />
+                            {status === 'postponed' && (
+                                <FormField
+                                        control={form.control}
+                                        name="rescheduledDateTime"
+                                        render={({ field }) => (
+                                        <FormItem>
+                                            <FormLabel>Rescheduled Date &amp; Time</FormLabel>
+                                            <FormControl>
+                                                <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                            </FormControl>
+                                            <FormMessage />
+                                        </FormItem>
+                                        )}
+                                    />
+                            )}
                         </div>
-                        {status === 'postponed' && (
-                            <FormField
-                                    control={form.control}
-                                    name="rescheduledDateTime"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                        <FormControl>
-                                            <Input type="datetime-local" {...field} value={field.value ?? ''} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                        )}
                     </CardContent>
                 </Card>
 
