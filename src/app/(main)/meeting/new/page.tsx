@@ -289,10 +289,40 @@ export default function NewMeetingPage() {
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="font-headline text-2xl">Meeting Details</CardTitle>
-                        <CardDescription>
-                            Create a new meeting entry.
-                        </CardDescription>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle className="font-headline text-2xl">Meeting Details</CardTitle>
+                                <CardDescription>
+                                    Create a new meeting entry.
+                                </CardDescription>
+                            </div>
+                            <FormField
+                                control={form.control}
+                                name="meetingType"
+                                render={({ field }) => (
+                                <FormItem className="space-y-1">
+                                    <FormLabel className="text-xs uppercase font-bold text-muted-foreground">Meeting Type</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex items-center space-x-4 h-9"
+                                        >
+                                            {meetingTypes.map((type) => (
+                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
+                                                    <FormControl>
+                                                        <RadioGroupItem value={type} />
+                                                    </FormControl>
+                                                    <FormLabel className="font-normal">{type}</FormLabel>
+                                                </FormItem>
+                                            ))}
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -337,26 +367,26 @@ export default function NewMeetingPage() {
                                                     <CommandList>
                                                         <CommandEmpty>No client found.</CommandEmpty>
                                                         <CommandGroup>
-                                                            {clients?.map(client => (
-                                                                <CommandItem
-                                                                    value={client.name}
-                                                                    key={client.id}
-                                                                    onSelect={() => {
-                                                                        form.setValue("clientId", client.id === field.value ? "" : client.id)
-                                                                        setOpenClientPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            client.id === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {client.name}
-                                                                </CommandItem>
-                                                            ))}
+                                                                {clients?.map(client => (
+                                                                    <CommandItem
+                                                                        value={client.name}
+                                                                        key={client.id}
+                                                                        onSelect={() => {
+                                                                            form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                            setOpenClientPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                client.id === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {client.name}
+                                                                    </CommandItem>
+                                                                ))}
                                                         </CommandGroup>
                                                     </CommandList>
                                                 </Command>
@@ -404,7 +434,65 @@ export default function NewMeetingPage() {
                             />
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            {clientProjects.length > 0 && (
                                 <FormField
+                                    control={form.control}
+                                    name="projectId"
+                                    render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Project (Optional)</FormLabel>
+                                        <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value
+                                                            ? clientProjects.find(project => project.id === field.value)?.name
+                                                            : "Select a project"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandInput placeholder="Search projects..." />
+                                                    <CommandList>
+                                                        <CommandEmpty>No projects found for this client.</CommandEmpty>
+                                                        <CommandGroup>
+                                                                {clientProjects.map(project => (
+                                                                    <CommandItem
+                                                                        value={project.name}
+                                                                        key={project.id}
+                                                                        onSelect={() => {
+                                                                            form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                            setOpenProjectPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                project.id === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {project.name}
+                                                                    </CommandItem>
+                                                                ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
+                            <FormField
                                 control={form.control}
                                 name="dateTime"
                                 render={({ field }) => (
@@ -412,32 +500,6 @@ export default function NewMeetingPage() {
                                     <FormLabel>Date &amp; Time</FormLabel>
                                     <FormControl>
                                         <Input type="datetime-local" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="meetingType"
-                                render={({ field }) => (
-                                <FormItem className="space-y-3">
-                                    <FormLabel>Meeting Type</FormLabel>
-                                    <FormControl>
-                                        <RadioGroup
-                                            onValueChange={field.onChange}
-                                            value={field.value}
-                                            className="flex items-center space-x-4 pt-2"
-                                        >
-                                            {meetingTypes.map((type) => (
-                                                <FormItem key={type} className="flex items-center space-x-2 space-y-0">
-                                                    <FormControl>
-                                                        <RadioGroupItem value={type} />
-                                                    </FormControl>
-                                                    <FormLabel className="font-normal">{type}</FormLabel>
-                                                </FormItem>
-                                            ))}
-                                        </RadioGroup>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -559,64 +621,6 @@ export default function NewMeetingPage() {
                                     />
                             )}
                         </div>
-                        {clientProjects.length > 0 &&
-                            <FormField
-                                control={form.control}
-                                name="projectId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Project (Optional)</FormLabel>
-                                    <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? clientProjects.find(project => project.id === field.value)?.name
-                                                        : "Select a project"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search projects..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No projects found for this client.</CommandEmpty>
-                                                    <CommandGroup>
-                                                            {clientProjects.map(project => (
-                                                                <CommandItem
-                                                                    value={project.name}
-                                                                    key={project.id}
-                                                                    onSelect={() => {
-                                                                        form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                        setOpenProjectPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            project.id === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {project.name}
-                                                                </CommandItem>
-                                                            ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        }
                         {isManagerOrAdmin && (
                             <FormField
                                 control={form.control}
