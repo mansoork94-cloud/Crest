@@ -135,6 +135,7 @@ export default function NewMeetingPage() {
     form.setValue('projectId', '');
   }, [selectedClientId, form]);
 
+
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
         .filter(user => user.status === 'active' && ['admin', 'staff', 'sales'].includes(user.role))
@@ -246,7 +247,7 @@ export default function NewMeetingPage() {
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff' && profile.role !== 'sales')) {
+  if (isLoading || (profile && !['admin', 'manager', 'staff', 'sales'].includes(profile.role))) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
@@ -270,9 +271,9 @@ export default function NewMeetingPage() {
             </Link>
         </Button>
         
-        <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                <Card>
+        <Card>
+            <Form {...form}>
+                <form onSubmit={form.handleSubmit(onSubmit)}>
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div>
@@ -301,13 +302,12 @@ export default function NewMeetingPage() {
                                             ))}
                                         </RadioGroup>
                                     </FormControl>
-                                    <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
                     </CardHeader>
-                    <CardContent className="space-y-6 pt-4">
+                    <CardContent className="space-y-6">
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
@@ -537,7 +537,7 @@ export default function NewMeetingPage() {
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
-                                                        ? meetingStatusOptions.find(option => option.value === field.value)?.label
+                                                        ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
                                                         : "Select a status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -591,7 +591,7 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                            <div /> {/* Keeps rescheduled field half-size */}
+                            <div />
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -628,7 +628,7 @@ export default function NewMeetingPage() {
                             name="memberUids"
                             render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Assign Members (Internal Staff)</FormLabel>
+                                <FormLabel className="text-xl font-bold">Assign Members (Internal Staff)</FormLabel>
                                 <FormControl>
                                     <MultiSelect
                                         options={userOptions}
@@ -644,16 +644,16 @@ export default function NewMeetingPage() {
                             )}
                         />
 
-                        <div className="flex justify-end gap-4">
+                        <div className="flex justify-end gap-4 pt-4">
                             <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting ? 'Creating...' : 'Create Meeting'}
                             </Button>
                         </div>
                     </CardContent>
-                </Card>
-            </form>
-        </Form>
+                </form>
+            </Form>
+        </Card>
     </div>
   );
 }
