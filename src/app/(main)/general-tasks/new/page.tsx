@@ -223,7 +223,7 @@ export default function NewGeneralTaskPage() {
             <CardHeader>
                 <CardTitle className="font-headline text-2xl">Create New General Task</CardTitle>
                 <CardDescription>
-                    Fill out the form to create a new standalone task.
+                    Fill in the details to create a new standalone task.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -340,26 +340,26 @@ export default function NewGeneralTaskPage() {
                                                 <CommandList>
                                                     <CommandEmpty>No projects found for this client.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {clientProjects.map(project => (
-                                                            <CommandItem
-                                                                value={project.name}
-                                                                key={project.id}
-                                                                onSelect={() => {
-                                                                    form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                    setOpenProjectPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        project.id === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {project.name}
-                                                            </CommandItem>
-                                                        ))}
+                                                                {clientProjects.map(project => (
+                                                                    <CommandItem
+                                                                        value={project.name}
+                                                                        key={project.id}
+                                                                        onSelect={() => {
+                                                                            form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                            setOpenProjectPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                project.id === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {project.name}
+                                                                    </CommandItem>
+                                                                ))}
                                                     </CommandGroup>
                                                 </CommandList>
                                             </Command>
@@ -454,7 +454,7 @@ export default function NewGeneralTaskPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <FormField
                                 control={form.control}
                                 name="assistanceUids"
@@ -492,7 +492,7 @@ export default function NewGeneralTaskPage() {
                                 control={form.control}
                                 name="timeOut"
                                 render={({ field }) => (
-                                <FormItem className="md:col-span-2">
+                                <FormItem className="md:col-span-1">
                                     <FormLabel>Time Out (Date & Time)</FormLabel>
                                     <FormControl>
                                         <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} />
