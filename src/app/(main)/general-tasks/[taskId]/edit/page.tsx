@@ -103,6 +103,11 @@ export default function EditGeneralTaskPage() {
     }));
   }, [staffAndUsers]);
 
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   const form = useForm<z.infer<typeof generalTaskSchema>>({
     resolver: zodResolver(generalTaskSchema),
     defaultValues: {
@@ -532,26 +537,28 @@ export default function EditGeneralTaskPage() {
                         />
                     </div>
 
-                    <FormField
-                        control={form.control}
-                        name="assignedToUids"
-                        render={({ field }) => (
-                        <FormItem className="pt-4 border-t">
-                            <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
-                            <FormControl>
-                                <MultiSelect
-                                    options={staffOptions}
-                                    selected={field.value || []}
-                                    onChange={field.onChange}
-                                    placeholder="Select users..."
-                                    className="w-full"
-                                    disabled={isUsersLoading}
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
+                    {isManagerOrAdmin && (
+                        <FormField
+                            control={form.control}
+                            name="assignedToUids"
+                            render={({ field }) => (
+                            <FormItem className="pt-4 border-t">
+                                <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={staffOptions}
+                                        selected={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder="Select users..."
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    )}
 
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>

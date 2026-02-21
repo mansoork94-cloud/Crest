@@ -79,6 +79,11 @@ export default function NewGeneralTaskPage() {
     if (!profile) return false;
     return ['admin', 'manager', 'staff'].includes(profile.role);
   }, [profile]);
+
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
   
   useEffect(() => {
     if (!isAuthLoading && !canCreate) {
@@ -503,26 +508,28 @@ export default function NewGeneralTaskPage() {
                             />
                         </div>
 
-                        <FormField
-                            control={form.control}
-                            name="assignedToUids"
-                            render={({ field }) => (
-                            <FormItem className="pt-4 border-t">
-                                <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={staffOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                        {isManagerOrAdmin && (
+                            <FormField
+                                control={form.control}
+                                name="assignedToUids"
+                                render={({ field }) => (
+                                <FormItem className="pt-4 border-t">
+                                    <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={staffOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
 
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
