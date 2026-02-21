@@ -18,12 +18,12 @@ import {
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, TaskPriority, TaskStatus, Client, GeneralTaskMember, GeneralTaskRole } from '@/lib/types';
+import type { UserProfile, TaskPriority, TaskStatus, Client, GeneralTaskRole } from '@/lib/types';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { useMemo, useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -558,6 +558,7 @@ export default function NewGeneralTaskPage() {
                     </CardContent>
                 </Card>
 
+                {profile?.role === 'admin' && (
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
@@ -657,6 +658,7 @@ export default function NewGeneralTaskPage() {
                         </Table>
                     </CardContent>
                 </Card>
+                )}
 
                 <div className="flex justify-end pt-4">
                     <Button type="submit" disabled={form.formState.isSubmitting}>
