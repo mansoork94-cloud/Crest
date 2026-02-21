@@ -514,7 +514,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name="dateTime"
@@ -528,9 +528,6 @@ export default function EditMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name={meetingType === 'Online' ? 'meetingLink' : 'mapLocation'}
@@ -620,22 +617,27 @@ export default function EditMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                            {status === 'postponed' && (
-                                <FormField
-                                        control={form.control}
-                                        name="rescheduledDateTime"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Rescheduled Date &amp; Time</FormLabel>
-                                            <FormControl>
-                                                <Input type="datetime-local" {...field} value={field.value ?? ''} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                            )}
                         </div>
+                        
+                        {status === 'postponed' && (
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div className="md:col-start-3">
+                                    <FormField
+                                            control={form.control}
+                                            name="rescheduledDateTime"
+                                            render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>Rescheduled Date &amp; Time</FormLabel>
+                                                <FormControl>
+                                                    <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                                </FormControl>
+                                                <FormMessage />
+                                            </FormItem>
+                                            )}
+                                        />
+                                </div>
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
 

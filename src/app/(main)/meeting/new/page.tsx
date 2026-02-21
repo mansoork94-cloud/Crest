@@ -502,9 +502,6 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
                                 name={meetingType === 'Online' ? 'meetingLink' : 'mapLocation'}
@@ -594,8 +591,12 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
-                            {status === 'postponed' && (
-                                <FormField
+                        </div>
+                        
+                        {status === 'postponed' && (
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                <div className="md:col-start-3">
+                                    <FormField
                                         control={form.control}
                                         name="rescheduledDateTime"
                                         render={({ field }) => (
@@ -608,8 +609,9 @@ export default function NewMeetingPage() {
                                         </FormItem>
                                         )}
                                     />
-                            )}
-                        </div>
+                                </div>
+                            </div>
+                        )}
                         
                         <FormField
                             control={form.control}
