@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -637,28 +638,6 @@ export default function NewTroubleshootingPage() {
                                 )}
                             />
                         </div>
-                        {isManagerOrAdmin && (
-                            <FormField
-                                control={form.control}
-                                name="memberUids"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Assign Members</FormLabel>
-                                    <FormControl>
-                                        <MultiSelect
-                                            options={userOptions}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder="Select users..."
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        )}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
@@ -687,6 +666,28 @@ export default function NewTroubleshootingPage() {
                                 )}
                             />
                         </div>
+                        {isManagerOrAdmin && (
+                            <FormField
+                                control={form.control}
+                                name="memberUids"
+                                render={({ field }) => (
+                                <FormItem className="pt-4 border-t">
+                                    <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={userOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder="Select users..."
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        )}
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting ? 'Creating...' : 'Create Session'}
