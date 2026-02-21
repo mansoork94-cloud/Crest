@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -250,7 +249,7 @@ export default function NewGeneralTaskPage() {
                             <FormItem>
                                 <FormLabel>Description</FormLabel>
                                 <FormControl>
-                                    <Textarea placeholder="Please provide details about the task..." {...field} rows={6} />
+                                    <Textarea placeholder="Please provide as much detail as possible..." {...field} rows={6} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -339,7 +338,7 @@ export default function NewGeneralTaskPage() {
                                             <Command>
                                                 <CommandInput placeholder="Search projects..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No projects for this client.</CommandEmpty>
+                                                    <CommandEmpty>No projects found for this client.</CommandEmpty>
                                                     <CommandGroup>
                                                         {clientProjects.map(project => (
                                                             <CommandItem
@@ -455,7 +454,27 @@ export default function NewGeneralTaskPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="assistanceUids"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Assistance (Optional)</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={staffOptions}
+                                            selected={field.value || []}
+                                            onChange={field.onChange}
+                                            placeholder={isUsersLoading ? "Loading staff..." : "Select assistants"}
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="timeIn"
@@ -483,27 +502,6 @@ export default function NewGeneralTaskPage() {
                                 )}
                             />
                         </div>
-
-                        <FormField
-                            control={form.control}
-                            name="assistanceUids"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assistance (Optional)</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={staffOptions}
-                                        selected={field.value || []}
-                                        onChange={field.onChange}
-                                        placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
 
                         <FormField
                             control={form.control}

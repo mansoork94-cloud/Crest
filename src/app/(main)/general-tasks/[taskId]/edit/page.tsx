@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -484,7 +483,27 @@ export default function EditGeneralTaskPage() {
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="assistanceUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Assistance (Optional)</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={staffOptions}
+                                        selected={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder={isUsersLoading ? "Loading staff..." : "Select assistants"}
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <FormField
                             control={form.control}
                             name="timeIn"
@@ -512,27 +531,6 @@ export default function EditGeneralTaskPage() {
                             )}
                         />
                     </div>
-
-                    <FormField
-                        control={form.control}
-                        name="assistanceUids"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Assistance (Optional)</FormLabel>
-                            <FormControl>
-                                <MultiSelect
-                                    options={staffOptions}
-                                    selected={field.value || []}
-                                    onChange={field.onChange}
-                                    placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
-                                    className="w-full"
-                                    disabled={isUsersLoading}
-                                />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
 
                     <FormField
                         control={form.control}
