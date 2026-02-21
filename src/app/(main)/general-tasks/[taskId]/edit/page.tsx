@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -108,6 +109,14 @@ export default function EditGeneralTaskPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
+  const isReadOnly = useMemo(() => {
+    if (!task || !profile || isManagerOrAdmin) return false;
+    const isAssistant = task.assistanceUids?.includes(profile.uid);
+    const isAssignee = task.assignedToUids?.includes(profile.uid);
+    // If they are an assistant but NOT a primary assignee, they are read-only
+    return !!isAssistant && !isAssignee;
+  }, [task, profile, isManagerOrAdmin]);
+
   const form = useForm<z.infer<typeof generalTaskSchema>>({
     resolver: zodResolver(generalTaskSchema),
     defaultValues: {
@@ -133,7 +142,7 @@ export default function EditGeneralTaskPage() {
     return projects.filter(p => p.clientId === selectedClientId);
   }, [projects, selectedClientId]);
 
-  useLeavePrompt(form.formState.isDirty);
+  useLeavePrompt(form.formState.isDirty && !isReadOnly);
   
   useEffect(() => {
       if (task) {
@@ -161,7 +170,7 @@ export default function EditGeneralTaskPage() {
 
 
   function onSubmit(values: z.infer<typeof generalTaskSchema>) {
-    if (!firestore || !taskRef) return;
+    if (!firestore || !taskRef || isReadOnly) return;
 
     const assignedUsers = staffAndUsers.filter(u => values.assignedToUids.includes(u.uid));
     if (assignedUsers.length === 0) {
@@ -233,8 +242,8 @@ export default function EditGeneralTaskPage() {
       return <div>Task not found</div>
   }
 
-  const isTimeInEditable = status === 'In Progress' || status === 'Done';
-  const isTimeOutEditable = status === 'Done';
+  const isTimeInEditable = !isReadOnly && (status === 'In Progress' || status === 'Done');
+  const isTimeOutEditable = !isReadOnly && (status === 'Done');
 
   return (
     <Form {...form}>
@@ -248,9 +257,11 @@ export default function EditGeneralTaskPage() {
             <CardHeader>
                 <div className="flex justify-between items-start">
                     <div>
-                        <CardTitle className="font-headline text-2xl">Edit General Task</CardTitle>
+                        <CardTitle className="font-headline text-2xl">
+                            {isReadOnly ? 'View General Task' : 'Edit General Task'}
+                        </CardTitle>
                         <CardDescription>
-                            Update details for {task.title}.
+                            {isReadOnly ? 'Viewing task details as assistant.' : `Update details for ${task.title}.`}
                         </CardDescription>
                     </div>
                     {task.createdAt && (
@@ -270,7 +281,7 @@ export default function EditGeneralTaskPage() {
                         <FormItem>
                             <FormLabel>Title</FormLabel>
                             <FormControl>
-                                <Input placeholder="e.g., Organize office supplies" {...field} />
+                                <Input placeholder="e.g., Organize office supplies" {...field} disabled={isReadOnly} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -283,7 +294,7 @@ export default function EditGeneralTaskPage() {
                         <FormItem>
                             <FormLabel>Description</FormLabel>
                             <FormControl>
-                                <Textarea placeholder="Please provide details about the task..." {...field} rows={6} />
+                                <Textarea placeholder="Please provide details about the task..." {...field} rows={6} disabled={isReadOnly} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -303,6 +314,7 @@ export default function EditGeneralTaskPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                disabled={isReadOnly}
                                             >
                                                 {field.value
                                                     ? clients?.find(client => client.id === field.value)?.name
@@ -359,7 +371,7 @@ export default function EditGeneralTaskPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                disabled={!selectedClientId || clientProjects.length === 0}
+                                                disabled={isReadOnly || !selectedClientId || clientProjects.length === 0}
                                             >
                                                 {field.value
                                                     ? clientProjects.find(project => project.id === field.value)?.name
@@ -414,7 +426,7 @@ export default function EditGeneralTaskPage() {
                                  <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
-                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly}>
                                                 {field.value ? statuses.find(s => s === field.value) : "Select status"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
@@ -448,7 +460,7 @@ export default function EditGeneralTaskPage() {
                                 <Popover open={openPriorityPopover} onOpenChange={setOpenPriorityPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
-                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly}>
                                                 {field.value ? priorities.find(p => p === field.value) : "Select priority"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
@@ -480,7 +492,7 @@ export default function EditGeneralTaskPage() {
                             <FormItem>
                                 <FormLabel>Due Date</FormLabel>
                                 <FormControl>
-                                    <Input type="date" className="h-10" {...field} />
+                                    <Input type="date" className="h-10" {...field} disabled={isReadOnly} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -500,9 +512,9 @@ export default function EditGeneralTaskPage() {
                                         options={staffOptions}
                                         selected={field.value || []}
                                         onChange={field.onChange}
-                                        placeholder={isUsersLoading ? "Loading staff..." : "Select assistants"}
+                                        placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
                                         className="w-full"
-                                        disabled={isUsersLoading}
+                                        disabled={isUsersLoading || isReadOnly}
                                     />
                                 </FormControl>
                                 <FormMessage />
@@ -551,7 +563,7 @@ export default function EditGeneralTaskPage() {
                                         onChange={field.onChange}
                                         placeholder="Select users..."
                                         className="w-full"
-                                        disabled={isUsersLoading}
+                                        disabled={isUsersLoading || isReadOnly}
                                     />
                                 </FormControl>
                                 <FormMessage />
@@ -560,11 +572,13 @@ export default function EditGeneralTaskPage() {
                         />
                     )}
 
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                        </Button>
-                    </div>
+                    {!isReadOnly && (
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
+                    )}
                 </form>
             </CardContent>
         </Card>
