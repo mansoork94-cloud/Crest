@@ -1,4 +1,5 @@
 
+
 export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
 
 export type Layout = {
@@ -701,6 +702,8 @@ export type GeneralTask = {
   dueDate: string;
   assignedTo: { uid: string; displayName: string; }[];
   assignedToUids: string[];
+  assistance?: { uid: string; displayName: string; }[];
+  assistanceUids?: string[];
   createdAt: string;
   updatedAt: string;
 };

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -38,6 +39,7 @@ const generalTaskSchema = z.object({
   status: z.enum(['To-do', 'In Progress', 'Done']),
   dueDate: z.string().min(1, { message: 'Due date is required.' }),
   assignedToUids: z.array(z.string()).min(1, { message: 'Please assign at least one user.' }),
+  assistanceUids: z.array(z.string()).optional(),
   clientId: z.string().optional(),
   projectId: z.string().optional(),
 });
@@ -95,6 +97,7 @@ export default function NewGeneralTaskPage() {
       status: 'To-do',
       dueDate: '',
       assignedToUids: [],
+      assistanceUids: [],
     },
   });
 
@@ -135,6 +138,8 @@ export default function NewGeneralTaskPage() {
         toast({ variant: 'destructive', title: 'Error', description: 'Invalid user(s) selected.' });
         return;
     }
+
+    const assistanceUsers = staffAndUsers.filter(u => (values.assistanceUids || []).includes(u.uid));
     
     const selectedClient = clients?.find(c => c.id === values.clientId);
     const selectedProject = projects.find(p => p.id === values.projectId);
@@ -154,6 +159,8 @@ export default function NewGeneralTaskPage() {
       projectName: selectedProject?.name || '',
       assignedTo: assignedUsers.map(u => ({ uid: u.uid, displayName: u.displayName || u.email })),
       assignedToUids: values.assignedToUids,
+      assistance: assistanceUsers.map(u => ({ uid: u.uid, displayName: u.displayName || u.email })),
+      assistanceUids: values.assistanceUids || [],
       createdAt: now,
       updatedAt: now,
     };
@@ -251,7 +258,7 @@ export default function NewGeneralTaskPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? clients?.find(client => client.id === field.value)?.name
@@ -307,7 +314,7 @@ export default function NewGeneralTaskPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     disabled={!selectedClientId || clientProjects.length === 0}
                                                 >
                                                     {field.value
@@ -363,7 +370,7 @@ export default function NewGeneralTaskPage() {
                                      <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
                                                     {field.value ? statuses.find(s => s === field.value) : "Select status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -397,7 +404,7 @@ export default function NewGeneralTaskPage() {
                                     <Popover open={openPriorityPopover} onOpenChange={setOpenPriorityPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
                                                     {field.value ? priorities.find(p => p === field.value) : "Select priority"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -429,7 +436,7 @@ export default function NewGeneralTaskPage() {
                                 <FormItem>
                                     <FormLabel>Due Date</FormLabel>
                                     <FormControl>
-                                        <Input type="date" {...field} />
+                                        <Input type="date" className="h-10" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -438,26 +445,49 @@ export default function NewGeneralTaskPage() {
                         </div>
 
                         {isManagerOrAdmin && (
-                            <FormField
-                                control={form.control}
-                                name="assignedToUids"
-                                render={({ field }) => (
-                                <FormItem className="pt-4 border-t">
-                                    <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
-                                    <FormControl>
-                                        <MultiSelect
-                                            options={userOptions}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                            <>
+                                <FormField
+                                    control={form.control}
+                                    name="assistanceUids"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Assistance (Optional)</FormLabel>
+                                        <FormControl>
+                                            <MultiSelect
+                                                options={userOptions}
+                                                selected={field.value || []}
+                                                onChange={field.onChange}
+                                                placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
+                                                className="w-full"
+                                                disabled={isUsersLoading}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+
+                                <FormField
+                                    control={form.control}
+                                    name="assignedToUids"
+                                    render={({ field }) => (
+                                    <FormItem className="pt-4 border-t">
+                                        <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
+                                        <FormControl>
+                                            <MultiSelect
+                                                options={userOptions}
+                                                selected={field.value}
+                                                onChange={field.onChange}
+                                                placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                                className="w-full"
+                                                disabled={isUsersLoading}
+                                            />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </>
                          )}
 
                         <div className="flex justify-end pt-4">

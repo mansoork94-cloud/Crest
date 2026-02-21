@@ -1299,6 +1299,23 @@
           "description": "A flat list of UIDs of assigned users, for querying.",
           "items": { "type": "string" }
         },
+        "assistance": {
+          "type": "array",
+          "description": "Users providing assistance for the task.",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "displayName": { "type": "string" }
+            },
+            "required": ["uid", "displayName"]
+          }
+        },
+        "assistanceUids": {
+          "type": "array",
+          "description": "A flat list of UIDs of assistant users.",
+          "items": { "type": "string" }
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
