@@ -587,7 +587,7 @@ export default function NewMeetingPage() {
                             />
                         </div>
                         
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                     control={form.control}
                                     name="rescheduledDateTime"
@@ -601,28 +601,27 @@ export default function NewMeetingPage() {
                                     </FormItem>
                                     )}
                                 />
+                            <FormField
+                                control={form.control}
+                                name="memberUids"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Assign Members (Internal Staff)</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={userOptions}
+                                            selected={field.value}
+                                            onChange={field.onChange}
+                                            placeholder="Select attendees..."
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                         </div>
-                        
-                        <FormField
-                            control={form.control}
-                            name="memberUids"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Assign Members (Internal Staff)</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder="Select attendees..."
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
                     </CardContent>
                 </Card>
 

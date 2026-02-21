@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, Meeting, MeetingStatus, MeetingType } from '@/lib/types';
+import type { Client, Meeting, MeetingStatus, MeetingType, UserProfile, MeetingMember } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -32,6 +32,7 @@ import MeetingMembers from '@/components/meetings/meeting-members';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
+import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 
 const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -49,6 +50,7 @@ const meetingSchema = z.object({
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
   rescheduledDateTime: z.string().optional(),
+  memberUids: z.array(z.string()).optional(),
 }).refine(data => {
     if (data.status === 'postponed') {
         return !!data.rescheduledDateTime;
@@ -85,6 +87,12 @@ export default function EditMeetingPage() {
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
   const { projects, isLoading: isProjectsLoading } = useProjects();
+
+  const usersCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'users');
+  }, [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const currentUserMeetingRole = useMemo(() => {
     if (!meeting || !profile) return null;
@@ -130,6 +138,7 @@ export default function EditMeetingPage() {
       meetingLink: '',
       mapLocation: '',
       rescheduledDateTime: '',
+      memberUids: [],
     },
   });
   
@@ -143,6 +152,15 @@ export default function EditMeetingPage() {
     if (!selectedClientId || isProjectsLoading) return [];
     return projects.filter(p => p.clientId === selectedClientId);
   }, [projects, selectedClientId, isProjectsLoading]);
+
+  const userOptions: OptionType[] = useMemo(() => {
+    return (allUsers || [])
+        .filter(user => user.status === 'active' && ['admin', 'staff', 'sales'].includes(user.role))
+        .map(user => ({
+            value: user.uid,
+            label: user.displayName || user.email,
+        }));
+  }, [allUsers]);
 
   const meetingStatusOptions = meetingStatuses.map(status => ({
     value: status,
@@ -167,6 +185,7 @@ export default function EditMeetingPage() {
         latitude: meeting.latitude,
         longitude: meeting.longitude,
         rescheduledDateTime: meeting.rescheduledDate && meeting.rescheduledTime ? `${meeting.rescheduledDate}T${meeting.rescheduledTime}` : '',
+        memberUids: meeting.memberUids || [],
       });
     }
   }, [meeting, form]);
@@ -230,6 +249,27 @@ export default function EditMeetingPage() {
         : [];
     const rescheduledDate = rescheduledParts[0] || '';
     const rescheduledTime = rescheduledParts[1] || '';
+
+    // Synchronize members if memberUids changed via MultiSelect
+    let updatedMembers = [...(meeting.members || [])];
+    if (values.memberUids) {
+        const currentMemberIds = updatedMembers.map(m => m.uid);
+        const newIds = values.memberUids.filter(id => !currentMemberIds.includes(id));
+        const removedIds = currentMemberIds.filter(id => !values.memberUids!.includes(id));
+
+        updatedMembers = updatedMembers.filter(m => !removedIds.includes(m.uid));
+        
+        newIds.forEach(uid => {
+            const user = allUsers?.find(u => u.uid === uid);
+            if (user) {
+                updatedMembers.push({
+                    uid: user.uid,
+                    displayName: user.displayName || user.email,
+                    role: 'viewer' as const
+                });
+            }
+        });
+    }
     
     const updatedMeetingData = {
         title: values.title,
@@ -251,6 +291,8 @@ export default function EditMeetingPage() {
         longitude: values.longitude || null,
         rescheduledDate,
         rescheduledTime,
+        members: updatedMembers,
+        memberUids: updatedMembers.map(m => m.uid),
     };
     
     updateDocumentNonBlocking(meetingDocRef, updatedMeetingData);
@@ -263,7 +305,7 @@ export default function EditMeetingPage() {
     router.push('/meeting');
   }
 
-  const isLoading = isClientsLoading || isMeetingLoading || isAuthLoading || isProjectsLoading;
+  const isLoading = isClientsLoading || isMeetingLoading || isAuthLoading || isProjectsLoading || isUsersLoading;
 
   if (isLoading || !canEditDetails) {
     return (
@@ -613,7 +655,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
                         
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                     control={form.control}
                                     name="rescheduledDateTime"
@@ -627,6 +669,26 @@ export default function EditMeetingPage() {
                                     </FormItem>
                                     )}
                                 />
+                            <FormField
+                                control={form.control}
+                                name="memberUids"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Assign Members (Internal Staff)</FormLabel>
+                                    <FormControl>
+                                        <MultiSelect
+                                            options={userOptions}
+                                            selected={field.value || []}
+                                            onChange={field.onChange}
+                                            placeholder="Select attendees..."
+                                            className="w-full"
+                                            disabled={isUsersLoading}
+                                        />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                         </div>
                     </CardContent>
                 </Card>
