@@ -60,7 +60,11 @@ const meetingSchema = z.object({
     path: ['rescheduledDateTime'],
 });
 
-const meetingStatuses: MeetingStatus[] = ['attended', 'unattended', 'postponed'];
+const meetingStatusOptions = [
+  { value: 'attended', label: 'Attended' },
+  { value: 'unattended', label: 'Unattended' },
+  { value: 'postponed', label: 'Postponed' },
+];
 const meetingTypes: MeetingType[] = ['Online', 'Offline'];
 
 export default function EditMeetingPage() {
@@ -153,17 +157,12 @@ export default function EditMeetingPage() {
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-        .filter(user => user.status === 'active' && ['admin', 'staff', 'sales'].includes(user.role))
+        .filter(user => user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role))
         .map(user => ({
             value: user.uid,
             label: user.displayName || user.email,
         }));
   }, [allUsers]);
-
-  const meetingStatusOptions = meetingStatuses.map(s => ({
-    value: s,
-    label: s.charAt(0).toUpperCase() + s.slice(1)
-  }));
 
   useEffect(() => {
     if (meeting) {
@@ -535,7 +534,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
-                        {/* Row 3: Date & Time, Link/Location, Status, Rescheduled (Merged Row) */}
+                        {/* Row 3: Date & Time, Link/Location, Status, Rescheduled (Consolidated Row) */}
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -673,7 +672,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
-                        {/* Final Row: Assign Members (Internal Staff) */}
+                        {/* Final Row: Assign Members (Internal Staff) - Enlarged Label */}
                         <FormField
                             control={form.control}
                             name="memberUids"
