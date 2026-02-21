@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useMemo } from 'react';
-import { useFirestore, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask, Inspection, Schedule } from '@/lib/types';
 
@@ -27,7 +26,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsCollection);
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
-  const { data: schedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
+  const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
 
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
@@ -63,9 +62,9 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const { data: inspections, isLoading: areInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
 
   const scheduleForDate = useMemo(() => {
-    if (!schedules || !date) return null;
-    return schedules.find(s => s.date === date);
-  }, [schedules, date]);
+    if (!existingSchedules || !date) return null;
+    return existingSchedules.find(s => s.date === date);
+  }, [existingSchedules, date]);
 
   const offDayUids = useMemo(() => scheduleForDate?.offDayUids || [], [scheduleForDate]);
 
@@ -459,7 +458,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             userId: string; 
             userName: string; 
             photoURL: string | null; 
-            groupedActivities: Record<string, string[]> 
+            groupedActivities: Record<string, { title: string, note?: string }[]> 
         }> = {};
 
         const addUserActivity = (userId: string, userName: string | null, type: string, title: string, note?: string) => {
@@ -474,9 +473,8 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 members[userId].groupedActivities[type] = [];
             }
             
-            const fullTitle = `${title}${note ? ` - Note: ${note}` : ''}`;
-            if (!members[userId].groupedActivities[type].includes(fullTitle)) {
-                members[userId].groupedActivities[type].push(fullTitle);
+            if (!members[userId].groupedActivities[type].some(a => a.title === title && a.note === note)) {
+                members[userId].groupedActivities[type].push({ title, note });
             }
         };
 

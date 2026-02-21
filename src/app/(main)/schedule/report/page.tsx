@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useSearchParams } from 'next/navigation';
@@ -256,14 +255,14 @@ function ScheduleReportContent() {
                             <p className="text-muted-foreground text-base">No activities scheduled for {reportDate}.</p>
                         ) : viewMode === 'members' ? (
                             <div className="space-y-8">
-                                {/* Simplified Off Day Section - Styled Green */}
+                                {/* Off Day Section */}
                                 {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 && (
                                     <div className="mb-8 p-6 border rounded-md bg-primary/5 border-primary/20 break-inside-avoid">
                                         <div className="flex items-center gap-2 mb-2">
                                             <Moon className="h-5 w-5 text-primary" />
                                             <span className="text-sm font-black uppercase tracking-[0.2em] text-primary">Staff on Off Day</span>
                                         </div>
-                                        <p className="text-base font-medium text-primary/90">
+                                        <p className="text-lg font-medium text-primary">
                                             {scheduleForDate.offDayUids.map((uid, index) => {
                                                 const user = allUsers?.find(u => u.uid === uid);
                                                 if (!user) return null;
@@ -289,7 +288,7 @@ function ScheduleReportContent() {
                                                 <AvatarFallback className="bg-primary/10 text-primary text-xl">{memberData.userName.charAt(0)}</AvatarFallback>
                                             </Avatar>
                                             <div>
-                                                <span className="text-foreground">{memberData.userName}</span>
+                                                <span className="text-primary">{memberData.userName}</span>
                                                 <p className="text-sm text-muted-foreground font-normal mt-1 uppercase tracking-tighter">Daily Plan</p>
                                             </div>
                                         </h2>
@@ -298,10 +297,13 @@ function ScheduleReportContent() {
                                                 <div key={type} className="space-y-3">
                                                     <p className="font-black text-xs uppercase tracking-[0.2em] text-primary/70">{type}</p>
                                                     <ul className="space-y-3">
-                                                        {items.map((title, index) => (
+                                                        {items.map((item, index) => (
                                                             <li key={index} className="text-base flex gap-4 leading-relaxed">
                                                                 <span className="text-primary mt-1.5 font-bold">•</span>
-                                                                <span className="text-foreground/90 font-medium">{title}</span>
+                                                                <div className="flex flex-col">
+                                                                    <span className="text-foreground/90 font-medium">{item.title}</span>
+                                                                    {item.note && <span className="text-destructive text-sm italic font-medium">Note: {item.note}</span>}
+                                                                </div>
                                                             </li>
                                                         ))}
                                                     </ul>
@@ -328,16 +330,16 @@ function ScheduleReportContent() {
                                             {catData.items.map((item: any, idx: number) => (
                                                 <div key={idx} className="text-base">
                                                     {catData.type === 'Off Day' ? (
-                                                        <p className="font-medium text-primary/90 text-lg">{item.staff.join(', ')}</p>
+                                                        <p className="font-medium text-primary text-lg">{item.staff.join(', ')}</p>
                                                     ) : (
                                                         <>
                                                             <p className="font-bold text-lg">{item.title} {item.timeAtSite && <span className="text-primary">({item.timeAtSite})</span>}</p>
-                                                            {item.note && <p className="text-sm text-muted-foreground italic mt-1 bg-muted/30 p-2 rounded">Note: {item.note}</p>}
+                                                            {item.note && <p className="text-sm text-destructive italic mt-1 bg-destructive/5 p-2 rounded font-medium border border-destructive/10">Note: {item.note}</p>}
                                                             <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-2 mt-2">
                                                                 <span className="font-medium text-foreground/70">Staff:</span>
                                                                 {item.staff.length > 0 ? (
                                                                     item.staff.map((s: string, i: number) => (
-                                                                        <span key={i} className="bg-muted px-3 py-1 rounded text-sm font-medium">
+                                                                        <span key={i} className="bg-primary/10 text-primary px-3 py-1 rounded text-sm font-bold">
                                                                             {s}{i < item.staff.length - 1 ? ',' : ''}
                                                                         </span>
                                                                     ))
