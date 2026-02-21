@@ -32,6 +32,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import MeetingMembers from '@/components/meetings/meeting-members';
 
 const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -155,15 +156,6 @@ export default function EditMeetingPage() {
     return projects.filter(p => p.clientId === selectedClientId);
   }, [projects, selectedClientId, isProjectsLoading]);
 
-  const userOptions: OptionType[] = useMemo(() => {
-    return (allUsers || [])
-        .filter(user => user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role))
-        .map(user => ({
-            value: user.uid,
-            label: user.displayName || user.email,
-        }));
-  }, [allUsers]);
-
   useEffect(() => {
     if (meeting) {
       form.reset({
@@ -227,9 +219,6 @@ export default function EditMeetingPage() {
     );
   };
 
-  const latitude = form.watch('latitude');
-  const longitude = form.watch('longitude');
-
   function onSubmit(values: z.infer<typeof meetingSchema>) {
     if (!firestore || !meeting || !canEditDetails) return;
 
@@ -241,26 +230,6 @@ export default function EditMeetingPage() {
     const [date, time] = values.dateTime.split('T');
     const [rescheduledDate, rescheduledTime] = values.rescheduledDateTime ? values.rescheduledDateTime.split('T') : ['', ''];
 
-    let updatedMembers = [...(meeting.members || [])];
-    if (values.memberUids) {
-        const currentMemberIds = updatedMembers.map(m => m.uid);
-        const newIds = values.memberUids.filter(id => !currentMemberIds.includes(id));
-        const removedIds = currentMemberIds.filter(id => !values.memberUids!.includes(id));
-
-        updatedMembers = updatedMembers.filter(m => !removedIds.includes(m.uid));
-        
-        newIds.forEach(uid => {
-            const user = allUsers?.find(u => u.uid === uid);
-            if (user) {
-                updatedMembers.push({
-                    uid: user.uid,
-                    displayName: user.displayName || user.email,
-                    role: 'viewer' as const
-                });
-            }
-        });
-    }
-    
     const updatedMeetingData = {
         title: values.title,
         clientId: values.clientId || '',
@@ -281,8 +250,6 @@ export default function EditMeetingPage() {
         longitude: values.longitude || null,
         rescheduledDate,
         rescheduledTime,
-        members: updatedMembers,
-        memberUids: updatedMembers.map(m => m.uid),
     };
     
     updateDocumentNonBlocking(meetingDocRef, updatedMeetingData);
@@ -534,7 +501,7 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
-                        {/* Row 3: Date & Time, Link/Location, Status, Rescheduled (Consolidated Row) */}
+                        {/* Row 3: Date & Time, Link/Location, Status, Rescheduled */}
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -672,28 +639,6 @@ export default function EditMeetingPage() {
                             />
                         </div>
 
-                        {/* Final Row: Assign Members (Internal Staff) - Enlarged Label */}
-                        <FormField
-                            control={form.control}
-                            name="memberUids"
-                            render={({ field }) => (
-                            <FormItem className="pt-4 border-t">
-                                <FormLabel className="text-xl font-bold">Assign Members (Internal Staff)</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value || []}
-                                        onChange={field.onChange}
-                                        placeholder="Select attendees..."
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-
                         <div className="flex justify-end gap-4 pt-4">
                             <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
                             <Button type="submit" disabled={form.formState.isSubmitting}>
@@ -704,6 +649,8 @@ export default function EditMeetingPage() {
                 </form>
             </Form>
         </Card>
+
+        {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
     </div>
   );
 }

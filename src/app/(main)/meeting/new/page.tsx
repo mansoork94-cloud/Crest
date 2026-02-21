@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -21,16 +21,19 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar, ArrowLeft } from 'lucide-react';
+import { PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar, ArrowLeft, Trash2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, MeetingStatus, UserProfile, MeetingMember, MeetingType } from '@/lib/types';
+import type { Client, MeetingStatus, UserProfile, MeetingMember, MeetingType, MeetingRole } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, OptionType } from '@/components/ui/multi-select';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
 const meetingSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -47,7 +50,11 @@ const meetingSchema = z.object({
   mapLocation: z.string().url().optional().or(z.literal('')),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
-  memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
+  members: z.array(z.object({
+    uid: z.string(),
+    displayName: z.string(),
+    role: z.enum(['owner', 'editor', 'viewer']),
+  })).min(1, 'Please assign at least one user.'),
   rescheduledDateTime: z.string().optional(),
 }).refine(data => {
     if (data.status === 'postponed') {
@@ -65,6 +72,7 @@ const meetingStatusOptions = [
   { value: 'postponed', label: 'Postponed' },
 ];
 const meetingTypes: MeetingType[] = ['Online', 'Offline'];
+const meetingRoles: MeetingRole[] = ['owner', 'editor', 'viewer'];
 
 export default function NewMeetingPage() {
   const firestore = useFirestore();
@@ -76,6 +84,9 @@ export default function NewMeetingPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   
+  const [newMemberId, setNewMemberId] = useState('');
+  const [newMemberRole, setNewMemberRole] = useState<MeetingRole>('viewer');
+
   const canCreate = useMemo(() => {
     if (!profile) return false;
     return ['admin', 'manager', 'staff', 'sales'].includes(profile.role);
@@ -119,10 +130,29 @@ export default function NewMeetingPage() {
       meetingType: 'Offline',
       meetingLink: '',
       mapLocation: '',
-      memberUids: profile ? [profile.uid] : [],
+      members: [],
       rescheduledDateTime: '',
     },
   });
+
+  const { fields: memberFields, append: appendMember, remove: removeMember, update: updateMember } = useFieldArray({
+    control: form.control,
+    name: "members"
+  });
+
+  useEffect(() => {
+    if (profile) {
+      const currentMembers = form.getValues('members') || [];
+      const isAlreadyAdded = currentMembers.some(m => m.uid === profile.uid);
+      if (!isAlreadyAdded) {
+        appendMember({
+          uid: profile.uid,
+          displayName: profile.displayName || profile.email,
+          role: 'owner' as const
+        });
+      }
+    }
+  }, [profile, appendMember, form]);
   
   useLeavePrompt(form.formState.isDirty);
   
@@ -139,15 +169,14 @@ export default function NewMeetingPage() {
     form.setValue('projectId', '');
   }, [selectedClientId, form]);
 
+  const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
+    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
+  ), [allUsers]);
 
-  const userOptions: OptionType[] = useMemo(() => {
-    return (allUsers || [])
-        .filter(user => user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role))
-        .map(user => ({
-            value: user.uid,
-            label: user.displayName || user.email,
-        }));
-  }, [allUsers]);
+  const potentialNewMembers = useMemo(() => {
+    const currentMemberUids = new Set(memberFields.map(m => m.uid));
+    return staffAndUsers.filter(user => !currentMemberUids.has(user.uid));
+  }, [staffAndUsers, memberFields]);
 
   const handlePinLocation = () => {
     if (!navigator.geolocation) {
@@ -178,6 +207,20 @@ export default function NewMeetingPage() {
     );
   };
 
+  const handleAddMember = () => {
+    if (!newMemberId) return;
+    const userToAdd = allUsers?.find(u => u.uid === newMemberId);
+    if (!userToAdd) return;
+
+    appendMember({
+      uid: userToAdd.uid,
+      displayName: userToAdd.displayName || userToAdd.email,
+      role: newMemberRole,
+    });
+    setNewMemberId('');
+    setNewMemberRole('viewer');
+  };
+
   const latitude = form.watch('latitude');
   const longitude = form.watch('longitude');
 
@@ -188,23 +231,6 @@ export default function NewMeetingPage() {
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
     
     const meetingsCollectionRef = collection(firestore, 'meetings');
-
-    const members: MeetingMember[] = allUsers
-        .filter(user => values.memberUids.includes(user.uid))
-        .map(user => ({
-            uid: user.uid,
-            displayName: user.displayName || user.email,
-            role: user.uid === profile.uid ? 'owner' : 'viewer',
-        }));
-    
-    if (!values.memberUids.includes(profile.uid)) {
-        members.push({
-            uid: profile.uid,
-            displayName: profile.displayName || profile.email,
-            role: 'owner',
-        });
-        values.memberUids.push(profile.uid);
-    }
     
     const [date, time] = values.dateTime.split('T');
     const [rescheduledDate, rescheduledTime] = values.rescheduledDateTime ? values.rescheduledDateTime.split('T') : ['', ''];
@@ -228,8 +254,8 @@ export default function NewMeetingPage() {
       mapLocation: values.meetingType === 'Offline' ? (values.mapLocation || '') : '',
       latitude: values.latitude || null,
       longitude: values.longitude || null,
-      members: members,
-      memberUids: values.memberUids,
+      members: values.members,
+      memberUids: values.members.map(m => m.uid),
       rescheduledDate,
       rescheduledTime,
     };
@@ -265,9 +291,9 @@ export default function NewMeetingPage() {
             </Link>
         </Button>
         
-        <Card>
-            <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)}>
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <Card>
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div>
@@ -469,7 +495,7 @@ export default function NewMeetingPage() {
                             />
                         </div>
 
-                        {/* Row 3: Date & Time, Link/Location, Status, Rescheduled (Consolidated Row) */}
+                        {/* Row 3: Date & Time, Link/Location, Status, Rescheduled */}
                         <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -606,39 +632,118 @@ export default function NewMeetingPage() {
                                 )}
                             />
                         </div>
+                    </CardContent>
+                </Card>
 
-                        {/* Final Row: Assign Members (Internal Staff) - Enlarged Label */}
-                        <FormField
-                            control={form.control}
-                            name="memberUids"
-                            render={({ field }) => (
-                            <FormItem className="pt-4 border-t">
-                                <FormLabel className="text-xl font-bold">Assign Members (Internal Staff)</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={userOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder="Select attendees..."
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-
-                        <div className="flex justify-end gap-4 pt-4">
-                            <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Creating...' : 'Create Meeting'}
+                {profile?.role === 'admin' && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-xl font-bold">Assign Members (Internal Staff)</CardTitle>
+                        <CardDescription>Manage who has primary access to this meeting.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
+                            <Select value={newMemberId} onValueChange={setNewMemberId}>
+                                <SelectTrigger className="flex-1" disabled={isUsersLoading}>
+                                    <SelectValue placeholder={isUsersLoading ? 'Loading users...' : 'Select a user to add'} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {potentialNewMembers.length > 0 ? (
+                                        potentialNewMembers.map(user => (
+                                            <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                        ))
+                                    ) : (
+                                        <div className="p-2 text-sm text-muted-foreground">No authorized users to add.</div>
+                                    )}
+                                </SelectContent>
+                            </Select>
+                            <Select value={newMemberRole} onValueChange={(value: MeetingRole) => setNewMemberRole(value)}>
+                                <SelectTrigger className="w-[120px]">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {meetingRoles.map(role => (
+                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
+                                <UserPlus /> Add Member
                             </Button>
                         </div>
+
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>User</TableHead>
+                                    <TableHead>Role</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {memberFields.map((member, index) => (
+                                    <TableRow key={member.id}>
+                                        <TableCell>
+                                            <div className="flex items-center gap-3">
+                                                <Avatar>
+                                                    <AvatarFallback>
+                                                        {member.displayName?.charAt(0) || '?'}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <div>
+                                                    <p className="font-medium">{member.displayName || 'No Name'}</p>
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Select
+                                                value={member.role}
+                                                onValueChange={(value: MeetingRole) => updateMember(index, { ...member, role: value })}
+                                            >
+                                                <SelectTrigger className="w-[120px]">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {meetingRoles.map(role => (
+                                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Button 
+                                                type="button"
+                                                variant="ghost" 
+                                                size="icon" 
+                                                onClick={() => removeMember(index)} 
+                                                disabled={member.uid === profile?.uid}
+                                                className="text-destructive hover:text-destructive"
+                                            >
+                                                <Trash2 />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                                {memberFields.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
+                                            No staff members assigned yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
                     </CardContent>
-                </form>
-            </Form>
-        </Card>
+                </Card>
+                )}
+
+                <div className="flex justify-end pt-4">
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? 'Creating...' : 'Create Meeting'}
+                    </Button>
+                </div>
+            </form>
+        </Form>
     </div>
   );
 }

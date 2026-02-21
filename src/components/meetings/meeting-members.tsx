@@ -52,7 +52,7 @@ export default function MeetingMembers({ meeting }: MeetingMembersProps) {
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' &&
-    ['admin', 'staff', 'sales'].includes(user.role) &&
+    ['admin', 'manager', 'staff', 'sales'].includes(user.role) &&
     !members.some(member => member.uid === user.uid)
   ) || [];
 
@@ -132,8 +132,8 @@ export default function MeetingMembers({ meeting }: MeetingMembersProps) {
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Members</CardTitle>
-          <CardDescription>Manage who has access to this meeting.</CardDescription>
+          <CardTitle className="text-xl font-bold">Assign Members (Internal Staff)</CardTitle>
+          <CardDescription>Manage who has primary access to this meeting.</CardDescription>
         </CardHeader>
         <CardContent>
           {canManageMembers && (
