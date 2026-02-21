@@ -123,6 +123,7 @@ export default function NewMeetingPage() {
   
   useLeavePrompt(form.formState.isDirty);
   
+  const status = form.watch('status');
   const selectedClientId = form.watch('clientId');
   const meetingType = form.watch('meetingType');
 
@@ -594,7 +595,7 @@ export default function NewMeetingPage() {
                                     <FormItem>
                                         <FormLabel>Rescheduled Date &amp; Time</FormLabel>
                                         <FormControl>
-                                            <Input type="datetime-local" {...field} />
+                                            <Input type="datetime-local" {...field} disabled={status !== 'postponed'} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>

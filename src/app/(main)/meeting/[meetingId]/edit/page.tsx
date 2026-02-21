@@ -137,6 +137,7 @@ export default function EditMeetingPage() {
   
   const selectedClientId = form.watch('clientId');
   const meetingType = form.watch('meetingType');
+  const status = form.watch('status');
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || isProjectsLoading) return [];
@@ -620,7 +621,7 @@ export default function EditMeetingPage() {
                                     <FormItem>
                                         <FormLabel>Rescheduled Date &amp; Time</FormLabel>
                                         <FormControl>
-                                            <Input type="datetime-local" {...field} value={field.value ?? ''} />
+                                            <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={status !== 'postponed'} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
