@@ -310,7 +310,7 @@ export default function NewTroubleshootingPage() {
                                 control={form.control}
                                 name="clientId"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
+                                <FormItem>
                                     <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -400,7 +400,7 @@ export default function NewTroubleshootingPage() {
                                     control={form.control}
                                     name="projectId"
                                     render={({ field }) => (
-                                    <FormItem className="flex flex-col">
+                                    <FormItem>
                                         <FormLabel>Project (Optional)</FormLabel>
                                         <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
                                             <PopoverTrigger asChild>
@@ -472,7 +472,7 @@ export default function NewTroubleshootingPage() {
                                 control={form.control}
                                 name="status"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
+                                <FormItem>
                                     <FormLabel>Status</FormLabel>
                                     <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                         <PopoverTrigger asChild>
@@ -570,7 +570,7 @@ export default function NewTroubleshootingPage() {
                                 control={form.control}
                                 name="assistanceUids"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
+                                <FormItem>
                                     <FormLabel>Assistance (Optional)</FormLabel>
                                     <FormControl>
                                         <MultiSelect
@@ -590,7 +590,7 @@ export default function NewTroubleshootingPage() {
                                 control={form.control}
                                 name="supportType"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
+                                <FormItem>
                                     <FormLabel>Support Type</FormLabel>
                                     <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
                                         <PopoverTrigger asChild>
