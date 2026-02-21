@@ -310,7 +310,7 @@ export default function NewTroubleshootingPage() {
                                 control={form.control}
                                 name="clientId"
                                 render={({ field }) => (
-                                <FormItem className="flex flex-col">
+                                <FormItem>
                                     <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -319,7 +319,7 @@ export default function NewTroubleshootingPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
                                                             ? clients?.find(client => client.id === field.value)?.name
@@ -359,7 +359,7 @@ export default function NewTroubleshootingPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        <Button variant="outline" size="icon" asChild type="button">
+                                        <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
                                             <Link href="/clients/new">
                                                 <PlusCircle className="h-4 w-4" />
                                             </Link>
@@ -408,7 +408,7 @@ export default function NewTroubleshootingPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
                                                             ? clientProjects.find(project => project.id === field.value)?.name
@@ -481,7 +481,7 @@ export default function NewTroubleshootingPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
@@ -591,7 +591,7 @@ export default function NewTroubleshootingPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? supportTypeOptions.find(option => option.value === field.value)?.label
