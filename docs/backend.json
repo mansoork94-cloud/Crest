@@ -1282,6 +1282,8 @@
           "enum": ["Low", "Medium", "High"]
         },
         "dueDate": { "type": "string", "format": "date" },
+        "timeIn": { "type": "string", "format": "date-time", "description": "Time in of the task." },
+        "timeOut": { "type": "string", "format": "date-time", "description": "Time out of the task." },
         "assignedTo": {
           "type": "array",
           "description": "Users assigned to the task.",

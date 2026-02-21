@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -37,10 +38,28 @@ const generalTaskSchema = z.object({
   priority: z.enum(['Low', 'Medium', 'High']),
   status: z.enum(['To-do', 'In Progress', 'Done']),
   dueDate: z.string().min(1, { message: 'Due date is required.' }),
+  timeIn: z.string().optional(),
+  timeOut: z.string().optional(),
   assignedToUids: z.array(z.string()).min(1, { message: 'Please assign at least one user.' }),
   assistanceUids: z.array(z.string()).optional(),
   clientId: z.string().optional(),
   projectId: z.string().optional(),
+}).refine(data => {
+    if (data.status === 'In Progress' || data.status === 'Done') {
+        return !!data.timeIn && data.timeIn.length > 0;
+    }
+    return true;
+}, {
+    message: 'Time In is required when session is in progress or done.',
+    path: ['timeIn'],
+}).refine(data => {
+    if (data.status === 'Done') {
+        return !!data.timeOut && data.timeOut.length > 0;
+    }
+    return true;
+}, {
+    message: 'Time Out is required when session is done.',
+    path: ['timeOut'],
 });
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
@@ -56,10 +75,6 @@ export default function NewGeneralTaskPage() {
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openPriorityPopover, setOpenPriorityPopover] = useState(false);
-
-  const isManagerOrAdmin = useMemo(() => {
-    return profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
-  }, [profile]);
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
@@ -94,19 +109,16 @@ export default function NewGeneralTaskPage() {
       description: '',
       priority: 'Medium',
       status: 'To-do',
-      dueDate: '',
-      assignedToUids: [],
+      dueDate: new Date().toISOString().split('T')[0],
+      timeIn: '',
+      timeOut: '',
+      assignedToUids: profile ? [profile.uid] : [],
       assistanceUids: [],
     },
   });
 
-  useEffect(() => {
-    if (profile && !isManagerOrAdmin && form.getValues('assignedToUids').length === 0) {
-      form.setValue('assignedToUids', [profile.uid]);
-    }
-  }, [profile, isManagerOrAdmin, form]);
-
   const selectedClientId = form.watch('clientId');
+  const status = form.watch('status');
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId) return [];
@@ -152,6 +164,8 @@ export default function NewGeneralTaskPage() {
       priority: values.priority,
       status: values.status,
       dueDate: values.dueDate,
+      timeIn: values.timeIn || '',
+      timeOut: values.timeOut || '',
       clientId: selectedClient?.id || '',
       clientName: selectedClient?.name || '',
       projectId: selectedProject?.id || '',
@@ -178,13 +192,8 @@ export default function NewGeneralTaskPage() {
 
   if (isLoading || !canCreate) {
     return (
-      <div>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/general-tasks">
-                <ArrowLeft />
-                Back to General Tasks
-            </Link>
-        </Button>
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-48" />
         <Card>
           <CardHeader>
             <Skeleton className="h-7 w-48" />
@@ -199,6 +208,9 @@ export default function NewGeneralTaskPage() {
       </div>
     );
   }
+
+  const isTimeInEditable = status === 'In Progress' || status === 'Done';
+  const isTimeOutEditable = status === 'Done';
 
   return (
     <>
@@ -443,51 +455,76 @@ export default function NewGeneralTaskPage() {
                             />
                         </div>
 
-                        {isManagerOrAdmin && (
-                            <>
-                                <FormField
-                                    control={form.control}
-                                    name="assistanceUids"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Assistance (Optional)</FormLabel>
-                                        <FormControl>
-                                            <MultiSelect
-                                                options={staffOptions}
-                                                selected={field.value || []}
-                                                onChange={field.onChange}
-                                                placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
-                                                className="w-full"
-                                                disabled={isUsersLoading}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="timeIn"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Time In (Date & Time)</FormLabel>
+                                    <FormControl>
+                                        <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeInEditable} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="timeOut"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Time Out (Date & Time)</FormLabel>
+                                    <FormControl>
+                                        <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
 
-                                <FormField
-                                    control={form.control}
-                                    name="assignedToUids"
-                                    render={({ field }) => (
-                                    <FormItem className="pt-4 border-t">
-                                        <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
-                                        <FormControl>
-                                            <MultiSelect
-                                                options={staffOptions}
-                                                selected={field.value}
-                                                onChange={field.onChange}
-                                                placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                                className="w-full"
-                                                disabled={isUsersLoading}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            </>
-                         )}
+                        <FormField
+                            control={form.control}
+                            name="assistanceUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Assistance (Optional)</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={staffOptions}
+                                        selected={field.value || []}
+                                        onChange={field.onChange}
+                                        placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+
+                        <FormField
+                            control={form.control}
+                            name="assignedToUids"
+                            render={({ field }) => (
+                            <FormItem className="pt-4 border-t">
+                                <FormLabel className="text-xl font-bold">Assign Members</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={staffOptions}
+                                        selected={field.value}
+                                        onChange={field.onChange}
+                                        placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
 
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
