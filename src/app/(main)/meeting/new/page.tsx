@@ -73,18 +73,13 @@ export default function NewMeetingPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   
-  const isManagerOrAdmin = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
-
   const canCreate = useMemo(() => {
     if (!profile) return false;
     return ['admin', 'manager', 'staff', 'sales'].includes(profile.role);
   }, [profile]);
   
   useEffect(() => {
-    if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff' && profile.role !== 'sales') {
+    if (!isAuthLoading && profile && !canCreate) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -92,7 +87,7 @@ export default function NewMeetingPage() {
       });
       router.push('/meeting');
     }
-  }, [profile, isAuthLoading, router, toast]);
+  }, [profile, isAuthLoading, router, toast, canCreate]);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -150,7 +145,7 @@ export default function NewMeetingPage() {
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-        .filter(user => user.status === 'active' && ['admin', 'staff', 'sales'].includes(user.role)) // Restricted to internal roles
+        .filter(user => user.status === 'active' && ['admin', 'staff', 'sales'].includes(user.role))
         .map(user => ({
             value: user.uid,
             label: user.displayName || user.email,
@@ -233,6 +228,8 @@ export default function NewMeetingPage() {
       clientName: selectedClient?.name || '',
       concernPerson: values.concernPerson || '',
       contactNumber: values.contactNumber || '',
+      projectId: values.projectId || '',
+      projectName: selectedProject?.name || '',
       date: date,
       time: time,
       notes: values.notes,
@@ -256,12 +253,13 @@ export default function NewMeetingPage() {
       title: 'Meeting Created',
       description: `A new meeting has been created.`,
     });
+    form.reset({}, { keepValues: true });
     router.push('/meeting');
   }
 
   const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff' && profile.role !== 'sales')) {
+  if (isLoading || (profile && !canCreate)) {
     return (
       <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
@@ -301,7 +299,7 @@ export default function NewMeetingPage() {
                                 name="meetingType"
                                 render={({ field }) => (
                                 <FormItem className="space-y-1">
-                                    <FormLabel className="text-xs uppercase font-bold text-muted-foreground">Meeting Type</FormLabel>
+                                    <FormLabel className="text-xs uppercase font-bold text-muted-foreground text-right block">Meeting Type</FormLabel>
                                     <FormControl>
                                         <RadioGroup
                                             onValueChange={field.onChange}
@@ -403,65 +401,65 @@ export default function NewMeetingPage() {
                                 )}
                             />
                         </div>
-                        <div className={cn("grid grid-cols-1 gap-6", clientProjects.length > 0 ? "md:grid-cols-3" : "md:grid-cols-2")}>
-                            {clientProjects.length > 0 && (
-                                <FormField
-                                    control={form.control}
-                                    name="projectId"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Project (Optional)</FormLabel>
-                                        <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    >
-                                                        {field.value
-                                                            ? clientProjects.find(project => project.id === field.value)?.name
-                                                            : "Select a project"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandInput placeholder="Search projects..." />
-                                                    <CommandList>
-                                                        <CommandEmpty>No projects found for this client.</CommandEmpty>
-                                                        <CommandGroup>
-                                                                {clientProjects.map(project => (
-                                                                    <CommandItem
-                                                                        value={project.name}
-                                                                        key={project.id}
-                                                                        onSelect={() => {
-                                                                            form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                            setOpenProjectPopover(false)
-                                                                        }}
-                                                                    >
-                                                                        <Check
-                                                                            className={cn(
-                                                                                "mr-2 h-4 w-4",
-                                                                                project.id === field.value
-                                                                                    ? "opacity-100"
-                                                                                    : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        {project.name}
-                                                                    </CommandItem>
-                                                                ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
+                        
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="projectId"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Project (Optional)</FormLabel>
+                                    <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    disabled={!selectedClientId}
+                                                >
+                                                    {field.value
+                                                        ? clientProjects.find(project => project.id === field.value)?.name
+                                                        : "Select a project"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search projects..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No projects found for this client.</CommandEmpty>
+                                                    <CommandGroup>
+                                                            {clientProjects.map(project => (
+                                                                <CommandItem
+                                                                    value={project.name}
+                                                                    key={project.id}
+                                                                    onSelect={() => {
+                                                                        form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                        setOpenProjectPopover(false)
+                                                                    }}
+                                                                >
+                                                                    <Check
+                                                                        className={cn(
+                                                                            "mr-2 h-4 w-4",
+                                                                            project.id === field.value
+                                                                                ? "opacity-100"
+                                                                                : "opacity-0"
+                                                                        )}
+                                                                    />
+                                                                    {project.name}
+                                                                </CommandItem>
+                                                            ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="concernPerson"
@@ -489,6 +487,7 @@ export default function NewMeetingPage() {
                                 )}
                             />
                         </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <FormField
                                 control={form.control}
@@ -504,50 +503,43 @@ export default function NewMeetingPage() {
                                 )}
                             />
                         </div>
+
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                            {meetingType === 'Online' ? (
-                                <FormField
-                                    control={form.control}
-                                    name="meetingLink"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Meeting Link</FormLabel>
+                            <FormField
+                                control={form.control}
+                                name={meetingType === 'Online' ? 'meetingLink' : 'mapLocation'}
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>{meetingType === 'Online' ? 'Meeting Link' : 'Map Location URL (Optional)'}</FormLabel>
+                                    <div className="flex items-center gap-2">
                                         <FormControl>
-                                            <Input placeholder="https://meet.google.com/..." {...field} value={field.value ?? ''} />
+                                            <Input 
+                                                placeholder={meetingType === 'Online' ? "https://meet.google.com/..." : "https://maps.google.com/..."} 
+                                                {...field} 
+                                                value={field.value ?? ''} 
+                                            />
                                         </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            ) : (
-                                <FormField
-                                    control={form.control}
-                                    name="mapLocation"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Map Location URL (Optional)</FormLabel>
-                                        <div className="flex items-center gap-2">
-                                            <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
+                                        {meetingType === 'Offline' && (
                                             <Button variant="outline" type="button" onClick={handlePinLocation} size="icon">
                                                 <MapPin className="h-4 w-4" />
                                             </Button>
-                                        </div>
-                                        {latitude && longitude && (
-                                            <div className="text-sm text-muted-foreground flex items-center gap-2">
-                                                <span>Pinned at: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
-                                                <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
-                                                    form.setValue('latitude', undefined);
-                                                    form.setValue('longitude', undefined);
-                                                }}>
-                                                    <X className="h-4 w-4"/>
-                                                </Button>
-                                            </div>
                                         )}
-                                        <FormMessage />
-                                    </FormItem>
+                                    </div>
+                                    {meetingType === 'Offline' && latitude && longitude && (
+                                        <div className="text-sm text-muted-foreground flex items-center gap-2 mt-1">
+                                            <span>Pinned: {latitude.toFixed(4)}, {longitude.toFixed(4)}</span>
+                                            <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
+                                                form.setValue('latitude', undefined);
+                                                form.setValue('longitude', undefined);
+                                            }}>
+                                                <X className="h-4 w-4"/>
+                                            </Button>
+                                        </div>
                                     )}
-                                />
-                            )}
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="status"
@@ -576,10 +568,9 @@ export default function NewMeetingPage() {
                                                     <CommandGroup>
                                                         {meetingStatusOptions.map(option => (
                                                             <CommandItem
-                                                                value={option.label}
-                                                                key={option.value}
+                                                                key={option.label}
                                                                 onSelect={() => {
-                                                                    form.setValue("status", option.value)
+                                                                    form.setValue("status", option.value as MeetingStatus)
                                                                     setOpenStatusPopover(false)
                                                                 }}
                                                             >
@@ -619,28 +610,27 @@ export default function NewMeetingPage() {
                                     />
                             )}
                         </div>
-                        {isManagerOrAdmin && (
-                            <FormField
-                                control={form.control}
-                                name="memberUids"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Assign Members</FormLabel>
-                                    <FormControl>
-                                        <MultiSelect
-                                            options={userOptions}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder="Select attendees..."
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        )}
+                        
+                        <FormField
+                            control={form.control}
+                            name="memberUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Assign Members (Internal Staff)</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={userOptions}
+                                        selected={field.value}
+                                        onChange={field.onChange}
+                                        placeholder="Select attendees..."
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                     </CardContent>
                 </Card>
 
@@ -699,7 +689,8 @@ export default function NewMeetingPage() {
                                 )}
                             />
                         </CardContent>
-                    </div>
+                    </Card>
+                </div>
 
                 <div className="flex justify-end gap-4">
                     <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
