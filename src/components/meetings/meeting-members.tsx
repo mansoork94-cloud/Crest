@@ -52,7 +52,7 @@ export default function MeetingMembers({ meeting }: MeetingMembersProps) {
 
   const potentialNewMembers = allUsers?.filter(user => 
     user.status === 'active' &&
-    user.role !== 'admin' &&
+    ['admin', 'staff', 'sales'].includes(user.role) &&
     !members.some(member => member.uid === user.uid)
   ) || [];
 
@@ -148,7 +148,7 @@ export default function MeetingMembers({ meeting }: MeetingMembersProps) {
                       <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
                     ))
                   ) : (
-                    <div className="p-2 text-sm text-muted-foreground">No new users to add.</div>
+                    <div className="p-2 text-sm text-muted-foreground">No authorized users to add.</div>
                   )}
                 </SelectContent>
               </Select>

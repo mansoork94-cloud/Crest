@@ -150,7 +150,7 @@ export default function NewMeetingPage() {
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-        .filter(user => user.status === 'active' && user.role !== 'admin')
+        .filter(user => user.status === 'active' && ['admin', 'staff', 'sales'].includes(user.role))
         .map(user => ({
             value: user.uid,
             label: user.displayName || user.email,
