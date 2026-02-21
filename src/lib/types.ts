@@ -468,6 +468,16 @@ export type Schedule = {
     generalTasks?: Record<string, string>;
     inspections?: Record<string, string>;
   };
+  notes?: {
+    projects?: Record<string, string>;
+    ppmVisits?: Record<string, string>;
+    meetings?: Record<string, string>;
+    siteVisits?: Record<string, string>;
+    tickets?: Record<string, string>;
+    troubleshootings?: Record<string, string>;
+    generalTasks?: Record<string, string>;
+    inspections?: Record<string, string>;
+  };
   offDayUids?: string[];
 };
 

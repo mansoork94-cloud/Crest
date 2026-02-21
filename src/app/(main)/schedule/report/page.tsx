@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useSearchParams } from 'next/navigation';
@@ -64,7 +65,8 @@ function ScheduleReportContent() {
                 items: scheduledVisitsForDate.map(v => ({
                     title: `${v.clientName}: ${v.title}`,
                     staff: v.members?.map(m => m.displayName) || [],
-                    timeAtSite: v.timeAtSite
+                    timeAtSite: v.timeAtSite,
+                    note: v.note
                 }))
             });
         }
@@ -77,7 +79,8 @@ function ScheduleReportContent() {
                 items: combinedMeetings.map(m => ({
                     title: `${m.clientName || 'Internal'}: ${m.title}`,
                     staff: m.members?.map((mem: any) => mem.displayName) || [],
-                    timeAtSite: m.timeAtSite
+                    timeAtSite: m.timeAtSite,
+                    note: m.note
                 }))
             });
         }
@@ -89,7 +92,8 @@ function ScheduleReportContent() {
                 items: scheduledSiteVisitsForDate.map(v => ({
                     title: `${v.clientName || 'Internal'}: ${v.title}`,
                     staff: v.members?.map(m => m.displayName) || [],
-                    timeAtSite: v.timeAtSite
+                    timeAtSite: v.timeAtSite,
+                    note: v.note
                 }))
             });
         }
@@ -102,7 +106,8 @@ function ScheduleReportContent() {
                 items: projectItems.map(p => ({
                     title: `${p.clientName}: ${p.projectName}`,
                     staff: p.projectMembers.map(m => m.displayName) || [],
-                    timeAtSite: p.timeAtSite
+                    timeAtSite: p.timeAtSite,
+                    note: p.note
                 }))
             });
         }
@@ -114,7 +119,8 @@ function ScheduleReportContent() {
                 items: scheduledTicketsForDate.map(t => ({
                     title: `${t.clientName}: ${t.title}`,
                     staff: t.assignedTo?.map(a => a.displayName) || [],
-                    timeAtSite: t.timeAtSite
+                    timeAtSite: t.timeAtSite,
+                    note: t.note
                 }))
             });
         }
@@ -129,7 +135,8 @@ function ScheduleReportContent() {
                     return {
                         title: `${s.clientName || 'Internal'}: ${s.title}`,
                         staff,
-                        timeAtSite: s.timeAtSite
+                        timeAtSite: s.timeAtSite,
+                        note: s.note
                     };
                 })
             });
@@ -142,7 +149,8 @@ function ScheduleReportContent() {
                 items: scheduledGeneralTasksForDate.map(t => ({
                     title: t.title,
                     staff: t.assignedTo?.map(a => a.displayName) || [],
-                    timeAtSite: t.timeAtSite
+                    timeAtSite: t.timeAtSite,
+                    note: t.note
                 }))
             });
         }
@@ -154,7 +162,8 @@ function ScheduleReportContent() {
                 items: scheduledInspectionsForDate.map(i => ({
                     title: `${i.siteName}: ${i.title}`,
                     staff: i.inspectors?.map(ins => ins.displayName) || [],
-                    timeAtSite: i.timeAtSite
+                    timeAtSite: i.timeAtSite,
+                    note: i.note
                 }))
             });
         }
@@ -323,6 +332,7 @@ function ScheduleReportContent() {
                                                     ) : (
                                                         <>
                                                             <p className="font-bold">{item.title} {item.timeAtSite && <span className="text-primary">({item.timeAtSite})</span>}</p>
+                                                            {item.note && <p className="text-xs text-muted-foreground italic mt-0.5">Note: {item.note}</p>}
                                                             <div className="text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 mt-1">
                                                                 <span className="font-medium">Staff:</span>
                                                                 {item.staff.length > 0 ? (

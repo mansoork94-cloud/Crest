@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -163,6 +164,24 @@ export default function CreateSchedulePage() {
         times: {
             [category]: {
                 [entityId]: timeAtSite
+            }
+        }
+    }, { merge: true });
+  };
+
+  const updateScheduleNote = (category: string, entityId: string, note: string) => {
+    if (!firestore || !profile || !date) return;
+
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const baseData = getBaseScheduleData();
+    if (!baseData) return;
+
+    setDocumentNonBlocking(scheduleRef, {
+        ...baseData,
+        notes: {
+            [category]: {
+                [entityId]: note
             }
         }
     }, { merge: true });
@@ -365,6 +384,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Title</TableHead>
                                       <TableHead>Members</TableHead>
                                       <TableHead>Time at Site</TableHead>
+                                      <TableHead>Notes</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -389,6 +409,14 @@ export default function CreateSchedulePage() {
                                                   value={visit.timeAtSite || ''}
                                                   onChange={(e) => updateScheduleTime('ppmVisits', visit.id, e.target.value)}
                                                   className="w-32"
+                                              />
+                                          </TableCell>
+                                          <TableCell>
+                                              <Input
+                                                  placeholder="Add note..."
+                                                  value={visit.note || ''}
+                                                  onChange={(e) => updateScheduleNote('ppmVisits', visit.id, e.target.value)}
+                                                  className="w-full min-w-[150px]"
                                               />
                                           </TableCell>
                                           <TableCell>
@@ -428,6 +456,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Title</TableHead>
                                       <TableHead>Members</TableHead>
                                       <TableHead>Time at Site</TableHead>
+                                      <TableHead>Notes</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -456,6 +485,14 @@ export default function CreateSchedulePage() {
                                                   value={meeting.timeAtSite || ''}
                                                   onChange={(e) => updateScheduleTime('meetings', meeting.id, e.target.value)}
                                                   className="w-32"
+                                              />
+                                          </TableCell>
+                                          <TableCell>
+                                              <Input
+                                                  placeholder="Add note..."
+                                                  value={meeting.note || ''}
+                                                  onChange={(e) => updateScheduleNote('meetings', meeting.id, e.target.value)}
+                                                  className="w-full min-w-[150px]"
                                               />
                                           </TableCell>
                                           <TableCell>
@@ -495,6 +532,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Title</TableHead>
                                       <TableHead>Members</TableHead>
                                       <TableHead>Time at Site</TableHead>
+                                      <TableHead>Notes</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -523,6 +561,14 @@ export default function CreateSchedulePage() {
                                               value={visit.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('siteVisits', visit.id, e.target.value)}
                                               className="w-32"
+                                          />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              placeholder="Add note..."
+                                              value={visit.note || ''}
+                                              onChange={(e) => updateScheduleNote('siteVisits', visit.id, e.target.value)}
+                                              className="w-full min-w-[150px]"
                                           />
                                       </TableCell>
                                       <TableCell>
@@ -562,6 +608,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Tasks for {date}</TableHead>
                                       <TableHead>Staff Members</TableHead>
                                       <TableHead>Time at Site</TableHead>
+                                      <TableHead>Notes</TableHead>
                                   </TableRow>
                               </TableHeader>
                               <TableBody>
@@ -608,6 +655,14 @@ export default function CreateSchedulePage() {
                                               className="w-32"
                                           />
                                       </TableCell>
+                                      <TableCell className='align-top'>
+                                          <Input
+                                              placeholder="Add note..."
+                                              value={projectData?.note || ''}
+                                              onChange={(e) => updateScheduleNote('projects', project.id, e.target.value)}
+                                              className="w-full min-w-[150px]"
+                                          />
+                                      </TableCell>
                                   </TableRow>
                                 )})}
                               </TableBody>
@@ -637,6 +692,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Title</TableHead>
                                       <TableHead>Assigned To</TableHead>
                                       <TableHead>Time at Site</TableHead>
+                                      <TableHead>Notes</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -661,6 +717,14 @@ export default function CreateSchedulePage() {
                                               value={ticket.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('tickets', ticket.id, e.target.value)}
                                               className="w-32"
+                                          />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              placeholder="Add note..."
+                                              value={ticket.note || ''}
+                                              onChange={(e) => updateScheduleNote('tickets', ticket.id, e.target.value)}
+                                              className="w-full min-w-[150px]"
                                           />
                                       </TableCell>
                                       <TableCell>
@@ -700,6 +764,7 @@ export default function CreateSchedulePage() {
                             <TableHead>Title</TableHead>
                             <TableHead>Members</TableHead>
                             <TableHead>Time at Site</TableHead>
+                            <TableHead>Notes</TableHead>
                             <TableHead>Date</TableHead>
                           </TableRow>
                         </TableHeader>
@@ -724,6 +789,14 @@ export default function CreateSchedulePage() {
                                       value={session.timeAtSite || ''}
                                       onChange={(e) => updateScheduleTime('troubleshootings', session.id, e.target.value)}
                                       className="w-32"
+                                  />
+                              </TableCell>
+                              <TableCell>
+                                  <Input
+                                      placeholder="Add note..."
+                                      value={session.note || ''}
+                                      onChange={(e) => updateScheduleNote('troubleshootings', session.id, e.target.value)}
+                                      className="w-full min-w-[150px]"
                                   />
                               </TableCell>
                               <TableCell>
@@ -763,6 +836,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Assigned To</TableHead>
                                       <TableHead>Priority</TableHead>
                                       <TableHead>Time at Site</TableHead>
+                                      <TableHead>Notes</TableHead>
                                       <TableHead>Due Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -789,6 +863,14 @@ export default function CreateSchedulePage() {
                                               value={task.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('generalTasks', task.id, e.target.value)}
                                               className="w-32"
+                                          />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              placeholder="Add note..."
+                                              value={task.note || ''}
+                                              onChange={(e) => updateScheduleNote('generalTasks', task.id, e.target.value)}
+                                              className="w-full min-w-[150px]"
                                           />
                                       </TableCell>
                                       <TableCell>
@@ -828,6 +910,7 @@ export default function CreateSchedulePage() {
                                       <TableHead>Site</TableHead>
                                       <TableHead>Inspectors</TableHead>
                                       <TableHead>Time at Site</TableHead>
+                                      <TableHead>Notes</TableHead>
                                       <TableHead>Date</TableHead>
                                   </TableRow>
                               </TableHeader>
@@ -852,6 +935,14 @@ export default function CreateSchedulePage() {
                                               value={inspection.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('inspections', inspection.id, e.target.value)}
                                               className="w-32"
+                                          />
+                                      </TableCell>
+                                      <TableCell>
+                                          <Input
+                                              placeholder="Add note..."
+                                              value={inspection.note || ''}
+                                              onChange={(e) => updateScheduleNote('inspections', inspection.id, e.target.value)}
+                                              className="w-full min-w-[150px]"
                                           />
                                       </TableCell>
                                       <TableCell>

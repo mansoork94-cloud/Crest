@@ -80,6 +80,7 @@ function ReportContent({ date }: { date: string | null }) {
                                                 <span className="font-semibold">{visit.clientName}:</span> {visit.title}
                                                 {visit.timeAtSite && <span className="ml-2 text-primary font-medium">({visit.timeAtSite})</span>}
                                             </p>
+                                            {visit.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {visit.note}</p>}
                                             <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
                                         </li>
                                     ))}
@@ -98,6 +99,7 @@ function ReportContent({ date }: { date: string | null }) {
                                                 <span className="font-semibold">{appt.clientName || 'Internal'}:</span> {appt.title}
                                                 {appt.timeAtSite && <span className="ml-2 text-primary font-medium">({appt.timeAtSite})</span>}
                                             </p>
+                                            {appt.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {appt.note}</p>}
                                             <p className="text-sm text-muted-foreground pl-2">Members: {appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
                                         </li>
                                     ))}
@@ -116,6 +118,7 @@ function ReportContent({ date }: { date: string | null }) {
                                                 <span className="font-semibold">{visit.clientName || 'Internal'}:</span> {visit.title}
                                                 {visit.timeAtSite && <span className="ml-2 text-primary font-medium">({visit.timeAtSite})</span>}
                                             </p>
+                                            {visit.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {visit.note}</p>}
                                             <p className="text-sm text-muted-foreground pl-2">Members: {visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</p>
                                         </li>
                                     ))}
@@ -134,6 +137,7 @@ function ReportContent({ date }: { date: string | null }) {
                                                 <span className="font-semibold">{clientName}</span>
                                                 {data.timeAtSite && <span className="ml-2 text-primary font-medium">({data.timeAtSite})</span>}
                                             </p>
+                                            {data.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {data.note}</p>}
                                             <div className="pl-4 mt-2">
                                                 <p className="text-sm font-medium">Members:</p>
                                                 <p className="text-sm text-muted-foreground pl-2 mb-2">{data.projectMembers.map(m => m.displayName).join(', ') || 'N/A'}</p>
@@ -155,6 +159,7 @@ function ReportContent({ date }: { date: string | null }) {
                                                 <span className="font-semibold">{ticket.clientName}:</span> {ticket.title}
                                                 {ticket.timeAtSite && <span className="ml-2 text-primary font-medium">({ticket.timeAtSite})</span>}
                                             </p>
+                                            {ticket.note && <p className="text-xs text-muted-foreground italic pl-2">Note: {ticket.note}</p>}
                                             <p className="text-sm text-muted-foreground pl-2">Assigned To: {ticket.assignedTo?.map(a => a.displayName).join(', ') || 'Unassigned'}</p>
                                         </li>
                                     ))}
