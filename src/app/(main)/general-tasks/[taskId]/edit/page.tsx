@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -63,8 +62,9 @@ export default function EditGeneralTaskPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openPriorityPopover, setOpenPriorityPopover] = useState(false);
 
+  // Updated to include staff role as requested
   const isManagerOrAdmin = useMemo(() => {
-    return profile?.role === 'admin' || profile?.role === 'manager';
+    return profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
   }, [profile]);
 
   const taskRef = useMemoFirebase(() => {

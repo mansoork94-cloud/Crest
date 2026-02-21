@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -58,8 +57,9 @@ export default function NewGeneralTaskPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openPriorityPopover, setOpenPriorityPopover] = useState(false);
 
+  // Updated to include staff role as requested
   const isManagerOrAdmin = useMemo(() => {
-    return profile?.role === 'admin' || profile?.role === 'manager';
+    return profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
   }, [profile]);
 
   const canCreate = useMemo(() => {
@@ -454,7 +454,7 @@ export default function NewGeneralTaskPage() {
                                         <FormLabel>Assistance (Optional)</FormLabel>
                                         <FormControl>
                                             <MultiSelect
-                                                options={userOptions}
+                                                options={staffOptions}
                                                 selected={field.value || []}
                                                 onChange={field.onChange}
                                                 placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
