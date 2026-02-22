@@ -127,10 +127,11 @@ export default function SiteDetailPage() {
 
     const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
 
-    // Automatic NVR Camera Count Sync
+    // Automatic Synchronization of Totals
     useEffect(() => {
-        if (!canManage || !firestore || !nvrs || !cameras || isSiteDetailLoading || areNvrsLoading || areCamerasLoading) return;
+        if (!canManage || !firestore || !nvrs || !cameras || !siteDetail || isSiteDetailLoading || areNvrsLoading || areCamerasLoading) return;
 
+        // 1. Sync individual NVR camera counts
         const nvrCounts = cameras.reduce((acc, camera) => {
             if (camera.nvr) {
                 acc[camera.nvr] = (acc[camera.nvr] || 0) + 1;
@@ -141,11 +142,22 @@ export default function SiteDetailPage() {
         nvrs.forEach(nvr => {
             const expectedCount = nvrCounts[nvr.nvrNumber] || 0;
             if (nvr.totalChannels !== expectedCount) {
-                const nvrRef = doc(firestore, 'siteDetails', siteDetailId, 'nvrs', nvr.id);
-                updateDocumentNonBlocking(nvrRef, { totalChannels: expectedCount });
+                const nvrDocRef = doc(firestore, 'siteDetails', siteDetailId, 'nvrs', nvr.id);
+                updateDocumentNonBlocking(nvrDocRef, { totalChannels: expectedCount });
             }
         });
-    }, [nvrs, cameras, firestore, siteDetailId, isSiteDetailLoading, areNvrsLoading, areCamerasLoading, canManage]);
+
+        // 2. Sync Site-Level totals
+        const totalCamerasAtSite = cameras.length;
+        const totalNvrsAtSite = nvrs.length;
+
+        if (siteDetail.totalCameras !== totalCamerasAtSite || siteDetail.totalNvrs !== totalNvrsAtSite) {
+            updateDocumentNonBlocking(siteDetailRef, { 
+                totalCameras: totalCamerasAtSite,
+                totalNvrs: totalNvrsAtSite
+            });
+        }
+    }, [nvrs, cameras, siteDetail, firestore, siteDetailId, isSiteDetailLoading, areNvrsLoading, areCamerasLoading, canManage, siteDetailRef]);
 
     // Helper to get available options for a filter based on OTHER active filters (Cascading Facets)
     const getAvailableOptions = useCallback((field: keyof Camera, currentFilters: any) => {

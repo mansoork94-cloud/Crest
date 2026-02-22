@@ -15,6 +15,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, useAuth } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
@@ -94,8 +95,8 @@ export default function NewSiteDetailPage() {
       contactPhone: '',
       notes: '',
       mccId: '',
-      totalCameras: undefined,
-      totalNvrs: undefined,
+      totalCameras: 0,
+      totalNvrs: 0,
       siteType: undefined,
       amcType: undefined,
     },
@@ -543,10 +544,11 @@ export default function NewSiteDetailPage() {
                                     name="totalCameras"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Total Cameras (Optional)</FormLabel>
+                                        <FormLabel>Total Cameras</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} readOnly className="bg-muted" />
                                         </FormControl>
+                                        <FormDescription>Calculated from camera inventory.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -556,10 +558,11 @@ export default function NewSiteDetailPage() {
                                     name="totalNvrs"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Total NVRs (Optional)</FormLabel>
+                                        <FormLabel>Total NVRs</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} readOnly className="bg-muted" />
                                         </FormControl>
+                                        <FormDescription>Calculated from NVR inventory.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                     )}
