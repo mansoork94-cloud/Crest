@@ -70,6 +70,11 @@ export default function NewSiteVisitPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
+  const canCreate = useMemo(() => {
+    if (!profile) return false;
+    return ['admin', 'manager', 'staff'].includes(profile.role);
+  }, [profile]);
+  
   useEffect(() => {
     if (!isAuthLoading && profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff') {
       toast({
@@ -485,6 +490,7 @@ export default function NewSiteVisitPage() {
                                 />
                                 </div>
 
+                                {isManagerOrAdmin && (
                                 <Card>
                                     <CardHeader>
                                         <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
@@ -582,6 +588,7 @@ export default function NewSiteVisitPage() {
                                         </Table>
                                     </CardContent>
                                 </Card>
+                                )}
                             </div>
                             <div className="lg:col-span-1">
                                 <FormField

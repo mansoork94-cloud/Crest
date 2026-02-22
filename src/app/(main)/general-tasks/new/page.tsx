@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -86,6 +85,11 @@ export default function NewGeneralTaskPage() {
   
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<GeneralTaskRole>('viewer');
+
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
@@ -558,7 +562,7 @@ export default function NewGeneralTaskPage() {
                     </CardContent>
                 </Card>
 
-                {profile?.role === 'admin' && (
+                {isManagerOrAdmin && (
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-xl font-bold">Assign Members</CardTitle>

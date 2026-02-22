@@ -91,6 +91,11 @@ export default function NewTroubleshootingPage() {
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<TroubleshootingRole>('viewer');
 
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   const canCreate = useMemo(() => {
     if (!profile) return false;
     return ['admin', 'manager', 'staff'].includes(profile.role);
@@ -715,7 +720,7 @@ export default function NewTroubleshootingPage() {
                     </CardContent>
                 </Card>
 
-                {profile?.role === 'admin' && (
+                {isManagerOrAdmin && (
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-xl font-bold">Assign Members</CardTitle>

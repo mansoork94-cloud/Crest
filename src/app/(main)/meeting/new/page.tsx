@@ -87,6 +87,11 @@ export default function NewMeetingPage() {
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<MeetingRole>('viewer');
 
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   const canCreate = useMemo(() => {
     if (!profile) return false;
     return ['admin', 'manager', 'staff', 'sales'].includes(profile.role);
@@ -347,7 +352,7 @@ export default function NewMeetingPage() {
                                 control={form.control}
                                 name="clientId"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Client (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
@@ -635,7 +640,7 @@ export default function NewMeetingPage() {
                     </CardContent>
                 </Card>
 
-                {profile?.role === 'admin' && (
+                {isManagerOrAdmin && (
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-xl font-bold">Assign Members (Internal Staff)</CardTitle>
