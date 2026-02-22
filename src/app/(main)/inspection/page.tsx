@@ -143,12 +143,14 @@ export default function InspectionsPage() {
         <div>
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-headline font-bold">Inspections</h1>
-                <Button asChild>
-                    <Link href="/inspection/new">
-                        <PlusCircle />
-                        Create Inspection
-                    </Link>
-                </Button>
+                {canManage && (
+                    <Button asChild>
+                        <Link href="/inspection/new">
+                            <PlusCircle />
+                            Create Inspection
+                        </Link>
+                    </Button>
+                )}
             </div>
              {canManage && numSelected > 0 && (
                 <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">

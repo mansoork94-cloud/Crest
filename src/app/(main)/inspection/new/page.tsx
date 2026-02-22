@@ -19,7 +19,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole } from '@/lib/types';
@@ -32,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Badge } from '@/components/ui/badge';
 
 const inspectionSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -59,6 +60,13 @@ const statusOptions = inspectionStatuses.map(status => ({
   label: status.charAt(0).toUpperCase() + status.slice(1)
 }));
 
+const statusStyles: Record<string, string> = {
+    Scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+    'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+    Completed: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+    Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+};
+
 export default function NewInspectionPage() {
   const firestore = useFirestore();
   const router = useRouter();
@@ -85,7 +93,8 @@ export default function NewInspectionPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    return ['admin', 'manager', 'staff'].includes(profile.role);
+    // Strictly restrict to admin and manager
+    return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
@@ -141,6 +150,7 @@ export default function NewInspectionPage() {
   const inspectionType = form.watch('inspectionType');
   const selectedMccId = form.watch('mccId');
   const selectedSiteId = form.watch('siteId');
+  const status = form.watch('status');
   
   const mccIdOptions = useMemo(() => {
     if (!amcs) return [];
@@ -230,7 +240,7 @@ export default function NewInspectionPage() {
 
   const isLoading = isAuthLoading || isUsersLoading || isAmcsLoading;
 
-  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff')) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
     return <Skeleton className="h-screen w-full" />;
   }
 
@@ -248,8 +258,11 @@ export default function NewInspectionPage() {
                     <CardHeader>
                         <div className="flex justify-between items-center">
                             <div>
-                                <CardTitle className="font-headline text-2xl">New Inspection</CardTitle>
-                                <CardDescription>
+                                <div className="flex items-center gap-3">
+                                    <CardTitle className="font-headline text-2xl">New Inspection</CardTitle>
+                                    <Badge className={cn("capitalize", statusStyles[status])}>{status}</Badge>
+                                </div>
+                                <CardDescription className="mt-1">
                                     Fill out the form to create a new inspection.
                                 </CardDescription>
                             </div>
