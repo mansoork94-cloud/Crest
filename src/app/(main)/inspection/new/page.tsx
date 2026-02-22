@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -370,7 +369,7 @@ export default function NewInspectionPage() {
                                 name="admccInspectorMobile"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>ADMCC Mobile Number (Optional)</FormLabel>
+                                    <FormLabel>Mobile Number (Optional)</FormLabel>
                                     <FormControl>
                                         <Input placeholder="Inspector's Mobile" {...field} className="h-10" />
                                     </FormControl>
