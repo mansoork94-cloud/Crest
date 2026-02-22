@@ -19,7 +19,7 @@ import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNon
 import { useProjects } from '@/context/projects-context';
 import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
 import Link from 'next/link';
@@ -28,8 +28,10 @@ import type { Client, SiteVisit, SiteVisitStatus } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import SiteVisitMembers from '@/components/site-visits/site-visit-members';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Separator } from '@/components/ui/separator';
+import SiteVisitMembers from '@/components/site-visits/site-visit-members';
 
 const siteVisitSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -213,7 +215,7 @@ export default function EditSiteVisitPage() {
 
   if (isLoading || !canEditDetails) {
     return (
-      <div>
+      <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/site-visit">
                 <ArrowLeft />
@@ -249,15 +251,14 @@ export default function EditSiteVisitPage() {
       </Button>
       <Form {...form}>
         <form onSubmit={form.handleSubmit(onSubmit)}>
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="lg:col-span-2 space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="font-headline text-2xl">Edit Site Visit Details</CardTitle>
-                  <CardDescription>Update details for the site visit.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-6 pt-4">
+          <Card>
+            <CardHeader>
+              <CardTitle className="font-headline text-2xl">Edit Site Visit</CardTitle>
+              <CardDescription>Update all information for this visit in a single panel.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-8">
+                {/* Core Details */}
+                <div className="space-y-6 pt-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <FormField
                         control={form.control}
@@ -444,42 +445,47 @@ export default function EditSiteVisitPage() {
                         )}
                       />
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
+                </div>
 
-            <div className="lg:col-span-1 space-y-6">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-xl font-bold">Notes</CardTitle>
-                  <CardDescription>Documentation for this visit.</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <FormField
-                    control={form.control}
-                    name="notes"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormControl>
-                          <Textarea placeholder="Enter any notes for the site visit..." {...field} value={field.value ?? ''} rows={10} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                </CardContent>
-              </Card>
+                <Separator />
 
-              {isManagerOrAdmin && <SiteVisitMembers siteVisit={siteVisit} />}
+                {/* Notes */}
+                <div className="space-y-4">
+                    <FormLabel className="text-lg font-bold">Visit Notes</FormLabel>
+                    <FormField
+                        control={form.control}
+                        name="notes"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormControl>
+                                <Textarea placeholder="Enter any notes for the site visit..." {...field} value={field.value ?? ''} rows={6} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </div>
 
-              <div className="flex justify-end pt-4">
-                <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </div>
-            </div>
-          </div>
+                {/* Members - Nested within the same card frame */}
+                {isManagerOrAdmin && (
+                    <>
+                        <Separator />
+                        <div className="space-y-4">
+                            <FormLabel className="text-lg font-bold">Team Assignment</FormLabel>
+                            <SiteVisitMembers siteVisit={siteVisit} />
+                        </div>
+                    </>
+                )}
+            </CardContent>
+            <CardFooter className="justify-end border-t pt-6">
+                <div className="flex gap-4">
+                    <Button type="button" variant="outline" onClick={() => router.push('/site-visit')}>Cancel</Button>
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                </div>
+            </CardFooter>
+          </Card>
         </form>
       </Form>
     </>
