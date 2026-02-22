@@ -395,28 +395,6 @@ export default function EditSiteVisitPage() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                       <FormField
-                        control={form.control}
-                        name="status"
-                        render={({ field }) => (
-                          <FormItem>
-                            <FormLabel>Status</FormLabel>
-                            <Select value={field.value} onValueChange={(value: SiteVisitStatus) => field.onChange(value)}>
-                              <FormControl>
-                                <SelectTrigger>
-                                  <SelectValue placeholder="Select a status" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent>
-                                {siteVisitStatuses.map(status => (
-                                  <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                            <FormMessage />
-                          </FormItem>
-                        )}
-                      />
-                      <FormField
                           control={form.control}
                           name="mapLocation"
                           render={({ field }) => (
@@ -442,6 +420,28 @@ export default function EditSiteVisitPage() {
                               <FormMessage />
                           </FormItem>
                           )}
+                      />
+                      <FormField
+                        control={form.control}
+                        name="status"
+                        render={({ field }) => (
+                          <FormItem>
+                            <FormLabel>Status</FormLabel>
+                            <Select value={field.value} onValueChange={(value: SiteVisitStatus) => field.onChange(value)}>
+                              <FormControl>
+                                <SelectTrigger>
+                                  <SelectValue placeholder="Select a status" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent>
+                                {siteVisitStatuses.map(status => (
+                                  <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                            <FormMessage />
+                          </FormItem>
+                        )}
                       />
                     </div>
                   </div>
