@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -6,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -92,7 +94,7 @@ export default function CreateSchedulePage() {
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
     (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
     (scheduledInspectionsForDate.length > 0 ? 'inspections' : undefined),
-    (scheduleForDate?.offDayUids?.length ? 'off-day' : undefined),
+    (scheduleForDate?.offDayUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
   ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, scheduleForDate]);
 
   const isDirty = useMemo(() => {
@@ -147,6 +149,19 @@ export default function CreateSchedulePage() {
     setDocumentNonBlocking(scheduleRef, {
         ...baseData,
         offDayUids: uids
+    }, { merge: true });
+  };
+
+  const updateOffDayNote = (note: string) => {
+    if (!firestore || !profile || !date) return;
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const baseData = getBaseScheduleData();
+    if (!baseData) return;
+
+    setDocumentNonBlocking(scheduleRef, {
+        ...baseData,
+        offDayNote: note
     }, { merge: true });
   };
 
@@ -349,8 +364,8 @@ export default function CreateSchedulePage() {
                       <Badge variant="secondary">{scheduleForDate?.offDayUids?.length || 0}</Badge>
                     </div>
                   </AccordionTrigger>
-                  <AccordionContent className="px-6 pb-6 pt-0">
-                    <div className="space-y-4">
+                  <AccordionContent className="px-6 pb-6 pt-0 space-y-6">
+                    <div className="space-y-2">
                       <Label>Select Staff on Off-Day</Label>
                       <MultiSelect
                         options={staffUserOptions}
@@ -359,6 +374,16 @@ export default function CreateSchedulePage() {
                         placeholder="Select staff who are off today..."
                         className="w-full"
                         disabled={isUsersLoading}
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label htmlFor="offDayNote">Off Day Note</Label>
+                      <Textarea 
+                        id="offDayNote"
+                        placeholder="Reasons for off-day staff (e.g. Sick, Annual Leave)..."
+                        value={scheduleForDate?.offDayNote || ''}
+                        onChange={(e) => updateOffDayNote(e.target.value)}
+                        rows={3}
                       />
                     </div>
                   </AccordionContent>

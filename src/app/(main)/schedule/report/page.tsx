@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useSearchParams } from 'next/navigation';
@@ -41,8 +42,8 @@ function ScheduleReportContent() {
         const cats: any[] = [];
 
         // Off Day
-        if (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) {
-            const offStaff = scheduleForDate.offDayUids.map(uid => {
+        if ((scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote) {
+            const offStaff = (scheduleForDate?.offDayUids || []).map(uid => {
                 const u = allUsers?.find(user => user.uid === uid);
                 return u?.displayName || u?.email || 'Unknown';
             });
@@ -52,7 +53,8 @@ function ScheduleReportContent() {
                 items: [{
                     title: 'Staff on Leave',
                     staff: offStaff,
-                    timeAtSite: ''
+                    timeAtSite: '',
+                    note: scheduleForDate?.offDayNote
                 }]
             });
         }
@@ -185,7 +187,7 @@ function ScheduleReportContent() {
     }
     
     const reportDate = format(new Date(date), 'PPP');
-    const hasContent = activitiesByMember.length > 0 || (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0);
+    const hasContent = activitiesByMember.length > 0 || (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote;
 
     return (
         <>
@@ -256,14 +258,14 @@ function ScheduleReportContent() {
                         ) : viewMode === 'members' ? (
                             <div className="space-y-8">
                                 {/* Off Day Section */}
-                                {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 && (
+                                {((scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote) && (
                                     <div className="mb-8 p-6 border rounded-md bg-primary/5 border-primary/20 break-inside-avoid">
                                         <div className="flex items-center gap-2 mb-2">
                                             <Moon className="h-5 w-5 text-primary" />
                                             <span className="text-sm font-black uppercase tracking-[0.2em] text-primary">Staff on Off Day</span>
                                         </div>
                                         <p className="text-lg font-medium text-primary">
-                                            {scheduleForDate.offDayUids.map((uid, index) => {
+                                            {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 ? scheduleForDate.offDayUids.map((uid, index) => {
                                                 const user = allUsers?.find(u => u.uid === uid);
                                                 if (!user) return null;
                                                 return (
@@ -272,8 +274,13 @@ function ScheduleReportContent() {
                                                         {index < (scheduleForDate.offDayUids?.length || 0) - 1 ? ', ' : ''}
                                                     </span>
                                                 );
-                                            })}
+                                            }) : <span className="italic">N/A</span>}
                                         </p>
+                                        {scheduleForDate?.offDayNote && (
+                                            <p className="text-sm text-destructive italic mt-3 font-medium border-t border-primary/10 pt-2">
+                                                Note: {scheduleForDate.offDayNote}
+                                            </p>
+                                        )}
                                     </div>
                                 )}
 
@@ -330,7 +337,10 @@ function ScheduleReportContent() {
                                             {catData.items.map((item: any, idx: number) => (
                                                 <div key={idx} className="text-base">
                                                     {catData.type === 'Off Day' ? (
-                                                        <p className="font-medium text-primary text-lg">{item.staff.join(', ')}</p>
+                                                        <div className="space-y-3">
+                                                            <p className="font-medium text-primary text-lg">{item.staff.length > 0 ? item.staff.join(', ') : <span className="italic">N/A</span>}</p>
+                                                            {item.note && <p className="text-sm text-destructive italic font-medium border-t border-primary/10 pt-2">Note: {item.note}</p>}
+                                                        </div>
                                                     ) : (
                                                         <>
                                                             <p className="font-bold text-lg">{item.title} {item.timeAtSite && <span className="text-primary">({item.timeAtSite})</span>}</p>

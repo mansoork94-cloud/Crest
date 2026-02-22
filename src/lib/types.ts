@@ -500,6 +500,7 @@ export type Schedule = {
     inspections?: Record<string, string>;
   };
   offDayUids?: string[];
+  offDayNote?: string;
 };
 
 export type CompanyProfile = {
