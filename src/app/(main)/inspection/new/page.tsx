@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -53,6 +52,11 @@ const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Com
 const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 const inspectionRoles: InspectionRole[] = ['owner', 'editor', 'viewer'];
 
+const statusOptions = inspectionStatuses.map(status => ({
+  value: status,
+  label: status.charAt(0).toUpperCase() + status.slice(1)
+}));
+
 export default function NewInspectionPage() {
   const firestore = useFirestore();
   const router = useRouter();
@@ -71,11 +75,6 @@ export default function NewInspectionPage() {
   
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<InspectionRole>('viewer');
-
-  const isManagerOrAdmin = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
@@ -227,11 +226,6 @@ export default function NewInspectionPage() {
     return <Skeleton className="h-screen w-full" />;
   }
 
-  const inspectionStatusOptions = inspectionStatuses.map(status => ({
-    value: status,
-    label: status.charAt(0).toUpperCase() + status.slice(1)
-  }));
-
   return (
     <>
       <Button variant="ghost" asChild className="mb-6">
@@ -307,7 +301,7 @@ export default function NewInspectionPage() {
                                                 <Command>
                                                     <CommandInput placeholder="Search contracts..." />
                                                     <CommandList>
-                                                        <CommandEmpty>No ADMCC contracts found.</CommandEmpty>
+                                                        <CommandEmpty>No client found.</CommandEmpty>
                                                         <CommandGroup>
                                                             {amcs?.filter(amc => amc.amcType === 'ADMCC').map(amc => (
                                                                 <CommandItem
@@ -393,13 +387,13 @@ export default function NewInspectionPage() {
                             />
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                             <FormField
                                 control={form.control}
                                 name="admccInspectorName"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>ADMCC Inspector Name (Optional)</FormLabel>
+                                    <FormLabel>Inspector Name (Optional)</FormLabel>
                                     <FormControl>
                                         <Input placeholder="Inspector's Name" {...field} className="h-10" />
                                     </FormControl>
@@ -420,9 +414,6 @@ export default function NewInspectionPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                             <FormField
                                 control={form.control}
                                 name="status"
@@ -438,7 +429,7 @@ export default function NewInspectionPage() {
                                                     className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
-                                                        ? inspectionStatusOptions.find((option) => option.value === field.value)?.label
+                                                        ? statusOptions.find((option) => option.value === field.value)?.label
                                                         : "Select a status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -448,7 +439,7 @@ export default function NewInspectionPage() {
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
-                                                        {inspectionStatusOptions.map((option) => (
+                                                        {statusOptions.map((option) => (
                                                             <CommandItem
                                                                 key={option.value}
                                                                 onSelect={() => {

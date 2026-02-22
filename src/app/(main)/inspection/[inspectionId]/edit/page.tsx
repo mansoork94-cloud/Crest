@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -55,6 +54,11 @@ const inspectionEditSchema = z.object({
 
 const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
 const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
+
+const statusOptions = inspectionStatuses.map(status => ({
+  value: status,
+  label: status.charAt(0).toUpperCase() + status.slice(1)
+}));
 
 export default function EditInspectionPage() {
   const params = useParams<{ inspectionId: string }>();
@@ -201,11 +205,6 @@ export default function EditInspectionPage() {
   
   if (!inspection) return <div>Inspection not found.</div>
 
-  const inspectionStatusOptions = inspectionStatuses.map(status => ({
-    value: status,
-    label: status.charAt(0).toUpperCase() + status.slice(1)
-  }));
-
   return (
     <>
       <Button variant="ghost" asChild className="mb-6">
@@ -281,7 +280,7 @@ export default function EditInspectionPage() {
                                         <Command>
                                             <CommandInput placeholder="Search contracts..." />
                                             <CommandList>
-                                                <CommandEmpty>No ADMCC contracts found.</CommandEmpty>
+                                                <CommandEmpty>No client found.</CommandEmpty>
                                                 <CommandGroup>
                                                     {amcs?.filter(amc => amc.amcType === 'ADMCC').map(amc => (
                                                         <CommandItem
@@ -367,13 +366,13 @@ export default function EditInspectionPage() {
                     />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                     <FormField
                         control={form.control}
                         name="admccInspectorName"
                         render={({ field }) => (
                         <FormItem>
-                            <FormLabel>ADMCC Inspector Name (Optional)</FormLabel>
+                            <FormLabel>Inspector Name (Optional)</FormLabel>
                             <FormControl>
                                 <Input placeholder="Inspector's Name" {...field} className="h-10" disabled={!canEdit} />
                             </FormControl>
@@ -394,9 +393,6 @@ export default function EditInspectionPage() {
                         </FormItem>
                         )}
                     />
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                     <FormField
                         control={form.control}
                         name="status"
@@ -413,7 +409,7 @@ export default function EditInspectionPage() {
                                             disabled={!canEdit}
                                         >
                                             {field.value
-                                                ? inspectionStatusOptions.find(option => option.value === field.value)?.label
+                                                ? statusOptions.find((option) => option.value === field.value)?.label
                                                 : "Select a status"}
                                             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                         </Button>
@@ -422,9 +418,8 @@ export default function EditInspectionPage() {
                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                     <Command>
                                         <CommandList>
-                                            <CommandEmpty>No status found.</CommandEmpty>
                                             <CommandGroup>
-                                                {inspectionStatusOptions.map(option => (
+                                                {statusOptions.map((option) => (
                                                     <CommandItem
                                                         key={option.value}
                                                         onSelect={() => {
