@@ -238,12 +238,12 @@ export default function NewInspectionPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                       <div className={cn("grid grid-cols-1 gap-4 items-start", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                       <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                             <FormField
                                 control={form.control}
                                 name="title"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Inspection Site</FormLabel>
                                     {inspectionType === 'ADMCC' ? (
                                         <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
@@ -300,7 +300,7 @@ export default function NewInspectionPage() {
                                     control={form.control}
                                     name="mccId"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Entity No</FormLabel>
                                         <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
                                             <PopoverTrigger asChild>
@@ -340,7 +340,7 @@ export default function NewInspectionPage() {
                                 control={form.control}
                                 name="date"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Date</FormLabel>
                                     <FormControl>
                                         <Input type="date" {...field} className="h-10" />
@@ -350,7 +350,7 @@ export default function NewInspectionPage() {
                                 )}
                             />
                         </div>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                             <FormField
                                 control={form.control}
                                 name="status"
@@ -374,6 +374,7 @@ export default function NewInspectionPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
+                                                <CommandInput placeholder="Search status..." />
                                                 <CommandList>
                                                     <CommandEmpty>No status found.</CommandEmpty>
                                                     <CommandGroup>
@@ -411,11 +412,11 @@ export default function NewInspectionPage() {
                                     control={form.control}
                                     name="inspectorUids"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Site attended by</FormLabel>
                                         <FormControl>
                                             <MultiSelect
-                                                options={staffOptions}
+                                                options={staffUsers.map(u => ({ label: u.displayName || u.email, value: u.uid }))}
                                                 selected={field.value}
                                                 onChange={field.onChange}
                                                 placeholder={isUsersLoading ? "Loading users..." : "Select users..."}

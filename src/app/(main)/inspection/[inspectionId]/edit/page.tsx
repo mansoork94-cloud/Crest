@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC } from '@/lib/types';
@@ -50,7 +50,6 @@ const inspectionEditSchema = z.object({
   items: z.array(inspectionItemSchema),
 });
 
-const statuses: InspectionItemStatus[] = ['OK', 'Needs Repair', 'Needs Replacement', 'N/A'];
 const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
 const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 
@@ -259,12 +258,12 @@ export default function EditInspectionPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-4">
-                <div className={cn("grid grid-cols-1 gap-4 items-start", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                     <FormField
                         control={form.control}
                         name="title"
                         render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="flex flex-col">
                             <FormLabel>Inspection Site</FormLabel>
                             {inspectionType === 'ADMCC' ? (
                                 <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
@@ -321,7 +320,7 @@ export default function EditInspectionPage() {
                             control={form.control}
                             name="mccId"
                             render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="flex flex-col">
                                 <FormLabel>Entity No</FormLabel>
                                 <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
                                     <PopoverTrigger asChild>
@@ -361,7 +360,7 @@ export default function EditInspectionPage() {
                         control={form.control}
                         name="date"
                         render={({ field }) => (
-                        <FormItem>
+                        <FormItem className="flex flex-col">
                             <FormLabel>Date</FormLabel>
                             <FormControl>
                                 <Input type="date" {...field} className="h-10" />
@@ -371,7 +370,7 @@ export default function EditInspectionPage() {
                         )}
                     />
                 </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                     <FormField
                         control={form.control}
                         name="status"
@@ -395,6 +394,7 @@ export default function EditInspectionPage() {
                                 </PopoverTrigger>
                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                     <Command>
+                                        <CommandInput placeholder="Search status..." />
                                         <CommandList>
                                             <CommandEmpty>No status found.</CommandEmpty>
                                             <CommandGroup>
@@ -420,8 +420,9 @@ export default function EditInspectionPage() {
                                                 ))}
                                             </CommandGroup>
                                         </CommandList>
-                                    </PopoverContent>
-                                </Popover>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
                             <FormMessage />
                         </FormItem>
                         )}
@@ -431,7 +432,7 @@ export default function EditInspectionPage() {
                             control={form.control}
                             name="inspectorUids"
                             render={({ field }) => (
-                            <FormItem>
+                            <FormItem className="flex flex-col">
                                 <FormLabel>Site attended by</FormLabel>
                                 <FormControl>
                                     <MultiSelect
