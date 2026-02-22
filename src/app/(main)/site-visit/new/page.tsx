@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -22,15 +21,17 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Trash2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, SiteVisitStatus, UserProfile, SiteVisitMember } from '@/lib/types';
+import type { Client, SiteVisitStatus, UserProfile, SiteVisitMember, SiteVisitRole } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MultiSelect, OptionType } from '@/components/ui/multi-select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const siteVisitSchema = z.object({
   title: z.string().min(1, { message: 'Please enter a title.' }),
@@ -39,13 +40,18 @@ const siteVisitSchema = z.object({
   dateTime: z.string().min(1, { message: 'Please select a date and time.' }),
   notes: z.string().optional(),
   status: z.enum(['planned', 'completed', 'cancelled']),
-  memberUids: z.array(z.string()).min(1, 'Please assign at least one user.'),
+  members: z.array(z.object({
+    uid: z.string(),
+    displayName: z.string(),
+    role: z.enum(['owner', 'editor', 'viewer']),
+  })).min(1, 'Please assign at least one user.'),
   latitude: z.number().nullable().optional(),
   longitude: z.number().nullable().optional(),
   mapLocation: z.string().url().optional().or(z.literal('')),
 });
 
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
+const siteVisitRoles: SiteVisitRole[] = ['owner', 'editor', 'viewer'];
 
 export default function NewSiteVisitPage() {
   const firestore = useFirestore();
@@ -56,6 +62,9 @@ export default function NewSiteVisitPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   
+  const [newMemberId, setNewMemberId] = useState('');
+  const [newMemberRole, setNewMemberRole] = useState<SiteVisitRole>('viewer');
+
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
     return profile.role === 'admin' || profile.role === 'manager';
@@ -93,13 +102,34 @@ export default function NewSiteVisitPage() {
       dateTime: '',
       notes: '',
       status: 'planned',
-      memberUids: profile ? [profile.uid] : [],
+      members: [],
       latitude: undefined,
       longitude: undefined,
       mapLocation: '',
     },
   });
 
+  const { fields: memberFields, append: appendMember, remove: removeMember, update: updateMember } = useFieldArray({
+    control: form.control,
+    name: "members"
+  });
+
+  useEffect(() => {
+    if (profile) {
+      const currentMembers = form.getValues('members') || [];
+      const isAlreadyAdded = currentMembers.some(m => m.uid === profile.uid);
+      if (!isAlreadyAdded) {
+        appendMember({
+          uid: profile.uid,
+          displayName: profile.displayName || profile.email,
+          role: 'owner' as const
+        });
+      }
+    }
+  }, [profile, appendMember, form]);
+  
+  useLeavePrompt(form.formState.isDirty);
+  
   const selectedClientId = form.watch('clientId');
 
   const clientProjects = useMemo(() => {
@@ -111,15 +141,14 @@ export default function NewSiteVisitPage() {
     form.setValue('projectId', '');
   }, [selectedClientId, form]);
 
+  const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
+    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
+  ), [allUsers]);
 
-  const userOptions: OptionType[] = useMemo(() => {
-    return (allUsers || [])
-        .filter(user => user.status === 'active')
-        .map(user => ({
-            value: user.uid,
-            label: user.displayName || user.email,
-        }));
-  }, [allUsers]);
+  const potentialNewMembers = useMemo(() => {
+    const currentMemberUids = new Set(memberFields.map(m => m.uid));
+    return staffAndUsers.filter(user => !currentMemberUids.has(user.uid));
+  }, [staffAndUsers, memberFields]);
 
   const handlePinLocation = () => {
     if (!navigator.geolocation) {
@@ -150,6 +179,20 @@ export default function NewSiteVisitPage() {
     );
   };
 
+  const handleAddMember = () => {
+    if (!newMemberId) return;
+    const userToAdd = allUsers?.find(u => u.uid === newMemberId);
+    if (!userToAdd) return;
+
+    appendMember({
+      uid: userToAdd.uid,
+      displayName: userToAdd.displayName || userToAdd.email,
+      role: newMemberRole,
+    });
+    setNewMemberId('');
+    setNewMemberRole('viewer');
+  };
+
   const latitude = form.watch('latitude');
   const longitude = form.watch('longitude');
 
@@ -160,23 +203,6 @@ export default function NewSiteVisitPage() {
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
     
     const siteVisitsCollectionRef = collection(firestore, 'site-visits');
-
-    const members: SiteVisitMember[] = allUsers
-        .filter(user => values.memberUids.includes(user.uid))
-        .map(user => ({
-            uid: user.uid,
-            displayName: user.displayName || user.email,
-            role: user.uid === profile.uid ? 'owner' : 'viewer',
-        }));
-    
-    if (!values.memberUids.includes(profile.uid)) {
-        members.push({
-            uid: profile.uid,
-            displayName: profile.displayName || profile.email,
-            role: 'owner',
-        });
-        values.memberUids.push(profile.uid);
-    }
     
     const [date, time] = values.dateTime.split('T');
     
@@ -191,8 +217,8 @@ export default function NewSiteVisitPage() {
       notes: values.notes,
       createdAt: new Date().toISOString(),
       status: values.status,
-      members: members,
-      memberUids: values.memberUids,
+      members: values.members,
+      memberUids: values.members.map(m => m.uid),
       latitude: values.latitude || null,
       longitude: values.longitude || null,
       mapLocation: values.mapLocation || '',
@@ -204,6 +230,7 @@ export default function NewSiteVisitPage() {
       title: 'Site Visit Created',
       description: `A new site visit has been created.`,
     });
+    form.reset({}, { keepValues: true });
     router.push('/site-visit');
   }
 
@@ -456,29 +483,105 @@ export default function NewSiteVisitPage() {
                                     </FormItem>
                                     )}
                                 />
-                                {isManagerOrAdmin && (
-                                    <FormField
-                                        control={form.control}
-                                        name="memberUids"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Assign Members</FormLabel>
-                                            <FormControl>
-                                                <MultiSelect
-                                                    options={userOptions}
-                                                    selected={field.value}
-                                                    onChange={field.onChange}
-                                                    placeholder="Select users..."
-                                                    className="w-full"
-                                                    disabled={isUsersLoading}
-                                                />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                )}
                                 </div>
+
+                                <Card>
+                                    <CardHeader>
+                                        <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
+                                        <CardDescription>Manage staff roles for this site visit.</CardDescription>
+                                    </CardHeader>
+                                    <CardContent>
+                                        <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
+                                            <Select value={newMemberId} onValueChange={setNewMemberId}>
+                                                <SelectTrigger className="flex-1" disabled={isUsersLoading}>
+                                                    <SelectValue placeholder={isUsersLoading ? 'Loading users...' : 'Select a user to add'} />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {potentialNewMembers.length > 0 ? (
+                                                        potentialNewMembers.map(user => (
+                                                            <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                        ))
+                                                    ) : (
+                                                        <div className="p-2 text-sm text-muted-foreground">No authorized users to add.</div>
+                                                    )}
+                                                </SelectContent>
+                                            </Select>
+                                            <Select value={newMemberRole} onValueChange={(value: SiteVisitRole) => setNewMemberRole(value)}>
+                                                <SelectTrigger className="w-[120px]">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {siteVisitRoles.map(role => (
+                                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
+                                                <UserPlus /> Add Member
+                                            </Button>
+                                        </div>
+
+                                        <Table>
+                                            <TableHeader>
+                                                <TableRow>
+                                                    <TableHead>User</TableHead>
+                                                    <TableHead>Role</TableHead>
+                                                    <TableHead className="text-right">Actions</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                {memberFields.map((member, index) => (
+                                                    <TableRow key={member.id}>
+                                                        <TableCell>
+                                                            <div className="flex items-center gap-3">
+                                                                <Avatar className="h-8 w-8">
+                                                                    <AvatarFallback>
+                                                                        {member.displayName?.charAt(0) || '?'}
+                                                                    </AvatarFallback>
+                                                                </Avatar>
+                                                                <p className="font-medium">{member.displayName || 'No Name'}</p>
+                                                            </div>
+                                                        </TableCell>
+                                                        <TableCell>
+                                                            <Select
+                                                                value={member.role}
+                                                                onValueChange={(value: SiteVisitRole) => updateMember(index, { ...member, role: value })}
+                                                            >
+                                                                <SelectTrigger className="w-[120px]">
+                                                                    <SelectValue />
+                                                                </SelectTrigger>
+                                                                <SelectContent>
+                                                                    {siteVisitRoles.map(role => (
+                                                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                                                    ))}
+                                                                </SelectContent>
+                                                            </Select>
+                                                        </TableCell>
+                                                        <TableCell className="text-right">
+                                                            <Button 
+                                                                type="button"
+                                                                variant="ghost" 
+                                                                size="icon" 
+                                                                onClick={() => removeMember(index)} 
+                                                                disabled={member.uid === profile?.uid}
+                                                                className="text-destructive hover:text-destructive"
+                                                            >
+                                                                <Trash2 />
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                ))}
+                                                {memberFields.length === 0 && (
+                                                    <TableRow>
+                                                        <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
+                                                            No members assigned yet.
+                                                        </TableCell>
+                                                    </TableRow>
+                                                )}
+                                            </TableBody>
+                                        </Table>
+                                    </CardContent>
+                                </Card>
                             </div>
                             <div className="lg:col-span-1">
                                 <FormField
