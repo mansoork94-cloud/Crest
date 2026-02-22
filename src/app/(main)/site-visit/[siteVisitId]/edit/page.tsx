@@ -247,17 +247,17 @@ export default function EditSiteVisitPage() {
           Back to Site Visits
         </Link>
       </Button>
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader>
-              <CardTitle className="font-headline text-2xl">Edit Site Visit Details</CardTitle>
-              <CardDescription>Update details for the site visit.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                  <div className="space-y-6">
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="lg:col-span-2 space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="font-headline text-2xl">Edit Site Visit Details</CardTitle>
+                  <CardDescription>Update details for the site visit.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-6 pt-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <FormField
                         control={form.control}
@@ -445,34 +445,44 @@ export default function EditSiteVisitPage() {
                           )}
                       />
                     </div>
-                    <FormField
-                        control={form.control}
-                        name="notes"
-                        render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>Notes (Optional)</FormLabel>
-                            <FormControl>
-                                <Textarea placeholder="Enter any notes for the site visit..." {...field} value={field.value ?? ''} rows={5} />
-                            </FormControl>
-                            <FormMessage />
-                        </FormItem>
-                        )}
-                    />
                   </div>
-                  <div className="flex justify-end pt-4">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                      {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                    </Button>
-                  </div>
-                </form>
-              </Form>
-            </CardContent>
-          </Card>
-        </div>
-        <div className="lg:col-span-1">
-          {isManagerOrAdmin && <SiteVisitMembers siteVisit={siteVisit} />}
-        </div>
-      </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="lg:col-span-1 space-y-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle className="text-xl font-bold">Notes</CardTitle>
+                  <CardDescription>Documentation for this visit.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <FormField
+                    control={form.control}
+                    name="notes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormControl>
+                          <Textarea placeholder="Enter any notes for the site visit..." {...field} value={field.value ?? ''} rows={10} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </CardContent>
+              </Card>
+
+              {isManagerOrAdmin && <SiteVisitMembers siteVisit={siteVisit} />}
+
+              <div className="flex justify-end pt-4">
+                <Button type="submit" className="w-full" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </Form>
     </>
   );
 }
