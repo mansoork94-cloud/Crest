@@ -264,7 +264,6 @@ export default function EditInspectionPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-4">
-                {/* Row 1: Site Selection, Entity No, Date */}
                 <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                     <FormField
                         control={form.control}
@@ -379,7 +378,6 @@ export default function EditInspectionPage() {
                     />
                 </div>
 
-                {/* Row 2: External Inspector Info and Status */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                     <FormField
                         control={form.control}

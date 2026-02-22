@@ -78,6 +78,11 @@ export default function NewInspectionPage() {
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<InspectionRole>('viewer');
 
+  const isManagerOrAdmin = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   const canCreate = useMemo(() => {
     if (!profile) return false;
     return ['admin', 'manager', 'staff'].includes(profile.role);
@@ -225,7 +230,7 @@ export default function NewInspectionPage() {
 
   const isLoading = isAuthLoading || isUsersLoading || isAmcsLoading;
 
-  if (isLoading) {
+  if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager' && profile.role !== 'staff')) {
     return <Skeleton className="h-screen w-full" />;
   }
 
@@ -277,7 +282,6 @@ export default function NewInspectionPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                       {/* Row 1: Site Selection, Entity No, Date */}
                        <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                             <FormField
                                 control={form.control}
@@ -391,7 +395,6 @@ export default function NewInspectionPage() {
                             />
                         </div>
 
-                        {/* Row 2: External Inspector Info and Status */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                             <FormField
                                 control={form.control}
@@ -476,7 +479,6 @@ export default function NewInspectionPage() {
                     </CardContent>
                 </Card>
 
-                {/* Inspection Summary Card */}
                 <Card>
                     <CardHeader>
                         <CardTitle>Inspection Summary</CardTitle>
@@ -498,7 +500,6 @@ export default function NewInspectionPage() {
                     </CardContent>
                 </Card>
 
-                {/* Team Assignment Card */}
                 {isManagerOrAdmin && (
                 <Card>
                     <CardHeader>
