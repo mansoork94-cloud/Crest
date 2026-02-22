@@ -1,3 +1,4 @@
+
 'use client';
 import { useParams, useSearchParams } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth } from '@/firebase';
@@ -123,6 +124,28 @@ export default function SiteDetailPage() {
 
     const otherDevicesCollectionRef = useMemoFirebase(() => collection(siteDetailRef, 'otherDevices'), [siteDetailRef]);
     const { data: otherDevices, isLoading: areOtherDevicesLoading } = useCollection<OtherDevice>(otherDevicesCollectionRef);
+
+    const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
+
+    // Automatic NVR Camera Count Sync
+    useEffect(() => {
+        if (!canManage || !firestore || !nvrs || !cameras || isSiteDetailLoading || areNvrsLoading || areCamerasLoading) return;
+
+        const nvrCounts = cameras.reduce((acc, camera) => {
+            if (camera.nvr) {
+                acc[camera.nvr] = (acc[camera.nvr] || 0) + 1;
+            }
+            return acc;
+        }, {} as Record<string, number>);
+
+        nvrs.forEach(nvr => {
+            const expectedCount = nvrCounts[nvr.nvrNumber] || 0;
+            if (nvr.totalChannels !== expectedCount) {
+                const nvrRef = doc(firestore, 'siteDetails', siteDetailId, 'nvrs', nvr.id);
+                updateDocumentNonBlocking(nvrRef, { totalChannels: expectedCount });
+            }
+        });
+    }, [nvrs, cameras, firestore, siteDetailId, isSiteDetailLoading, areNvrsLoading, areCamerasLoading, canManage]);
 
     // Helper to get available options for a filter based on OTHER active filters (Cascading Facets)
     const getAvailableOptions = useCallback((field: keyof Camera, currentFilters: any) => {
@@ -452,7 +475,7 @@ export default function SiteDetailPage() {
                                             <TableRow>
                                                 <TableHead className="w-[50px] px-4"><Checkbox checked={allNvrsSelected ? true : (areNvrsIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleNvrSelectAll} /></TableHead>
                                                 <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('nvrNumber')}>NVR Number {getSortIndicator('nvrNumber', nvrSortConfig)}</Button></TableHead>
-                                                {nvrColumnVisibility.totalChannels && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('totalChannels')}>Total Channels {getSortIndicator('totalChannels', nvrSortConfig)}</Button></TableHead>}
+                                                {nvrColumnVisibility.totalChannels && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('totalChannels')}>Total Camera Number {getSortIndicator('totalChannels', nvrSortConfig)}</Button></TableHead>}
                                                 <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('brand')}>Brand {getSortIndicator('brand', nvrSortConfig)}</Button></TableHead>
                                                 {nvrColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('model')}>Model {getSortIndicator('model', nvrSortConfig)}</Button></TableHead>}
                                                 {nvrColumnVisibility.ipAddress && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('ipAddress')}>IP Address {getSortIndicator('ipAddress', nvrSortConfig)}</Button></TableHead>}
@@ -467,7 +490,7 @@ export default function SiteDetailPage() {
                                             {sortedNvrs.length > 0 ? (sortedNvrs.map(nvr => (
                                                 <TableRow key={nvr.id}><TableCell className="px-4"><Checkbox checked={selectedNvrIds.includes(nvr.id)} onCheckedChange={(checked) => handleNvrSelect(nvr.id, !!checked)} /></TableCell>
                                                     <TableCell className="font-medium">{nvr.nvrNumber}</TableCell>
-                                                    {nvrColumnVisibility.totalChannels && <TableCell>{nvr.totalChannels ?? 'N/A'}</TableCell>}
+                                                    {nvrColumnVisibility.totalChannels && <TableCell>{nvr.totalChannels ?? '0'}</TableCell>}
                                                     <TableCell>{nvr.brand || 'N/A'}</TableCell>
                                                     {nvrColumnVisibility.model && <TableCell>{nvr.model || 'N/A'}</TableCell>}
                                                     {nvrColumnVisibility.ipAddress && <TableCell>{nvr.ipAddress}</TableCell>}
