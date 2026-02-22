@@ -770,9 +770,10 @@
             "type": "object",
             "properties": {
               "uid": { "type": "string" },
-              "displayName": { "type": "string" }
+              "displayName": { "type": "string" },
+              "role": { "type": "string", "enum": ["owner", "editor", "viewer"] }
             },
-            "required": ["uid", "displayName"]
+            "required": ["uid", "displayName", "role"]
           }
         },
         "inspectorUids": {

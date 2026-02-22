@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useForm } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -18,21 +19,28 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, InspectionStatus, AMCType, AMC } from '@/lib/types';
+import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 const inspectionSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   date: z.string().min(1, 'Date is required.'),
-  inspectorUids: z.array(z.string()).min(1, 'Please select at least one inspector.'),
+  members: z.array(z.object({
+    uid: z.string(),
+    displayName: z.string(),
+    role: z.enum(['owner', 'editor', 'viewer']),
+  })).min(1, 'Please assign at least one member.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   admccInspectorName: z.string().optional(),
@@ -43,6 +51,7 @@ const inspectionSchema = z.object({
 
 const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
 const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
+const inspectionRoles: InspectionRole[] = ['owner', 'editor', 'viewer'];
 
 export default function NewInspectionPage() {
   const firestore = useFirestore();
@@ -59,6 +68,9 @@ export default function NewInspectionPage() {
   const [openAmcPopover, setOpenAmcPopover] = useState(false);
   const [openMccIdPopover, setOpenMccIdPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
+  
+  const [newMemberId, setNewMemberId] = useState('');
+  const [newMemberRole, setNewMemberRole] = useState<InspectionRole>('viewer');
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -71,7 +83,7 @@ export default function NewInspectionPage() {
   }, [profile]);
   
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
+    user.status === 'active' && ['admin', 'manager', 'staff'].includes(user.role)
   ), [allUsers]);
 
   const form = useForm<z.infer<typeof inspectionSchema>>({
@@ -79,7 +91,7 @@ export default function NewInspectionPage() {
     defaultValues: {
       title: '',
       date: new Date().toISOString().split('T')[0],
-      inspectorUids: profile ? [profile.uid] : [],
+      members: [],
       status: 'Scheduled',
       inspectionType: 'ADMCC',
       admccInspectorName: '',
@@ -89,11 +101,24 @@ export default function NewInspectionPage() {
     },
   });
 
+  const { fields: memberFields, append: appendMember, remove: removeMember, update: updateMember } = useFieldArray({
+    control: form.control,
+    name: "members"
+  });
+
   useEffect(() => {
-    if (profile && !isManagerOrAdmin && form.getValues('inspectorUids').length === 0) {
-      form.setValue('inspectorUids', [profile.uid]);
+    if (profile) {
+      const currentMembers = form.getValues('members') || [];
+      const isAlreadyAdded = currentMembers.some(m => m.uid === profile.uid);
+      if (!isAlreadyAdded) {
+        appendMember({
+          uid: profile.uid,
+          displayName: profile.displayName || profile.email,
+          role: 'owner' as const
+        });
+      }
     }
-  }, [profile, isManagerOrAdmin, form]);
+  }, [profile, appendMember, form]);
 
   useEffect(() => {
     if (!isAuthLoading && !canCreate) {
@@ -144,13 +169,30 @@ export default function NewInspectionPage() {
     }
   }, [selectedSiteId, inspectionType, amcs, form]);
 
+  const potentialNewMembers = useMemo(() => {
+    const currentMemberUids = new Set(memberFields.map(m => m.uid));
+    return staffUsers.filter(user => !currentMemberUids.has(user.uid));
+  }, [staffUsers, memberFields]);
+
+  const handleAddMember = () => {
+    if (!newMemberId) return;
+    const userToAdd = allUsers?.find(u => u.uid === newMemberId);
+    if (!userToAdd) return;
+
+    appendMember({
+      uid: userToAdd.uid,
+      displayName: userToAdd.displayName || userToAdd.email,
+      role: newMemberRole,
+    });
+    setNewMemberId('');
+    setNewMemberRole('viewer');
+  };
+
+  useLeavePrompt(form.formState.isDirty);
+
   function onSubmit(values: z.infer<typeof inspectionSchema>) {
     if (!firestore || !profile) return;
     
-    const inspectors = staffUsers
-        .filter(u => values.inspectorUids.includes(u.uid))
-        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
-
     const newInspectionData = {
       title: values.title,
       date: values.date,
@@ -161,8 +203,8 @@ export default function NewInspectionPage() {
       siteId: values.siteId || values.title,
       siteName: values.title,
       mccId: values.mccId,
-      inspectors,
-      inspectorUids: inspectors.map(i => i.uid),
+      inspectors: values.members,
+      inspectorUids: values.members.map(m => m.uid),
       items: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -175,6 +217,7 @@ export default function NewInspectionPage() {
       title: 'Inspection Created',
       description: 'A new inspection has been successfully created.',
     });
+    form.reset({}, { keepValues: true });
     router.push('/inspection');
   }
 
@@ -395,7 +438,7 @@ export default function NewInspectionPage() {
                                                     className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
-                                                        ? inspectionStatusOptions.find(option => option.value === field.value)?.label
+                                                        ? inspectionStatusOptions.find((option) => option.value === field.value)?.label
                                                         : "Select a status"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -404,9 +447,8 @@ export default function NewInspectionPage() {
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
                                                 <CommandList>
-                                                    <CommandEmpty>No status found.</CommandEmpty>
                                                     <CommandGroup>
-                                                        {inspectionStatusOptions.map(option => (
+                                                        {inspectionStatusOptions.map((option) => (
                                                             <CommandItem
                                                                 key={option.value}
                                                                 onSelect={() => {
@@ -434,36 +476,117 @@ export default function NewInspectionPage() {
                                 </FormItem>
                                 )}
                             />
-                            {isManagerOrAdmin && (
-                                <FormField
-                                    control={form.control}
-                                    name="inspectorUids"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Site attended by</FormLabel>
-                                        <FormControl>
-                                            <MultiSelect
-                                                options={staffUsers.map(u => ({ label: u.displayName || u.email, value: u.uid }))}
-                                                selected={field.value}
-                                                onChange={field.onChange}
-                                                placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                                className="w-full"
-                                                disabled={isUsersLoading}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
                         </div>
                     </CardContent>
-                    <CardFooter className="justify-end">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Creating...' : 'Create Inspection'}
-                        </Button>
-                    </CardFooter>
                 </Card>
+
+                {isManagerOrAdmin && (
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-xl font-bold">Assign Members</CardTitle>
+                        <CardDescription>Manage who has primary access to this inspection.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
+                            <Select value={newMemberId} onValueChange={setNewMemberId}>
+                                <SelectTrigger className="flex-1" disabled={isUsersLoading}>
+                                    <SelectValue placeholder={isUsersLoading ? 'Loading users...' : 'Select a user to add'} />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {potentialNewMembers.length > 0 ? (
+                                        potentialNewMembers.map(user => (
+                                            <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                        ))
+                                    ) : (
+                                        <div className="p-2 text-sm text-muted-foreground">No authorized users to add.</div>
+                                    )}
+                                </SelectContent>
+                            </Select>
+                            <Select value={newMemberRole} onValueChange={(value: InspectionRole) => setNewMemberRole(value)}>
+                                <SelectTrigger className="w-[120px]">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {inspectionRoles.map(role => (
+                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
+                                <UserPlus className="mr-2 h-4 w-4" /> Add Member
+                            </Button>
+                        </div>
+
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead>User</TableHead>
+                                    <TableHead>Role</TableHead>
+                                    <TableHead className="text-right">Actions</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {memberFields.map((member, index) => (
+                                    <TableRow key={member.id}>
+                                        <TableCell>
+                                            <div className="flex items-center gap-3">
+                                                <Avatar>
+                                                    <AvatarFallback>
+                                                        {member.displayName?.charAt(0) || '?'}
+                                                    </AvatarFallback>
+                                                </Avatar>
+                                                <div>
+                                                    <p className="font-medium">{member.displayName || 'No Name'}</p>
+                                                </div>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Select
+                                                value={member.role}
+                                                onValueChange={(value: InspectionRole) => updateMember(index, { ...member, role: value })}
+                                            >
+                                                <SelectTrigger className="w-[120px]">
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    {inspectionRoles.map(role => (
+                                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </TableCell>
+                                        <TableCell className="text-right">
+                                            <Button 
+                                                type="button"
+                                                variant="ghost" 
+                                                size="icon" 
+                                                onClick={() => removeMember(index)} 
+                                                disabled={member.uid === profile?.uid}
+                                                className="text-destructive hover:text-destructive"
+                                            >
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                                {memberFields.length === 0 && (
+                                    <TableRow>
+                                        <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
+                                            No members assigned yet.
+                                        </TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+                )}
+
+                <CardFooter className="justify-end px-0">
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? 'Creating...' : 'Create Inspection'}
+                    </Button>
+                </CardFooter>
             </form>
         </Form>
     </>

@@ -123,7 +123,7 @@ export type WorkLog = {
     timeIn: string;
     timeOut: string;
     hours: number;
-    quantityDone?: number | null;
+    quantityDone: number | null;
     logStatus?: LoggedTaskStatus;
     description?: string | null;
     users: WorkLogUser[];
@@ -295,10 +295,12 @@ export type InspectionItem = {
 };
 
 export type InspectionStatus = 'Scheduled' | 'In Progress' | 'Completed' | 'Cancelled';
+export type InspectionRole = 'owner' | 'editor' | 'viewer';
 
-export type InspectionInspector = {
+export type InspectionMember = {
   uid: string;
   displayName: string;
+  role: InspectionRole;
 };
 
 export type Inspection = {
@@ -311,7 +313,7 @@ export type Inspection = {
   inspectionType?: AMCType;
   admccInspectorName?: string;
   admccInspectorMobile?: string;
-  inspectors: InspectionInspector[];
+  inspectors: InspectionMember[];
   inspectorUids?: string[];
   items: InspectionItem[];
   summary: string;

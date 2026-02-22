@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -28,7 +29,8 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import InspectionMembers from '@/components/inspections/inspection-members';
 
 const inspectionItemSchema = z.object({
   id: z.string(),
@@ -41,7 +43,6 @@ const inspectionItemSchema = z.object({
 const inspectionEditSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   date: z.string().min(1, 'Date is required.'),
-  inspectorUids: z.array(z.string()).min(1, 'Please select at least one inspector.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   admccInspectorName: z.string().optional(),
@@ -70,9 +71,6 @@ export default function EditInspectionPage() {
   const inspectionRef = useMemoFirebase(() => (firestore ? doc(firestore, 'inspections', inspectionId) : null), [firestore, inspectionId]);
   const { data: inspection, isLoading: isInspectionLoading } = useDoc<Inspection>(inspectionRef);
 
-  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
-  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-  
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
   
@@ -81,24 +79,12 @@ export default function EditInspectionPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
-  const staffUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && (user.role === 'staff' || user.role === 'admin' || user.role === 'manager')
-  ), [allUsers]);
-
-  const staffOptions: OptionType[] = useMemo(() => {
-    return staffUsers.map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-    }));
-  }, [staffUsers]);
-
   const form = useForm<z.infer<typeof inspectionEditSchema>>({
     resolver: zodResolver(inspectionEditSchema),
     defaultValues: {
       title: '',
       date: '',
       status: 'Scheduled',
-      inspectorUids: [],
       items: [],
       summary: '',
       inspectionType: 'ADMCC',
@@ -123,7 +109,6 @@ export default function EditInspectionPage() {
     if (inspection) {
       form.reset({
         ...inspection,
-        inspectorUids: inspection.inspectorUids || inspection.inspectors?.map(i => i.uid) || [],
         admccInspectorName: inspection.admccInspectorName || '',
         admccInspectorMobile: inspection.admccInspectorMobile || '',
       });
@@ -156,31 +141,32 @@ export default function EditInspectionPage() {
     }
   }, [selectedSiteId, inspectionType, amcs, form]);
 
+  const currentUserRole = useMemo(() => {
+    if (!profile || !inspection) return null;
+    return inspection.inspectors?.find(i => i.uid === profile.uid)?.role;
+  }, [profile, inspection]);
+
   const canEdit = useMemo(() => {
     if (!profile || !inspection) return false;
-    if (profile.role === 'admin' || profile.role === 'manager') {
-      return true;
-    }
-    return inspection.inspectors?.some(inspector => inspector.uid === profile.uid);
-  }, [profile, inspection]);
+    if (profile.role === 'admin' || profile.role === 'manager') return true;
+    return currentUserRole === 'owner' || currentUserRole === 'editor';
+  }, [profile, inspection, currentUserRole]);
   
+  useLeavePrompt(form.formState.isDirty && canEdit);
+
   useEffect(() => {
-    if (!isInspectionLoading && inspection && !canEdit) {
+    if (!isInspectionLoading && inspection && !canEdit && currentUserRole !== 'viewer') {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
-        description: 'You do not have permission to edit this inspection.',
+        description: 'You do not have permission to view this inspection.',
       });
       router.push(`/inspection`);
     }
-  }, [canEdit, isInspectionLoading, inspection, router, toast]);
+  }, [canEdit, isInspectionLoading, inspection, router, toast, currentUserRole]);
 
   async function onSubmit(values: z.infer<typeof inspectionEditSchema>) {
     if (!firestore || !inspection) return;
-
-    const inspectors = staffUsers
-        .filter(u => values.inspectorUids.includes(u.uid))
-        .map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
 
     const updatedInspectionData = {
         title: values.title,
@@ -194,23 +180,22 @@ export default function EditInspectionPage() {
         mccId: values.mccId,
         summary: values.summary,
         items: values.items,
-        inspectors: inspectors,
-        inspectorUids: inspectors.map(i => i.uid),
         updatedAt: new Date().toISOString(),
     };
     
-    updateDocumentNonBlocking(doc(firestore, 'inspections', inspection.id), updatedInspectionData);
+    updateDocumentNonBlocking(inspectionRef!, updatedInspectionData);
     
     toast({
       title: 'Inspection Updated',
       description: `The inspection for ${values.title} has been saved.`,
     });
+    form.reset(values);
     router.push(`/inspection`);
   }
 
-  const isLoading = isInspectionLoading || isUsersLoading || isAmcsLoading;
+  const isLoading = isInspectionLoading || isAmcsLoading;
 
-  if (isLoading || !canEdit) {
+  if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
   }
   
@@ -248,6 +233,7 @@ export default function EditInspectionPage() {
                                 onValueChange={field.onChange}
                                 value={field.value}
                                 className="flex items-center space-x-4"
+                                disabled={!canEdit}
                             >
                                 {inspectionTypes.map((type) => (
                                     <FormItem key={type} className="flex items-center space-x-2 space-y-0">
@@ -282,6 +268,7 @@ export default function EditInspectionPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                disabled={!canEdit}
                                             >
                                                 {field.value
                                                     ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name
@@ -317,7 +304,7 @@ export default function EditInspectionPage() {
                                 </Popover>
                             ) : (
                                 <FormControl>
-                                    <Input placeholder="e.g., Quarterly Site Check" {...field} className="h-10" />
+                                    <Input placeholder="e.g., Quarterly Site Check" {...field} className="h-10" disabled={!canEdit} />
                                 </FormControl>
                             )}
                             <FormMessage />
@@ -334,7 +321,7 @@ export default function EditInspectionPage() {
                                 <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
-                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!canEdit}>
                                                 {field.value || "Select Entity No"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
@@ -372,7 +359,7 @@ export default function EditInspectionPage() {
                         <FormItem className="flex flex-col">
                             <FormLabel>Date</FormLabel>
                             <FormControl>
-                                <Input type="date" {...field} className="h-10" />
+                                <Input type="date" {...field} className="h-10" disabled={!canEdit} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -388,7 +375,7 @@ export default function EditInspectionPage() {
                         <FormItem>
                             <FormLabel>ADMCC Inspector Name (Optional)</FormLabel>
                             <FormControl>
-                                <Input placeholder="Inspector's Name" {...field} className="h-10" />
+                                <Input placeholder="Inspector's Name" {...field} className="h-10" disabled={!canEdit} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -401,7 +388,7 @@ export default function EditInspectionPage() {
                         <FormItem>
                             <FormLabel>Mobile Number (Optional)</FormLabel>
                             <FormControl>
-                                <Input placeholder="Inspector's Mobile" {...field} className="h-10" />
+                                <Input placeholder="Inspector's Mobile" {...field} className="h-10" disabled={!canEdit} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
@@ -423,6 +410,7 @@ export default function EditInspectionPage() {
                                             variant="outline"
                                             role="combobox"
                                             className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                            disabled={!canEdit}
                                         >
                                             {field.value
                                                 ? inspectionStatusOptions.find(option => option.value === field.value)?.label
@@ -464,31 +452,11 @@ export default function EditInspectionPage() {
                         </FormItem>
                         )}
                     />
-                     {isManagerOrAdmin && (
-                        <FormField
-                            control={form.control}
-                            name="inspectorUids"
-                            render={({ field }) => (
-                            <FormItem className="flex flex-col">
-                                <FormLabel>Site attended by</FormLabel>
-                                <FormControl>
-                                    <MultiSelect
-                                        options={staffOptions}
-                                        selected={field.value}
-                                        onChange={field.onChange}
-                                        placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                        className="w-full"
-                                        disabled={isUsersLoading}
-                                    />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                     )}
                 </div>
             </CardContent>
           </Card>
+
+          {isManagerOrAdmin && <InspectionMembers inspection={inspection} />}
           
            <Card>
                 <CardHeader>
@@ -502,18 +470,20 @@ export default function EditInspectionPage() {
                         <FormItem>
                             <FormLabel>Overall Summary & Recommendations</FormLabel>
                             <FormControl>
-                                <Textarea {...field} value={field.value ?? ''} rows={5} placeholder="Provide a summary of the visit and any recommendations..." />
+                                <Textarea {...field} value={field.value ?? ''} rows={5} placeholder="Provide a summary of the visit and any recommendations..." disabled={!canEdit} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
                         )}
                     />
                 </CardContent>
-                <CardFooter className="justify-end">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                    </Button>
-                </CardFooter>
+                {canEdit && (
+                    <CardFooter className="justify-end">
+                        <Button type="submit" disabled={form.formState.isSubmitting}>
+                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </CardFooter>
+                )}
             </Card>
         </form>
       </Form>
