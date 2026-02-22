@@ -5,6 +5,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import {
   Form,
   FormControl,
@@ -46,6 +47,7 @@ const inspectionSchema = z.object({
   admccInspectorMobile: z.string().optional(),
   siteId: z.string().optional(),
   mccId: z.string().optional(),
+  summary: z.string().optional(),
 });
 
 const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
@@ -82,7 +84,7 @@ export default function NewInspectionPage() {
   }, [profile]);
   
   const staffUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'staff'].includes(user.role)
+    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
   ), [allUsers]);
 
   const form = useForm<z.infer<typeof inspectionSchema>>({
@@ -97,6 +99,7 @@ export default function NewInspectionPage() {
       admccInspectorMobile: '',
       siteId: '',
       mccId: '',
+      summary: '',
     },
   });
 
@@ -207,7 +210,7 @@ export default function NewInspectionPage() {
       items: [],
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
-      summary: '',
+      summary: values.summary || '',
     };
     
     addDocumentNonBlocking(collection(firestore, 'inspections'), newInspectionData);
@@ -274,6 +277,7 @@ export default function NewInspectionPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
+                       {/* Row 1: Site Selection, Entity No, Date */}
                        <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                             <FormField
                                 control={form.control}
@@ -387,6 +391,7 @@ export default function NewInspectionPage() {
                             />
                         </div>
 
+                        {/* Row 2: External Inspector Info and Status */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                             <FormField
                                 control={form.control}
@@ -471,6 +476,29 @@ export default function NewInspectionPage() {
                     </CardContent>
                 </Card>
 
+                {/* Inspection Summary Card */}
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Inspection Summary</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <FormField
+                            control={form.control}
+                            name="summary"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Overall Summary & Recommendations</FormLabel>
+                                <FormControl>
+                                    <Textarea {...field} rows={5} placeholder="Provide a summary of the visit and any recommendations..." />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </CardContent>
+                </Card>
+
+                {/* Team Assignment Card */}
                 {isManagerOrAdmin && (
                 <Card>
                     <CardHeader>

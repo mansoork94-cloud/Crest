@@ -30,6 +30,7 @@ import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import InspectionMembers from '@/components/inspections/inspection-members';
+import { Badge } from '@/components/ui/badge';
 
 const inspectionItemSchema = z.object({
   id: z.string(),
@@ -59,6 +60,13 @@ const statusOptions = inspectionStatuses.map(status => ({
   value: status,
   label: status.charAt(0).toUpperCase() + status.slice(1)
 }));
+
+const statusStyles: Record<string, string> = {
+    Scheduled: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
+    'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+    Completed: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+    Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
+};
 
 export default function EditInspectionPage() {
   const params = useParams<{ inspectionId: string }>();
@@ -100,6 +108,7 @@ export default function EditInspectionPage() {
   const inspectionType = form.watch('inspectionType');
   const selectedMccId = form.watch('mccId');
   const selectedSiteId = form.watch('siteId');
+  const status = form.watch('status');
 
   const mccIdOptions = useMemo(() => {
     if (!amcs) return [];
@@ -182,7 +191,7 @@ export default function EditInspectionPage() {
         siteId: values.siteId || values.title,
         siteName: values.title,
         mccId: values.mccId,
-        summary: values.summary,
+        summary: values.summary || '',
         items: values.items,
         updatedAt: new Date().toISOString(),
     };
@@ -219,8 +228,11 @@ export default function EditInspectionPage() {
             <CardHeader>
               <div className="flex justify-between items-center">
                 <div>
-                  <CardTitle className="font-headline text-2xl">Edit Inspection</CardTitle>
-                  <CardDescription>Update details for this inspection.</CardDescription>
+                  <div className="flex items-center gap-3">
+                    <CardTitle className="font-headline text-2xl">Edit Inspection</CardTitle>
+                    <Badge className={cn("capitalize", statusStyles[status])}>{status}</Badge>
+                  </div>
+                  <CardDescription className="mt-1">Update details for this inspection.</CardDescription>
                 </div>
                  <FormField
                     control={form.control}
@@ -252,6 +264,7 @@ export default function EditInspectionPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-4">
+                {/* Row 1: Site Selection, Entity No, Date */}
                 <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                     <FormField
                         control={form.control}
@@ -366,6 +379,7 @@ export default function EditInspectionPage() {
                     />
                 </div>
 
+                {/* Row 2: External Inspector Info and Status */}
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
                     <FormField
                         control={form.control}
@@ -451,11 +465,9 @@ export default function EditInspectionPage() {
             </CardContent>
           </Card>
 
-          {isManagerOrAdmin && <InspectionMembers inspection={inspection} />}
-          
-           <Card>
+          <Card>
                 <CardHeader>
-                    <CardTitle>Summary</CardTitle>
+                    <CardTitle>Inspection Summary</CardTitle>
                 </CardHeader>
                 <CardContent>
                     <FormField
@@ -480,6 +492,9 @@ export default function EditInspectionPage() {
                     </CardFooter>
                 )}
             </Card>
+
+          {isManagerOrAdmin && <InspectionMembers inspection={inspection} />}
+          
         </form>
       </Form>
     </>
