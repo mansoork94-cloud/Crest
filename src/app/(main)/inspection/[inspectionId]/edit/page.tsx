@@ -22,16 +22,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC, InspectionInspector } from '@/lib/types';
+import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
-
-
-const categoryOrder = ['Cameras', 'Storage And Accessibility', 'System & Software'];
 
 const inspectionItemSchema = z.object({
   id: z.string(),
@@ -53,11 +50,9 @@ const inspectionEditSchema = z.object({
   items: z.array(inspectionItemSchema),
 });
 
-
 const statuses: InspectionItemStatus[] = ['OK', 'Needs Repair', 'Needs Replacement', 'N/A'];
 const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
 const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
-
 
 export default function EditInspectionPage() {
   const params = useParams<{ inspectionId: string }>();
@@ -99,13 +94,16 @@ export default function EditInspectionPage() {
   const form = useForm<z.infer<typeof inspectionEditSchema>>({
     resolver: zodResolver(inspectionEditSchema),
     defaultValues: {
+      title: '',
+      date: '',
+      status: 'Scheduled',
+      inspectorUids: [],
       items: [],
       summary: '',
-      inspectorUids: [],
     },
   });
 
-  const amcType = form.watch('inspectionType');
+  const inspectionType = form.watch('inspectionType');
   const selectedMccId = form.watch('mccId');
   const selectedSiteId = form.watch('siteId');
 
@@ -127,39 +125,30 @@ export default function EditInspectionPage() {
   }, [inspection, form]);
   
   useEffect(() => {
-    if (amcType !== 'ADMCC') {
+    if (inspectionType !== 'ADMCC') {
         form.setValue('siteId', '');
         form.setValue('mccId', '');
     }
-     // When switching to ADMCC, if a manual title was present, clear it 
-    if (amcType === 'ADMCC' && !form.getValues('siteId')) {
-       form.setValue('title', '');
-    }
-  }, [amcType, form]);
+  }, [inspectionType, form]);
 
   useEffect(() => {
-    if (amcType === 'ADMCC' && selectedMccId) {
+    if (inspectionType === 'ADMCC' && selectedMccId) {
         const amc = amcs?.find(a => a.mccId === selectedMccId);
         if(amc && amc.id !== form.getValues('siteId')) {
           form.setValue('title', amc.name);
           form.setValue('siteId', amc.id);
         }
     }
-  }, [selectedMccId, amcType, amcs, form]);
+  }, [selectedMccId, inspectionType, amcs, form]);
 
   useEffect(() => {
-    if (amcType === 'ADMCC' && selectedSiteId) {
+    if (inspectionType === 'ADMCC' && selectedSiteId) {
         const amc = amcs?.find(a => a.id === selectedSiteId);
         if (amc && amc.mccId !== form.getValues('mccId')) {
             form.setValue('mccId', amc.mccId || '');
         }
     }
-  }, [selectedSiteId, amcType, amcs, form]);
-
-  const { fields } = useFieldArray({
-    control: form.control,
-    name: 'items',
-  });
+  }, [selectedSiteId, inspectionType, amcs, form]);
 
   const canEdit = useMemo(() => {
     if (!profile || !inspection) return false;
@@ -183,23 +172,16 @@ export default function EditInspectionPage() {
   async function onSubmit(values: z.infer<typeof inspectionEditSchema>) {
     if (!firestore || !inspection) return;
 
-    const inspectionDocRef = doc(firestore, 'inspections', inspection.id);
-    
     const inspectors = staffUsers
         .filter(u => values.inspectorUids.includes(u.uid))
         .map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
-
-    if (inspectors.length === 0) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Invalid inspector(s) selected.' });
-        return;
-    }
 
     const updatedInspectionData = {
         title: values.title,
         date: values.date,
         status: values.status,
         inspectionType: values.inspectionType,
-        siteId: values.siteId,
+        siteId: values.siteId || values.title,
         siteName: values.title,
         mccId: values.mccId,
         summary: values.summary,
@@ -209,11 +191,11 @@ export default function EditInspectionPage() {
         updatedAt: new Date().toISOString(),
     };
     
-    updateDocumentNonBlocking(inspectionDocRef, updatedInspectionData);
+    updateDocumentNonBlocking(doc(firestore, 'inspections', inspection.id), updatedInspectionData);
     
     toast({
-      title: 'Inspection Report Updated',
-      description: `The report has been saved successfully.`,
+      title: 'Inspection Updated',
+      description: `The inspection for ${values.title} has been saved.`,
     });
     router.push(`/inspection`);
   }
@@ -246,7 +228,7 @@ export default function EditInspectionPage() {
               <div className="flex justify-between items-center">
                 <div>
                   <CardTitle className="font-headline text-2xl">Edit Inspection</CardTitle>
-                  <CardDescription>For {inspection.siteName} | Inspection Date: {inspection.date}</CardDescription>
+                  <CardDescription>Update details for this inspection.</CardDescription>
                 </div>
                  <FormField
                     control={form.control}
@@ -271,21 +253,20 @@ export default function EditInspectionPage() {
                                 ))}
                             </RadioGroup>
                         </FormControl>
-                        <FormMessage />
                     </FormItem>
                     )}
                 />
               </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-4">
-                <div className={cn("grid grid-cols-1 gap-4 items-start", amcType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                <div className={cn("grid grid-cols-1 gap-4 items-start", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                     <FormField
                         control={form.control}
                         name="title"
                         render={({ field }) => (
                         <FormItem>
                             <FormLabel>Inspection Site</FormLabel>
-                            {amcType === 'ADMCC' ? (
+                            {inspectionType === 'ADMCC' ? (
                                 <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
@@ -335,7 +316,7 @@ export default function EditInspectionPage() {
                         </FormItem>
                         )}
                     />
-                    {amcType === 'ADMCC' && (
+                    {inspectionType === 'ADMCC' && (
                         <FormField
                             control={form.control}
                             name="mccId"
@@ -422,7 +403,7 @@ export default function EditInspectionPage() {
                                                         value={option.label}
                                                         key={option.value}
                                                         onSelect={() => {
-                                                            form.setValue("status", option.value)
+                                                            form.setValue("status", option.value as InspectionStatus)
                                                             setOpenStatusPopover(false)
                                                         }}
                                                     >
@@ -496,7 +477,6 @@ export default function EditInspectionPage() {
                     </Button>
                 </CardFooter>
             </Card>
-
         </form>
       </Form>
     </>

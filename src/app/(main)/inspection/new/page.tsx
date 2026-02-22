@@ -21,16 +21,13 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, InspectionStatus, SiteDetail, AMCType, AMC, InspectionInspector } from '@/lib/types';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import type { UserProfile, InspectionStatus, AMCType, AMC } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Command, CommandInput, CommandEmpty, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
-import { Label } from '@/components/ui/label';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
-
 
 const inspectionSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -42,7 +39,7 @@ const inspectionSchema = z.object({
   mccId: z.string().optional(),
 });
 
-const statuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
+const inspectionStatuses: InspectionStatus[] = ['Scheduled', 'In Progress', 'Completed', 'Cancelled'];
 const inspectionTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 
 export default function NewInspectionPage() {
@@ -59,6 +56,7 @@ export default function NewInspectionPage() {
   
   const [openAmcPopover, setOpenAmcPopover] = useState(false);
   const [openMccIdPopover, setOpenMccIdPopover] = useState(false);
+  const [openStatusPopover, setOpenStatusPopover] = useState(false);
 
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -111,7 +109,7 @@ export default function NewInspectionPage() {
     }
   }, [profile, isAuthLoading, canCreate, router, toast]);
 
-  const amcType = form.watch('inspectionType');
+  const inspectionType = form.watch('inspectionType');
   const selectedMccId = form.watch('mccId');
   const selectedSiteId = form.watch('siteId');
   
@@ -124,54 +122,38 @@ export default function NewInspectionPage() {
   }, [amcs]);
 
   useEffect(() => {
-    if (amcType !== 'ADMCC') {
+    if (inspectionType !== 'ADMCC') {
         form.setValue('siteId', '');
         form.setValue('mccId', '');
     }
-     // When switching to ADMCC, if a manual title was present, clear it 
-    if (amcType === 'ADMCC' && !form.getValues('siteId')) {
-       form.setValue('title', '');
-    }
-  }, [amcType, form]);
+  }, [inspectionType, form]);
 
   useEffect(() => {
-    if (amcType === 'ADMCC' && selectedMccId) {
+    if (inspectionType === 'ADMCC' && selectedMccId) {
         const amc = amcs?.find(a => a.mccId === selectedMccId);
         if(amc && amc.id !== form.getValues('siteId')) {
           form.setValue('title', amc.name);
           form.setValue('siteId', amc.id);
         }
     }
-  }, [selectedMccId, amcType, amcs, form]);
+  }, [selectedMccId, inspectionType, amcs, form]);
 
   useEffect(() => {
-    if (amcType === 'ADMCC' && selectedSiteId) {
+    if (inspectionType === 'ADMCC' && selectedSiteId) {
         const amc = amcs?.find(a => a.id === selectedSiteId);
         if (amc && amc.mccId !== form.getValues('mccId')) {
             form.setValue('mccId', amc.mccId || '');
         }
     }
-  }, [selectedSiteId, amcType, amcs, form]);
-
+  }, [selectedSiteId, inspectionType, amcs, form]);
 
   function onSubmit(values: z.infer<typeof inspectionSchema>) {
-    if (!firestore || !profile) {
-      toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create an inspection.' });
-      return;
-    }
+    if (!firestore || !profile) return;
     
     const inspectors = staffUsers
         .filter(u => values.inspectorUids.includes(u.uid))
         .map(u => ({ uid: u.uid, displayName: u.displayName || u.email }));
 
-    if (inspectors.length === 0) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Invalid inspector(s) selected.' });
-        return;
-    }
-
-    const inspectionsCollectionRef = collection(firestore, 'inspections');
-    const now = new Date().toISOString();
-    
     const newInspectionData = {
       title: values.title,
       date: values.date,
@@ -183,12 +165,12 @@ export default function NewInspectionPage() {
       inspectors,
       inspectorUids: inspectors.map(i => i.uid),
       items: [],
-      createdAt: now,
-      updatedAt: now,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       summary: '',
     };
     
-    addDocumentNonBlocking(inspectionsCollectionRef, newInspectionData);
+    addDocumentNonBlocking(collection(firestore, 'inspections'), newInspectionData);
     
     toast({
       title: 'Inspection Created',
@@ -202,6 +184,11 @@ export default function NewInspectionPage() {
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
   }
+
+  const inspectionStatusOptions = inspectionStatuses.map(status => ({
+    value: status,
+    label: status.charAt(0).toUpperCase() + status.slice(1)
+  }));
 
   return (
     <>
@@ -245,21 +232,20 @@ export default function NewInspectionPage() {
                                             ))}
                                         </RadioGroup>
                                     </FormControl>
-                                    <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                       <div className={cn("grid grid-cols-1 gap-4 items-start", amcType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                       <div className={cn("grid grid-cols-1 gap-4 items-start", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
                             <FormField
                                 control={form.control}
                                 name="title"
                                 render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Inspection Site</FormLabel>
-                                    {amcType === 'ADMCC' ? (
+                                    {inspectionType === 'ADMCC' ? (
                                         <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
@@ -302,14 +288,14 @@ export default function NewInspectionPage() {
                                         </Popover>
                                     ) : (
                                         <FormControl>
-                                            <Input placeholder="e.g., Quarterly Site Check" {...field} />
+                                            <Input placeholder="e.g., Quarterly Site Check" {...field} className="h-10" />
                                         </FormControl>
                                     )}
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                            {amcType === 'ADMCC' && (
+                            {inspectionType === 'ADMCC' && (
                                 <FormField
                                     control={form.control}
                                     name="mccId"
@@ -369,20 +355,53 @@ export default function NewInspectionPage() {
                                 control={form.control}
                                 name="status"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Status</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger className="h-10">
-                                        <SelectValue />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {statuses.map(s => (
-                                            <SelectItem key={s} value={s}>{s}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                    </Select>
+                                    <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value
+                                                        ? inspectionStatusOptions.find(option => option.value === field.value)?.label
+                                                        : "Select a status"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandList>
+                                                    <CommandEmpty>No status found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {inspectionStatusOptions.map(option => (
+                                                            <CommandItem
+                                                                value={option.label}
+                                                                key={option.value}
+                                                                onSelect={() => {
+                                                                    form.setValue("status", option.value as InspectionStatus)
+                                                                    setOpenStatusPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        option.value === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {option.label}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
