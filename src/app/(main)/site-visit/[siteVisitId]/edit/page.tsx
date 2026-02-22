@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -116,12 +115,6 @@ export default function EditSiteVisitPage() {
       if (!selectedClientId || isProjectsLoading) return [];
       return projects.filter(p => p.clientId === selectedClientId);
   }, [projects, selectedClientId, isProjectsLoading]);
-
-  const siteVisitStatusOptions = siteVisitStatuses.map(status => ({
-    value: status,
-    label: status.charAt(0).toUpperCase() + status.slice(1)
-  }));
-
 
   useEffect(() => {
     if (siteVisit) {
@@ -327,8 +320,6 @@ export default function EditSiteVisitPage() {
                           </FormItem>
                         )}
                       />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <FormField
                           control={form.control}
                           name="dateTime"
@@ -342,6 +333,8 @@ export default function EditSiteVisitPage() {
                           </FormItem>
                           )}
                       />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                       <FormField
                         control={form.control}
                         name="status"
@@ -364,8 +357,6 @@ export default function EditSiteVisitPage() {
                           </FormItem>
                         )}
                       />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                         {clientProjects.length > 0 && (
                             <FormField
                                 control={form.control}
