@@ -54,6 +54,11 @@ const siteVisitSchema = z.object({
 const siteVisitStatuses: SiteVisitStatus[] = ['planned', 'completed', 'cancelled'];
 const siteVisitRoles: SiteVisitRole[] = ['owner', 'editor', 'viewer'];
 
+const statusOptions = siteVisitStatuses.map(status => ({
+  value: status,
+  label: status.charAt(0).toUpperCase() + status.slice(1)
+}));
+
 export default function NewSiteVisitPage() {
   const firestore = useFirestore();
   const router = useRouter();
@@ -62,6 +67,7 @@ export default function NewSiteVisitPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [openStatusPopover, setOpenStatusPopover] = useState(false);
   
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<SiteVisitRole>('viewer');
@@ -460,20 +466,51 @@ export default function NewSiteVisitPage() {
                                         control={form.control}
                                         name="status"
                                         render={({ field }) => (
-                                        <FormItem>
+                                        <FormItem className="flex flex-col">
                                             <FormLabel>Status</FormLabel>
-                                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                <FormControl>
-                                                    <SelectTrigger>
-                                                        <SelectValue placeholder="Select a status" />
-                                                    </SelectTrigger>
-                                                </FormControl>
-                                                <SelectContent>
-                                                    {siteVisitStatuses.map(status => (
-                                                        <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
+                                            <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                                <PopoverTrigger asChild>
+                                                    <FormControl>
+                                                        <Button
+                                                            variant="outline"
+                                                            role="combobox"
+                                                            className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                        >
+                                                            {field.value
+                                                                ? statusOptions.find((option) => option.value === field.value)?.label
+                                                                : "Select a status"}
+                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                        </Button>
+                                                    </FormControl>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                    <Command>
+                                                        <CommandList>
+                                                            <CommandGroup>
+                                                                {statusOptions.map((option) => (
+                                                                    <CommandItem
+                                                                        key={option.value}
+                                                                        onSelect={() => {
+                                                                            form.setValue("status", option.value as SiteVisitStatus)
+                                                                            setOpenStatusPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                option.value === field.value
+                                                                                    ? "opacity-100"
+                                                                                    : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {option.label}
+                                                                    </CommandItem>
+                                                                ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
                                             <FormMessage />
                                         </FormItem>
                                         )}
