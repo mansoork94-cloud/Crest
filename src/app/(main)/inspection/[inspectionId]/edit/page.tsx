@@ -292,7 +292,7 @@ export default function EditInspectionPage() {
                                             <Button
                                                 variant="outline"
                                                 role="combobox"
-                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                             >
                                                 {field.value
                                                     ? amcs?.find(amc => amc.id === form.getValues('siteId'))?.name
@@ -328,7 +328,7 @@ export default function EditInspectionPage() {
                                 </Popover>
                             ) : (
                                 <FormControl>
-                                    <Input placeholder="e.g., Quarterly Site Check" {...field} />
+                                    <Input placeholder="e.g., Quarterly Site Check" {...field} className="h-10" />
                                 </FormControl>
                             )}
                             <FormMessage />
@@ -345,7 +345,7 @@ export default function EditInspectionPage() {
                                 <Popover open={openMccIdPopover} onOpenChange={setOpenMccIdPopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
-                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                            <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}>
                                                 {field.value || "Select Entity No"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button>
@@ -376,45 +376,21 @@ export default function EditInspectionPage() {
                             )}
                         />
                     )}
-                     {isManagerOrAdmin && (
-                        <div className="md:col-span-3">
-                            <FormField
-                                control={form.control}
-                                name="inspectorUids"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Site attended by</FormLabel>
-                                    <FormControl>
-                                        <MultiSelect
-                                            options={staffOptions}
-                                            selected={field.value}
-                                            onChange={field.onChange}
-                                            placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
-                                            className="w-full"
-                                            disabled={isUsersLoading}
-                                        />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-                     )}
-                </div>
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                     <FormField
+                    <FormField
                         control={form.control}
                         name="date"
                         render={({ field }) => (
                         <FormItem>
                             <FormLabel>Date</FormLabel>
                             <FormControl>
-                                <Input type="date" {...field} />
+                                <Input type="date" {...field} className="h-10" />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
                         )}
                     />
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <FormField
                         control={form.control}
                         name="status"
@@ -427,7 +403,7 @@ export default function EditInspectionPage() {
                                         <Button
                                             variant="outline"
                                             role="combobox"
-                                            className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                            className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                         >
                                             {field.value
                                                 ? inspectionStatusOptions.find(option => option.value === field.value)?.label
@@ -463,13 +439,34 @@ export default function EditInspectionPage() {
                                                 ))}
                                             </CommandGroup>
                                         </CommandList>
-                                    </Command>
-                                </PopoverContent>
-                            </Popover>
+                                    </PopoverContent>
+                                </Popover>
                             <FormMessage />
                         </FormItem>
                         )}
                     />
+                     {isManagerOrAdmin && (
+                        <FormField
+                            control={form.control}
+                            name="inspectorUids"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Site attended by</FormLabel>
+                                <FormControl>
+                                    <MultiSelect
+                                        options={staffOptions}
+                                        selected={field.value}
+                                        onChange={field.onChange}
+                                        placeholder={isUsersLoading ? "Loading users..." : "Select users..."}
+                                        className="w-full"
+                                        disabled={isUsersLoading}
+                                    />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                     )}
                 </div>
             </CardContent>
           </Card>
