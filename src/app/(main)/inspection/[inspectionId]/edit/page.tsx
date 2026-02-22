@@ -99,6 +99,7 @@ export default function EditInspectionPage() {
       inspectorUids: [],
       items: [],
       summary: '',
+      inspectionType: 'ADMCC',
     },
   });
 
@@ -394,13 +395,11 @@ export default function EditInspectionPage() {
                                 </PopoverTrigger>
                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                     <Command>
-                                        <CommandInput placeholder="Search status..." />
                                         <CommandList>
                                             <CommandEmpty>No status found.</CommandEmpty>
                                             <CommandGroup>
                                                 {inspectionStatusOptions.map(option => (
                                                     <CommandItem
-                                                        value={option.label}
                                                         key={option.value}
                                                         onSelect={() => {
                                                             form.setValue("status", option.value as InspectionStatus)

@@ -86,7 +86,7 @@ export default function NewInspectionPage() {
       date: new Date().toISOString().split('T')[0],
       inspectorUids: profile ? [profile.uid] : [],
       status: 'Scheduled',
-      inspectionType: undefined,
+      inspectionType: 'ADMCC',
       siteId: '',
       mccId: '',
     },
@@ -374,7 +374,6 @@ export default function NewInspectionPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search status..." />
                                                 <CommandList>
                                                     <CommandEmpty>No status found.</CommandEmpty>
                                                     <CommandGroup>
@@ -433,7 +432,7 @@ export default function NewInspectionPage() {
                     </CardContent>
                     <CardFooter className="justify-end">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Inspection'}
+                            {form.formState.isSubmitting ? 'Creating...' : 'Create Inspection'}
                         </Button>
                     </CardFooter>
                 </Card>
