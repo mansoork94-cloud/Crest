@@ -19,7 +19,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
@@ -124,15 +124,64 @@ export default function SiteDetailPage() {
     const otherDevicesCollectionRef = useMemoFirebase(() => collection(siteDetailRef, 'otherDevices'), [siteDetailRef]);
     const { data: otherDevices, isLoading: areOtherDevicesLoading } = useCollection<OtherDevice>(otherDevicesCollectionRef);
 
-    // Memoized derived data for filters - dynamically based on actual cameras at this site
-    const dynamicLevelOptions = useMemo(() => [...new Set(cameras?.map(c => c.level).filter(Boolean) as string[])].sort(), [cameras]);
-    const dynamicNvrOptions = useMemo(() => [...new Set(cameras?.map(c => c.nvr).filter(Boolean) as string[])].sort(), [cameras]);
-    const dynamicModelOptions = useMemo(() => [...new Set(cameras?.map(c => c.model).filter(Boolean) as string[])].sort(), [cameras]);
-    const dynamicBrandOptions = useMemo(() => [...new Set(cameras?.map(c => c.brand).filter(Boolean) as string[])].sort(), [cameras]);
-    const dynamicResolutionOptions = useMemo(() => [...new Set(cameras?.map(c => c.resolution).filter(Boolean) as string[])].sort(), [cameras]);
-    const dynamicEncodingOptions = useMemo(() => [...new Set(cameras?.map(c => c.encoding).filter(Boolean) as string[])].sort(), [cameras]);
+    // Helper to get available options for a filter based on OTHER active filters (Cascading Facets)
+    const getAvailableOptions = useCallback((field: keyof Camera, currentFilters: any) => {
+        if (!cameras) return [];
+        
+        const filtered = cameras.filter(camera => {
+            if (currentFilters.searchTerm) {
+                const lower = currentFilters.searchTerm.toLowerCase();
+                const matchesSearch = Object.values(camera).some(val => String(val).toLowerCase().includes(lower));
+                if (!matchesSearch) return false;
+            }
+            if (currentFilters.drawingNumber) {
+                if (!camera.drawingNumber?.toLowerCase().includes(currentFilters.drawingNumber.toLowerCase())) return false;
+            }
+            if (currentFilters.frameRate) {
+                if (camera.frameRate !== parseInt(currentFilters.frameRate, 10)) return false;
+            }
 
-    // Filtering and sorting logic
+            // Check primary dropdown filters
+            const dropdownFields: (keyof Camera)[] = ['level', 'nvr', 'model', 'brand', 'encoding', 'resolution'];
+            for (const f of dropdownFields) {
+                if (f === field) continue; // Don't filter by self
+                const filterValue = currentFilters[f];
+                if (filterValue && camera[f] !== filterValue) return false;
+            }
+            return true;
+        });
+
+        return [...new Set(filtered.map(c => (c as any)[field]).filter(Boolean) as string[])].sort();
+    }, [cameras]);
+
+    const activeFilters = {
+        level: levelFilter,
+        nvr: nvrFilter,
+        model: modelFilter,
+        brand: brandFilter,
+        encoding: encodingFilter,
+        resolution: resolutionFilter,
+        searchTerm: cameraSearchTerm,
+        drawingNumber: drawingNumberFilter,
+        frameRate: frameRateFilter
+    };
+
+    const dynamicLevelOptions = useMemo(() => getAvailableOptions('level', activeFilters), [getAvailableOptions, activeFilters]);
+    const dynamicNvrOptions = useMemo(() => getAvailableOptions('nvr', activeFilters), [getAvailableOptions, activeFilters]);
+    const dynamicModelOptions = useMemo(() => getAvailableOptions('model', activeFilters), [getAvailableOptions, activeFilters]);
+    const dynamicBrandOptions = useMemo(() => getAvailableOptions('brand', activeFilters), [getAvailableOptions, activeFilters]);
+    const dynamicResolutionOptions = useMemo(() => getAvailableOptions('resolution', activeFilters), [getAvailableOptions, activeFilters]);
+    const dynamicEncodingOptions = useMemo(() => getAvailableOptions('encoding', activeFilters), [getAvailableOptions, activeFilters]);
+
+    // Initial check to see if a category has ANY data at the site (for disabling menu items)
+    const siteHasLevelData = useMemo(() => !!cameras?.some(c => c.level), [cameras]);
+    const siteHasNvrData = useMemo(() => !!cameras?.some(c => c.nvr), [cameras]);
+    const siteHasBrandData = useMemo(() => !!cameras?.some(c => c.brand), [cameras]);
+    const siteHasModelData = useMemo(() => !!cameras?.some(c => c.model), [cameras]);
+    const siteHasEncodingData = useMemo(() => !!cameras?.some(c => c.encoding), [cameras]);
+    const siteHasResolutionData = useMemo(() => !!cameras?.some(c => c.resolution), [cameras]);
+
+    // Final filtering and sorting for display
     const filteredAndSortedCameras = useMemo(() => {
         let filtered = cameras || [];
         if (levelFilter) filtered = filtered.filter(camera => camera.level === levelFilter);
@@ -273,22 +322,13 @@ export default function SiteDetailPage() {
     };
 
     // Selection handlers
-    const createSelectionHandlers = (selectedIds: string[], setSelectedIds: Function) => {
-        const handleSelect = (id: string, checked: boolean) => setSelectedIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
-        return { handleSelect };
-    };
+    const handleCameraSelect = (id: string, checked: boolean) => setSelectedCameraIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
+    const handleNvrSelect = (id: string, checked: boolean) => setSelectedNvrIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
+    const handleOtherDeviceSelect = (id: string, checked: boolean) => setSelectedOtherDeviceIds((prev: string[]) => checked ? [...prev, id] : prev.filter((item: string) => item !== id));
 
-    const { handleSelect: handleCameraSelect } = createSelectionHandlers(selectedCameraIds, setSelectedCameraIds);
-    const { handleSelect: handleNvrSelect } = createSelectionHandlers(selectedNvrIds, setSelectedNvrIds);
-    const { handleSelect: handleOtherDeviceSelect } = createSelectionHandlers(selectedOtherDeviceIds, setSelectedOtherDeviceIds);
-
-    const createSelectAllHandler = (data: any[], setSelectedIds: Function) => (checked: boolean | 'indeterminate') => {
-        setSelectedIds(checked ? data.map(item => item.id) : []);
-    };
-    
-    const handleCameraSelectAll = createSelectAllHandler(filteredAndSortedCameras, setSelectedCameraIds);
-    const handleNvrSelectAll = createSelectAllHandler(sortedNvrs, setSelectedNvrIds);
-    const handleOtherDeviceSelectAll = createSelectAllHandler(sortedOtherDevices, setSelectedOtherDeviceIds);
+    const handleCameraSelectAll = (checked: boolean | 'indeterminate') => setSelectedCameraIds(checked ? filteredAndSortedCameras.map(item => item.id) : []);
+    const handleNvrSelectAll = (checked: boolean | 'indeterminate') => setSelectedNvrIds(checked ? sortedNvrs.map(item => item.id) : []);
+    const handleOtherDeviceSelectAll = (checked: boolean | 'indeterminate') => setSelectedOtherDeviceIds(checked ? sortedOtherDevices.map(item => item.id) : []);
 
     const numSelectedCameras = selectedCameraIds.length;
     const allCamerasSelected = filteredAndSortedCameras.length > 0 && numSelectedCameras === filteredAndSortedCameras.length;
@@ -457,12 +497,12 @@ export default function SiteDetailPage() {
                                               </Button>
                                           </DropdownMenuTrigger>
                                           <DropdownMenuContent>
-                                              <DropdownMenuItem onSelect={() => setShowLevelFilter(true)} disabled={showLevelFilter || dynamicLevelOptions.length === 0}>Level</DropdownMenuItem>
-                                              <DropdownMenuItem onSelect={() => setShowNvrFilter(true)} disabled={showNvrFilter || dynamicNvrOptions.length === 0}>NVR</DropdownMenuItem>
-                                              <DropdownMenuItem onSelect={() => setShowBrandFilter(true)} disabled={showBrandFilter || dynamicBrandOptions.length === 0}>Brand</DropdownMenuItem>
-                                              <DropdownMenuItem onSelect={() => setShowModelFilter(true)} disabled={showModelFilter || dynamicModelOptions.length === 0}>Model</DropdownMenuItem>
-                                              <DropdownMenuItem onSelect={() => setShowEncodingFilter(true)} disabled={showEncodingFilter || dynamicEncodingOptions.length === 0}>Encoding</DropdownMenuItem>
-                                              <DropdownMenuItem onSelect={() => setShowResolutionFilter(true)} disabled={showResolutionFilter || dynamicResolutionOptions.length === 0}>Resolution</DropdownMenuItem>
+                                              <DropdownMenuItem onSelect={() => setShowLevelFilter(true)} disabled={showLevelFilter || !siteHasLevelData}>Level</DropdownMenuItem>
+                                              <DropdownMenuItem onSelect={() => setShowNvrFilter(true)} disabled={showNvrFilter || !siteHasNvrData}>NVR</DropdownMenuItem>
+                                              <DropdownMenuItem onSelect={() => setShowBrandFilter(true)} disabled={showBrandFilter || !siteHasBrandData}>Brand</DropdownMenuItem>
+                                              <DropdownMenuItem onSelect={() => setShowModelFilter(true)} disabled={showModelFilter || !siteHasModelData}>Model</DropdownMenuItem>
+                                              <DropdownMenuItem onSelect={() => setShowEncodingFilter(true)} disabled={showEncodingFilter || !siteHasEncodingData}>Encoding</DropdownMenuItem>
+                                              <DropdownMenuItem onSelect={() => setShowResolutionFilter(true)} disabled={showResolutionFilter || !siteHasResolutionData}>Resolution</DropdownMenuItem>
                                               <DropdownMenuItem onSelect={() => setShowDrawingNumberFilter(true)} disabled={showDrawingNumberFilter}>Drawing Number</DropdownMenuItem>
                                               <DropdownMenuItem onSelect={() => setShowFrameRateFilter(true)} disabled={showFrameRateFilter}>Frame Rate</DropdownMenuItem>
                                           </DropdownMenuContent>
@@ -484,7 +524,7 @@ export default function SiteDetailPage() {
                                 </div>
                                 <div className="flex items-center gap-2 flex-wrap mb-4">
                                     {showLevelFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Level:</span><Select value={levelFilter} onValueChange={(value) => setLevelFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicLevelOptions.map(level => <SelectItem key={level} value={level}>{level}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowLevelFilter(false); setLevelFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
-                                    {showNvrFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">NVR:</span><Select value={nvrFilter} onValueChange={(value) => setNvrFilter(value === 'all' ? '' : value)} disabled={dynamicNvrOptions.length === 0}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicNvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowNvrFilter(false); setNvrFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
+                                    {showNvrFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">NVR:</span><Select value={nvrFilter} onValueChange={(value) => setNvrFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicNvrOptions.map(nvr => <SelectItem key={nvr} value={nvr}>{nvr}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowNvrFilter(false); setNvrFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
                                     {showBrandFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Brand:</span><Select value={brandFilter} onValueChange={(value) => setBrandFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicBrandOptions.map(brand => <SelectItem key={brand} value={brand}>{brand}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowBrandFilter(false); setBrandFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
                                     {showModelFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Model:</span><Select value={modelFilter} onValueChange={(value) => setModelFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicModelOptions.map(model => <SelectItem key={model} value={model}>{model}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowModelFilter(false); setModelFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
                                     {showEncodingFilter && (<div className="flex items-center gap-1 p-1 border rounded-md bg-background"><span className="text-sm font-medium text-muted-foreground pl-2">Encoding:</span><Select value={encodingFilter} onValueChange={(value) => setEncodingFilter(value === 'all' ? '' : value)}><SelectTrigger className="w-auto border-0 shadow-none focus:ring-0 h-8 py-0"><SelectValue placeholder="Any" /></SelectTrigger><SelectContent><SelectItem value="all">Any</SelectItem>{dynamicEncodingOptions.map(encoding => <SelectItem key={encoding} value={encoding}>{encoding}</SelectItem>)}</SelectContent></Select><Button size="icon" variant="ghost" className="h-6 w-6" onClick={() => { setShowEncodingFilter(false); setEncodingFilter(''); }}><X className="h-4 w-4" /></Button></div>)}
