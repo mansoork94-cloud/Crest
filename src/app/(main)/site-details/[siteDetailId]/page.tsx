@@ -147,14 +147,12 @@ export default function SiteDetailPage() {
             }
         });
 
-        // 2. Sync Site-Level totals
+        // 2. Sync Site-Level totals (Cameras only)
         const totalCamerasAtSite = cameras.length;
-        const totalNvrsAtSite = nvrs.length;
 
-        if (siteDetail.totalCameras !== totalCamerasAtSite || siteDetail.totalNvrs !== totalNvrsAtSite) {
+        if (siteDetail.totalCameras !== totalCamerasAtSite) {
             updateDocumentNonBlocking(siteDetailRef, { 
                 totalCameras: totalCamerasAtSite,
-                totalNvrs: totalNvrsAtSite
             });
         }
     }, [nvrs, cameras, siteDetail, firestore, siteDetailId, isSiteDetailLoading, areNvrsLoading, areCamerasLoading, canManage, siteDetailRef]);

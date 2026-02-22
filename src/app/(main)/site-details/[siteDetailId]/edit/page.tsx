@@ -522,9 +522,8 @@ export default function EditSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total NVRs</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" value={field.value ?? ''} readOnly className="bg-muted" />
+                                            <Input type="number" placeholder="0" value={field.value ?? ''} onChange={field.onChange} />
                                         </FormControl>
-                                        <FormDescription>Automatically calculated from NVR inventory.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                     )}

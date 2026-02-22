@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -14,6 +15,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
@@ -31,16 +33,6 @@ import { cn } from '@/lib/utils';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 
 const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
@@ -495,9 +487,9 @@ export default function EditSiteDetailPage() {
                                     name="totalCameras"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Total Cameras (Optional)</FormLabel>
+                                        <FormLabel>Total Cameras</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" value={field.value ?? ''} onChange={field.onChange} />
+                                            <Input type="number" placeholder="0" value={field.value ?? ''} readOnly className="bg-muted" />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -508,7 +500,7 @@ export default function EditSiteDetailPage() {
                                     name="totalNvrs"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Total NVRs (Optional)</FormLabel>
+                                        <FormLabel>Total NVRs</FormLabel>
                                         <FormControl>
                                             <Input type="number" placeholder="0" value={field.value ?? ''} onChange={field.onChange} />
                                         </FormControl>
