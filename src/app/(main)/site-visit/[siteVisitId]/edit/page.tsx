@@ -277,15 +277,15 @@ export default function EditSiteVisitPage() {
                     {/* Left Column: Details (3/5 width) */}
                     <div className="lg:col-span-3 space-y-6">
                         {/* Row 1: Title and Date & Time */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                           <FormField
                             control={form.control}
                             name="title"
                             render={({ field }) => (
-                              <FormItem>
+                              <FormItem className="flex flex-col">
                                 <FormLabel>Title</FormLabel>
                                 <FormControl>
-                                  <Input placeholder="e.g. Initial Site Survey" {...field} />
+                                  <Input placeholder="e.g. Initial Site Survey" {...field} className="h-10" />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
@@ -295,10 +295,10 @@ export default function EditSiteVisitPage() {
                               control={form.control}
                               name="dateTime"
                               render={({ field }) => (
-                              <FormItem>
+                              <FormItem className="flex flex-col">
                                   <FormLabel>Date &amp; Time</FormLabel>
                                   <FormControl>
-                                      <Input type="datetime-local" {...field} />
+                                      <Input type="datetime-local" {...field} className="h-10" />
                                   </FormControl>
                                   <FormMessage />
                               </FormItem>
@@ -307,7 +307,7 @@ export default function EditSiteVisitPage() {
                         </div>
 
                         {/* Row 2: Client and Project */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                           <FormField
                             control={form.control}
                             name="clientId"
@@ -421,10 +421,10 @@ export default function EditSiteVisitPage() {
                               control={form.control}
                               name="mapLocation"
                               render={({ field }) => (
-                              <FormItem>
+                              <FormItem className="flex flex-col">
                                   <FormLabel>Map Location URL (Optional)</FormLabel>
                                   <div className="flex items-center gap-2">
-                                      <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} />
+                                      <Input placeholder="https://maps.google.com/..." {...field} value={field.value ?? ''} className="h-10" />
                                       <Button variant="outline" type="button" onClick={handlePinLocation} size="icon" className="h-10 w-10 flex-shrink-0">
                                           <MapPin className="h-4 w-4" />
                                       </Button>
