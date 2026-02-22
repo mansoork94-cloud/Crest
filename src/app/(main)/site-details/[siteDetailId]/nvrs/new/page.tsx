@@ -12,6 +12,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { useFirestore, addDocumentNonBlocking, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
@@ -103,7 +104,7 @@ export default function NewNvrPage() {
       ipAddress: '',
       username: '',
       password: '',
-      totalChannels: undefined,
+      totalChannels: 0,
       hdds: [{size: '', count: 1}],
     },
   });
@@ -184,7 +185,7 @@ export default function NewNvrPage() {
 
     const dataToSubmit = {
       ...values,
-      totalChannels: values.totalChannels ?? null,
+      totalChannels: values.totalChannels ?? 0,
     };
     
     addDocumentNonBlocking(nvrsCollectionRef, dataToSubmit);
@@ -273,7 +274,14 @@ export default function NewNvrPage() {
                             )}
                         />
                          <FormField control={form.control} name="totalChannels" render={({ field }) => (
-                            <FormItem><FormLabel>Total Camera Number</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem>
+                                <FormLabel>Total Camera Number</FormLabel>
+                                <FormControl>
+                                    <Input type="number" {...field} readOnly className="bg-muted" />
+                                </FormControl>
+                                <FormDescription>This field is automatically calculated based on the assigned cameras.</FormDescription>
+                                <FormMessage />
+                            </FormItem>
                         )} />
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
                             <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>

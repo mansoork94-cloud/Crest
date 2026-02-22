@@ -12,6 +12,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
@@ -286,7 +287,14 @@ export default function EditNvrPage() {
                             )}
                         />
                          <FormField control={form.control} name="totalChannels" render={({ field }) => (
-                            <FormItem><FormLabel>Total Camera Number</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                            <FormItem>
+                                <FormLabel>Total Camera Number</FormLabel>
+                                <FormControl>
+                                    <Input type="number" {...field} value={field.value ?? ''} readOnly className="bg-muted" />
+                                </FormControl>
+                                <FormDescription>This field is automatically calculated based on the assigned cameras.</FormDescription>
+                                <FormMessage />
+                            </FormItem>
                         )} />
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
                             <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
