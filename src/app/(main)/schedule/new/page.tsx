@@ -69,7 +69,7 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    // Strictly filter to Admin, Manager, and Staff roles
+    // Strictly filter to internal operational roles: Admin, Manager, Staff
     return allUsers.filter(user => user.status === 'active' && ['admin', 'manager', 'staff'].includes(user.role));
   }, [allUsers]);
 
@@ -623,55 +623,53 @@ export default function CreateSchedulePage() {
                       <Badge variant="secondary">{activeProjects.length}</Badge>
                     </div>
                   </AccordionTrigger>
-                  <AccordionContent className="px-6 pb-6 pt-0">
+                  <AccordionContent className="px-6 pb-6 pt-0 space-y-4">
                       {activeProjects && activeProjects.length > 0 ? (
-                          <Table>
-                              <TableHeader>
-                                  <TableRow>
-                                      <TableHead>Project</TableHead>
-                                      <TableHead>Staff Members</TableHead>
-                                      <TableHead>Time at Site</TableHead>
-                                      <TableHead>Notes</TableHead>
-                                  </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                              {activeProjects.map((project) => {
-                                const projectData = scheduledTasksByProject[project.id];
-                                const effectiveMembers = projectData?.projectMembers || [];
-                                
-                                return (
-                                  <TableRow key={project.id}>
-                                      <TableCell className='font-semibold align-top'>{project.name}<br/><span className='text-xs text-muted-foreground font-normal'>{project.clientName}</span></TableCell>
-                                      <TableCell className='align-top'>
-                                          <MultiSelect
-                                              options={availableStaffOptions}
-                                              selected={effectiveMembers.map((m: any) => m.uid)}
-                                              onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
-                                              placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
-                                              className="w-full"
-                                              disabled={isUsersLoading}
-                                          />
-                                      </TableCell>
-                                      <TableCell className='align-top'>
+                          activeProjects.map((project) => {
+                            const projectData = scheduledTasksByProject[project.id];
+                            const effectiveMembers = projectData?.projectMembers || [];
+                            
+                            return (
+                              <div key={project.id} className="p-4 border rounded-lg bg-muted/20 space-y-4">
+                                  <div className="flex flex-col md:flex-row gap-4 items-start">
+                                      <div className="flex-1">
+                                          <p className="font-bold text-base">{project.name}</p>
+                                          <p className="text-xs text-muted-foreground uppercase tracking-wider">{project.clientName}</p>
+                                      </div>
+                                      <div className="w-full md:w-32">
+                                          <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                           <Input
                                               type="time"
                                               value={projectData?.timeAtSite || ''}
                                               onChange={(e) => updateScheduleTime('projects', project.id, e.target.value)}
-                                              className="w-32"
+                                              className="h-9"
                                           />
-                                      </TableCell>
-                                      <TableCell className='align-top'>
-                                          <Input
-                                              placeholder="Add note..."
-                                              value={projectData?.note || ''}
-                                              onChange={(e) => updateScheduleNote('projects', project.id, e.target.value)}
-                                              className="w-full min-w-[150px]"
-                                          />
-                                      </TableCell>
-                                  </TableRow>
-                                )})}
-                              </TableBody>
-                          </Table>
+                                      </div>
+                                  </div>
+                                  <div className="space-y-1.5">
+                                      <Label className="text-[10px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
+                                      <MultiSelect
+                                          options={availableStaffOptions}
+                                          selected={effectiveMembers.map((m: any) => m.uid)}
+                                          onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
+                                          placeholder={isUsersLoading ? "Loading..." : "Select members for this project..."}
+                                          className="w-full"
+                                          disabled={isUsersLoading}
+                                      />
+                                  </div>
+                                  <div className="space-y-1.5">
+                                      <Label htmlFor={`note-${project.id}`} className="text-[10px] uppercase font-bold text-muted-foreground block">Project Note</Label>
+                                      <Input
+                                          id={`note-${project.id}`}
+                                          placeholder="Enter specific instructions or details for this project..."
+                                          value={projectData?.note || ''}
+                                          onChange={(e) => updateScheduleNote('projects', project.id, e.target.value)}
+                                          className="w-full"
+                                      />
+                                  </div>
+                              </div>
+                            )
+                          })
                       ) : (
                           <p className="text-muted-foreground text-center py-8">No active projects.</p>
                       )}
