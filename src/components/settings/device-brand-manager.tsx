@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -57,6 +56,10 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
     const [modelToAction, setModelToAction] = useState<{ brand: Brand, modelName: string | null } | null>(null);
     const [showAddModelDialog, setShowAddModelDialog] = useState(false);
     const [newModelName, setNewModelName] = useState('');
+    
+    // States for editing models
+    const [modelToEdit, setModelToEdit] = useState<{ brand: Brand, oldName: string } | null>(null);
+    const [editedModelName, setEditedModelName] = useState('');
 
     const handleAddBrand = async () => {
         if (!firestore || !newBrandName.trim()) return;
@@ -134,6 +137,20 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
         }
     };
 
+    const handleUpdateModel = async () => {
+        if (!firestore || !modelToEdit || !editedModelName.trim()) return;
+        const { brand, oldName } = modelToEdit;
+        try {
+            const updatedModels = brand.models.map(m => m === oldName ? editedModelName.trim() : m);
+            await updateDoc(doc(firestore, collectionName, brand.id), { models: updatedModels });
+            toast({ title: 'Model updated successfully' });
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error updating model', description: error.message });
+        }
+        setModelToEdit(null);
+        setEditedModelName('');
+    };
+
 
     return (
         <Card>
@@ -173,13 +190,18 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                                         </Button>
                                     </div>
                                      {brand.models && brand.models.length > 0 ? (
-                                        <ul className="space-y-1 list-disc list-inside">
+                                        <ul className="space-y-1">
                                             {brand.models.map(model => (
-                                                <li key={model} className="flex justify-between items-center">
+                                                <li key={model} className="flex justify-between items-center px-2 py-1 hover:bg-muted rounded-md group">
                                                     <span>{model}</span>
-                                                    <Button variant="ghost" size="icon" onClick={() => handleDeleteModel(brand, model)}>
-                                                        <Trash2 className="h-4 w-4 text-destructive"/>
-                                                    </Button>
+                                                    <div className="flex items-center gap-1">
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => { setModelToEdit({ brand, oldName: model }); setEditedModelName(model); }}>
+                                                            <Edit className="h-4 w-4" />
+                                                        </Button>
+                                                        <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => handleDeleteModel(brand, model)}>
+                                                            <Trash2 className="h-4 w-4 text-destructive"/>
+                                                        </Button>
+                                                    </div>
                                                 </li>
                                             ))}
                                         </ul>
@@ -261,6 +283,23 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                     <DialogFooterComponent>
                         <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
                         <Button onClick={handleAddModel}>Add</Button>
+                    </DialogFooterComponent>
+                </DialogContentComponent>
+            </Dialog>
+
+            {/* Edit Model Dialog */}
+            <Dialog open={!!modelToEdit} onOpenChange={() => setModelToEdit(null)}>
+                <DialogContentComponent>
+                    <DialogHeaderComponent>
+                        <DialogTitleComponent>Edit Model</DialogTitleComponent>
+                        <DialogDescriptionComponent>
+                            Rename the model for {modelToEdit?.brand?.name}.
+                        </DialogDescriptionComponent>
+                    </DialogHeaderComponent>
+                    <Input value={editedModelName} onChange={(e) => setEditedModelName(e.target.value)} placeholder="Model Name"/>
+                    <DialogFooterComponent>
+                        <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
+                        <Button onClick={handleUpdateModel}>Save</Button>
                     </DialogFooterComponent>
                 </DialogContentComponent>
             </Dialog>
