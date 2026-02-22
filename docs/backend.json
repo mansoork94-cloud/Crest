@@ -761,6 +761,8 @@
           "enum": ["ADMCC", "non ADMCC"],
           "description": "The type of inspection, if applicable."
         },
+        "admccInspectorName": { "type": "string", "description": "External ADMCC inspector name." },
+        "admccInspectorMobile": { "type": "string", "description": "External ADMCC inspector mobile number." },
         "inspectors": {
           "type": "array",
           "description": "A list of users assigned to the inspection.",

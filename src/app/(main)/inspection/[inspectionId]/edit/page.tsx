@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -44,6 +45,8 @@ const inspectionEditSchema = z.object({
   inspectorUids: z.array(z.string()).min(1, 'Please select at least one inspector.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
+  admccInspectorName: z.string().optional(),
+  admccInspectorMobile: z.string().optional(),
   siteId: z.string().optional(),
   mccId: z.string().optional(),
   summary: z.string().optional(),
@@ -100,6 +103,8 @@ export default function EditInspectionPage() {
       items: [],
       summary: '',
       inspectionType: 'ADMCC',
+      admccInspectorName: '',
+      admccInspectorMobile: '',
     },
   });
 
@@ -119,7 +124,9 @@ export default function EditInspectionPage() {
     if (inspection) {
       form.reset({
         ...inspection,
-        inspectorUids: inspection.inspectors?.map(i => i.uid) || [],
+        inspectorUids: inspection.inspectorUids || inspection.inspectors?.map(i => i.uid) || [],
+        admccInspectorName: inspection.admccInspectorName || '',
+        admccInspectorMobile: inspection.admccInspectorMobile || '',
       });
     }
   }, [inspection, form]);
@@ -181,6 +188,8 @@ export default function EditInspectionPage() {
         date: values.date,
         status: values.status,
         inspectionType: values.inspectionType,
+        admccInspectorName: values.admccInspectorName || '',
+        admccInspectorMobile: values.admccInspectorMobile || '',
         siteId: values.siteId || values.title,
         siteName: values.title,
         mccId: values.mccId,
@@ -371,6 +380,36 @@ export default function EditInspectionPage() {
                         )}
                     />
                 </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <FormField
+                        control={form.control}
+                        name="admccInspectorName"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>ADMCC Inspector Name (Optional)</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Inspector's Name" {...field} className="h-10" />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                    <FormField
+                        control={form.control}
+                        name="admccInspectorMobile"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>ADMCC Mobile Number (Optional)</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Inspector's Mobile" {...field} className="h-10" />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-end">
                     <FormField
                         control={form.control}

@@ -309,6 +309,8 @@ export type Inspection = {
   date: string;
   status: InspectionStatus;
   inspectionType?: AMCType;
+  admccInspectorName?: string;
+  admccInspectorMobile?: string;
   inspectors: InspectionInspector[];
   inspectorUids?: string[];
   items: InspectionItem[];
