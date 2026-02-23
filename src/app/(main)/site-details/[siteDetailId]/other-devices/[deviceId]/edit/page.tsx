@@ -13,7 +13,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection, addDocumentNonBlocking } from '@/firebase';
+import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, collection, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -21,7 +21,7 @@ import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { OtherDevice, OtherDeviceBrand } from '@/lib/types';
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useState, useMemo, useRef } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -45,6 +45,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 
 
 const otherDeviceSchema = z.object({
@@ -63,6 +64,7 @@ export default function EditOtherDevicePage() {
   const params = useParams<{ siteDetailId: string; deviceId: string }>();
   const { siteDetailId, deviceId } = params;
   const { toast } = useToast();
+  
   const [openDevicePopover, setOpenDevicePopover] = useState(false);
   const [openBrandPopover, setOpenBrandPopover] = useState(false);
   const [openModelPopover, setOpenModelPopover] = useState(false);
@@ -72,6 +74,9 @@ export default function EditOtherDevicePage() {
   const [newModelName, setNewModelName] = useState('');
   const [showWarning, setShowWarning] = useState(false);
   const [pendingData, setPendingData] = useState<z.infer<typeof otherDeviceSchema> | null>(null);
+
+  // Use a ref to track if we are currently loading the initial data
+  const isInitialLoad = useRef(true);
 
   const deviceRef = useMemoFirebase(() => {
       if (!firestore) return null;
@@ -84,52 +89,67 @@ export default function EditOtherDevicePage() {
 
   const form = useForm<z.infer<typeof otherDeviceSchema>>({
     resolver: zodResolver(otherDeviceSchema),
-    defaultValues: {},
+    defaultValues: {
+        device: '',
+        brand: '',
+        quantity: 0,
+        model: '',
+        firmware: '',
+    },
   });
   
-  const device = form.watch('device');
-  const selectedBrandName = form.watch('brand');
-
-  useEffect(() => {
-    if (device === 'VMS') {
-      form.setValue('quantity', undefined);
-    }
-  }, [device, form]);
+  useLeavePrompt(form.formState.isDirty);
   
+  const watchedDevice = form.watch('device');
+  const watchedBrand = form.watch('brand');
+
+  // Handle resetting brand/model when device type changes
+  useEffect(() => {
+    if (isInitialLoad.current) return;
+    
+    // If device type changes, clear brand and model
+    form.setValue('brand', '');
+    form.setValue('model', '');
+  }, [watchedDevice, form]);
+
+  // Handle resetting model when brand changes
+  useEffect(() => {
+    if (isInitialLoad.current) return;
+    form.setValue('model', '');
+  }, [watchedBrand, form]);
+
   useEffect(() => {
       if (deviceData) {
           form.reset(deviceData);
+          // Set initial load to false after the first reset
+          setTimeout(() => {
+            isInitialLoad.current = false;
+          }, 100);
       }
   }, [deviceData, form]);
 
   const filteredBrands = useMemo(() => {
-      if (!otherDeviceBrands || !device) return [];
-      return otherDeviceBrands.filter(brand => brand.deviceType === device);
-  }, [otherDeviceBrands, device]);
+      if (!otherDeviceBrands || !watchedDevice) return [];
+      return otherDeviceBrands.filter(brand => brand.deviceType === watchedDevice);
+  }, [otherDeviceBrands, watchedDevice]);
 
   const modelsForSelectedBrand = useMemo(() => {
-    if (!selectedBrandName || !filteredBrands) return [];
-    const brand = filteredBrands.find(b => b.name === selectedBrandName);
+    if (!watchedBrand || !filteredBrands) return [];
+    const brand = filteredBrands.find(b => b.name === watchedBrand);
     return brand?.models || [];
-  }, [selectedBrandName, filteredBrands]);
-
-  useEffect(() => {
-    if (deviceData && form.getValues('device') !== device) {
-      form.setValue('brand', '');
-      form.setValue('model', '');
-    }
-  }, [device, form, deviceData]);
+  }, [watchedBrand, filteredBrands]);
 
   const handleAddNewBrand = async () => {
     if (!firestore || !newBrandName.trim()) return;
-    if (!device) {
+    if (!watchedDevice) {
         toast({ variant: 'destructive', title: 'Device Type Required', description: 'Please select a device type before adding a brand.' });
         return;
     }
     const newBrand = {
       name: newBrandName.trim(),
       models: [],
-      deviceType: device,
+      deviceType: watchedDevice,
+      createdAt: new Date().toISOString(),
     };
     try {
       await addDoc(collection(firestore, 'otherDeviceBrands'), newBrand);
@@ -148,8 +168,8 @@ export default function EditOtherDevicePage() {
   };
 
   const handleAddNewModel = async () => {
-    if (!firestore || !newModelName.trim() || !selectedBrandName || !otherDeviceBrands) return;
-    const brandDoc = otherDeviceBrands.find(b => b.name === selectedBrandName);
+    if (!firestore || !newModelName.trim() || !watchedBrand || !otherDeviceBrands) return;
+    const brandDoc = otherDeviceBrands.find(b => b.name === watchedBrand);
     if (!brandDoc) {
       toast({
         variant: 'destructive',
@@ -185,6 +205,7 @@ export default function EditOtherDevicePage() {
         model: values.model || null,
         firmware: values.firmware || null,
     };
+    
     if (values.device !== 'VMS') {
         dataToSubmit.quantity = values.quantity ?? null;
     } else {
@@ -197,7 +218,7 @@ export default function EditOtherDevicePage() {
       title: 'Device Updated',
       description: `The device details have been updated.`,
     });
-    form.reset({}, { keepValues: true });
+    form.reset(values);
     router.push(`/site-details/${siteDetailId}?tab=other-devices`);
   };
 
@@ -220,7 +241,9 @@ export default function EditOtherDevicePage() {
     }
   }
 
-  if (isDeviceLoading || areBrandsLoading) {
+  const isLoading = isDeviceLoading || areBrandsLoading;
+
+  if (isLoading) {
       return <Skeleton className="h-screen w-full" />
   }
 
@@ -259,11 +282,11 @@ export default function EditOtherDevicePage() {
                                             <Button
                                                 variant="outline"
                                                 role="combobox"
-                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                             >
                                                 {field.value
                                                     ? deviceOptions.find(
-                                                        (device) => device === field.value
+                                                        (d) => d === field.value
                                                     )
                                                     : "Select device"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -276,24 +299,24 @@ export default function EditOtherDevicePage() {
                                             <CommandList>
                                                 <CommandEmpty>No device found.</CommandEmpty>
                                                 <CommandGroup>
-                                                    {deviceOptions.map((device) => (
+                                                    {deviceOptions.map((d) => (
                                                         <CommandItem
-                                                            value={device}
-                                                            key={device}
+                                                            value={d}
+                                                            key={d}
                                                             onSelect={() => {
-                                                                form.setValue("device", device === field.value ? "" : device)
+                                                                form.setValue("device", d === field.value ? "" : d)
                                                                 setOpenDevicePopover(false)
                                                             }}
                                                         >
                                                             <Check
                                                                 className={cn(
                                                                     "mr-2 h-4 w-4",
-                                                                    device === field.value
+                                                                    d === field.value
                                                                         ? "opacity-100"
                                                                         : "opacity-0"
                                                                 )}
                                                             />
-                                                            {device}
+                                                            {d}
                                                         </CommandItem>
                                                     ))}
                                                 </CommandGroup>
@@ -305,7 +328,7 @@ export default function EditOtherDevicePage() {
                             </FormItem>
                             )}
                         />
-                        {device !== 'VMS' && (
+                        {watchedDevice !== 'VMS' && (
                             <FormField control={form.control} name="quantity" render={({ field }) => (
                                 <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
                             )} />
@@ -322,7 +345,7 @@ export default function EditOtherDevicePage() {
                                     <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")} disabled={areBrandsLoading || !device}>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={areBrandsLoading || !watchedDevice}>
                                                     {field.value || (areBrandsLoading ? "Loading..." : "Select brand")}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -348,7 +371,7 @@ export default function EditOtherDevicePage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}><PlusCircle className="h-4 w-4" /></Button>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)} disabled={!watchedDevice}><PlusCircle className="h-4 w-4" /></Button>
                                 </div>
                                 <FormMessage />
                             </FormItem>
@@ -364,7 +387,7 @@ export default function EditOtherDevicePage() {
                                     <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")} disabled={!selectedBrandName}>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!watchedBrand}>
                                                     {field.value || "Select model"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -390,7 +413,7 @@ export default function EditOtherDevicePage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}><PlusCircle className="h-4 w-4" /></Button>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!watchedBrand}><PlusCircle className="h-4 w-4" /></Button>
                                 </div>
                                 <FormMessage />
                             </FormItem>
@@ -399,8 +422,8 @@ export default function EditOtherDevicePage() {
                     </div>
                     <FormField control={form.control} name="firmware" render={({ field }) => (
                         <FormItem>
-                            <FormLabel>{device === 'Rack' ? 'Size by U' : device === 'Screen' ? 'Screen Size' : 'Firmware Version'}</FormLabel>
-                            <FormControl><Input {...field} value={field.value ?? ''} placeholder={device === 'Rack' ? 'e.g. 42' : device === 'Screen' ? 'e.g. 55"' : ''} /></FormControl>
+                            <FormLabel>{watchedDevice === 'Rack' ? 'Size by U' : watchedDevice === 'Screen' ? 'Screen Size' : 'Firmware Version'}</FormLabel>
+                            <FormControl><Input {...field} value={field.value ?? ''} placeholder={watchedDevice === 'Rack' ? 'e.g. 42' : watchedDevice === 'Screen' ? 'e.g. 55"' : ''} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
@@ -417,12 +440,12 @@ export default function EditOtherDevicePage() {
         <DialogContent>
             <DialogHeader>
                 <DialogTitle>Add New Brand</DialogTitle>
-                <DialogDescription>Enter the name of the new brand for {device || 'the selected device'}.</DialogDescription>
+                <DialogDescription>Enter the name of the new brand for {watchedDevice || 'the selected device'}.</DialogDescription>
             </DialogHeader>
             <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" />
             <DialogFooter>
                 <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewBrandName('')}>Cancel</Button></DialogClose>
-                <Button type="button" onClick={handleAddNewBrand} disabled={!device}>Add Brand</Button>
+                <Button type="button" onClick={handleAddNewBrand} disabled={!watchedDevice}>Add Brand</Button>
             </DialogFooter>
         </DialogContent>
     </Dialog>
@@ -430,7 +453,7 @@ export default function EditOtherDevicePage() {
     <Dialog open={showAddModelDialog} onOpenChange={setShowAddModelDialog}>
         <DialogContent>
             <DialogHeader>
-                <DialogTitle>Add New Model for {selectedBrandName}</DialogTitle>
+                <DialogTitle>Add New Model for {watchedBrand}</DialogTitle>
                 <DialogDescription>Enter the new model number.</DialogDescription>
             </DialogHeader>
             <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Number" />
