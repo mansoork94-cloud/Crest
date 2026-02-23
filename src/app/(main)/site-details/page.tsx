@@ -1,14 +1,14 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown } from "lucide-react";
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase, useAuth, deleteDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { SiteDetail, Camera, NVR, OtherDevice } from '@/lib/types';
+import type { SiteDetail } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useRouter } from "next/navigation";
@@ -54,9 +54,31 @@ export default function SiteDetailsPage() {
     clientName: true,
     projectName: true,
     siteType: true,
+    entityStatus: false,
     address: true,
     createdAt: true,
   });
+
+  useEffect(() => {
+    if (profile?.dashboardSettings?.siteDetailsColumns) {
+      setColumnVisibility(profile.dashboardSettings.siteDetailsColumns);
+    }
+  }, [profile]);
+
+  const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
+    if (!profile || !firestore) return;
+
+    const newVisibility = {
+        ...columnVisibility,
+        [key]: value,
+    };
+    setColumnVisibility(newVisibility);
+
+    const userDocRef = doc(firestore, 'users', profile.uid);
+    updateDocumentNonBlocking(userDocRef, {
+        'dashboardSettings.siteDetailsColumns': newVisibility,
+    });
+  };
 
   const siteDetailsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -74,7 +96,7 @@ export default function SiteDetailsPage() {
           detail.name.toLowerCase().includes(lowercasedFilter) ||
           detail.clientName.toLowerCase().includes(lowercasedFilter) ||
           (detail.projectName || '').toLowerCase().includes(lowercasedFilter) ||
-          (detail.address || '').toLowerCase().includes(lowercasedFilter)
+          (detail.address || '').toLowerCase().includes(lowercercasedFilter)
         );
     }
 
@@ -201,7 +223,7 @@ export default function SiteDetailsPage() {
                     className="capitalize"
                     checked={columnVisibility[key as keyof typeof columnVisibility]}
                     onCheckedChange={(value) =>
-                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                      handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
                     }
                   >
                     {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
@@ -269,6 +291,13 @@ export default function SiteDetailsPage() {
                         </Button>
                       </TableHead>
                     )}
+                    {columnVisibility.entityStatus && (
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => requestSort('entityStatus')} className="-ml-4 hover:bg-transparent">
+                          Status {getSortIndicator('entityStatus')}
+                        </Button>
+                      </TableHead>
+                    )}
                     {columnVisibility.address && <TableHead>Location</TableHead>}
                     {columnVisibility.createdAt && (
                       <TableHead>
@@ -301,6 +330,7 @@ export default function SiteDetailsPage() {
                         {columnVisibility.clientName && <TableCell>{detail.clientName}</TableCell>}
                         {columnVisibility.projectName && <TableCell>{detail.projectName || 'N/A'}</TableCell>}
                         {columnVisibility.siteType && <TableCell>{detail.siteType || 'N/A'}</TableCell>}
+                        {columnVisibility.entityStatus && <TableCell className="capitalize">{detail.entityStatus || 'N/A'}</TableCell>}
                         {columnVisibility.address && (
                           <TableCell>
                               {detail.latitude && detail.longitude ? (

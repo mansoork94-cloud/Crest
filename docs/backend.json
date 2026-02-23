@@ -279,6 +279,11 @@
           "enum": ["ADMCC", "non ADMCC"],
           "description": "The type of CCTV contract (ADMCC or non-ADMCC)."
         },
+        "entityStatus": {
+          "type": "string",
+          "enum": ["comply", "non comply"],
+          "description": "The entity status of the site."
+        },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "clientId", "clientName"]

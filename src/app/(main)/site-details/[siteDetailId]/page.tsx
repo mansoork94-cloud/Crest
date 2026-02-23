@@ -412,6 +412,7 @@ export default function SiteDetailPage() {
                         <div><span className="font-semibold">Project: </span>{siteDetail.projectName || 'N/A'}</div>
                         <div><span className="font-semibold">Site Type: </span>{siteDetail.siteType || 'N/A'}</div>
                         {siteDetail.siteType === 'CCTV' && siteDetail.amcType && (<div><span className="font-semibold">CCTV Type: </span>{siteDetail.amcType}</div>)}
+                        {siteDetail.siteType === 'CCTV' && (<div><span className="font-semibold">Entity Status: </span><span className="capitalize">{siteDetail.entityStatus || 'N/A'}</span></div>)}
                         <div><span className="font-semibold">Address: </span>{siteDetail.address || 'N/A'}</div>
                         {siteDetail.siteType === 'CCTV' && (<>
                                 {siteDetail.amcType === 'ADMCC' && <div><span className="font-semibold">Entity No: </span>{siteDetail.mccId || 'N/A'}</div>}

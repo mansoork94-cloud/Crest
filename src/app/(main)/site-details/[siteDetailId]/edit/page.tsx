@@ -26,7 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, SiteDetail, SiteDetailType, AMCType } from '@/lib/types';
+import type { Client, SiteDetail, SiteDetailType, AMCType, AMCEntityStatus } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -40,6 +40,7 @@ const siteDetailSchema = z.object({
   projectId: z.string().optional(),
   siteType: z.enum(['CCTV', 'Networking']).optional(),
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
+  entityStatus: z.enum(['comply', 'non comply']).optional(),
   address: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
@@ -53,6 +54,7 @@ const siteDetailSchema = z.object({
 
 const siteTypes: SiteDetailType[] = ['CCTV', 'Networking'];
 const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
+const entityStatuses: AMCEntityStatus[] = ['comply', 'non comply'];
 
 export default function EditSiteDetailPage() {
   const firestore = useFirestore();
@@ -63,6 +65,7 @@ export default function EditSiteDetailPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openSiteTypePopover, setOpenSiteTypePopover] = useState(false);
+  const [openEntityStatusPopover, setOpenEntityStatusPopover] = useState(false);
   
   const siteDetailRef = useMemoFirebase(() => {
     if (!firestore || !siteDetailId) return null;
@@ -89,7 +92,10 @@ export default function EditSiteDetailPage() {
 
   useEffect(() => {
     if (siteDetail) {
-      form.reset(siteDetail);
+      form.reset({
+          ...siteDetail,
+          entityStatus: siteDetail.entityStatus || undefined
+      });
     }
   }, [siteDetail, form]);
 
@@ -188,6 +194,11 @@ export default function EditSiteDetailPage() {
   if (!siteDetail) {
       return <div>Site detail not found</div>
   }
+
+  const entityStatusOptions = entityStatuses.map(status => ({
+    value: status,
+    label: status.charAt(0).toUpperCase() + status.slice(1)
+  }));
 
   return (
     <Form {...form}>
@@ -482,7 +493,7 @@ export default function EditSiteDetailPage() {
                                 </FormItem>
                                 )}
                             />
-                             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <FormField
                                     control={form.control}
                                     name="mccId"
@@ -501,6 +512,54 @@ export default function EditSiteDetailPage() {
                                     </FormItem>
                                     )}
                                 />
+                                <FormField
+                                    control={form.control}
+                                    name="entityStatus"
+                                    render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                        <FormLabel>Entity Status (Optional)</FormLabel>
+                                        <Popover open={openEntityStatusPopover} onOpenChange={setOpenEntityStatusPopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value
+                                                            ? entityStatusOptions.find(opt => opt.value === field.value)?.label
+                                                            : "Select Status"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                <Command>
+                                                    <CommandList>
+                                                        <CommandGroup>
+                                                            {entityStatusOptions.map(option => (
+                                                                <CommandItem
+                                                                    key={option.value}
+                                                                    onSelect={() => {
+                                                                        form.setValue("entityStatus", option.value === field.value ? undefined : option.value)
+                                                                        setOpenEntityStatusPopover(false)
+                                                                    }}
+                                                                >
+                                                                    <Check className={cn("mr-2 h-4 w-4", field.value === option.value ? "opacity-100" : "opacity-0")} />
+                                                                    {option.label}
+                                                                </CommandItem>
+                                                            ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <FormField
                                     control={form.control}
                                     name="totalCameras"

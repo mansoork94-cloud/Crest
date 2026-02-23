@@ -625,6 +625,7 @@ export type SiteDetail = {
   totalNvrs?: number;
   siteType?: SiteDetailType;
   amcType?: AMCType;
+  entityStatus?: AMCEntityStatus;
   createdAt: string;
 };
 
