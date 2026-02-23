@@ -26,7 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, SiteDetailType, AMCType, AMCEntityStatus, AMC } from '@/lib/types';
+import type { Client, SiteDetailType, AMCType, AMCEntityStatus, AMC, VerificationStatus } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -43,6 +43,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Switch } from '@/components/ui/switch';
 
 const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
@@ -51,6 +52,7 @@ const siteDetailSchema = z.object({
   siteType: z.enum(['CCTV', 'Networking']).optional(),
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   entityStatus: z.string().optional(),
+  verificationStatus: z.enum(['Verified', 'Unverified']),
   address: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
@@ -108,6 +110,7 @@ export default function NewSiteDetailPage() {
       siteType: undefined,
       amcType: undefined,
       entityStatus: '',
+      verificationStatus: 'Unverified',
     },
   });
   
@@ -116,6 +119,7 @@ export default function NewSiteDetailPage() {
   const selectedClientId = form.watch('clientId');
   const siteType = form.watch('siteType');
   const amcType = form.watch('amcType');
+  const verificationStatus = form.watch('verificationStatus');
 
   // Autofill logic for ADMCC clients and associated AMC status
   useEffect(() => {
@@ -283,10 +287,31 @@ export default function NewSiteDetailPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Create New Site Detail</CardTitle>
-                <CardDescription>
-                    Fill in the details to create a new site detail.
-                </CardDescription>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle className="font-headline text-2xl">Create New Site Detail</CardTitle>
+                        <CardDescription>
+                            Fill in the details to create a new site detail.
+                        </CardDescription>
+                    </div>
+                    <FormField
+                        control={form.control}
+                        name="verificationStatus"
+                        render={({ field }) => (
+                        <FormItem className="flex flex-col items-end space-y-2">
+                            <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
+                                {field.value}
+                            </FormLabel>
+                            <FormControl>
+                                <Switch
+                                    checked={field.value === 'Verified'}
+                                    onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
+                                />
+                            </FormControl>
+                        </FormItem>
+                        )}
+                    />
+                </div>
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">

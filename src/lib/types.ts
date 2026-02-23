@@ -98,6 +98,15 @@ export type DashboardSettings = {
         priority: boolean;
         status: boolean;
     };
+    siteDetailsColumns?: {
+        clientName: boolean;
+        projectName: boolean;
+        siteType: boolean;
+        entityStatus: boolean;
+        address: boolean;
+        createdAt: boolean;
+        verificationStatus: boolean;
+    };
 };
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
@@ -606,6 +615,7 @@ export type LeaveRequestComment = {
 };
 
 export type SiteDetailType = 'CCTV' | 'Networking';
+export type VerificationStatus = 'Verified' | 'Unverified';
 
 export type SiteDetail = {
   id: string;
@@ -626,6 +636,7 @@ export type SiteDetail = {
   siteType?: SiteDetailType;
   amcType?: AMCType;
   entityStatus?: AMCEntityStatus;
+  verificationStatus?: VerificationStatus;
   createdAt: string;
 };
 

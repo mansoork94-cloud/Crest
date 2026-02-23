@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
@@ -396,8 +397,14 @@ export default function SiteDetailPage() {
                 <CardHeader>
                     <div className="flex justify-between items-start">
                         <div>
-                            <CardTitle className="font-headline text-2xl">{siteDetail.name}</CardTitle>
-                            <CardDescription>Details for the site with {siteDetail.clientName}.</CardDescription>
+                            <div className="flex items-center gap-3">
+                                <CardTitle className="font-headline text-2xl">{siteDetail.name}</CardTitle>
+                                <Badge variant={siteDetail.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="gap-1.5 h-6">
+                                    {siteDetail.verificationStatus === 'Verified' ? <CheckCircle2 className="h-3.5 w-3.5" /> : <CircleAlert className="h-3.5 w-3.5" />}
+                                    {siteDetail.verificationStatus || 'Unverified'}
+                                </Badge>
+                            </div>
+                            <CardDescription className="mt-1">Details for the site with {siteDetail.clientName}.</CardDescription>
                         </div>
                         <Button asChild>
                             <Link href={`/site-details/${siteDetail.id}/edit`}>

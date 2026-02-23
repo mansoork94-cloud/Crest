@@ -284,6 +284,11 @@
           "enum": ["comply", "non comply"],
           "description": "The entity status of the site."
         },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["Verified", "Unverified"],
+          "description": "Whether the site details have been verified."
+        },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["name", "clientId", "clientName"]
@@ -687,7 +692,7 @@
         "entityStatus": {
           "type": "string",
           "enum": ["comply", "non comply"],
-          "description": "The entity status of the AMC."
+          "description": "The entity status of the site."
         },
         "ppmFrequency": { "type": "number", "description": "Number of Planned Preventive Maintenance visits per year." },
         "ppmVisits": {

@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, CheckCircle2, CircleAlert } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, deleteDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -34,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Badge } from '@/components/ui/badge';
 
 export default function SiteDetailsPage() {
   const firestore = useFirestore();
@@ -55,6 +56,7 @@ export default function SiteDetailsPage() {
     projectName: true,
     siteType: true,
     entityStatus: false,
+    verificationStatus: true,
     address: true,
     createdAt: true,
   });
@@ -96,7 +98,7 @@ export default function SiteDetailsPage() {
           detail.name.toLowerCase().includes(lowercasedFilter) ||
           detail.clientName.toLowerCase().includes(lowercasedFilter) ||
           (detail.projectName || '').toLowerCase().includes(lowercasedFilter) ||
-          (detail.address || '').toLowerCase().includes(lowercercasedFilter)
+          (detail.address || '').toLowerCase().includes(lowercasedFilter)
         );
     }
 
@@ -226,7 +228,7 @@ export default function SiteDetailsPage() {
                       handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
                     }
                   >
-                    {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                    {key === 'createdAt' ? 'Created At' : key === 'clientName' ? 'Client' : key === 'projectName' ? 'Project' : key === 'siteType' ? 'Type' : key === 'entityStatus' ? 'Entity Status' : key === 'verificationStatus' ? 'Verification' : key.replace(/([A-Z])/g, ' $1')}
                   </DropdownMenuCheckboxItem>
                 ))}
               </DropdownMenuContent>
@@ -298,6 +300,13 @@ export default function SiteDetailsPage() {
                         </Button>
                       </TableHead>
                     )}
+                    {columnVisibility.verificationStatus && (
+                      <TableHead>
+                        <Button variant="ghost" onClick={() => requestSort('verificationStatus')} className="-ml-4 hover:bg-transparent">
+                          Verification {getSortIndicator('verificationStatus')}
+                        </Button>
+                      </TableHead>
+                    )}
                     {columnVisibility.address && <TableHead>Location</TableHead>}
                     {columnVisibility.createdAt && (
                       <TableHead>
@@ -331,6 +340,14 @@ export default function SiteDetailsPage() {
                         {columnVisibility.projectName && <TableCell>{detail.projectName || 'N/A'}</TableCell>}
                         {columnVisibility.siteType && <TableCell>{detail.siteType || 'N/A'}</TableCell>}
                         {columnVisibility.entityStatus && <TableCell className="capitalize">{detail.entityStatus || 'N/A'}</TableCell>}
+                        {columnVisibility.verificationStatus && (
+                          <TableCell>
+                            <Badge variant={detail.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="gap-1">
+                                {detail.verificationStatus === 'Verified' ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
+                                {detail.verificationStatus || 'Unverified'}
+                            </Badge>
+                          </TableCell>
+                        )}
                         {columnVisibility.address && (
                           <TableCell>
                               {detail.latitude && detail.longitude ? (
