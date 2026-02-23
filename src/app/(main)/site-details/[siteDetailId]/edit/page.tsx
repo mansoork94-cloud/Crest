@@ -26,7 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, SiteDetail, SiteDetailType, AMCType, AMCEntityStatus } from '@/lib/types';
+import type { Client, SiteDetail, SiteDetailType, AMCType, AMCEntityStatus, AMC } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -78,6 +78,13 @@ export default function EditSiteDetailPage() {
     return collection(firestore, 'clients');
   }, [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+  const amcsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'amcs');
+  }, [firestore]);
+  const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
   const form = useForm<z.infer<typeof siteDetailSchema>>({
@@ -113,9 +120,17 @@ export default function EditSiteDetailPage() {
         if (client.mccId) {
           form.setValue('mccId', client.mccId);
         }
+
+        // Fetch entity status from associated AMC if available
+        if (amcs) {
+            const associatedAmc = amcs.find(a => a.clientId === selectedClientId);
+            if (associatedAmc?.entityStatus && !form.getValues('entityStatus')) {
+                form.setValue('entityStatus', associatedAmc.entityStatus);
+            }
+        }
       }
     }
-  }, [selectedClientId, clients, form, isSiteDetailLoading]);
+  }, [selectedClientId, clients, amcs, form, isSiteDetailLoading]);
 
   const clientProjects = useMemo(() => {
     if (!selectedClientId || !projects) return [];
@@ -171,7 +186,7 @@ export default function EditSiteDetailPage() {
     // Clean up undefined values before sending to Firestore
     Object.keys(updatedData).forEach(keyStr => {
       const key = keyStr as keyof typeof updatedData;
-      if (updatedData[key] === undefined) {
+      if ((updatedData as any)[key] === undefined) {
         delete (updatedData as any)[key];
       }
     });
@@ -185,7 +200,7 @@ export default function EditSiteDetailPage() {
     router.push(`/site-details/${siteDetailId}`);
   }
 
-  const isLoading = isSiteDetailLoading || isClientsLoading || isProjectsLoading;
+  const isLoading = isSiteDetailLoading || isClientsLoading || isProjectsLoading || isAmcsLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
