@@ -4,7 +4,6 @@ import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, Search, Columns, ArrowUp, ArrowDown } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
-import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -29,7 +28,6 @@ import {
 export default function ProjectsPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const { profile, isLoading: isAuthLoading } = useAuth();
-  const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const firestore = useFirestore();
   const router = useRouter();
@@ -171,43 +169,28 @@ export default function ProjectsPage() {
 
   if (projects.length === 0 && !searchTerm) {
     return (
-      <>
-        <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm m-6">
-          <div className="flex flex-col items-center gap-1 text-center p-4">
-            <h3 className="text-2xl font-bold tracking-tight font-headline">
-              No Projects Yet
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              {isClient ? 'You have not been assigned to any projects.' : 'Get started by creating your first project.'}
-            </p>
-            {profile?.role === 'admin' && (
-              <Button className="mt-4" onClick={() => setShowAddProjectDialog(true)}>
-                  <PlusCircle />
-                  Create Project
-              </Button>
-            )}
-          </div>
+      <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm m-6">
+        <div className="flex flex-col items-center gap-1 text-center p-4">
+          <h3 className="text-2xl font-bold tracking-tight font-headline">
+            No Projects Yet
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {isClient ? 'You have not been assigned to any projects.' : 'Get started by creating your first project.'}
+          </p>
+          {profile?.role === 'admin' && (
+            <Button className="mt-4" asChild>
+                <Link href="/projects/new">
+                    <PlusCircle />
+                    Create Project
+                </Link>
+            </Button>
+          )}
         </div>
-        {profile?.role === 'admin' && (
-          <AddProjectDialog 
-            open={showAddProjectDialog} 
-            onOpenChange={setShowAddProjectDialog}
-          />
-        )}
-      </>
+      </div>
     );
   }
 
   const renderProjectTable = (projectList: Project[]) => {
-    let colSpan = 3;
-    if (isManagerOrAdmin && columnVisibility.members) colSpan++;
-    if (columnVisibility.category) colSpan++;
-    if (isManagerOrAdmin && columnVisibility.client) colSpan++;
-    if (columnVisibility.createdAt) colSpan++;
-    if (columnVisibility.startDate) colSpan++;
-    if (columnVisibility.workScopes) colSpan++;
-    if (columnVisibility.tasks) colSpan++;
-
     return (
     <Table>
         <TableHeader>
@@ -322,20 +305,15 @@ export default function ProjectsPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Projects</h1>
         {profile?.role === 'admin' && (
-          <Button onClick={() => setShowAddProjectDialog(true)}>
-            <PlusCircle />
-            Create Project
+          <Button asChild>
+            <Link href="/projects/new">
+              <PlusCircle />
+              Create Project
+            </Link>
           </Button>
         )}
       </div>
 
-      {profile?.role === 'admin' && (
-        <AddProjectDialog 
-          open={showAddProjectDialog} 
-          onOpenChange={setShowAddProjectDialog}
-        />
-      )}
-      
       <Card>
         <CardHeader>
           <div className="flex justify-between items-center">

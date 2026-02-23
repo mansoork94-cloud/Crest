@@ -1,0 +1,279 @@
+'use client';
+
+import { useState, useMemo, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useProjects } from '@/context/projects-context';
+import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
+import { collection } from 'firebase/firestore';
+import { PlusCircle, Check, ChevronsUpDown, ArrowLeft } from 'lucide-react';
+import Link from 'next/link';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import type { Client } from '@/lib/types';
+
+const projectSchema = z.object({
+  name: z.string().min(2, { message: 'Project name must be at least 2 characters.' }),
+  category: z.string().min(2, { message: 'Category must be at least 2 characters.' }),
+  startDate: z.string().optional(),
+  description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
+  clientId: z.string().min(1, { message: 'Please select a client.' }),
+});
+
+export default function NewProjectPage() {
+  const { addProject } = useProjects();
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
+  const [openClientPopover, setOpenClientPopover] = useState(false);
+
+  const clientsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'clients');
+  }, [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+  const form = useForm<z.infer<typeof projectSchema>>({
+    resolver: zodResolver(projectSchema),
+    defaultValues: {
+      name: '',
+      category: '',
+      startDate: new Date().toISOString().split('T')[0],
+      description: '',
+      clientId: '',
+    },
+  });
+
+  useLeavePrompt(form.formState.isDirty);
+
+  useEffect(() => {
+    if (!isAuthLoading && profile?.role !== 'admin') {
+      toast({
+        variant: 'destructive',
+        title: 'Permission Denied',
+        description: 'Only administrators can create new projects.',
+      });
+      router.push('/projects');
+    }
+  }, [profile, isAuthLoading, router, toast]);
+
+  function onSubmit(values: z.infer<typeof projectSchema>) {
+    const selectedClient = clients?.find((c) => c.id === values.clientId);
+    if (!selectedClient) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Invalid client selected.',
+      });
+      return;
+    }
+
+    addProject({
+      ...values,
+      clientName: selectedClient.name,
+    });
+
+    toast({
+      title: 'Project Created',
+      description: `"${values.name}" has been successfully initiated.`,
+    });
+    form.reset();
+    router.push('/projects');
+  }
+
+  if (isAuthLoading || profile?.role !== 'admin') {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-48" />
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-6 pt-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-32 w-full" />
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto">
+      <Button variant="ghost" asChild className="mb-6">
+        <Link href="/projects">
+          <ArrowLeft />
+          Back to Projects
+        </Link>
+      </Button>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="font-headline text-2xl">Initiate New Project</CardTitle>
+          <CardDescription>
+            Enter the primary details to start a new project.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
+                  control={form.control}
+                  name="name"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Project Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. CCTV Implementation Phase 1" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="category"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Category</FormLabel>
+                      <FormControl>
+                        <Input placeholder="e.g. Installation, Upgrade, Maintenance" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <FormField
+                  control={form.control}
+                  name="clientId"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Client</FormLabel>
+                      <div className="flex items-center gap-2">
+                        <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                          <PopoverTrigger asChild>
+                            <FormControl>
+                              <Button
+                                variant="outline"
+                                role="combobox"
+                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                              >
+                                {field.value
+                                  ? clients?.find((client) => client.id === field.value)?.name
+                                  : "Select a client"}
+                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                              </Button>
+                            </FormControl>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                            <Command>
+                              <CommandInput placeholder="Search client..." />
+                              <CommandList>
+                                <CommandEmpty>No client found.</CommandEmpty>
+                                <CommandGroup>
+                                  {clients?.map((client) => (
+                                    <CommandItem
+                                      key={client.id}
+                                      value={client.name}
+                                      onSelect={() => {
+                                        form.setValue("clientId", client.id === field.value ? "" : client.id);
+                                        setOpenClientPopover(false);
+                                      }}
+                                    >
+                                      <Check
+                                        className={cn(
+                                          "mr-2 h-4 w-4",
+                                          field.value === client.id ? "opacity-100" : "opacity-0"
+                                        )}
+                                      />
+                                      {client.name}
+                                    </CommandItem>
+                                  ))}
+                                </CommandGroup>
+                              </CommandList>
+                            </Command>
+                          </PopoverContent>
+                        </Popover>
+                        <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 shrink-0">
+                          <Link href="/clients/new">
+                            <PlusCircle className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                      </div>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="startDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Start Date</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              <FormField
+                control={form.control}
+                name="description"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Description</FormLabel>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Provide a high-level overview of the project objectives..."
+                        {...field}
+                        rows={5}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              <div className="flex justify-end pt-4">
+                <Button type="submit" disabled={form.formState.isSubmitting}>
+                  {form.formState.isSubmitting ? 'Creating...' : 'Create Project'}
+                </Button>
+              </div>
+            </form>
+          </Form>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
+function Skeleton({ className }: { className?: string }) {
+  return <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
+}

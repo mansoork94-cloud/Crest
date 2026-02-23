@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, ArrowRight, MoreHorizontal, Trash2, ArrowLeft } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
-import AddProjectDialog from '@/components/projects/add-project-dialog';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -26,7 +25,6 @@ import { useAuth } from '@/firebase';
 export default function ManageProjectsPage() {
   const { projects, isLoading, deleteProject } = useProjects();
   const { profile } = useAuth();
-  const [showAddProjectDialog, setShowAddProjectDialog] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
 
   const handleDelete = () => {
@@ -77,19 +75,14 @@ export default function ManageProjectsPage() {
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">Manage Projects</h1>
         {profile?.role === 'admin' && (
-          <Button onClick={() => setShowAddProjectDialog(true)}>
-            <PlusCircle />
-            Create Project
+          <Button asChild>
+            <Link href="/projects/new">
+              <PlusCircle />
+              Create Project
+            </Link>
           </Button>
         )}
       </div>
-
-      {profile?.role === 'admin' && (
-        <AddProjectDialog
-          open={showAddProjectDialog}
-          onOpenChange={setShowAddProjectDialog}
-        />
-      )}
 
       <Card>
         <CardHeader>
