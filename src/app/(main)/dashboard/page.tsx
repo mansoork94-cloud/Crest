@@ -3,10 +3,10 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType, Meeting } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType, Meeting, Schedule, GeneralTask, Inspection } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video, ClipboardCheck, Moon } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -17,7 +17,7 @@ import { Progress } from '@/components/ui/progress';
 import { Badge } from '@/components/ui/badge';
 import HandoverNotification from '@/components/dashboard/handover-notification';
 import { useRouter } from 'next/navigation';
-import { cn } from '@/lib/utils';
+import { cn, formatTime12h } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Responsive, WidthProvider } from 'react-grid-layout';
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -208,6 +208,15 @@ export default function DashboardPage() {
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isAllUsersLoading } = useCollection<UserProfile>(usersCollection);
 
+  const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
+  const { data: allSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
+
+  const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+  const { data: allGeneralTasks, isLoading: isGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
+
+  const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
+  const { data: allInspections, isLoading: isInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
+
   const isAdmin = useMemo(() => {
     if (!profile) return false;
     return profile.role === 'admin';
@@ -301,7 +310,7 @@ export default function DashboardPage() {
       .slice(0, 7);
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp, isAdmin]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading || isSchedulesLoading || isGeneralTasksLoading || isInspectionsLoading;
 
   const liveFeedActivities = useMemo(() => {
     if (isLoading || !isAdmin) return [];
@@ -522,6 +531,12 @@ export default function DashboardPage() {
     }));
   }, [tickets, profile]);
 
+  const todaysSchedulePlan = useMemo(() => {
+    if (!allSchedules) return null;
+    const todayStr = new Date().toISOString().split('T')[0];
+    return allSchedules.find(s => s.date === todayStr);
+  }, [allSchedules]);
+
   const scheduleItems = useMemo(() => {
     if (isLoading) return [];
     
@@ -529,6 +544,83 @@ export default function DashboardPage() {
     const today = new Date();
     today.setHours(0,0,0,0);
 
+    // 1. Add explicitly saved assignments from the Daily Staff Plan
+    if (todaysSchedulePlan && profile) {
+        const assignments = todaysSchedulePlan.assignments || {};
+        const times = todaysSchedulePlan.times || {};
+        const notes = todaysSchedulePlan.notes || {};
+
+        Object.entries(assignments).forEach(([category, entityAssignments]) => {
+            Object.entries(entityAssignments).forEach(([entityId, uids]) => {
+                if (uids.includes(profile.uid)) {
+                    let title = "Task Assignment";
+                    let link = "#";
+                    let type = category;
+                    let icon = <ClipboardList className="h-4 w-4 text-muted-foreground" />;
+
+                    if (category === 'projects') {
+                        const p = projects.find(proj => proj.id === entityId);
+                        title = p?.name || "Project Work";
+                        link = `/projects/${entityId}`;
+                        type = "Project Work";
+                        icon = <FolderKanban className="h-4 w-4 text-muted-foreground" />;
+                    } else if (category === 'ppmVisits') {
+                        const amc = amcs?.find(a => (a.ppmVisits || []).some(v => v.id === entityId));
+                        const visit = amc?.ppmVisits?.find(v => v.id === entityId);
+                        title = amc ? `${amc.clientName}: PPM Visit` : "PPM Visit";
+                        link = amc ? `/amc/${amc.id}` : "#";
+                        type = "PPM Visit";
+                        icon = <Wrench className="h-4 w-4 text-muted-foreground" />;
+                    } else if (category === 'meetings' || category === 'appointments') {
+                        const m = [...(meetings || []), ...(appointments || [])].find(mtg => mtg.id === entityId);
+                        title = m?.title || "Meeting/Appt";
+                        link = m?.id.startsWith('meeting') ? `/meeting/${entityId}/edit` : `/appointment/${entityId}/edit`;
+                        type = "Meeting";
+                        icon = <Video className="h-4 w-4 text-muted-foreground" />;
+                    } else if (category === 'siteVisits') {
+                        const sv = allSiteVisits?.find(v => v.id === entityId);
+                        title = sv?.title || "Site Visit";
+                        link = `/site-visit/${entityId}/edit`;
+                        type = "Site Visit";
+                        icon = <MapPin className="h-4 w-4 text-muted-foreground" />;
+                    } else if (category === 'tickets') {
+                        const t = tickets?.find(tic => tic.id === entityId);
+                        title = t?.title || "Support Ticket";
+                        link = `/tickets/${entityId}`;
+                        type = "Ticket";
+                        icon = <LifeBuoy className="h-4 w-4 text-muted-foreground" />;
+                    } else if (category === 'generalTasks') {
+                        const gt = allGeneralTasks?.find(t => t.id === entityId);
+                        title = gt?.title || "General Task";
+                        link = `/general-tasks/${entityId}/edit`;
+                        type = "General Task";
+                        icon = <ClipboardList className="h-4 w-4 text-muted-foreground" />;
+                    } else if (category === 'inspections') {
+                        const ins = allInspections?.find(i => i.id === entityId);
+                        title = ins?.title || "Inspection";
+                        link = `/inspection/${entityId}/edit`;
+                        type = "Inspection";
+                        icon = <ClipboardCheck className="h-4 w-4 text-muted-foreground" />;
+                    }
+
+                    items.push({
+                        key: `assigned-${category}-${entityId}`,
+                        date: today,
+                        type: type,
+                        title: title,
+                        context: notes[category]?.[entityId] || '',
+                        timeAtSite: times[category]?.[entityId],
+                        link: link,
+                        icon: icon,
+                        sortDate: today,
+                        isDailyPlan: true
+                    });
+                }
+            });
+        });
+    }
+
+    // 2. Add automated scheduling based on due dates and system status
     if (profile && !isAdmin) {
         if (profile.role === 'staff' || profile.role === 'manager') {
             projects.forEach(project => {
@@ -541,15 +633,19 @@ export default function DashboardPage() {
 
                 if (upcomingTasks.length > 0) {
                     const earliestDueDate = new Date(Math.min(...upcomingTasks.map(t => new Date(t.dueDate).getTime())));
-                    items.push({
-                        key: `project-tasks-${project.id}`,
-                        date: earliestDueDate,
-                        type: 'Project Tasks',
-                        title: project.name,
-                        context: `${upcomingTasks.length} upcoming task(s)`,
-                        link: `/projects/${project.id}`,
-                        sortDate: earliestDueDate,
-                    });
+                    // Only add if not already explicitly assigned in the daily plan today
+                    if (!items.some(i => i.isDailyPlan && i.link === `/projects/${project.id}`)) {
+                        items.push({
+                            key: `project-tasks-${project.id}`,
+                            date: earliestDueDate,
+                            type: 'Project Tasks',
+                            title: project.name,
+                            context: `${upcomingTasks.length} upcoming task(s)`,
+                            link: `/projects/${project.id}`,
+                            sortDate: earliestDueDate,
+                            icon: <FolderKanban className="h-4 w-4 text-muted-foreground" />
+                        });
+                    }
                 }
             });
         }
@@ -557,30 +653,36 @@ export default function DashboardPage() {
         (userAppointments || []).forEach(appt => {
             const apptDateTime = new Date(`${appt.date}T${appt.time}`);
             if (apptDateTime >= today && appt.status === 'unattended') {
-                items.push({
-                    key: `appt-${appt.id}`,
-                    date: apptDateTime,
-                    type: 'Appointment',
-                    title: appt.title,
-                    context: appt.clientName || 'N/A',
-                    link: `/appointment/${appt.id}/edit`,
-                    sortDate: apptDateTime,
-                });
+                if (!items.some(i => i.isDailyPlan && i.key === `assigned-meetings-${appt.id}`)) {
+                    items.push({
+                        key: `appt-${appt.id}`,
+                        date: apptDateTime,
+                        type: 'Appointment',
+                        title: appt.title,
+                        context: appt.clientName || 'N/A',
+                        link: `/appointment/${appt.id}/edit`,
+                        sortDate: apptDateTime,
+                        icon: <CalendarPlus className="h-4 w-4 text-muted-foreground" />
+                    });
+                }
             }
         });
         const userSiteVisits = allSiteVisits?.filter(visit => visit.memberUids?.includes(profile.uid));
         (userSiteVisits || []).forEach(visit => {
             const visitDateTime = new Date(`${visit.date}T${visit.time}`);
             if (visitDateTime >= today && visit.status === 'planned') {
-                items.push({
-                    key: `visit-${visit.id}`,
-                    date: visitDateTime,
-                    type: 'Site Visit',
-                    title: visit.title,
-                    context: visit.clientName || 'N/A',
-                    link: `/site-visit/${visit.id}/edit`,
-                    sortDate: visitDateTime,
-                });
+                if (!items.some(i => i.isDailyPlan && i.key === `assigned-siteVisits-${visit.id}`)) {
+                    items.push({
+                        key: `visit-${visit.id}`,
+                        date: visitDateTime,
+                        type: 'Site Visit',
+                        title: visit.title,
+                        context: visit.clientName || 'N/A',
+                        link: `/site-visit/${visit.id}/edit`,
+                        sortDate: visitDateTime,
+                        icon: <MapPin className="h-4 w-4 text-muted-foreground" />
+                    });
+                }
             }
         });
     } else if (isAdmin) {
@@ -595,9 +697,13 @@ export default function DashboardPage() {
         }));
     }
     
-    return items.sort((a, b) => a.sortDate.getTime() - b.sortDate.getTime());
+    return items.sort((a, b) => {
+        if (a.isDailyPlan && !b.isDailyPlan) return -1;
+        if (!a.isDailyPlan && b.isDailyPlan) return 1;
+        return a.sortDate.getTime() - b.sortDate.getTime();
+    });
 
-  }, [profile, projects, appointments, allSiteVisits, isLoading, isAdmin, amcs, upcomingAppointments, upcomingVisits]);
+  }, [profile, projects, appointments, allSiteVisits, isLoading, isAdmin, amcs, upcomingAppointments, upcomingVisits, todaysSchedulePlan, meetings, allGeneralTasks, allInspections, tickets]);
   
   const activeProjects = useMemo(() => {
     if (!projects || !allHandoversData) return [];
@@ -837,6 +943,10 @@ export default function DashboardPage() {
           return '';
       }
     };
+
+  const isUserOnOffDay = useMemo(() => {
+    return todaysSchedulePlan?.offDayUids?.includes(profile?.uid || '');
+  }, [todaysSchedulePlan, profile]);
 
   if (isLoading) {
     return (
@@ -1437,6 +1547,20 @@ export default function DashboardPage() {
         
         <HandoverNotification handovers={pendingHandovers || []} />
         
+        {isUserOnOffDay && (
+            <Card className="mb-6 border-primary bg-primary/5">
+                <CardHeader className="flex flex-row items-center gap-4 pb-2">
+                    <Moon className="h-6 w-6 text-primary" />
+                    <div>
+                        <CardTitle className="text-lg">You are on Off Day</CardTitle>
+                        <CardDescription className="text-primary/80">
+                            {todaysSchedulePlan?.offDayNote || 'Have a restful day!'}
+                        </CardDescription>
+                    </div>
+                </CardHeader>
+            </Card>
+        )}
+
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {(profile?.role === 'staff' || profile?.role === 'manager') && dashboardSettings.showUpcomingSchedule && (
               <section>
@@ -1454,23 +1578,38 @@ export default function DashboardPage() {
                       </TableHeader>
                       <TableBody className="text-xs">
                         {scheduleItems.length > 0 ? (
-                          scheduleItems.slice(0, 5).map(item => (
+                          scheduleItems.slice(0, 10).map(item => (
                             <TableRow key={item.key}>
-                              <TableCell>{format(item.sortDate, 'MMM dd, yyyy')}</TableCell>
+                              <TableCell>
+                                {item.isDailyPlan ? (
+                                    <Badge className="bg-primary/20 text-primary hover:bg-primary/20 border-primary/30">Today</Badge>
+                                ) : (
+                                    format(item.sortDate, 'MMM dd, yyyy')
+                                )}
+                              </TableCell>
                               <TableCell>
                                 <Badge variant="outline" className="flex items-center gap-1.5">
-                                  {item.type === 'Project Tasks' && <FolderKanban className="h-3 w-3" />}
-                                  {item.type === 'Appointment' && <CalendarPlus className="h-3 w-3" />}
-                                  {item.type === 'Site Visit' && <MapPin className="h-3 w-3" />}
+                                  {item.icon}
                                   <span>{item.type}</span>
                                 </Badge>
                               </TableCell>
                               <TableCell className="font-medium">
-                                <Link href={item.link} className="hover:underline">
-                                    {item.title}
-                                </Link>
+                                <div className="flex flex-col">
+                                    <Link href={item.link} className="hover:underline">
+                                        {item.title}
+                                    </Link>
+                                    {item.timeAtSite && (
+                                        <span className="text-[10px] text-primary font-bold">
+                                            Time at Site: {formatTime12h(item.timeAtSite)}
+                                        </span>
+                                    )}
+                                </div>
                               </TableCell>
-                              <TableCell>{item.context}</TableCell>
+                              <TableCell>
+                                <span className={cn(item.isDailyPlan && "text-destructive italic font-medium")}>
+                                    {item.context}
+                                </span>
+                              </TableCell>
                             </TableRow>
                           ))
                         ) : (
