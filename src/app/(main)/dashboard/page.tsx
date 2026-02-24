@@ -1,12 +1,12 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType, Meeting, Schedule, GeneralTask, Inspection, Troubleshooting } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video, ClipboardCheck, Moon, ShieldQuestion } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video, ClipboardCheck, Moon, ShieldQuestion, ListTodo } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -797,6 +797,86 @@ export default function DashboardPage() {
 
   }, [allUsers, leaveRequests, purchaseRequests, isLoading, isAdmin]);
 
+  const pendingItemsByType = useMemo(() => {
+    if (!profile || isAdmin || profile.role === 'client') return [];
+    
+    const items = [];
+    
+    // 1. Support Tickets
+    const pendingTickets = (tickets || []).filter(t => t.assignedToUids?.includes(profile.uid) && (t.status === 'Open' || t.status === 'In Progress'));
+    if (pendingTickets.length > 0) {
+        items.push({ 
+            id: 'tickets', 
+            label: 'Open Support Tickets', 
+            count: pendingTickets.length, 
+            link: '/tickets', 
+            icon: <LifeBuoy className="h-4 w-4 text-blue-500" /> 
+        });
+    }
+
+    // 2. Troubleshooting
+    const pendingTS = (troubleshootings || []).filter(ts => (ts.memberUids?.includes(profile.uid) || ts.assistanceUids?.includes(profile.uid)) && (ts.status === 'Pending' || ts.status === 'In Progress'));
+    if (pendingTS.length > 0) {
+        items.push({ 
+            id: 'troubleshooting', 
+            label: 'Active Troubleshooting', 
+            count: pendingTS.length, 
+            link: '/troubleshooting', 
+            icon: <ShieldQuestion className="h-4 w-4 text-orange-500" /> 
+        });
+    }
+
+    // 3. Site Visits
+    const pendingSV = (allSiteVisits || []).filter(sv => sv.memberUids?.includes(profile.uid) && sv.status === 'planned');
+    if (pendingSV.length > 0) {
+        items.push({ 
+            id: 'site-visits', 
+            label: 'Planned Site Visits', 
+            count: pendingSV.length, 
+            link: '/site-visit', 
+            icon: <MapPin className="h-4 w-4 text-teal-500" /> 
+        });
+    }
+
+    // 4. General Tasks
+    const pendingGT = (allGeneralTasks || []).filter(gt => (gt.memberUids?.includes(profile.uid) || gt.assistanceUids?.includes(profile.uid)) && (gt.status === 'To-do' || gt.status === 'In Progress'));
+    if (pendingGT.length > 0) {
+        items.push({ 
+            id: 'general-tasks', 
+            label: 'Pending General Tasks', 
+            count: pendingGT.length, 
+            link: '/general-tasks', 
+            icon: <ClipboardList className="h-4 w-4 text-indigo-500" /> 
+        });
+    }
+
+    // 5. Inspections
+    const pendingInsp = (allInspections || []).filter(i => i.inspectorUids?.includes(profile.uid) && (i.status === 'Scheduled' || i.status === 'In Progress'));
+    if (pendingInsp.length > 0) {
+        items.push({ 
+            id: 'inspections', 
+            label: 'Scheduled Inspections', 
+            count: pendingInsp.length, 
+            link: '/inspection', 
+            icon: <ClipboardCheck className="h-4 w-4 text-green-500" /> 
+        });
+    }
+
+    // 6. Meetings
+    const pendingMeetings = [...(meetings || []), ...(appointments || [])].filter(m => m.memberUids?.includes(profile.uid) && (m.status === 'unattended' || m.status === 'postponed'));
+    if (pendingMeetings.length > 0) {
+        items.push({ 
+            id: 'meetings', 
+            label: 'Upcoming Meetings', 
+            count: pendingMeetings.length, 
+            link: '/meeting', 
+            icon: <Video className="h-4 w-4 text-cyan-500" /> 
+        });
+    }
+
+    return items;
+  }, [profile, isAdmin, tickets, troubleshootings, allSiteVisits, allGeneralTasks, allInspections, meetings, appointments]);
+
   const dashboardSettings = useMemo(() => {
       const defaults = {
         showTotalProjects: true,
@@ -1583,61 +1663,116 @@ export default function DashboardPage() {
         )}
 
         <div className="space-y-8">
-            {/* Today's Daily Plan Section - Priority for Staff - COMPACT VIEW */}
-            {(profile?.role === 'staff' || profile?.role === 'sales') && (
-                <section>
-                    <div className="flex items-center justify-between mb-3">
-                        <h2 className="text-lg font-headline font-bold flex items-center gap-2">
-                            <ClipboardList className="text-primary h-5 w-5" /> 
-                            Today's Daily Plan
-                        </h2>
-                        {dailyPlanItems.length > 0 && <Badge variant="secondary" className="font-bold">{dailyPlanItems.length} Tasks</Badge>}
-                    </div>
-                    {dailyPlanItems.length > 0 ? (
-                        <Card className="border-l-4 border-l-primary overflow-hidden">
-                            <div className="divide-y">
-                                {dailyPlanItems.map((item) => (
-                                    <div 
-                                        key={item.key} 
-                                        className="p-3 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6"
-                                        onClick={() => router.push(item.link)}
-                                    >
-                                        <div className="flex-shrink-0 w-24">
-                                            <div className="flex items-center gap-1.5 text-primary font-black text-sm">
-                                                <Clock className="h-3.5 w-3.5" />
-                                                {item.timeAtSite ? formatTime12h(item.timeAtSite) : '--:--'}
+            {/* Today's Daily Plan and Pending Categories Grid */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {/* 1. Today's Daily Plan Section */}
+                {(profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager') && (
+                    <section>
+                        <div className="flex items-center justify-between mb-3">
+                            <h2 className="text-lg font-headline font-bold flex items-center gap-2">
+                                <ClipboardList className="text-primary h-5 w-5" /> 
+                                Today's Daily Plan
+                            </h2>
+                            {dailyPlanItems.length > 0 && <Badge variant="secondary" className="font-bold">{dailyPlanItems.length} Tasks</Badge>}
+                        </div>
+                        {dailyPlanItems.length > 0 ? (
+                            <Card className="border-l-4 border-l-primary overflow-hidden">
+                                <div className="divide-y">
+                                    {dailyPlanItems.map((item) => (
+                                        <div 
+                                            key={item.key} 
+                                            className="p-3 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6"
+                                            onClick={() => router.push(item.link)}
+                                        >
+                                            <div className="flex-shrink-0 w-24">
+                                                <div className="flex items-center gap-1.5 text-primary font-black text-sm">
+                                                    <Clock className="h-3.5 w-3.5" />
+                                                    {item.timeAtSite ? formatTime12h(item.timeAtSite) : '--:--'}
+                                                </div>
+                                            </div>
+                                            <div className="flex-1 min-w-0">
+                                                <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                                                    <span className="font-bold text-sm truncate">{item.title}</span>
+                                                    <Badge variant="outline" className="text-[9px] h-4 uppercase tracking-tighter border-muted-foreground/30 px-1 font-bold">
+                                                        {item.type}
+                                                    </Badge>
+                                                </div>
+                                                {item.context && (
+                                                    <p className="text-[11px] text-destructive font-semibold line-clamp-1 italic">
+                                                        {item.context}
+                                                    </p>
+                                                )}
+                                            </div>
+                                            <div className="hidden sm:block text-muted-foreground">
+                                                <ArrowRight className="h-4 w-4" />
                                             </div>
                                         </div>
-                                        <div className="flex-1 min-w-0">
-                                            <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                                                <span className="font-bold text-sm truncate">{item.title}</span>
-                                                <Badge variant="outline" className="text-[9px] h-4 uppercase tracking-tighter border-muted-foreground/30 px-1 font-bold">
-                                                    {item.type}
+                                    ))}
+                                </div>
+                            </Card>
+                        ) : (
+                            <Card className="bg-muted/30 border-dashed h-full">
+                                <CardContent className="py-8 text-center text-muted-foreground flex flex-col items-center justify-center h-full min-h-[150px]">
+                                    <p className="text-sm font-semibold">No official assignments confirmed for today.</p>
+                                    <p className="text-[10px] mt-1 uppercase tracking-widest opacity-70">Check back later or contact your supervisor</p>
+                                </CardContent>
+                            </Card>
+                        )}
+                    </section>
+                )}
+
+                {/* 2. Uncompleted Categories / Pending Work Section */}
+                {(profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager') && (
+                    <section>
+                        <div className="flex items-center justify-between mb-3">
+                            <h2 className="text-lg font-headline font-bold flex items-center gap-2">
+                                <ListTodo className="text-primary h-5 w-5" /> 
+                                Your Pending Work
+                            </h2>
+                            {pendingItemsByType.length > 0 && (
+                                <Badge className="font-bold bg-orange-100 text-orange-800 hover:bg-orange-100 border-orange-200">
+                                    {pendingItemsByType.reduce((acc, i) => acc + i.count, 0)} Items
+                                </Badge>
+                            )}
+                        </div>
+                        {pendingItemsByType.length > 0 ? (
+                            <Card className="overflow-hidden">
+                                <div className="divide-y">
+                                    {pendingItemsByType.map((item) => (
+                                        <div 
+                                            key={item.id} 
+                                            className="p-3 hover:bg-muted/50 transition-colors cursor-pointer flex items-center gap-4"
+                                            onClick={() => router.push(item.link)}
+                                        >
+                                            <div className="p-2 bg-muted rounded-full">
+                                                {item.icon}
+                                            </div>
+                                            <div className="flex-1">
+                                                <p className="text-sm font-bold">{item.label}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Awaiting action</p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant="secondary" className="font-bold h-6 min-w-[2rem] flex justify-center">
+                                                    {item.count}
                                                 </Badge>
+                                                <ArrowRight className="h-4 w-4 text-muted-foreground" />
                                             </div>
-                                            {item.context && (
-                                                <p className="text-[11px] text-destructive font-semibold line-clamp-1 italic">
-                                                    {item.context}
-                                                </p>
-                                            )}
                                         </div>
-                                        <div className="hidden sm:block text-muted-foreground">
-                                            <ArrowRight className="h-4 w-4" />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </Card>
-                    ) : (
-                        <Card className="bg-muted/30 border-dashed">
-                            <CardContent className="py-8 text-center text-muted-foreground">
-                                <p className="text-sm font-semibold">No official assignments confirmed for today.</p>
-                                <p className="text-[10px] mt-1 uppercase tracking-widest opacity-70">Check back later or contact your supervisor</p>
-                            </CardContent>
-                        </Card>
-                    )}
-                </section>
-            )}
+                                    ))}
+                                </div>
+                            </Card>
+                        ) : (
+                            <Card className="bg-muted/30 border-dashed h-full">
+                                <CardContent className="py-8 text-center text-muted-foreground flex flex-col items-center justify-center h-full min-h-[150px]">
+                                    <CheckCircle2 className="h-8 w-8 text-primary/40 mb-2" />
+                                    <p className="text-sm font-semibold">Great job! All your tasks are up to date.</p>
+                                    <p className="text-[10px] mt-1 uppercase tracking-widest opacity-70">No pending support, visits, or service calls</p>
+                                </CardContent>
+                            </Card>
+                        )}
+                    </section>
+                )}
+            </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 {profile?.role === 'client' && (
@@ -1686,9 +1821,9 @@ export default function DashboardPage() {
                 )}
 
                 {(profile?.role === 'manager' || profile?.role === 'staff') && (
-                    <section>
-                        <h2 className="text-md font-headline font-semibold mb-4">Your Overview</h2>
-                        <div className="grid gap-4 md:grid-cols-2">
+                    <section className="lg:col-span-2">
+                        <h2 className="text-md font-headline font-semibold mb-4">Your Project Overview</h2>
+                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
                         {(profile?.role === 'staff' || profile?.role === 'manager') && 
                             <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
