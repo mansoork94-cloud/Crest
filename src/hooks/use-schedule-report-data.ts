@@ -458,10 +458,10 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             userId: string; 
             userName: string; 
             photoURL: string | null; 
-            groupedActivities: Record<string, { title: string, note?: string }[]> 
+            groupedActivities: Record<string, { title: string, timeAtSite?: string, note?: string }[]> 
         }> = {};
 
-        const addUserActivity = (userId: string, userName: string | null, type: string, title: string, note?: string) => {
+        const addUserActivity = (userId: string, userName: string | null, type: string, title: string, timeAtSite?: string, note?: string) => {
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
             if (!isStaff(userProfile)) return;
@@ -473,51 +473,51 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 members[userId].groupedActivities[type] = [];
             }
             
-            if (!members[userId].groupedActivities[type].some(a => a.title === title && a.note === note)) {
-                members[userId].groupedActivities[type].push({ title, note });
+            if (!members[userId].groupedActivities[type].some(a => a.title === title && a.timeAtSite === timeAtSite && a.note === note)) {
+                members[userId].groupedActivities[type].push({ title, timeAtSite, note });
             }
         };
 
         scheduledVisitsForDate.forEach(visit => {
             visit.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, 'PPM Visit', `${visit.clientName}: ${visit.title}${visit.timeAtSite ? ` (${visit.timeAtSite})` : ''}`, visit.note);
+                addUserActivity(member.uid, member.displayName, 'PPM Visit', `${visit.clientName}: ${visit.title}`, visit.timeAtSite, visit.note);
             });
         });
 
         scheduledAppointmentsForDate.forEach(appt => {
             appt.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, 'Appointment', `${appt.clientName || 'Internal'}: ${appt.title}${appt.timeAtSite ? ` (${appt.timeAtSite})` : ''}`, appt.note);
+                addUserActivity(member.uid, member.displayName, 'Appointment', `${appt.clientName || 'Internal'}: ${appt.title}`, appt.timeAtSite, appt.note);
             });
         });
 
         scheduledMeetingsForDate.forEach(meeting => {
             meeting.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, 'Meeting', `${meeting.clientName || 'Internal'}: ${meeting.title}${meeting.timeAtSite ? ` (${meeting.timeAtSite})` : ''}`, meeting.note);
+                addUserActivity(member.uid, member.displayName, 'Meeting', `${meeting.clientName || 'Internal'}: ${meeting.title}`, meeting.timeAtSite, meeting.note);
             });
         });
         
         scheduledSiteVisitsForDate.forEach(visit => {
             visit.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, 'Site Visit', `${visit.clientName || 'Internal'}: ${visit.title}${visit.timeAtSite ? ` (${visit.timeAtSite})` : ''}`, visit.note);
+                addUserActivity(member.uid, member.displayName, 'Site Visit', `${visit.clientName || 'Internal'}: ${visit.title}`, visit.timeAtSite, visit.note);
             });
         });
 
         scheduledTicketsForDate.forEach(ticket => {
             if (ticket.assignedTo && ticket.assignedTo.length > 0) {
                 ticket.assignedTo.forEach(assignee => {
-                    addUserActivity(assignee.uid, assignee.displayName, 'Ticket', `${ticket.clientName}: ${ticket.title}${ticket.timeAtSite ? ` (${ticket.timeAtSite})` : ''}`, ticket.note);
+                    addUserActivity(assignee.uid, assignee.displayName, 'Ticket', `${ticket.clientName}: ${ticket.title}`, ticket.timeAtSite, ticket.note);
                 });
             }
         });
 
         scheduledTroubleshootingsForDate.forEach(session => {
             session.members?.forEach(member => {
-                 addUserActivity(member.uid, member.displayName, 'Troubleshooting', `${session.clientName || 'Internal'}: ${session.title}${session.timeAtSite ? ` (${session.timeAtSite})` : ''}`, session.note);
+                 addUserActivity(member.uid, member.displayName, 'Troubleshooting', `${session.clientName || 'Internal'}: ${session.title}`, session.timeAtSite, session.note);
             });
             session.assistanceUids?.forEach(uid => {
                 const user = allUsers.find(u => u.uid === uid);
                 if (user) {
-                    addUserActivity(uid, user.displayName || user.email, 'Troubleshooting', `Assistance for ${session.title}${session.timeAtSite ? ` (${session.timeAtSite})` : ''}`, session.note);
+                    addUserActivity(uid, user.displayName || user.email, 'Troubleshooting', `Assistance for ${session.title}`, session.timeAtSite, session.note);
                 }
             });
         });
@@ -525,7 +525,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         scheduledGeneralTasksForDate.forEach(task => {
             if (task.assignedTo && task.assignedTo.length > 0) {
                 task.assignedTo.forEach(assignee => {
-                    addUserActivity(assignee.uid, assignee.displayName, 'General Task', `${task.title}${task.timeAtSite ? ` (${task.timeAtSite})` : ''}`, task.note);
+                    addUserActivity(assignee.uid, assignee.displayName, 'General Task', task.title, task.timeAtSite, task.note);
                 });
             }
         });
@@ -533,14 +533,14 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         scheduledInspectionsForDate.forEach(inspection => {
             if (inspection.inspectors && inspection.inspectors.length > 0) {
                 inspection.inspectors.forEach(inspector => {
-                    addUserActivity(inspector.uid, inspector.displayName, 'Inspection', `${inspection.siteName}: ${inspection.title}${inspection.timeAtSite ? ` (${inspection.timeAtSite})` : ''}`, inspection.note);
+                    addUserActivity(inspector.uid, inspector.displayName, 'Inspection', `${inspection.siteName}: ${inspection.title}`, inspection.timeAtSite, inspection.note);
                 });
             }
         });
 
         Object.values(scheduledTasksByProject).forEach(data => {
             data.projectMembers.forEach(member => {
-                addUserActivity(member.uid, member.displayName || '', 'Project Work', `${data.projectName}${data.timeAtSite ? ` (${data.timeAtSite})` : ''}`, data.note);
+                addUserActivity(member.uid, member.displayName || '', 'Project Work', data.projectName, data.timeAtSite, data.note);
             });
         });
 

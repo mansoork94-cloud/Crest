@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useSearchParams } from 'next/navigation';
@@ -325,7 +324,9 @@ function ScheduleReportContent() {
                                                             <li key={index} className="text-base print:text-sm flex gap-4 print:gap-2 leading-relaxed">
                                                                 <span className="text-primary mt-1.5 print:mt-1 font-bold">•</span>
                                                                 <div className="flex flex-col">
-                                                                    <span className="text-foreground/90 font-medium">{item.title}</span>
+                                                                    <span className="text-foreground/90 font-medium">
+                                                                        {item.title} {item.timeAtSite && <span className="text-primary font-bold">({item.timeAtSite})</span>}
+                                                                    </span>
                                                                     {item.note && <span className="text-destructive text-sm print:text-xs italic font-medium">Note: {item.note}</span>}
                                                                 </div>
                                                             </li>
