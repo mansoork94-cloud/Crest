@@ -39,7 +39,7 @@ const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   projectId: z.string().optional(),
-  siteType: z.enum(['CCTV', 'Networking']).optional(),
+  siteType: z.enum(['CCTV', 'Networking', 'Both']).optional(),
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   entityStatus: z.string().optional(),
   verificationStatus: z.enum(['Verified', 'Unverified']),
@@ -54,7 +54,7 @@ const siteDetailSchema = z.object({
   totalNvrs: z.coerce.number().optional(),
 });
 
-const siteTypes: SiteDetailType[] = ['CCTV', 'Networking'];
+const siteTypes: SiteDetailType[] = ['CCTV', 'Networking', 'Both'];
 const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 
 export default function EditSiteDetailPage() {
@@ -254,7 +254,7 @@ export default function EditSiteDetailPage() {
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                        <FormField
                             control={form.control}
                             name="name"

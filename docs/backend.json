@@ -272,7 +272,7 @@
         "siteType": {
           "type": "string",
           "description": "The type of the site.",
-          "enum": ["CCTV", "Networking"]
+          "enum": ["CCTV", "Networking", "Both"]
         },
         "amcType": {
           "type": "string",
@@ -680,7 +680,7 @@
         "siteType": {
           "type": "string",
           "description": "The type of the site.",
-          "enum": ["CCTV", "Networking"]
+          "enum": ["CCTV", "Networking", "Both"]
         },
         "mccId": { "type": "string", "description": "The Entity No, only applicable for ADMCC type." },
         "totalCamera": { "type": "number", "description": "Total number of cameras, only applicable for ADMCC type." },
@@ -1282,7 +1282,7 @@
     },
     "GeneralTask": {
       "title": "General Task",
-      "description": "Represents a standalone task not associated with a specific project.",
+      "description": "Represents a standalone task not assigned to a specific project.",
       "type": "object",
       "properties": {
         "id": { "type": "string" },

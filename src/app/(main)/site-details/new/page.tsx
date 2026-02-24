@@ -49,7 +49,7 @@ const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   projectId: z.string().optional(),
-  siteType: z.enum(['CCTV', 'Networking']).optional(),
+  siteType: z.enum(['CCTV', 'Networking', 'Both']).optional(),
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   entityStatus: z.string().optional(),
   verificationStatus: z.enum(['Verified', 'Unverified']),
@@ -64,7 +64,7 @@ const siteDetailSchema = z.object({
   totalNvrs: z.coerce.number().optional(),
 });
 
-const siteTypes: SiteDetailType[] = ['CCTV', 'Networking'];
+const siteTypes: SiteDetailType[] = ['CCTV', 'Networking', 'Both'];
 const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 
 export default function NewSiteDetailPage() {

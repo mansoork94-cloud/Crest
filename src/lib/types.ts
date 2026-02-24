@@ -615,7 +615,7 @@ export type LeaveRequestComment = {
   createdAt: string;
 };
 
-export type SiteDetailType = 'CCTV' | 'Networking';
+export type SiteDetailType = 'CCTV' | 'Networking' | 'Both';
 export type VerificationStatus = 'Verified' | 'Unverified';
 
 export type SiteDetail = {

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -20,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-error';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, AMCType, AMCEntityStatus, SiteDetailType, AMCStatus } from '@/lib/types';
@@ -47,7 +48,7 @@ const amcSchema = z.object({
   name: z.string().min(1, { message: 'Please enter an AMC name.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
-  siteType: z.enum(['CCTV', 'Networking']).optional(),
+  siteType: z.enum(['CCTV', 'Networking', 'Both']).optional(),
   mccId: z.string().optional(),
   totalCamera: z.coerce.number().optional(),
   totalNVR: z.coerce.number().optional(),
@@ -70,7 +71,7 @@ const amcSchema = z.object({
 
 
 const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
-const siteTypes: SiteDetailType[] = ['CCTV', 'Networking'];
+const siteTypes: SiteDetailType[] = ['CCTV', 'Networking', 'Both'];
 const entityStatuses: AMCEntityStatus[] = ['comply', 'non comply'];
 const amcStatuses: AMCStatus[] = ['active', 'expired', 'cancelled'];
 
@@ -373,7 +374,7 @@ export default function NewAmcPage() {
                                                                 value={type}
                                                                 key={type}
                                                                 onSelect={() => {
-                                                                    form.setValue("siteType", type === field.value ? "CCTV" : type)
+                                                                    form.setValue("siteType", type === field.value ? undefined : type)
                                                                     setOpenSiteTypePopover(false)
                                                                 }}
                                                             >
