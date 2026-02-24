@@ -316,7 +316,7 @@ export default function DashboardPage() {
       .slice(0, 7);
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp, isAdmin]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading || isSchedulesLoading || isGeneralTasksLoading || isInspectionsLoading || isTroubleshootingsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading || isSchedulesLoading || isGeneralTasksLoading || isInspectionsLoading || isTroubleshootingsLoading;
 
   const liveFeedActivities = useMemo(() => {
     if (isLoading || !isAdmin) return [];
@@ -1856,6 +1856,7 @@ export default function DashboardPage() {
                             <div className="text-2xl font-bold">{overdueTasks}</div>
                             <p className="text-xs text-muted-foreground">tasks are past their due date</p>
                             </CardContent>
+                        </Card>
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                                 <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
