@@ -10,7 +10,7 @@ import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calend
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
-import { format, formatDistanceToNow, subDays } from 'date-fns';
+import { format, formatDistanceToNow, subDays, startOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Progress } from '@/components/ui/progress';
@@ -52,7 +52,7 @@ const leaveStatusColors: Record<LeaveRequestStatus, string> = {
     Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
-type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'widgetAnimations' | 'groupTaskHistoryColumns' | 'siteDetailsCameraColumns' | 'siteDetailsNvrColumns' | 'siteDetailsOtherDeviceColumns'>;
+type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'widgetAnimations' | 'groupTaskHistoryColumns' | 'siteDetailsCameraColumns' | 'siteDetailsNvrColumns' | 'siteDetailsOtherDeviceColumns' | 'troubleshootingColumns' | 'meetingColumns' | 'generalTaskColumns' | 'siteDetailsColumns'>;
 
 const dashboardItems: { key: SettingsKeys; label: string; description: string }[] = [
     { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
@@ -533,7 +533,7 @@ export default function DashboardPage() {
 
   const todaysSchedulePlan = useMemo(() => {
     if (!allSchedules) return null;
-    const todayStr = new Date().toISOString().split('T')[0];
+    const todayStr = format(new Date(), 'yyyy-MM-dd');
     return allSchedules.find(s => s.date === todayStr);
   }, [allSchedules]);
 
@@ -541,8 +541,7 @@ export default function DashboardPage() {
     if (isLoading) return [];
     
     const items: any[] = [];
-    const today = new Date();
-    today.setHours(0,0,0,0);
+    const today = startOfDay(new Date());
 
     // 1. Add explicitly saved assignments from the Daily Staff Plan
     if (todaysSchedulePlan && profile) {
@@ -1102,10 +1101,15 @@ export default function DashboardPage() {
                            <div key={item.key} className="flex items-center gap-4">
                                {item.icon}
                                <div className="flex-1">
-                                    <p className="text-xs font-medium">{item.title}</p>
-                                    <p className="text-xs text-muted-foreground">
-                                      {format(item.sortDate, 'MMM dd, yyyy, p')}
+                                    <div className="flex items-center gap-2">
+                                        <p className="text-xs font-medium">{item.title}</p>
+                                        {item.isDailyPlan && <Badge variant="secondary" className="h-4 text-[8px] uppercase px-1">Daily Plan</Badge>}
+                                    </div>
+                                    <p className="text-[10px] text-muted-foreground leading-tight">
+                                      {item.isDailyPlan ? 'Today' : format(item.sortDate, 'MMM dd, yyyy')}
+                                      {item.timeAtSite && ` • ${formatTime12h(item.timeAtSite)}`}
                                     </p>
+                                    {item.context && <p className={cn("text-[10px] truncate max-w-[150px]", item.isDailyPlan ? "text-primary font-medium" : "text-muted-foreground")}>{item.context}</p>}
                                </div>
                                 <Button asChild variant="secondary" size="sm">
                                   <Link href={item.link}>Details</Link>
