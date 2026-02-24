@@ -1460,9 +1460,7 @@ export default function DashboardPage() {
                                             {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
                                         </p>
                                     </div>
-                                    <Button asChild variant="secondary" size="sm">
-                                        <Link href={item.link}>View</Link>
-                                    </Button>
+                                    <Button asChild variant="secondary" size="sm" onClick={() => router.push(item.link)}>View</Button>
                                 </div>
                             ))}
                             </div>
@@ -1480,9 +1478,7 @@ export default function DashboardPage() {
                                             {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
                                         </p>
                                     </div>
-                                    <Button asChild variant="secondary" size="sm">
-                                        <Link href={item.link}>View</Link>
-                                    </Button>
+                                    <Button asChild variant="secondary" size="sm" onClick={() => router.push(item.link)}>View</Button>
                                 </div>
                             ))}
                             </div>
@@ -1792,9 +1788,7 @@ export default function DashboardPage() {
                                     {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
                                     </p>
                                 </div>
-                                <Button asChild variant="secondary" size="sm" className="flex-shrink-0">
-                                    <Link href={activity.link}>View</Link>
-                                </Button>
+                                <Button asChild variant="secondary" size="sm" className="flex-shrink-0" onClick={() => router.push(activity.link)}>View</Button>
                                 </div>
                             ))}
                             </div>
@@ -1805,7 +1799,6 @@ export default function DashboardPage() {
                     </Card>
                     </section>
                     <section>
-                        <h2 className="text-md font-headline font-semibold mb-4 invisible">My Open Tickets</h2>
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                                 <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
