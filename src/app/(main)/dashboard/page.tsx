@@ -600,6 +600,12 @@ export default function DashboardPage() {
                         link = `/inspection/${entityId}/edit`;
                         type = "Inspection";
                         icon = <ClipboardCheck className="h-4 w-4 text-muted-foreground" />;
+                    } else if (category === 'troubleshootings') {
+                        const ts = troubleshootings?.find(t => t.id === entityId);
+                        title = ts?.title || "Troubleshooting";
+                        link = `/troubleshooting/${entityId}/edit`;
+                        type = "Troubleshooting";
+                        icon = <ShieldQuestion className="h-4 w-4 text-muted-foreground" />;
                     }
 
                     items.push({
@@ -702,7 +708,7 @@ export default function DashboardPage() {
         return a.sortDate.getTime() - b.sortDate.getTime();
     });
 
-  }, [profile, projects, appointments, allSiteVisits, isLoading, isAdmin, amcs, upcomingAppointments, upcomingVisits, todaysSchedulePlan, meetings, allGeneralTasks, allInspections, tickets]);
+  }, [profile, projects, appointments, allSiteVisits, isLoading, isAdmin, amcs, upcomingAppointments, upcomingVisits, todaysSchedulePlan, meetings, allGeneralTasks, allInspections, tickets, troubleshootings]);
   
   const activeProjects = useMemo(() => {
     if (!projects || !allHandoversData) return [];
@@ -1150,7 +1156,7 @@ export default function DashboardPage() {
                                 
                                 // Filter out client users from the avatar list
                                 const staffMembers = (project.members || []).filter(m => {
-                                  const user = allUsers?.find(u => u.uid === m.uid);
+                                  const user = allUsers?.find(u => u.uid === member.uid);
                                   return user?.role !== 'client';
                                 });
 
