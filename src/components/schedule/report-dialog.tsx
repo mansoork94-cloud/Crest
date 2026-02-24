@@ -16,7 +16,7 @@ import { Separator } from '@/components/ui/separator';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
+import { cn, formatTime12h } from '@/lib/utils';
 
 interface ReportDialogProps {
   date: string | null;
@@ -76,7 +76,7 @@ function ReportContent({ date }: { date: string | null }) {
                                     {scheduledVisitsForDate.map(visit => (
                                         <li key={visit.id} className="text-base">
                                             <p className="font-bold">{visit.clientName}: {visit.title}</p>
-                                            {visit.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {visit.timeAtSite}</p>}
+                                            {visit.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {formatTime12h(visit.timeAtSite)}</p>}
                                             {visit.note && <p className="text-sm text-destructive italic pl-3 mt-1 border-l-2 border-destructive/20 font-medium">Note: {visit.note}</p>}
                                             <p className="text-sm text-muted-foreground pl-3 mt-1">Staff: <span className="text-primary font-bold">{visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</span></p>
                                         </li>
@@ -93,7 +93,7 @@ function ReportContent({ date }: { date: string | null }) {
                                     {scheduledAppointmentsForDate.map(appt => (
                                         <li key={appt.id} className="text-base">
                                             <p className="font-bold">{appt.clientName || 'Internal'}: {appt.title}</p>
-                                            {appt.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {appt.timeAtSite}</p>}
+                                            {appt.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {formatTime12h(appt.timeAtSite)}</p>}
                                             {appt.note && <p className="text-sm text-destructive italic pl-3 mt-1 border-l-2 border-destructive/20 font-medium">Note: {appt.note}</p>}
                                             <p className="text-sm text-muted-foreground pl-3 mt-1">Staff: <span className="text-primary font-bold">{appt.members?.map(m => m.displayName).join(', ') || 'N/A'}</span></p>
                                         </li>
@@ -110,7 +110,7 @@ function ReportContent({ date }: { date: string | null }) {
                                     {scheduledSiteVisitsForDate.map(visit => (
                                         <li key={visit.id} className="text-base">
                                             <p className="font-bold">{visit.clientName || 'Internal'}: {visit.title}</p>
-                                            {visit.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {visit.timeAtSite}</p>}
+                                            {visit.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {formatTime12h(visit.timeAtSite)}</p>}
                                             {visit.note && <p className="text-sm text-destructive italic pl-3 mt-1 border-l-2 border-destructive/20 font-medium">Note: {visit.note}</p>}
                                             <p className="text-sm text-muted-foreground pl-3 mt-1">Staff: <span className="text-primary font-bold">{visit.members?.map(m => m.displayName).join(', ') || 'N/A'}</span></p>
                                         </li>
@@ -127,7 +127,7 @@ function ReportContent({ date }: { date: string | null }) {
                                     {Object.entries(scheduledTasksByClient).map(([clientName, data]) => (
                                         <li key={clientName} className="text-base">
                                             <p className="font-bold text-lg">{clientName}</p>
-                                            {data.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {data.timeAtSite}</p>}
+                                            {data.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {formatTime12h(data.timeAtSite)}</p>}
                                             {data.note && <p className="text-sm text-destructive italic pl-3 mt-1 border-l-2 border-destructive/20 font-medium">Note: {data.note}</p>}
                                             <div className="pl-4 mt-2">
                                                 <p className="text-sm font-semibold">Staff Assigned:</p>
@@ -147,7 +147,7 @@ function ReportContent({ date }: { date: string | null }) {
                                     {scheduledTicketsForDate.map(ticket => (
                                         <li key={ticket.id} className="text-base">
                                             <p className="font-bold">{ticket.clientName}: {ticket.title}</p>
-                                            {ticket.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {ticket.timeAtSite}</p>}
+                                            {ticket.timeAtSite && <p className="text-primary font-bold text-sm">Time at Site: {formatTime12h(ticket.timeAtSite)}</p>}
                                             {ticket.note && <p className="text-sm text-destructive italic pl-3 mt-1 border-l-2 border-destructive/20 font-medium">Note: {ticket.note}</p>}
                                             <p className="text-sm text-muted-foreground pl-3 mt-1">Staff Assigned: <span className="text-primary font-bold">{ticket.assignedTo?.map(a => a.displayName).join(', ') || 'Unassigned'}</span></p>
                                         </li>
