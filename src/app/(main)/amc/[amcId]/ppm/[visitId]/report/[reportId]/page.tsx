@@ -16,7 +16,15 @@ import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
-const categoryOrder = ['Cameras', 'Storage And Accessibility', 'System & Software'];
+const categoryOrder = [
+  'Cameras', 
+  'Storage And Accessibility', 
+  'System & Software',
+  'Active Devices',
+  'Physical Infrastructure',
+  'Power & Environment',
+  'Connectivity & Services'
+];
 
 const statusColors: { [key: string]: string } = {
   'OK': 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',

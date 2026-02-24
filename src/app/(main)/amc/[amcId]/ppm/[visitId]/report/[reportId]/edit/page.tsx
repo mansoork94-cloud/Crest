@@ -27,7 +27,15 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 
-const categoryOrder = ['Cameras', 'Storage And Accessibility', 'System & Software'];
+const categoryOrder = [
+  'Cameras', 
+  'Storage And Accessibility', 
+  'System & Software',
+  'Active Devices',
+  'Physical Infrastructure',
+  'Power & Environment',
+  'Connectivity & Services'
+];
 
 const inspectionItemSchema = z.object({
   id: z.string(),

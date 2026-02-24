@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -27,7 +27,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 
-const inspectionCategories = {
+const cctvCategories = {
   'Cameras': [
     'Check camera is online',
     'Check camera view/focus',
@@ -51,6 +51,33 @@ const inspectionCategories = {
     'Check for software/firmware updates',
     'Backup system configuration',
   ],
+};
+
+const networkingCategories = {
+  'Active Devices': [
+    'Check Core Switch status and indicators',
+    'Check Access/Edge Switch status',
+    'Verify VLAN configurations',
+    'Check port connectivity and link speeds',
+    'Perform loop detection check',
+  ],
+  'Physical Infrastructure': [
+    'Check Rack/Cabinet cleanliness and cooling',
+    'Verify Patch Panel labeling',
+    'Check cable dressing and management',
+    'Inspect fiber optic connections and patch cords',
+  ],
+  'Power & Environment': [
+    'Check UPS status and battery health',
+    'Verify power redundancy',
+    'Monitor server room/rack temperature',
+  ],
+  'Connectivity & Services': [
+    'Perform Internet speed test',
+    'Check VPN/Remote access status',
+    'Verify DHCP/DNS service status',
+    'Check firewall logs for critical errors',
+  ]
 };
 
 const inspectionItemSchema = z.object({
@@ -82,7 +109,29 @@ export default function NewPpmReportPage() {
   const form = useForm<z.infer<typeof ppmReportSchema>>({
     resolver: zodResolver(ppmReportSchema),
     defaultValues: {
-      items: Object.entries(inspectionCategories).flatMap(([category, items]) =>
+      items: [],
+      summary: '',
+    },
+  });
+
+  useEffect(() => {
+    if (amc) {
+      let categories: Record<string, string[]> = {};
+      
+      if (amc.amcType === 'ADMCC') {
+        categories = cctvCategories;
+      } else {
+        const siteType = amc.siteType || 'CCTV';
+        if (siteType === 'Networking') {
+          categories = networkingCategories;
+        } else if (siteType === 'Both') {
+          categories = { ...cctvCategories, ...networkingCategories };
+        } else {
+          categories = cctvCategories;
+        }
+      }
+
+      const initialItems = Object.entries(categories).flatMap(([category, items]) =>
         items.map(item => ({
           id: `item-${category.replace(/\s/g, '-')}-${item.replace(/\s/g, '-')}`,
           category,
@@ -90,10 +139,14 @@ export default function NewPpmReportPage() {
           status: 'N/A' as const,
           comment: '',
         }))
-      ),
-      summary: '',
-    },
-  });
+      );
+
+      form.reset({
+        items: initialItems,
+        summary: '',
+      });
+    }
+  }, [amc, form]);
 
   const { fields } = useFieldArray({
     control: form.control,
@@ -153,6 +206,27 @@ export default function NewPpmReportPage() {
     }, {} as Record<string, (typeof fields[0] & { originalIndex: number })[]>);
   }, [fields]);
 
+  const categoryOrder = [
+    'Cameras', 
+    'Storage And Accessibility', 
+    'System & Software',
+    'Active Devices',
+    'Physical Infrastructure',
+    'Power & Environment',
+    'Connectivity & Services'
+  ];
+
+  const sortedCategories = useMemo(() => {
+    return Object.keys(groupedItems).sort((a, b) => {
+      const indexA = categoryOrder.indexOf(a);
+      const indexB = categoryOrder.indexOf(b);
+      if (indexA === -1 && indexB === -1) return a.localeCompare(b);
+      if (indexA === -1) return 1;
+      if (indexB === -1) return -1;
+      return indexA - indexB;
+    });
+  }, [groupedItems]);
+
   if (isAmcLoading) {
     return <Skeleton className="h-screen w-full" />;
   }
@@ -170,11 +244,15 @@ export default function NewPpmReportPage() {
           <Card>
             <CardHeader>
               <CardTitle className="font-headline text-2xl">New PPM Report</CardTitle>
-              <CardDescription>For AMC: {amc?.name} | Visit Date: {visit?.scheduledDate}</CardDescription>
+              <CardDescription>
+                For AMC: {amc?.name} | Visit Date: {visit?.scheduledDate}
+                <br />
+                Site Type: <span className="font-semibold">{amc?.amcType === 'ADMCC' ? 'CCTV' : (amc?.siteType || 'CCTV')}</span>
+              </CardDescription>
             </CardHeader>
           </Card>
 
-          {Object.entries(groupedItems).map(([category, items]) => (
+          {sortedCategories.map((category) => (
             <Card key={category}>
               <CardHeader>
                 <CardTitle>{category}</CardTitle>
@@ -182,7 +260,7 @@ export default function NewPpmReportPage() {
               <CardContent>
                 <Table>
                   <TableBody>
-                    {items.map((field) => (
+                    {groupedItems[category].map((field) => (
                       <TableRow key={field.id}>
                         <TableCell className="font-medium w-1/3">{field.item}</TableCell>
                         <TableCell>
@@ -190,7 +268,7 @@ export default function NewPpmReportPage() {
                             control={form.control}
                             name={`items.${field.originalIndex}.status`}
                             render={({ field: selectField }) => (
-                                <Select onValueChange={selectField.onChange} defaultValue={selectField.value}>
+                                <Select onValueChange={selectField.onChange} value={selectField.value}>
                                     <FormControl>
                                         <SelectTrigger>
                                             <SelectValue />
