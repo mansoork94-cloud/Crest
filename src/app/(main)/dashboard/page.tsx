@@ -1668,6 +1668,9 @@ export default function DashboardPage() {
                             <h2 className="text-lg font-headline font-bold flex items-center gap-2">
                                 <ClipboardList className="text-primary h-5 w-5" /> 
                                 Today's Daily Plan
+                                <span className="text-xs font-normal text-muted-foreground ml-1">
+                                    — {format(new Date(), 'eeee, MMM dd')}
+                                </span>
                             </h2>
                             {dailyPlanItems.length > 0 && <Badge variant="secondary" className="font-bold">{dailyPlanItems.length} Tasks</Badge>}
                         </div>
