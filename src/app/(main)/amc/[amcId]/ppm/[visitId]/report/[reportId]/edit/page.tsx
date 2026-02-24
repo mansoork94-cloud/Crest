@@ -29,6 +29,7 @@ import { Input } from '@/components/ui/input';
 
 const categoryOrder = [
   'Cameras', 
+  'Access Points',
   'Storage And Accessibility', 
   'System & Software',
   'Active Devices',

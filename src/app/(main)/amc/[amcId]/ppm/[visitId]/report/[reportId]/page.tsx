@@ -18,6 +18,7 @@ import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 
 const categoryOrder = [
   'Cameras', 
+  'Access Points',
   'Storage And Accessibility', 
   'System & Software',
   'Active Devices',

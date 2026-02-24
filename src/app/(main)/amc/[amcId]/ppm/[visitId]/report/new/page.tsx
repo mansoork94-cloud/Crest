@@ -61,6 +61,14 @@ const networkingCategories = {
     'Check port connectivity and link speeds',
     'Perform loop detection check',
   ],
+  'Access Points': [
+    'Check Access Point status and online connectivity',
+    'Verify signal strength and coverage in key areas',
+    'Test SSID broadcasting and client association',
+    'Clean AP exterior and ensure secure mounting',
+    'Check for interference or channel overlap issues',
+    'Verify latest firmware version',
+  ],
   'Physical Infrastructure': [
     'Check Rack/Cabinet cleanliness and cooling',
     'Verify Patch Panel labeling',
@@ -216,6 +224,7 @@ export default function NewPpmReportPage() {
 
   const categoryOrder = [
     'Cameras', 
+    'Access Points',
     'Storage And Accessibility', 
     'System & Software',
     'Active Devices',
