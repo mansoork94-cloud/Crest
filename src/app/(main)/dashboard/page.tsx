@@ -1583,51 +1583,56 @@ export default function DashboardPage() {
         )}
 
         <div className="space-y-8">
-            {/* Today's Daily Plan Section - Priority for Staff */}
+            {/* Today's Daily Plan Section - Priority for Staff - COMPACT VIEW */}
             {(profile?.role === 'staff' || profile?.role === 'sales') && (
                 <section>
-                    <h2 className="text-xl font-headline font-bold mb-4 flex items-center gap-2">
-                        <ClipboardList className="text-primary h-6 w-6" /> 
-                        Today's Daily Plan
-                    </h2>
+                    <div className="flex items-center justify-between mb-3">
+                        <h2 className="text-lg font-headline font-bold flex items-center gap-2">
+                            <ClipboardList className="text-primary h-5 w-5" /> 
+                            Today's Daily Plan
+                        </h2>
+                        {dailyPlanItems.length > 0 && <Badge variant="secondary" className="font-bold">{dailyPlanItems.length} Tasks</Badge>}
+                    </div>
                     {dailyPlanItems.length > 0 ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {dailyPlanItems.map((item) => (
-                                <Card key={item.key} className="border-l-4 border-l-primary overflow-hidden hover:shadow-md transition-shadow">
-                                    <CardHeader className="pb-2">
-                                        <div className="flex justify-between items-start">
-                                            <Badge variant="outline" className="mb-2 uppercase text-[10px] tracking-wider font-bold">
-                                                {item.type}
-                                            </Badge>
-                                            {item.timeAtSite && (
-                                                <div className="bg-primary/10 text-primary px-2 py-1 rounded text-xs font-bold flex items-center gap-1">
-                                                    <Clock className="h-3 w-3" />
-                                                    {formatTime12h(item.timeAtSite)}
-                                                </div>
+                        <Card className="border-l-4 border-l-primary overflow-hidden">
+                            <div className="divide-y">
+                                {dailyPlanItems.map((item) => (
+                                    <div 
+                                        key={item.key} 
+                                        className="p-3 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6"
+                                        onClick={() => router.push(item.link)}
+                                    >
+                                        <div className="flex-shrink-0 w-24">
+                                            <div className="flex items-center gap-1.5 text-primary font-black text-sm">
+                                                <Clock className="h-3.5 w-3.5" />
+                                                {item.timeAtSite ? formatTime12h(item.timeAtSite) : '--:--'}
+                                            </div>
+                                        </div>
+                                        <div className="flex-1 min-w-0">
+                                            <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                                                <span className="font-bold text-sm truncate">{item.title}</span>
+                                                <Badge variant="outline" className="text-[9px] h-4 uppercase tracking-tighter border-muted-foreground/30 px-1 font-bold">
+                                                    {item.type}
+                                                </Badge>
+                                            </div>
+                                            {item.context && (
+                                                <p className="text-[11px] text-destructive font-semibold line-clamp-1 italic">
+                                                    {item.context}
+                                                </p>
                                             )}
                                         </div>
-                                        <CardTitle className="text-base leading-tight">
-                                            <Link href={item.link} className="hover:underline">
-                                                {item.title}
-                                            </Link>
-                                        </CardTitle>
-                                    </CardHeader>
-                                    {item.context && (
-                                        <CardContent className="pb-4 pt-0">
-                                            <p className="text-sm text-destructive italic font-medium leading-snug border-t pt-2 mt-2">
-                                                <span className="font-bold uppercase text-[9px] not-italic block text-muted-foreground mb-1">Instruction:</span>
-                                                {item.context}
-                                            </p>
-                                        </CardContent>
-                                    )}
-                                </Card>
-                            ))}
-                        </div>
+                                        <div className="hidden sm:block text-muted-foreground">
+                                            <ArrowRight className="h-4 w-4" />
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        </Card>
                     ) : (
                         <Card className="bg-muted/30 border-dashed">
-                            <CardContent className="py-10 text-center text-muted-foreground">
-                                <p>No official assignments confirmed for you today.</p>
-                                <p className="text-xs mt-1">Check back later or contact your supervisor.</p>
+                            <CardContent className="py-8 text-center text-muted-foreground">
+                                <p className="text-sm font-semibold">No official assignments confirmed for today.</p>
+                                <p className="text-[10px] mt-1 uppercase tracking-widest opacity-70">Check back later or contact your supervisor</p>
                             </CardContent>
                         </Card>
                     )}
