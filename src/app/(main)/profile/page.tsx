@@ -1,7 +1,6 @@
-
 'use client';
 
-import { useEffect, useState, ChangeEvent, FormEvent, useMemo } from 'react';
+import { useEffect, useState, ChangeEvent, FormEvent, useMemo, useRef } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -11,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -21,6 +20,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { isSubscribed, subscribeToPushNotifications } from '@/lib/notification-utils';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -45,6 +46,11 @@ export default function ProfilePage() {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+  // Camera states
+  const [showCamera, setShowCamera] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const clientDocRef = useMemoFirebase(() => {
     if (!firestore || !profile || profile.role !== 'client' || !profile.clientId) {
@@ -107,6 +113,61 @@ export default function ProfilePage() {
     }
   };
 
+  // Camera Handlers
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { 
+          facingMode: 'user', 
+          width: { ideal: 1024 }, 
+          height: { ideal: 1024 } 
+        } 
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (err) {
+      console.error("Error accessing camera:", err);
+      toast({
+        variant: 'destructive',
+        title: 'Camera Access Denied',
+        description: 'Please enable camera permissions in your browser settings.',
+      });
+      setShowCamera(false);
+    }
+  };
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  const capturePhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      const context = canvas.getContext('2d');
+      if (context) {
+        // Capture a square from the center of the video
+        const size = Math.min(video.videoWidth, video.videoHeight);
+        const startX = (video.videoWidth - size) / 2;
+        const startY = (video.videoHeight - size) / 2;
+        
+        canvas.width = 512;
+        canvas.height = 512;
+        context.drawImage(video, startX, startY, size, size, 0, 0, 512, 512);
+        
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        setPhotoURL(dataUrl);
+        setShowCamera(false);
+        stopCamera();
+      }
+    }
+  };
+
   const handleSaveChanges = async () => {
     if (!firestore || !profile) return;
     setIsSaving(true);
@@ -134,6 +195,7 @@ export default function ProfilePage() {
         title: 'Profile Updated',
         description: 'Your details have been successfully saved.',
       });
+      router.push('/dashboard');
     } catch (error: any) {
       toast({
         variant: 'destructive',
@@ -280,9 +342,15 @@ export default function ProfilePage() {
                                 <AvatarImage src={photoURL || undefined} alt={profile.displayName || ''} className="object-cover" />
                                 <AvatarFallback className="text-4xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
                             </Avatar>
-                            <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
-                                Upload Photo
-                            </Button>
+                            <div className="flex flex-wrap gap-2 justify-center">
+                                <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                                    Upload
+                                </Button>
+                                <Button variant="outline" size="sm" type="button" onClick={() => { setShowCamera(true); startCamera(); }}>
+                                    <Camera className="mr-2 h-4 w-4" />
+                                    Take Photo
+                                </Button>
+                            </div>
                             <input 
                                 id="photo-upload"
                                 type="file"
@@ -414,6 +482,29 @@ export default function ProfilePage() {
                 )}
             </div>
         </div>
+
+        <Dialog open={showCamera} onOpenChange={(open) => { if(!open) stopCamera(); setShowCamera(open); }}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Take Profile Photo</DialogTitle>
+                    <DialogDescription>Position yourself in the center of the frame.</DialogDescription>
+                </DialogHeader>
+                <div className="relative aspect-square overflow-hidden rounded-lg bg-muted border">
+                    <video 
+                        ref={videoRef} 
+                        className="h-full w-full object-cover -scale-x-100" 
+                        autoPlay 
+                        muted 
+                        playsInline
+                    />
+                    <canvas ref={canvasRef} className="hidden" width={512} height={512} />
+                </div>
+                <DialogFooter className="flex-row justify-center gap-2">
+                    <Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button>
+                    <Button onClick={capturePhoto}>Capture</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }

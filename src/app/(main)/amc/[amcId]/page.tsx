@@ -1,6 +1,5 @@
-
 'use client';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { doc } from 'firebase/firestore';
 import type { AMC, PPMVisit } from '@/lib/types';
@@ -16,6 +15,7 @@ import EditPpmVisitForm from '@/components/amc/edit-ppm-visit-form';
 
 export default function AmcDetailsPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const params = useParams<{ amcId: string }>();
     const amcId = params.amcId;
     const [editingVisit, setEditingVisit] = useState<PPMVisit | null>(null);
@@ -71,11 +71,9 @@ export default function AmcDetailsPage() {
 
     return (
         <div>
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/amc">
-                    <ArrowLeft />
-                    Back to AMC List
-                </Link>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                <ArrowLeft />
+                Back
             </Button>
             <Card className="mb-6">
                 <CardHeader>

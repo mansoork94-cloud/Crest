@@ -1,6 +1,5 @@
-
 'use client';
-import { useParams, useSearchParams } from 'next/navigation';
+import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth } from '@/firebase';
 import { doc, collection, writeBatch } from 'firebase/firestore';
 import type { SiteDetail, Camera, NVR, OtherDevice } from '@/lib/types';
@@ -35,6 +34,7 @@ const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
 export default function SiteDetailPage() {
     const firestore = useFirestore();
+    const router = useRouter();
     const params = useParams<{ siteDetailId: string }>();
     const searchParams = useSearchParams();
     const siteDetailId = params.siteDetailId;
@@ -387,11 +387,9 @@ export default function SiteDetailPage() {
 
     return (
         <div>
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/site-details">
-                    <ArrowLeft />
-                    Back to Site Details
-                </Link>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                <ArrowLeft />
+                Back
             </Button>
             <Card className="mb-6">
                 <CardHeader>
