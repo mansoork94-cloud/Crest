@@ -156,6 +156,13 @@ export default function NewAmcPage() {
       memberUids: [],
     };
     
+    // Clean up undefined values before sending to Firestore
+    Object.keys(newAmcData).forEach(key => {
+      if ((newAmcData as any)[key] === undefined) {
+        delete (newAmcData as any)[key];
+      }
+    });
+    
     addDocumentNonBlocking(amcCollectionRef, newAmcData);
     
     toast({
