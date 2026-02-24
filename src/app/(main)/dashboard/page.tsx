@@ -1730,7 +1730,7 @@ export default function DashboardPage() {
                                 Your Pending Work
                             </h2>
                             {pendingItemsByType.length > 0 && (
-                                <Badge className="font-bold bg-orange-100 text-orange-800 hover:bg-orange-100 border-orange-200">
+                                <Badge className="font-bold bg-orange-100 text-orange-800 hover:bg-orange-100 border-orange-200 animate-blink">
                                     {pendingItemsByType.reduce((acc, i) => acc + i.count, 0)} Items
                                 </Badge>
                             )}
@@ -1856,7 +1856,6 @@ export default function DashboardPage() {
                             <div className="text-2xl font-bold">{overdueTasks}</div>
                             <p className="text-xs text-muted-foreground">tasks are past their due date</p>
                             </CardContent>
-                        </Card>
                         <Card>
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                                 <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
