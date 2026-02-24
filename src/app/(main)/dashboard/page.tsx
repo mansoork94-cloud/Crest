@@ -316,7 +316,7 @@ export default function DashboardPage() {
       .slice(0, 7);
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp, isAdmin]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading || isSchedulesLoading || isGeneralTasksLoading || isInspectionsLoading || isTroubleshootingsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading || isSchedulesLoading || isGeneralTasksLoading || isInspectionsLoading || isTroubleshootingsLoading;
 
   const liveFeedActivities = useMemo(() => {
     if (isLoading || !isAdmin) return [];
@@ -704,7 +704,7 @@ export default function DashboardPage() {
             key: `ppm-${visit.id}`, sortDate: new Date(visit.scheduledDate), type: 'PPM Visit', title: `For ${visit.clientName}`, context: 'AMC', link: `/amc/${visit.amcId}`, icon: <Wrench className="h-4 w-4 text-muted-foreground" />
         }));
         (allSiteVisits?.filter(v => v.status === 'planned' && new Date(`${v.date}T${v.time}`) >= today) || []).slice(0,3).forEach(visit => items.push({
-            key: `sv-${visit.id}`, sortDate: new Date(`${visit.date}T${visit.time}`), type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
+            key: `sv-${visit.id}`, sortDate: new Date(`${visit.date}T${visit.time}`) , type: 'Site Visit', title: visit.title, context: visit.clientName || 'N/A', link: `/site-visit/${visit.id}/edit`, icon: <MapPin className="h-4 w-4 text-muted-foreground" />
         }));
     }
     
@@ -716,6 +716,11 @@ export default function DashboardPage() {
 
   }, [profile, projects, appointments, allSiteVisits, isLoading, isAdmin, amcs, upcomingAppointments, upcomingVisits, todaysSchedulePlan, meetings, allGeneralTasks, allInspections, tickets, troubleshootings]);
   
+  const dailyPlanItems = useMemo(() => {
+    if (!todaysSchedulePlan || !profile || isAdmin) return [];
+    return scheduleItems.filter(item => item.isDailyPlan);
+  }, [scheduleItems, todaysSchedulePlan, profile, isAdmin]);
+
   const activeProjects = useMemo(() => {
     if (!projects || !allHandoversData) return [];
     const filtered = projects.filter(p => {
@@ -1577,166 +1582,155 @@ export default function DashboardPage() {
             </Card>
         )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {(profile?.role === 'staff' || profile?.role === 'manager') && dashboardSettings.showUpcomingSchedule && (
-              <section>
-                <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><Calendar /> My Schedule</h2>
-                <Card>
-                  <CardContent className="p-0">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead className="text-xs">Date</TableHead>
-                          <TableHead className="text-xs">Type</TableHead>
-                          <TableHead className="text-xs">Title</TableHead>
-                          <TableHead className="text-xs">Context</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody className="text-xs">
-                        {scheduleItems.length > 0 ? (
-                          scheduleItems.slice(0, 10).map(item => (
-                            <TableRow key={item.key}>
-                              <TableCell>
-                                {item.isDailyPlan ? (
-                                    <Badge className="bg-primary/20 text-primary hover:bg-primary/20 border-primary/30">Today</Badge>
-                                ) : (
-                                    format(item.sortDate, 'MMM dd, yyyy')
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                <Badge variant="outline" className="flex items-center gap-1.5">
-                                  {item.icon}
-                                  <span>{item.type}</span>
-                                </Badge>
-                              </TableCell>
-                              <TableCell className="font-medium">
-                                <div className="flex flex-col">
-                                    <Link href={item.link} className="hover:underline">
-                                        {item.title}
-                                    </Link>
-                                    {item.timeAtSite && (
-                                        <span className="text-[10px] text-primary font-bold">
-                                            Time at Site: {formatTime12h(item.timeAtSite)}
-                                        </span>
+        <div className="space-y-8">
+            {/* Today's Daily Plan Section - Priority for Staff */}
+            {(profile?.role === 'staff' || profile?.role === 'sales') && (
+                <section>
+                    <h2 className="text-xl font-headline font-bold mb-4 flex items-center gap-2">
+                        <ClipboardList className="text-primary h-6 w-6" /> 
+                        Today's Daily Plan
+                    </h2>
+                    {dailyPlanItems.length > 0 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                            {dailyPlanItems.map((item) => (
+                                <Card key={item.key} className="border-l-4 border-l-primary overflow-hidden hover:shadow-md transition-shadow">
+                                    <CardHeader className="pb-2">
+                                        <div className="flex justify-between items-start">
+                                            <Badge variant="outline" className="mb-2 uppercase text-[10px] tracking-wider font-bold">
+                                                {item.type}
+                                            </Badge>
+                                            {item.timeAtSite && (
+                                                <div className="bg-primary/10 text-primary px-2 py-1 rounded text-xs font-bold flex items-center gap-1">
+                                                    <Clock className="h-3 w-3" />
+                                                    {formatTime12h(item.timeAtSite)}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <CardTitle className="text-base leading-tight">
+                                            <Link href={item.link} className="hover:underline">
+                                                {item.title}
+                                            </Link>
+                                        </CardTitle>
+                                    </CardHeader>
+                                    {item.context && (
+                                        <CardContent className="pb-4 pt-0">
+                                            <p className="text-sm text-destructive italic font-medium leading-snug border-t pt-2 mt-2">
+                                                <span className="font-bold uppercase text-[9px] not-italic block text-muted-foreground mb-1">Instruction:</span>
+                                                {item.context}
+                                            </p>
+                                        </CardContent>
                                     )}
-                                </div>
-                              </TableCell>
-                              <TableCell>
-                                <span className={cn(item.isDailyPlan && "text-destructive italic font-medium")}>
-                                    {item.context}
-                                </span>
-                              </TableCell>
-                            </TableRow>
-                          ))
-                        ) : (
-                          <TableRow>
-                            <TableCell colSpan={4} className="text-center h-24">
-                              You have no upcoming items on your schedule.
-                            </TableCell>
-                          </TableRow>
-                        )}
-                      </TableBody>
-                    </Table>
-                  </CardContent>
-                </Card>
-              </section>
+                                </Card>
+                            ))}
+                        </div>
+                    ) : (
+                        <Card className="bg-muted/30 border-dashed">
+                            <CardContent className="py-10 text-center text-muted-foreground">
+                                <p>No official assignments confirmed for you today.</p>
+                                <p className="text-xs mt-1">Check back later or contact your supervisor.</p>
+                            </CardContent>
+                        </Card>
+                    )}
+                </section>
             )}
 
-            {profile?.role === 'client' && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:col-span-2">
-                <section>
-                  <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
-                  <Card>
-                    <CardContent className="p-6">
-                      {clientRecentActivities.length > 0 ? (
-                        <div className="space-y-4">
-                          {clientRecentActivities.map(activity => (
-                            <div key={activity.id} className="flex items-start justify-between gap-4">
-                              <div>
-                                <p className="font-medium text-xs leading-tight">{activity.title}</p>
-                                <p className="text-xs text-muted-foreground mt-1">{activity.description}</p>
-                                <p className="text-xs text-muted-foreground mt-1">
-                                  {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
-                                </p>
-                              </div>
-                              <Button asChild variant="secondary" size="sm" className="flex-shrink-0">
-                                <Link href={activity.link}>View</Link>
-                              </Button>
-                            </div>
-                          ))}
-                        </div>
-                      ) : (
-                        <p className="text-muted-foreground text-center">No recent activity.</p>
-                      )}
-                    </CardContent>
-                  </Card>
-                </section>
-                <section>
-                    <h2 className="text-md font-headline font-semibold mb-4 invisible">My Open Tickets</h2>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                {profile?.role === 'client' && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:col-span-2">
+                    <section>
+                    <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
                     <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
-                            <LifeBuoy className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{myOpenTickets.length}</div>
-                            <Link href="/tickets" className="text-xs text-muted-foreground hover:underline">View tickets</Link>
+                        <CardContent className="p-6">
+                        {clientRecentActivities.length > 0 ? (
+                            <div className="space-y-4">
+                            {clientRecentActivities.map(activity => (
+                                <div key={activity.id} className="flex items-start justify-between gap-4">
+                                <div>
+                                    <p className="font-medium text-xs leading-tight">{activity.title}</p>
+                                    <p className="text-xs text-muted-foreground mt-1">{activity.description}</p>
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                    {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
+                                    </p>
+                                </div>
+                                <Button asChild variant="secondary" size="sm" className="flex-shrink-0">
+                                    <Link href={activity.link}>View</Link>
+                                </Button>
+                                </div>
+                            ))}
+                            </div>
+                        ) : (
+                            <p className="text-muted-foreground text-center">No recent activity.</p>
+                        )}
                         </CardContent>
                     </Card>
-                </section>
-              </div>
-            )}
-
-            {(profile?.role === 'manager' || profile?.role === 'staff') && (
-                <section>
-                    <h2 className="text-md font-headline font-semibold mb-4">Your Overview</h2>
-                    <div className="grid gap-4 md:grid-cols-2">
-                      {(profile?.role === 'staff' || profile?.role === 'manager') && 
+                    </section>
+                    <section>
+                        <h2 className="text-md font-headline font-semibold mb-4 invisible">My Open Tickets</h2>
                         <Card>
-                          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
-                            <FolderKanban className="h-4 w-4 text-muted-foreground" />
-                          </CardHeader>
-                          <CardContent>
-                            <div className="text-2xl font-bold">{projects?.length || 0}</div>
-                            <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View your projects</Link>
-                          </CardContent>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
+                                <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-2xl font-bold">{myOpenTickets.length}</div>
+                                <Link href="/tickets" className="text-xs text-muted-foreground hover:underline">View tickets</Link>
+                            </CardContent>
                         </Card>
-                      }
-                      <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
-                          <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                          <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
-                          <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
-                          <Progress value={completionPercentage} className="mt-2 h-2" />
-                        </CardContent>
-                      </Card>
-                      <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                          <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
-                          <AlertTriangle className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                          <div className="text-2xl font-bold">{overdueTasks}</div>
-                          <p className="text-xs text-muted-foreground">tasks are past their due date</p>
-                        </CardContent>
-                      </Card>
-                      <Card>
-                        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
-                            <LifeBuoy className="h-4 w-4 text-muted-foreground" />
-                        </CardHeader>
-                        <CardContent>
-                            <div className="text-2xl font-bold">{myOpenTickets.length}</div>
-                            <Link href="/tickets" className="text-xs text-muted-foreground hover:underline">View tickets</Link>
-                        </CardContent>
-                      </Card>
-                    </div>
-                </section>
-            )}
+                    </section>
+                </div>
+                )}
+
+                {(profile?.role === 'manager' || profile?.role === 'staff') && (
+                    <section>
+                        <h2 className="text-md font-headline font-semibold mb-4">Your Overview</h2>
+                        <div className="grid gap-4 md:grid-cols-2">
+                        {(profile?.role === 'staff' || profile?.role === 'manager') && 
+                            <Card>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
+                                <FolderKanban className="h-4 w-4 text-muted-foreground" />
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-2xl font-bold">{projects?.length || 0}</div>
+                                <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View your projects</Link>
+                            </CardContent>
+                            </Card>
+                        }
+                        <Card>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
+                            <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+                            </CardHeader>
+                            <CardContent>
+                            <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
+                            <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
+                            <Progress value={completionPercentage} className="mt-2 h-2" />
+                            </CardContent>
+                        </Card>
+                        <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                            <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
+                            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                            </CardHeader>
+                            <CardContent>
+                            <div className="text-2xl font-bold">{overdueTasks}</div>
+                            <p className="text-xs text-muted-foreground">tasks are past their due date</p>
+                            </CardContent>
+                        </Card>
+                        <Card>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                                <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
+                                <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                            </CardHeader>
+                            <CardContent>
+                                <div className="text-2xl font-bold">{myOpenTickets.length}</div>
+                                <Link href="/tickets" className="text-xs text-muted-foreground hover:underline">View tickets</Link>
+                            </CardContent>
+                        </Card>
+                        </div>
+                    </section>
+                )}
+            </div>
         </div>
     </div>
   );
