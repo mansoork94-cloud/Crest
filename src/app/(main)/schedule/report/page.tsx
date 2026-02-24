@@ -1,10 +1,9 @@
 'use client';
 
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import React, { Suspense, useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
 import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Moon } from 'lucide-react';
-import Link from 'next/link';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
@@ -16,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 
 function ScheduleReportContent() {
     const searchParams = useSearchParams();
+    const router = useRouter();
     const date = searchParams.get('date');
     const [viewMode, setViewMode] = useState<'members' | 'category'>('members');
 
@@ -226,11 +226,9 @@ function ScheduleReportContent() {
         <>
             <div className="flex justify-between items-center mb-6 print:hidden">
                 <div className="flex items-center gap-4">
-                    <Button variant="ghost" asChild>
-                        <Link href={`/schedule/new?date=${date}`}>
-                            <ArrowLeft className="mr-2 h-4 w-4" />
-                            Back to Editor
-                        </Link>
+                    <Button variant="ghost" onClick={() => router.back()}>
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back
                     </Button>
                     <Tabs value={viewMode} onValueChange={(v: any) => setViewMode(v)}>
                         <TabsList>
