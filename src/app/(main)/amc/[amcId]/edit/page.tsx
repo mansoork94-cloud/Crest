@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -387,8 +386,8 @@ export default function EditAmcPage() {
                         />
                     </div>
 
-                    {amcType === 'non ADMCC' && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className={cn("grid grid-cols-1 gap-4", amcType === 'non ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                        {amcType === 'non ADMCC' && (
                             <FormField
                                 control={form.control}
                                 name="siteType"
@@ -441,8 +440,34 @@ export default function EditAmcPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-                    )}
+                        )}
+                        <FormField
+                            control={form.control}
+                            name="startDate"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Start Date</FormLabel>
+                                <FormControl>
+                                    <Input type="date" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                         <FormField
+                            control={form.control}
+                            name="endDate"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>End Date</FormLabel>
+                                <FormControl>
+                                    <Input type="date" {...field} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
 
                     {amcType === 'ADMCC' && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -543,34 +568,6 @@ export default function EditAmcPage() {
                         </div>
                     )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                       <FormField
-                            control={form.control}
-                            name="startDate"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Start Date</FormLabel>
-                                <FormControl>
-                                    <Input type="date" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                         <FormField
-                            control={form.control}
-                            name="endDate"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>End Date</FormLabel>
-                                <FormControl>
-                                    <Input type="date" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
