@@ -47,7 +47,7 @@ const amcSchema = z.object({
   name: z.string().min(1, { message: 'Please enter an AMC name.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
-  siteType: z.enum(['CCTV', 'Networking'], { required_error: 'Please select a site type.' }),
+  siteType: z.enum(['CCTV', 'Networking']).optional(),
   mccId: z.string().optional(),
   totalCamera: z.coerce.number().optional(),
   totalNVR: z.coerce.number().optional(),
@@ -341,60 +341,62 @@ export default function NewAmcPage() {
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="siteType"
-                            render={({ field }) => (
-                            <FormItem className="flex flex-col">
-                                <FormLabel>Site Type</FormLabel>
-                                <Popover open={openSiteTypePopover} onOpenChange={setOpenSiteTypePopover}>
-                                    <PopoverTrigger asChild>
-                                        <FormControl>
-                                            <Button
-                                                variant="outline"
-                                                role="combobox"
-                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                            >
-                                                {field.value || "Select a site type"}
-                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                            </Button>
-                                        </FormControl>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                        <Command>
-                                            <CommandList>
-                                                <CommandGroup>
-                                                    {siteTypes.map((type) => (
-                                                        <CommandItem
-                                                            value={type}
-                                                            key={type}
-                                                            onSelect={() => {
-                                                                form.setValue("siteType", type === field.value ? "CCTV" : type)
-                                                                setOpenSiteTypePopover(false)
-                                                            }}
-                                                        >
-                                                            <Check
-                                                                className={cn(
-                                                                    "mr-2 h-4 w-4",
-                                                                    type === field.value
-                                                                        ? "opacity-100"
-                                                                        : "opacity-0"
-                                                                )}
-                                                            />
-                                                            {type}
-                                                        </CommandItem>
-                                                    ))}
-                                                </CommandGroup>
-                                            </CommandList>
-                                        </Command>
-                                    </PopoverContent>
-                                </Popover>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
+                    {amcType === 'non ADMCC' && (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="siteType"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Site Type</FormLabel>
+                                    <Popover open={openSiteTypePopover} onOpenChange={setOpenSiteTypePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value || "Select a site type"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandList>
+                                                    <CommandGroup>
+                                                        {siteTypes.map((type) => (
+                                                            <CommandItem
+                                                                value={type}
+                                                                key={type}
+                                                                onSelect={() => {
+                                                                    form.setValue("siteType", type === field.value ? "CCTV" : type)
+                                                                    setOpenSiteTypePopover(false)
+                                                                }}
+                                                            >
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        type === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {type}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+                    )}
 
                     {amcType === 'ADMCC' && (
                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
