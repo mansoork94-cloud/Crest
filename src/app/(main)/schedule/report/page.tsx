@@ -36,6 +36,40 @@ function ScheduleReportContent() {
         allUsers
     } = useScheduleReportData(date, true);
 
+    // Logic to group members by identical schedules
+    const memberGroups = useMemo(() => {
+        if (!activitiesByMember || activitiesByMember.length === 0) return [];
+
+        const activeMembers = activitiesByMember.filter(m => !scheduleForDate?.offDayUids?.includes(m.userId));
+        
+        const groups: Record<string, { 
+            members: {userName: string, photoURL: string | null}[], 
+            groupedActivities: Record<string, { title: string, timeAtSite?: string, note?: string }[]> 
+        }> = {};
+
+        activeMembers.forEach(member => {
+            // Create a stable signature for the member's schedule
+            const sortedActivities: any = {};
+            Object.keys(member.groupedActivities).sort().forEach(type => {
+                sortedActivities[type] = [...member.groupedActivities[type]].sort((a, b) => 
+                    (a.timeAtSite || '').localeCompare(b.timeAtSite || '') || a.title.localeCompare(b.title)
+                );
+            });
+            
+            const signature = JSON.stringify(sortedActivities);
+            
+            if (!groups[signature]) {
+                groups[signature] = {
+                    members: [],
+                    groupedActivities: member.groupedActivities
+                };
+            }
+            groups[signature].members.push({ userName: member.userName, photoURL: member.photoURL });
+        });
+
+        return Object.values(groups);
+    }, [activitiesByMember, scheduleForDate]);
+
     const activitiesByCategory = useMemo(() => {
         if (!date) return [];
         const cats: any[] = [];
@@ -186,7 +220,7 @@ function ScheduleReportContent() {
     }
     
     const reportDate = format(new Date(date), 'PPP');
-    const hasContent = activitiesByMember.length > 0 || (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote;
+    const hasContent = memberGroups.length > 0 || (scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote;
 
     return (
         <>
@@ -214,26 +248,25 @@ function ScheduleReportContent() {
                 <style type="text/css" media="print">
                 {`
                     @page { size: auto; margin: 10mm; }
-                    body { -webkit-print-color-adjust: exact; font-size: 9pt; line-height: 1.2; }
+                    body { -webkit-print-color-adjust: exact; font-size: 9pt; line-height: 1.1; }
                     main { overflow: visible !important; padding: 0 !important; }
                     .print\:p-0 { padding: 0 !important; }
+                    .print\:p-1 { padding: 4px !important; }
                     .print\:p-2 { padding: 8px !important; }
-                    .print\:p-4 { padding: 16px !important; }
                     .print\:m-0 { margin: 0 !important; }
+                    .print\:mb-1 { margin-bottom: 4px !important; }
                     .print\:mb-2 { margin-bottom: 8px !important; }
-                    .print\:mb-4 { margin-bottom: 16px !important; }
+                    .print\:text-xs { font-size: 7pt !important; }
                     .print\:text-sm { font-size: 8pt !important; }
                     .print\:text-base { font-size: 9pt !important; }
                     .print\:text-lg { font-size: 10pt !important; }
-                    .print\:text-xl { font-size: 12pt !important; }
                     .print\:shadow-none { box-shadow: none !important; }
                     .print\:border-none { border: none !important; }
                     .print\:border { border: 1px solid #eee !important; }
-                    section { break-inside: auto; margin-bottom: 15px !important; }
-                    .card { border: 1px solid #eee !important; margin-bottom: 10px !important; }
-                    .avatar { width: 32px !important; height: 32px !important; }
+                    section { break-inside: avoid; margin-bottom: 10px !important; }
+                    .card { border: 1px solid #eee !important; margin-bottom: 8px !important; }
                     .space-y-8 > * + * { margin-top: 15px !important; }
-                    .space-y-10 > * + * { margin-top: 15px !important; }
+                    .space-y-4 > * + * { margin-top: 8px !important; }
                 `}
                 </style>
 
@@ -242,8 +275,8 @@ function ScheduleReportContent() {
                          <div className="flex justify-between items-start">
                             <div className="flex items-center gap-4">
                                 {companyProfile?.logoUrl && (
-                                     <Avatar className="h-24 w-24 print:h-12 print:w-12">
-                                        <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name} />
+                                     <Avatar className="h-20 w-24 print:h-10 print:w-12">
+                                        <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name} className="object-contain" />
                                         <AvatarFallback>{companyProfile.name.charAt(0)}</AvatarFallback>
                                     </Avatar>
                                 )}
@@ -259,9 +292,6 @@ function ScheduleReportContent() {
                             <div className="text-right">
                                 <h2 className="text-lg print:text-base font-bold font-headline">Daily Schedule Report</h2>
                                 <p className="text-base print:text-sm text-muted-foreground">{reportDate}</p>
-                                <p className="text-xs font-medium uppercase tracking-tighter text-primary mt-1 print:hidden">
-                                    {viewMode === 'members' ? 'Grouped by Staff' : 'Grouped by Category'}
-                                </p>
                             </div>
                         </div>
                     </CardHeader>
@@ -272,15 +302,15 @@ function ScheduleReportContent() {
                         {!hasContent ? (
                             <p className="text-muted-foreground text-base">No activities scheduled for {reportDate}.</p>
                         ) : viewMode === 'members' ? (
-                            <div className="space-y-8 print:space-y-4">
+                            <div className="space-y-6 print:space-y-2">
                                 {/* Off Day Section */}
                                 {((scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote) && (
-                                    <div className="mb-8 print:mb-4 p-6 print:p-3 border rounded-md bg-primary/5 border-primary/20 break-inside-avoid">
-                                        <div className="flex items-center gap-2 mb-2 print:mb-1">
-                                            <Moon className="h-5 w-5 print:h-4 print:w-4 text-primary" />
-                                            <span className="text-sm print:text-[8pt] font-black uppercase tracking-[0.2em] text-primary">Staff on Off Day</span>
+                                    <div className="mb-6 print:mb-2 p-4 print:p-2 border rounded-md bg-primary/5 border-primary/20 break-inside-avoid">
+                                        <div className="flex items-center gap-2 mb-1">
+                                            <Moon className="h-4 w-4 text-primary" />
+                                            <span className="text-xs print:text-[7pt] font-black uppercase tracking-wider text-primary">Off-Day Staff</span>
                                         </div>
-                                        <p className="text-lg print:text-base font-medium text-primary">
+                                        <p className="text-base print:text-sm font-medium text-primary">
                                             {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 ? scheduleForDate.offDayUids.map((uid, index) => {
                                                 const user = allUsers?.find(u => u.uid === uid);
                                                 if (!user) return null;
@@ -293,40 +323,57 @@ function ScheduleReportContent() {
                                             }) : <span className="italic">N/A</span>}
                                         </p>
                                         {scheduleForDate?.offDayNote && (
-                                            <p className="text-sm print:text-xs text-destructive italic mt-3 print:mt-1 font-medium border-t border-primary/10 pt-2 print:pt-1">
+                                            <p className="text-sm print:text-[8pt] text-destructive italic mt-1 font-medium border-t border-primary/10 pt-1">
                                                 Note: {scheduleForDate.offDayNote}
                                             </p>
                                         )}
                                     </div>
                                 )}
 
-                                {/* Working Members with assignments */}
-                                {activitiesByMember
-                                    .filter(m => !scheduleForDate?.offDayUids?.includes(m.userId))
-                                    .map(memberData => (
-                                    <section key={memberData.userId} className="break-inside-avoid p-8 print:p-3 border rounded-lg bg-card shadow-sm print:shadow-none print:mb-2">
-                                        <h2 className="text-2xl print:text-base font-bold mb-8 print:mb-3 border-b pb-4 print:pb-1 flex items-center gap-5 print:gap-3">
-                                            <Avatar className="h-16 w-16 print:h-8 print:w-8 border-2 border-primary/20 shadow-sm print:shadow-none">
-                                                <AvatarImage src={memberData.photoURL || undefined} alt={memberData.userName} />
-                                                <AvatarFallback className="bg-primary/10 text-primary text-xl print:text-xs">{memberData.userName.charAt(0)}</AvatarFallback>
-                                            </Avatar>
-                                            <div>
-                                                <span className="text-primary">{memberData.userName}</span>
-                                                <p className="text-sm print:text-[7pt] text-muted-foreground font-normal mt-1 print:mt-0 uppercase tracking-tighter">Daily Assignments</p>
+                                {/* Grouped Members */}
+                                {memberGroups.map((group, groupIdx) => (
+                                    <section key={groupIdx} className="break-inside-avoid p-6 print:p-2 border rounded-lg bg-card shadow-sm print:shadow-none print:border print:mb-2">
+                                        <div className="flex items-center gap-4 mb-4 print:mb-2 border-b pb-3 print:pb-1">
+                                            <div className="flex -space-x-3 print:-space-x-2">
+                                                {group.members.slice(0, 5).map((m, i) => (
+                                                    <Avatar key={i} className="h-12 w-12 print:h-7 print:w-7 border-2 border-background shadow-sm">
+                                                        <AvatarImage src={m.photoURL || undefined} alt={m.userName} />
+                                                        <AvatarFallback className="bg-primary/10 text-primary">{m.userName.charAt(0)}</AvatarFallback>
+                                                    </Avatar>
+                                                ))}
+                                                {group.members.length > 5 && (
+                                                    <Avatar className="h-12 w-12 print:h-7 print:w-7 border-2 border-background bg-muted flex items-center justify-center text-xs">
+                                                        +{group.members.length - 5}
+                                                    </Avatar>
+                                                )}
                                             </div>
-                                        </h2>
-                                        <div className="grid gap-8 print:gap-3">
-                                            {Object.entries(memberData.groupedActivities).map(([type, items]) => (
-                                                <div key={type} className="space-y-3 print:space-y-1">
-                                                    <p className="font-black text-xs print:text-[7pt] uppercase tracking-[0.2em] text-primary/70">{type}</p>
-                                                    <ul className="space-y-3 print:space-y-1">
+                                            <div className="flex-1">
+                                                <h3 className="text-lg print:text-base font-bold text-primary leading-tight">
+                                                    {group.members.map(m => m.userName).join(', ')}
+                                                </h3>
+                                                <p className="text-xs print:text-[7pt] text-muted-foreground uppercase tracking-tight">Assigned Schedule</p>
+                                            </div>
+                                        </div>
+                                        <div className="grid gap-4 print:gap-2">
+                                            {Object.entries(group.groupedActivities).map(([type, items]) => (
+                                                <div key={type} className="space-y-1">
+                                                    <p className="font-black text-[10px] print:text-[6pt] uppercase tracking-[0.1em] text-muted-foreground/80">{type}</p>
+                                                    <ul className="space-y-2 print:space-y-0.5">
                                                         {items.map((item, index) => (
-                                                            <li key={index} className="text-base print:text-sm flex gap-4 print:gap-2 leading-relaxed">
-                                                                <span className="text-primary mt-1.5 print:mt-1 font-bold">•</span>
+                                                            <li key={index} className="text-base print:text-sm flex gap-3 print:gap-1.5 items-start">
+                                                                <span className="text-primary mt-1.5 print:mt-1">•</span>
                                                                 <div className="flex flex-col">
-                                                                    <span className="text-foreground/90 font-medium">{item.title}</span>
-                                                                    {item.timeAtSite && <span className="text-primary text-sm print:text-xs font-bold">Time at Site: {formatTime12h(item.timeAtSite)}</span>}
-                                                                    {item.note && <span className="text-destructive text-sm print:text-xs italic font-medium">Note: {item.note}</span>}
+                                                                    <span className="text-foreground/90 font-semibold">{item.title}</span>
+                                                                    {item.timeAtSite && (
+                                                                        <span className="text-primary text-xs print:text-[7pt] font-bold">
+                                                                            Time at Site: {formatTime12h(item.timeAtSite)}
+                                                                        </span>
+                                                                    )}
+                                                                    {item.note && (
+                                                                        <span className="text-destructive text-xs print:text-[7pt] italic font-medium leading-tight">
+                                                                            Note: {item.note}
+                                                                        </span>
+                                                                    )}
                                                                 </div>
                                                             </li>
                                                         ))}
@@ -338,40 +385,40 @@ function ScheduleReportContent() {
                                 ))}
                             </div>
                         ) : (
-                            <div className="space-y-10 print:space-y-4">
+                            <div className="space-y-8 print:space-y-2">
                                 {activitiesByCategory.map(catData => (
-                                    <section key={catData.type} className={cn("break-inside-avoid print:mb-2", catData.type === 'Off Day' ? "p-6 print:p-3 border rounded-md bg-primary/5 border-primary/20 shadow-sm print:shadow-none" : "mb-10")}>
+                                    <section key={catData.type} className={cn("break-inside-avoid print:mb-2", catData.type === 'Off Day' ? "p-4 print:p-2 border rounded-md bg-primary/5 border-primary/20 shadow-sm print:shadow-none" : "mb-6")}>
                                         <h2 className={cn(
-                                            "flex items-center gap-4 uppercase tracking-wider",
+                                            "flex items-center gap-3 uppercase tracking-wider",
                                             catData.type === 'Off Day' 
-                                                ? "text-sm print:text-[8pt] font-black text-primary mb-3 print:mb-1" 
-                                                : "text-2xl print:text-base font-bold text-primary mb-6 print:mb-2 border-b pb-3 print:pb-1"
+                                                ? "text-xs print:text-[7pt] font-black text-primary mb-2 print:mb-1" 
+                                                : "text-xl print:text-base font-bold text-primary mb-4 print:mb-1 border-b pb-2 print:pb-0.5"
                                         )}>
-                                            {React.cloneElement(catData.icon as React.ReactElement, { className: "h-5 w-5 print:h-4 print:w-4" })}
+                                            {React.cloneElement(catData.icon as React.ReactElement, { className: "h-4 w-4 print:h-3.5 print:w-3.5" })}
                                             {catData.type}
                                         </h2>
-                                        <div className={cn("space-y-6 print:space-y-2", catData.type !== 'Off Day' && "pl-6 print:pl-2")}>
+                                        <div className={cn("space-y-4 print:space-y-1", catData.type !== 'Off Day' && "pl-4 print:pl-2")}>
                                             {catData.items.map((item: any, idx: number) => (
                                                 <div key={idx} className="text-base print:text-sm">
                                                     {catData.type === 'Off Day' ? (
-                                                        <div className="space-y-3 print:space-y-1">
-                                                            <p className="font-medium text-primary text-lg print:text-base">{item.staff.length > 0 ? item.staff.join(', ') : <span className="italic">N/A</span>}</p>
-                                                            {item.note && <p className="text-sm print:text-xs text-destructive italic font-medium border-t border-primary/10 pt-2 print:pt-1">Note: {item.note}</p>}
+                                                        <div className="space-y-1">
+                                                            <p className="font-medium text-primary text-base print:text-sm">{item.staff.length > 0 ? item.staff.join(', ') : <span className="italic">N/A</span>}</p>
+                                                            {item.note && <p className="text-sm print:text-[8pt] text-destructive italic border-t border-primary/10 pt-1">Note: {item.note}</p>}
                                                         </div>
                                                     ) : (
                                                         <>
-                                                            <p className="font-bold text-lg print:text-base">{item.title}</p>
-                                                            {item.timeAtSite && <p className="text-primary text-sm print:text-xs font-bold mt-1">Time at Site: {formatTime12h(item.timeAtSite)}</p>}
-                                                            {item.note && <p className="text-sm print:text-xs text-destructive italic mt-1 bg-destructive/5 p-2 print:p-1 rounded font-medium border border-destructive/10">Note: {item.note}</p>}
-                                                            <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-2 mt-2 print:mt-1">
-                                                                <span className="font-medium text-foreground/70 print:text-xs">Staff:</span>
+                                                            <p className="font-bold text-lg print:text-sm">{item.title}</p>
+                                                            {item.timeAtSite && <p className="text-primary text-xs print:text-[7pt] font-bold">Time at Site: {formatTime12h(item.timeAtSite)}</p>}
+                                                            {item.note && <p className="text-sm print:text-[8pt] text-destructive italic bg-destructive/5 p-1 rounded font-medium border border-destructive/10">Note: {item.note}</p>}
+                                                            <div className="text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 mt-1">
+                                                                <span className="font-medium text-foreground/70 print:text-[7pt]">Staff:</span>
                                                                 {item.staff.length > 0 ? (
                                                                     item.staff.map((s: string, i: number) => (
-                                                                        <span key={i} className="bg-primary/10 text-primary px-3 py-1 print:px-2 print:py-0.5 rounded text-sm print:text-[8pt] font-bold">
+                                                                        <span key={i} className="bg-primary/10 text-primary px-2 py-0.5 rounded text-xs print:text-[7pt] font-bold">
                                                                             {s}{i < item.staff.length - 1 ? ',' : ''}
                                                                         </span>
                                                                     ))
-                                                                ) : <span className="italic text-sm print:text-xs">Unassigned</span>}
+                                                                ) : <span className="italic text-xs print:text-[7pt]">Unassigned</span>}
                                                             </div>
                                                         </>
                                                     )}
