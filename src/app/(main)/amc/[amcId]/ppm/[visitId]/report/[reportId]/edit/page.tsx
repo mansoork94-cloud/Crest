@@ -33,6 +33,7 @@ const categoryOrder = [
   'System & Software',
   'Active Devices',
   'Physical Infrastructure',
+  'Printers',
   'Power & Environment',
   'Connectivity & Services'
 ];

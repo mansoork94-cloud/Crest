@@ -67,6 +67,14 @@ const networkingCategories = {
     'Check cable dressing and management',
     'Inspect fiber optic connections and patch cords',
   ],
+  'Printers': [
+    'Check printer connectivity and IP reachability',
+    'Verify print quality with a test page',
+    'Check toner/ink levels and document',
+    'Inspect and clean paper trays and rollers',
+    'Verify scan-to-email/folder functionality',
+    'Check for latest firmware updates',
+  ],
   'Power & Environment': [
     'Check UPS status and battery health',
     'Verify power redundancy',
@@ -212,6 +220,7 @@ export default function NewPpmReportPage() {
     'System & Software',
     'Active Devices',
     'Physical Infrastructure',
+    'Printers',
     'Power & Environment',
     'Connectivity & Services'
   ];
