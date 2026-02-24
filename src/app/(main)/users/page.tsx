@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -10,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -35,6 +36,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { format } from 'date-fns';
 
 const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
@@ -60,6 +62,7 @@ export default function UsersPage() {
     phoneNumber: true,
     role: true,
     status: true,
+    lastLogin: true,
   });
 
   const usersCollection = useMemoFirebase(() => {
@@ -217,7 +220,7 @@ export default function UsersPage() {
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
-      setSelectedUserIds(usersForCurrentTab?.map(u => u.id) || []);
+      setSelectedUserIds(usersForCurrentTab?.map(u => u.uid) || []);
     } else {
       setSelectedUserIds([]);
     }
@@ -254,7 +257,7 @@ export default function UsersPage() {
   }
 
   const renderUserTable = (usersToRender: UserProfile[]) => {
-    const colSpan = 2 + (columnVisibility.phoneNumber ? 1 : 0) + (columnVisibility.role ? 1 : 0) + (columnVisibility.status ? 1 : 0);
+    const colSpan = 2 + (columnVisibility.phoneNumber ? 1 : 0) + (columnVisibility.role ? 1 : 0) + (columnVisibility.status ? 1 : 0) + (columnVisibility.lastLogin ? 1 : 0);
     return (
     <Table>
       <TableHeader>
@@ -270,28 +273,29 @@ export default function UsersPage() {
           {columnVisibility.phoneNumber && <TableHead className="hidden md:table-cell">Phone Number</TableHead>}
           {columnVisibility.role && <TableHead className="hidden md:table-cell">Role</TableHead>}
           {columnVisibility.status && <TableHead>Status</TableHead>}
+          {columnVisibility.lastLogin && <TableHead className="hidden sm:table-cell">Last Login</TableHead>}
         </TableRow>
       </TableHeader>
       <TableBody>
         {usersToRender && usersToRender.length > 0 ? (
           usersToRender.map(user => (
             <TableRow 
-              key={user.id} 
-              data-state={selectedUserIds.includes(user.id) ? "selected" : ""}
-              onClick={() => router.push(`/users/${user.id}/edit`)}
+              key={user.uid} 
+              data-state={selectedUserIds.includes(user.uid) ? "selected" : ""}
+              onClick={() => router.push(`/users/${user.uid}/edit`)}
               className="cursor-pointer"
             >
               <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
                 <Checkbox
-                  checked={selectedUserIds.includes(user.id)}
-                  onCheckedChange={(checked) => handleSelect(user.id, !!checked)}
+                  checked={selectedUserIds.includes(user.uid)}
+                  onCheckedChange={(checked) => handleSelect(user.uid, !!checked)}
                   aria-label={`Select user ${user.displayName || user.email}`}
                 />
               </TableCell>
               <TableCell>
                 <div className="flex items-center gap-3">
                   <Avatar>
-                    <AvatarImage src={user.photoURL || undefined} />
+                    <AvatarImage src={user.photoURL || undefined} className="object-cover" />
                     <AvatarFallback>
                       {user.displayName?.charAt(0) || user.email.charAt(0)}
                     </AvatarFallback>
@@ -318,6 +322,18 @@ export default function UsersPage() {
                   </Badge>
                 </TableCell>
               }
+              {columnVisibility.lastLogin && (
+                <TableCell className="hidden sm:table-cell">
+                    {user.lastLoginAt ? (
+                        <div className="flex items-center gap-2 text-xs">
+                            <Clock className="h-3 w-3 text-muted-foreground" />
+                            <span>{format(new Date(user.lastLoginAt), 'MMM dd, p')}</span>
+                        </div>
+                    ) : (
+                        <span className="text-xs text-muted-foreground italic">Never</span>
+                    )}
+                </TableCell>
+              )}
             </TableRow>
           ))
         ) : (
@@ -399,6 +415,12 @@ export default function UsersPage() {
                             onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, status: !!value}))}
                         >
                             Status
+                        </DropdownMenuCheckboxItem>
+                        <DropdownMenuCheckboxItem
+                            checked={columnVisibility.lastLogin}
+                            onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, lastLogin: !!value}))}
+                        >
+                            Last Login
                         </DropdownMenuCheckboxItem>
                     </DropdownMenuContent>
                 </DropdownMenu>

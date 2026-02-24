@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo } from 'react';
@@ -13,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -26,6 +27,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -275,7 +277,6 @@ export default function EditUserPage() {
         duration: 10000,
       });
     } else {
-      // This path will not be taken with the current placeholder, but is correct for a real implementation
       toast({
         title: 'Test Notification Sent',
         description: `A test notification has been sent to ${userToEdit.displayName || userToEdit.email}.`,
@@ -312,235 +313,269 @@ export default function EditUserPage() {
     return <div>User not found.</div>;
   }
 
+  const safeFormatDate = (dateStr: string | undefined | null) => {
+    if (!dateStr) return 'Never';
+    try {
+        return format(new Date(dateStr), 'MMM dd, yyyy, p');
+    } catch (e) {
+        return dateStr;
+    }
+  };
+
   return (
     <div>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/users">
-                <ArrowLeft />
-                Back to Users
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
-                <CardDescription>
-                    Update details for {userToEdit.email}.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-6">
-                 <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
-                        <Avatar className="h-32 w-32">
-                            <AvatarImage src={photoURL || undefined} alt={userToEdit.displayName || ''} />
-                            <AvatarFallback className="text-4xl">{firstName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
-                            Upload Photo
-                        </Button>
-                        <input 
-                            id="photo-upload"
-                            type="file"
-                            accept="image/png, image/jpeg, image/gif"
-                            className="hidden"
-                            onChange={handlePhotoUpload}
-                        />
-                        <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
-                    </div>
-                    <div className="md:col-span-2 grid grid-cols-2 gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="firstName">First name</Label>
-                            <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="lastName">Last name</Label>
-                            <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                            <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="gender">Gender</Label>
-                            <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
-                                <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                    {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4 col-span-2">
-                            <div className="grid gap-2">
-                                <Label htmlFor="phoneNumber">Phone Number</Label>
-                                <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
+        <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+            <div className="xl:col-span-2 space-y-8">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
+                        <CardDescription>
+                            Update details for {userToEdit.email}.
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                            <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
+                                <Avatar className="h-32 w-32">
+                                    <AvatarImage src={photoURL || undefined} alt={userToEdit.displayName || ''} className="object-cover" />
+                                    <AvatarFallback className="text-4xl">{firstName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                                    Upload Photo
+                                </Button>
+                                <input 
+                                    id="photo-upload"
+                                    type="file"
+                                    accept="image/png, image/jpeg, image/gif"
+                                    className="hidden"
+                                    onChange={handlePhotoUpload}
+                                />
+                                <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
                             </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="emiratesId">Emirates ID</Label>
-                                <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
-                            </div>
-                        </div>
-                    </div>
-                </div>
-                
-                <Separator className="my-8" />
-
-                <div className="space-y-6">
-                    <h3 className="text-lg font-medium">Company & Role</h3>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="staffId">Staff ID</Label>
-                            <Input id="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="joinDate">Join Date</Label>
-                            <Input id="joinDate" type="date" value={joinDate} onChange={(e) => setJoinDate(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="jobType">Job Type</Label>
-                            <Select value={jobType || ''} onValueChange={(value: UserJobType) => setJobType(value)}>
-                                <SelectTrigger id="jobType"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                    {jobTypes.map(jt => <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                         <div className="grid gap-2">
-                            <Label htmlFor="jobTitle">Job Title</Label>
-                            <Select value={jobTitle || ''} onValueChange={(value: UserJobTitle) => setJobTitle(value)}>
-                                <SelectTrigger id="jobTitle"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                    {jobTitles.map(jt => <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="role">Role</Label>
-                            <Select value={role} onValueChange={(value: UserRole) => handleRoleChange(value)}>
-                                <SelectTrigger id="role"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                    {roles.map(r => <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                         <div className="grid gap-2">
-                            <Label>Status</Label>
-                            <div className="flex items-center space-x-2 pt-2">
-                                <Switch id="status-switch" checked={status === 'active'} onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')} />
-                                <Label htmlFor="status-switch" className="capitalize">{status}</Label>
+                            <div className="md:col-span-2 grid grid-cols-2 gap-6">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="firstName">First name</Label>
+                                    <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="lastName">Last name</Label>
+                                    <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                                    <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="gender">Gender</Label>
+                                    <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
+                                        <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                        <SelectContent>
+                                            {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4 col-span-2">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="phoneNumber">Phone Number</Label>
+                                        <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="emiratesId">Emirates ID</Label>
+                                        <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
+                                    </div>
+                                </div>
                             </div>
                         </div>
-                    </div>
-                </div>
-
-                {role === 'client' && (
-                    <>
+                        
                         <Separator className="my-8" />
+
                         <div className="space-y-6">
-                            <h3 className="text-lg font-medium">Client Access</h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <h3 className="text-lg font-medium">Company & Role</h3>
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                                 <div className="grid gap-2">
-                                    <Label htmlFor="client">Client</Label>
-                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
-                                        <PopoverTrigger asChild>
-                                            <Button
-                                                variant="outline"
-                                                role="combobox"
-                                                aria-expanded={openClientPopover}
-                                                className={cn("w-full justify-between", !clientId && "text-muted-foreground")}
-                                                disabled={isClientsLoading}
-                                            >
-                                                {clientId
-                                                    ? clients?.find((client) => client.id === clientId)?.name
-                                                    : "Select a client"}
-                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                            </Button>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search client..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No client found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {clients?.map((client) => (
-                                                            <CommandItem
-                                                                value={client.name}
-                                                                key={client.id}
-                                                                onSelect={() => {
-                                                                    handleClientChange(client.id === clientId ? '' : client.id)
-                                                                    setOpenClientPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        clientId === client.id ? "opacity-100" : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {client.name}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
+                                    <Label htmlFor="staffId">Staff ID</Label>
+                                    <Input id="staffId" value={staffId} onChange={(e) => setStaffId(e.target.value)} />
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label htmlFor="project">Projects</Label>
-                                    <MultiSelect
-                                        options={availableProjects.map(p => ({ label: p.name, value: p.id }))}
-                                        selected={projectIds}
-                                        onChange={setProjectIds}
-                                        placeholder="Select projects (optional)..."
-                                        className="w-full"
-                                        disabled={availableProjects.length === 0}
-                                    />
+                                    <Label htmlFor="joinDate">Join Date</Label>
+                                    <Input id="joinDate" type="date" value={joinDate} onChange={(e) => setJoinDate(e.target.value)} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="jobType">Job Type</Label>
+                                    <Select value={jobType || ''} onValueChange={(value: UserJobType) => setJobType(value)}>
+                                        <SelectTrigger id="jobType"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                        <SelectContent>
+                                            {jobTypes.map(jt => <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="jobTitle">Job Title</Label>
+                                    <Select value={jobTitle || ''} onValueChange={(value: UserJobTitle) => setJobTitle(value)}>
+                                        <SelectTrigger id="jobTitle"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                        <SelectContent>
+                                            {jobTitles.map(jt => <SelectItem key={jt} value={jt} className="capitalize">{jt}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="role">Role</Label>
+                                    <Select value={role} onValueChange={(value: UserRole) => handleRoleChange(value)}>
+                                        <SelectTrigger id="role"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                        <SelectContent>
+                                            {roles.map(r => <SelectItem key={r} value={r} className="capitalize">{r}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label>Status</Label>
+                                    <div className="flex items-center space-x-2 pt-2">
+                                        <Switch id="status-switch" checked={status === 'active'} onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')} />
+                                        <Label htmlFor="status-switch" className="capitalize">{status}</Label>
+                                    </div>
                                 </div>
                             </div>
                         </div>
-                    </>
-                )}
 
-                <Separator className="my-8" />
+                        {role === 'client' && (
+                            <>
+                                <Separator className="my-8" />
+                                <div className="space-y-6">
+                                    <h3 className="text-lg font-medium">Client Access</h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="client">Client</Label>
+                                            <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                                <PopoverTrigger asChild>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        aria-expanded={openClientPopover}
+                                                        className={cn("w-full justify-between", !clientId && "text-muted-foreground")}
+                                                        disabled={isClientsLoading}
+                                                    >
+                                                        {clientId
+                                                            ? clients?.find((client) => client.id === clientId)?.name
+                                                            : "Select a client"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </PopoverTrigger>
+                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                                    <Command>
+                                                        <CommandInput placeholder="Search client..." />
+                                                        <CommandList>
+                                                            <CommandEmpty>No client found.</CommandEmpty>
+                                                            <CommandGroup>
+                                                                {clients?.map((client) => (
+                                                                    <CommandItem
+                                                                        value={client.name}
+                                                                        key={client.id}
+                                                                        onSelect={() => {
+                                                                            handleClientChange(client.id === clientId ? '' : client.id)
+                                                                            setOpenClientPopover(false)
+                                                                        }}
+                                                                    >
+                                                                        <Check
+                                                                            className={cn(
+                                                                                "mr-2 h-4 w-4",
+                                                                                clientId === client.id ? "opacity-100" : "opacity-0"
+                                                                            )}
+                                                                        />
+                                                                        {client.name}
+                                                                    </CommandItem>
+                                                                ))}
+                                                            </CommandGroup>
+                                                        </CommandList>
+                                                    </Command>
+                                                </PopoverContent>
+                                            </Popover>
+                                        </div>
+                                        <div className="grid gap-2">
+                                            <Label htmlFor="project">Projects</Label>
+                                            <MultiSelect
+                                                options={availableProjects.map(p => ({ label: p.name, value: p.id }))}
+                                                selected={projectIds}
+                                                onChange={setProjectIds}
+                                                placeholder="Select projects (optional)..."
+                                                className="w-full"
+                                                disabled={availableProjects.length === 0}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            </>
+                        )}
+                    </CardContent>
+                    <CardFooter className="flex justify-end border-t pt-6">
+                        <Button onClick={handleSaveChanges} disabled={isSaving}>
+                            {isSaving ? 'Saving...' : 'Save Changes'}
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
 
-                <div className="space-y-6">
-                    <h3 className="text-lg font-medium">Security & Notifications</h3>
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Change Password</CardTitle>
-                            <CardDescription>Send a password reset link to the user's email.</CardDescription>
-                        </CardHeader>
-                        <CardFooter>
-                            <Button type="button" variant="outline" onClick={handlePasswordReset}>
-                                Send Reset Link
-                            </Button>
-                        </CardFooter>
-                    </Card>
+            <div className="space-y-8">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Account Activity</CardTitle>
+                        <CardDescription>System logs for this user.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="space-y-1">
+                            <Label className="text-xs text-muted-foreground uppercase font-bold">Last Login</Label>
+                            <p className="text-sm flex items-center gap-2">
+                                <Clock className="h-4 w-4 text-primary" />
+                                {safeFormatDate(userToEdit.lastLoginAt)}
+                            </p>
+                        </div>
+                        <div className="space-y-1">
+                            <Label className="text-xs text-muted-foreground uppercase font-bold">Account Created</Label>
+                            <p className="text-sm flex items-center gap-2">
+                                <Calendar className="h-4 w-4 text-primary" />
+                                {safeFormatDate(userToEdit.createdAt)}
+                            </p>
+                        </div>
+                        {userToEdit.loginHistory && userToEdit.loginHistory.length > 0 && (
+                            <div className="pt-2">
+                                <Label className="text-xs text-muted-foreground uppercase font-bold">Recent Sessions</Label>
+                                <div className="mt-2 space-y-2 max-h-48 overflow-y-auto pr-2">
+                                    {userToEdit.loginHistory.slice(-10).reverse().map((ts, i) => (
+                                        <div key={i} className="text-xs p-2 bg-muted/50 rounded flex justify-between items-center">
+                                            <span>{format(new Date(ts), 'MMM dd, yyyy')}</span>
+                                            <span className="text-muted-foreground">{format(new Date(ts), 'p')}</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+                    </CardContent>
+                </Card>
 
-                    <Card>
-                        <CardHeader>
-                            <CardTitle>Test Push Notification</CardTitle>
-                            <CardDescription>Send a test notification to this user to confirm their device is set up correctly.</CardDescription>
-                        </CardHeader>
-                        <CardFooter>
-                            <Button 
-                                type="button" 
-                                variant="outline"
-                                onClick={handleSendTestNotification}
-                                disabled={isSendingTest}
-                            >
-                                {isSendingTest ? 'Sending...' : 'Send Test Notification'}
-                            </Button>
-                        </CardFooter>
-                    </Card>
-                </div>
-
-            </CardContent>
-            <CardFooter>
-                 <Button onClick={handleSaveChanges} disabled={isSaving}>
-                    {isSaving ? 'Saving...' : 'Save Changes'}
-                </Button>
-            </CardFooter>
-        </Card>
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Security Actions</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <Button type="button" variant="outline" className="w-full" onClick={handlePasswordReset}>
+                            Send Reset Link
+                        </Button>
+                        <Button 
+                            type="button" 
+                            variant="outline"
+                            className="w-full"
+                            onClick={handleSendTestNotification}
+                            disabled={isSendingTest}
+                        >
+                            {isSendingTest ? 'Sending...' : 'Send Test Notification'}
+                        </Button>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
     </div>
   );
 }

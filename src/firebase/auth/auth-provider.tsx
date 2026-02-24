@@ -1,8 +1,9 @@
+
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User } from 'firebase/auth';
-import { doc, onSnapshot, setDoc } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { useUser } from './use-user';
 import { useFirestore } from '@/firebase';
 import type { UserProfile } from '@/lib/types';
@@ -31,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const unsubscribe = onSnapshot(profileRef, async (docSnap) => {
         if (docSnap.exists()) {
             const userProfile = docSnap.data() as UserProfile;
+            const now = new Date().toISOString();
             
             let profileChanged = false;
             // Self-healing for admin role
@@ -45,6 +47,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               userProfile.firstName = nameParts[0] || '';
               userProfile.lastName = nameParts.slice(1).join(' ');
               profileChanged = true;
+            }
+
+            // Self-healing for login tracking
+            if (!userProfile.lastLoginAt) {
+                userProfile.lastLoginAt = now;
+                userProfile.loginHistory = arrayUnion(now) as unknown as string[];
+                profileChanged = true;
             }
 
             if (profileChanged) {
@@ -69,6 +78,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 phoneNumber: user.phoneNumber || undefined,
                 role: user.email === 'admin@crest.app' ? 'admin' : 'sales',
                 status: 'active',
+                lastLoginAt: now,
+                loginHistory: [now],
                 createdAt: now,
                 updatedAt: now,
             };

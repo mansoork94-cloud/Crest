@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, FormEvent, useMemo } from 'react';
@@ -10,8 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell } from 'lucide-react';
-import Link from 'next/link';
+import { ArrowLeft, Bell, Clock } from 'lucide-react';
+import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
@@ -19,14 +20,15 @@ import { UserGender, type Client } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { isSubscribed, subscribeToPushNotifications } from '@/lib/notification-utils';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { format } from 'date-fns';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
-
 
 export default function ProfilePage() {
   const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
   const firestore = useFirestore();
   const { toast } = useToast();
+  const router = useRouter();
 
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -251,142 +253,167 @@ export default function ProfilePage() {
   
   return (
     <div>
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/dashboard">
-                <ArrowLeft />
-                Back to Dashboard
-            </Link>
+        <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+            <ArrowLeft />
+            Back
         </Button>
-        <Card>
-            <CardHeader>
-                <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
-                <CardDescription>
-                    Update your personal details.
-                </CardDescription>
-            </CardHeader>
-            <CardContent className="pt-6">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                    <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
-                        <Avatar className="h-32 w-32">
-                            <AvatarImage src={photoURL || undefined} alt={profile.displayName || ''} />
-                            <AvatarFallback className="text-4xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
-                        </Avatar>
-                        <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
-                            Upload Photo
-                        </Button>
-                        <input 
-                            id="photo-upload"
-                            type="file"
-                            accept="image/png, image/jpeg, image/gif"
-                            className="hidden"
-                            onChange={handlePhotoUpload}
-                        />
-                        <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
-                    </div>
-                    <div className="md:col-span-2 grid grid-cols-2 gap-6">
-                        <div className="grid gap-2">
-                            <Label htmlFor="firstName">First name</Label>
-                            <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <Card className="lg:col-span-2">
+                <CardHeader>
+                    <div className="flex justify-between items-start">
+                        <div>
+                            <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
+                            <CardDescription>Update your personal details.</CardDescription>
                         </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="lastName">Last name</Label>
-                            <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                            <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="gender">Gender</Label>
-                            <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
-                                <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                <SelectContent>
-                                    {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="phoneNumber">Phone Number</Label>
-                            <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="emiratesId">Emirates ID</Label>
-                            <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
-                        </div>
-                         <div className="grid gap-2 col-span-2">
-                            <Label htmlFor="email">Email</Label>
-                            <Input id="email" type="email" value={profile.email} disabled />
-                        </div>
-                        {profile.role === 'client' && client && (
-                            <div className="grid gap-2 col-span-2">
-                                <Label htmlFor="clientName">Represented Client</Label>
-                                <Input id="clientName" value={client.name} disabled />
+                        {profile.lastLoginAt && (
+                            <div className="flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full text-xs font-medium">
+                                <Clock className="h-3.5 w-3.5 text-primary" />
+                                <span>Last Active: {format(new Date(profile.lastLoginAt), 'MMM dd, yyyy p')}</span>
                             </div>
                         )}
                     </div>
-                </div>
-                
-                <Separator className="my-8" />
-
-                <div className="space-y-6">
-                    <h3 className="text-lg font-medium">Security</h3>
-                     <form onSubmit={handlePasswordChange}>
-                        <Card>
-                            <CardHeader>
-                                <CardTitle>Change Password</CardTitle>
-                                <CardDescription>Enter your current and new password to update it.</CardDescription>
-                            </CardHeader>
-                            <CardContent className="space-y-4">
-                                <div className="grid gap-2">
-                                    <Label htmlFor="currentPassword">Current Password</Label>
-                                    <Input id="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
-                                </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="newPassword">New Password</Label>
-                                        <Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
-                                    </div>
-                                    <div className="grid gap-2">
-                                        <Label htmlFor="confirmPassword">Confirm New Password</Label>
-                                        <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
-                                    </div>
-                                </div>
-                            </CardContent>
-                            <CardFooter>
-                                <Button type="submit" disabled={isChangingPassword}>
-                                    {isChangingPassword ? 'Changing Password...' : 'Change Password'}
-                                </Button>
-                            </CardFooter>
-                        </Card>
-                    </form>
-                </div>
-
-                <Separator className="my-8" />
-
-                <div className="space-y-6">
-                    <h3 className="text-lg font-medium">Notifications</h3>
-                    <div className="rounded-lg border bg-muted/50 p-4 flex items-center justify-between">
-                        <div>
-                            <p className="font-medium">Push Notifications</p>
-                            <p className="text-sm text-muted-foreground">Enable push notifications to receive updates on this device.</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            {isNotificationEnabled && <span className="text-sm text-muted-foreground">Enabled</span>}
-                            <Button variant="outline" type="button" onClick={handleNotificationSubscription} disabled={isSubscribing || isNotificationEnabled}>
-                                <Bell className="mr-2 h-4 w-4" />
-                                {isSubscribing ? 'Subscribing...' : 'Enable Notifications'}
+                </CardHeader>
+                <CardContent className="pt-6">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                        <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
+                            <Avatar className="h-32 w-32 border-4 border-muted">
+                                <AvatarImage src={photoURL || undefined} alt={profile.displayName || ''} className="object-cover" />
+                                <AvatarFallback className="text-4xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
+                            </Avatar>
+                            <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                                Upload Photo
                             </Button>
+                            <input 
+                                id="photo-upload"
+                                type="file"
+                                accept="image/png, image/jpeg, image/gif"
+                                className="hidden"
+                                onChange={handlePhotoUpload}
+                            />
+                            <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
+                        </div>
+                        <div className="md:col-span-2 grid grid-cols-2 gap-6">
+                            <div className="grid gap-2">
+                                <Label htmlFor="firstName">First name</Label>
+                                <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="lastName">Last name</Label>
+                                <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                                <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="gender">Gender</Label>
+                                <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
+                                    <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                    <SelectContent>
+                                        {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="phoneNumber">Phone Number</Label>
+                                <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="emiratesId">Emirates ID</Label>
+                                <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
+                            </div>
+                            <div className="grid gap-2 col-span-2">
+                                <Label htmlFor="email">Email</Label>
+                                <Input id="email" type="email" value={profile.email} disabled />
+                            </div>
+                            {profile.role === 'client' && client && (
+                                <div className="grid gap-2 col-span-2">
+                                    <Label htmlFor="clientName">Represented Client</Label>
+                                    <Input id="clientName" value={client.name} disabled />
+                                </div>
+                            )}
                         </div>
                     </div>
-                </div>
+                </CardContent>
+                <CardFooter className="flex justify-end border-t pt-6">
+                    <Button onClick={handleSaveChanges} disabled={isSaving}>
+                        {isSaving ? 'Saving...' : 'Save All Changes'}
+                    </Button>
+                </CardFooter>
+            </Card>
 
-            </CardContent>
-            <CardFooter>
-                 <Button onClick={handleSaveChanges} disabled={isSaving}>
-                    {isSaving ? 'Saving...' : 'Save Changes'}
-                </Button>
-            </CardFooter>
-        </Card>
+            <div className="space-y-8">
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Change Password</CardTitle>
+                        <CardDescription>Update your login credentials.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <form onSubmit={handlePasswordChange} className="space-y-4">
+                            <div className="grid gap-2">
+                                <Label htmlFor="currentPassword">Current Password</Label>
+                                <Input id="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="newPassword">New Password</Label>
+                                <Input id="newPassword" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+                            </div>
+                            <div className="grid gap-2">
+                                <Label htmlFor="confirmPassword">Confirm New Password</Label>
+                                <Input id="confirmPassword" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+                            </div>
+                            <Button type="submit" className="w-full" disabled={isChangingPassword}>
+                                {isChangingPassword ? 'Updating...' : 'Update Password'}
+                            </Button>
+                        </form>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Push Notifications</CardTitle>
+                        <CardDescription>Stay updated on this device.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                            <div className="flex items-center gap-2">
+                                <Bell className={cn("h-4 w-4", isNotificationEnabled ? "text-primary" : "text-muted-foreground")} />
+                                <span className="text-sm font-medium">{isNotificationEnabled ? 'Enabled' : 'Disabled'}</span>
+                            </div>
+                            <Button 
+                                variant="outline" 
+                                size="sm" 
+                                onClick={handleNotificationSubscription} 
+                                disabled={isSubscribing || isNotificationEnabled}
+                            >
+                                {isSubscribing ? 'Processing...' : isNotificationEnabled ? 'Subscribed' : 'Enable'}
+                            </Button>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                {profile.loginHistory && profile.loginHistory.length > 0 && (
+                    <Card>
+                        <CardHeader>
+                            <CardTitle className="text-lg">Recent Sessions</CardTitle>
+                            <CardDescription>Your 5 most recent sign-ins.</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="space-y-3">
+                                {profile.loginHistory.slice(-5).reverse().map((timestamp, i) => (
+                                    <div key={i} className="flex items-center gap-3 text-xs">
+                                        <div className="h-1.5 w-1.5 rounded-full bg-primary" />
+                                        <span className="text-muted-foreground font-medium">
+                                            {format(new Date(timestamp), 'MMM dd, p')}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
+        </div>
     </div>
   );
 }

@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAuth, signInWithEmailAndPassword, signOut } from 'firebase/auth';
-import { doc, getDoc } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, arrayUnion } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -47,6 +48,13 @@ export default function LoginPage() {
       if (userDocSnap.exists()) {
         const userProfile = userDocSnap.data() as UserProfile;
         if (userProfile.status === 'active') {
+          // Record login time and history
+          const now = new Date().toISOString();
+          await updateDoc(userDocRef, {
+            lastLoginAt: now,
+            loginHistory: arrayUnion(now)
+          });
+          
           router.push('/dashboard');
         } else {
           await signOut(auth);

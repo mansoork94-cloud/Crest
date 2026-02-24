@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -335,7 +336,7 @@ function ScheduleReportContent() {
                                             <div className="flex -space-x-3 print:-space-x-2">
                                                 {group.members.slice(0, 5).map((m, i) => (
                                                     <Avatar key={i} className="h-12 w-12 print:h-7 print:w-7 border-2 border-background shadow-sm">
-                                                        <AvatarImage src={m.photoURL || undefined} alt={m.userName} />
+                                                        <AvatarImage src={m.photoURL || undefined} alt={m.userName} className="object-cover" />
                                                         <AvatarFallback className="bg-primary/10 text-primary">{m.userName.charAt(0)}</AvatarFallback>
                                                     </Avatar>
                                                 ))}

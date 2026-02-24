@@ -252,6 +252,8 @@ export type UserProfile = {
     projectIds?: string[] | null;
     dashboardSettings?: DashboardSettings;
     lastClearedActivityTimestamp?: string;
+    lastLoginAt?: string;
+    loginHistory?: string[];
     createdAt?: string;
     updatedAt?: string;
 };
