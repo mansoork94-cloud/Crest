@@ -20,10 +20,10 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-error';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, AMCType, AMCEntityStatus, SiteDetailType } from '@/lib/types';
+import type { Client, AMCType, AMCEntityStatus, SiteDetailType, AMCStatus } from '@/lib/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -40,6 +40,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 const amcSchema = z.object({
@@ -56,6 +57,7 @@ const amcSchema = z.object({
   details: z.string().optional(),
   entityStatus: z.enum(['comply', 'non comply']).optional(),
   ppmFrequency: z.coerce.number().int().min(0, { message: 'PPM Frequency must be a positive number.' }),
+  status: z.enum(['active', 'expired', 'cancelled']),
 }).refine(data => {
     if (data.amcType === 'ADMCC') {
         return !!data.mccId && data.mccId.length > 0;
@@ -70,6 +72,7 @@ const amcSchema = z.object({
 const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
 const siteTypes: SiteDetailType[] = ['CCTV', 'Networking'];
 const entityStatuses: AMCEntityStatus[] = ['comply', 'non comply'];
+const amcStatuses: AMCStatus[] = ['active', 'expired', 'cancelled'];
 
 export default function NewAmcPage() {
   const firestore = useFirestore();
@@ -100,6 +103,7 @@ export default function NewAmcPage() {
       totalCamera: 0,
       totalNVR: 0,
       ppmFrequency: 0,
+      status: 'active',
     },
   });
 
@@ -146,7 +150,6 @@ export default function NewAmcPage() {
     const newAmcData = {
       ...values,
       clientName: selectedClient.name,
-      status: 'active',
       createdAt: new Date().toISOString(),
       ppmVisits: ppmVisits,
       memberUids: [],
@@ -522,7 +525,7 @@ export default function NewAmcPage() {
                         </div>
                     )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <FormField
                             control={form.control}
                             name="contractValue"
@@ -545,6 +548,28 @@ export default function NewAmcPage() {
                                 <FormControl>
                                     <Input type="number" placeholder="e.g. 4" {...field} />
                                 </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                        <FormField
+                            control={form.control}
+                            name="status"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Status</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue placeholder="Select status" />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        {amcStatuses.map(status => (
+                                            <SelectItem key={status} value={status} className="capitalize">{status}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
                                 <FormMessage />
                             </FormItem>
                             )}

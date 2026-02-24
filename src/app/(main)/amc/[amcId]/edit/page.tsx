@@ -194,7 +194,7 @@ export default function EditAmcPage() {
       memberUids,
     };
     
-    updateDocumentNonBlocking(amcDocRef, updatedAmcData);
+    updateDocumentNonBlocking(amcDocRef, updatedData);
     
     toast({
       title: 'AMC Updated',
@@ -568,7 +568,7 @@ export default function EditAmcPage() {
                         </div>
                     )}
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <FormField
                             control={form.control}
                             name="contractValue"
@@ -595,8 +595,6 @@ export default function EditAmcPage() {
                             </FormItem>
                             )}
                         />
-                    </div>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField
                             control={form.control}
                             name="status"
@@ -606,7 +604,7 @@ export default function EditAmcPage() {
                                 <Select onValueChange={field.onChange} value={field.value}>
                                     <FormControl>
                                         <SelectTrigger>
-                                            <SelectValue placeholder="Select contract status" />
+                                            <SelectValue placeholder="Select status" />
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
