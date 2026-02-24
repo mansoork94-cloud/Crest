@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -23,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, AMCType, AMCEntityStatus } from '@/lib/types';
+import type { Client, AMCType, AMCEntityStatus, SiteDetailType } from '@/lib/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -46,6 +47,7 @@ const amcSchema = z.object({
   name: z.string().min(1, { message: 'Please enter an AMC name.' }),
   clientId: z.string().min(1, { message: 'Please select a client.' }),
   amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
+  siteType: z.enum(['CCTV', 'Networking'], { required_error: 'Please select a site type.' }),
   mccId: z.string().optional(),
   totalCamera: z.coerce.number().optional(),
   totalNVR: z.coerce.number().optional(),
@@ -67,6 +69,7 @@ const amcSchema = z.object({
 
 
 const amcTypes: AMCType[] = ['ADMCC', 'non ADMCC'];
+const siteTypes: SiteDetailType[] = ['CCTV', 'Networking'];
 const entityStatuses: AMCEntityStatus[] = ['comply', 'non comply'];
 
 export default function NewAmcPage() {
@@ -75,6 +78,7 @@ export default function NewAmcPage() {
   const { toast } = useToast();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openEntityStatusPopover, setOpenEntityStatusPopover] = useState(false);
+  const [openSiteTypePopover, setOpenSiteTypePopover] = useState(false);
   const [showWarning, setShowWarning] = useState(false);
   const [pendingData, setPendingData] = useState<z.infer<typeof amcSchema> | null>(null);
   
@@ -111,6 +115,7 @@ export default function NewAmcPage() {
       const client = clients.find(c => c.id === selectedClientId);
       if (client?.amcType === 'ADMCC') {
         form.setValue('amcType', 'ADMCC');
+        form.setValue('siteType', 'CCTV');
         if (client.mccId) {
           form.setValue('mccId', client.mccId);
         }
@@ -330,6 +335,61 @@ export default function NewAmcPage() {
                                       </Link>
                                     </Button>
                                 </div>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField
+                            control={form.control}
+                            name="siteType"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Site Type</FormLabel>
+                                <Popover open={openSiteTypePopover} onOpenChange={setOpenSiteTypePopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                            >
+                                                {field.value || "Select a site type"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandList>
+                                                <CommandGroup>
+                                                    {siteTypes.map((type) => (
+                                                        <CommandItem
+                                                            value={type}
+                                                            key={type}
+                                                            onSelect={() => {
+                                                                form.setValue("siteType", type === field.value ? "CCTV" : type)
+                                                                setOpenSiteTypePopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    type === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {type}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                                 <FormMessage />
                             </FormItem>
                             )}

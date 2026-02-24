@@ -677,6 +677,11 @@
           "enum": ["ADMCC", "non ADMCC"],
           "description": "The type of the AMC."
         },
+        "siteType": {
+          "type": "string",
+          "description": "The type of the site.",
+          "enum": ["CCTV", "Networking"]
+        },
         "mccId": { "type": "string", "description": "The Entity No, only applicable for ADMCC type." },
         "totalCamera": { "type": "number", "description": "Total number of cameras, only applicable for ADMCC type." },
         "totalNVR": { "type": "number", "description": "Total number of NVRs, only applicable for ADMCC type." },

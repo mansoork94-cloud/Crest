@@ -1,3 +1,4 @@
+
 'use client';
 import { useParams } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
@@ -96,6 +97,7 @@ export default function AmcDetailsPage() {
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 text-sm pt-4">
                         <div><span className="font-semibold">Client: </span>{amc.clientName}</div>
                         <div><span className="font-semibold">AMC Type: </span>{amc.amcType}</div>
+                        <div><span className="font-semibold">Site Type: </span>{amc.siteType || 'N/A'}</div>
                         {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Entity ID: </span>{amc.mccId}</div>}
                         {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Total Cameras: </span>{amc.totalCamera ?? 'N/A'}</div>}
                         {amc.amcType === 'ADMCC' && <div><span className="font-semibold">Total NVRs: </span>{amc.totalNVR ?? 'N/A'}</div>}

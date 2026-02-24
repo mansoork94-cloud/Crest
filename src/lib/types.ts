@@ -278,6 +278,7 @@ export type AMC = {
   clientId: string;
   clientName: string;
   amcType: AMCType;
+  siteType?: SiteDetailType;
   mccId?: string | null;
   totalCamera?: number | null;
   totalNVR?: number | null;

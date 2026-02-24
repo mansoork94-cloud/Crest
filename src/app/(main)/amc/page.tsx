@@ -53,6 +53,7 @@ export default function AmcPage() {
 
   const [columnVisibility, setColumnVisibility] = useState({
     amcType: true,
+    siteType: true,
     mccId: true,
     ppmLevel: true,
     status: true,
@@ -86,11 +87,13 @@ export default function AmcPage() {
       const name = amc.name?.toLowerCase() || '';
       const clientName = amc.clientName?.toLowerCase() || '';
       const amcType = amc.amcType?.toLowerCase() || '';
+      const siteType = amc.siteType?.toLowerCase() || '';
       const mccId = amc.mccId?.toLowerCase() || '';
       
       return name.includes(lowercasedFilter) ||
              clientName.includes(lowercasedFilter) ||
              amcType.includes(lowercasedFilter) ||
+             siteType.includes(lowercasedFilter) ||
              mccId.includes(lowercasedFilter);
     });
   }, [amcs, searchTerm]);
@@ -266,6 +269,7 @@ export default function AmcPage() {
                     <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
                     <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
                     {columnVisibility.amcType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
+                    {columnVisibility.siteType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('siteType')}>Site Type {getSortIndicator('siteType')}</Button></TableHead>}
                     {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('mccId')}>Entity ID {getSortIndicator('mccId')}</Button></TableHead>}
                     {columnVisibility.ppmLevel && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('ppmFrequency')}>PPM Level {getSortIndicator('ppmFrequency')}</Button></TableHead>}
                     {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
@@ -294,6 +298,7 @@ export default function AmcPage() {
                         <TableCell className="font-medium">{amc.name}</TableCell>
                         <TableCell className="font-medium">{amc.clientName}</TableCell>
                         {columnVisibility.amcType && <TableCell className="hidden md:table-cell">{amc.amcType}</TableCell>}
+                        {columnVisibility.siteType && <TableCell className="hidden md:table-cell">{amc.siteType || 'N/A'}</TableCell>}
                         {columnVisibility.mccId && <TableCell className="hidden md:table-cell">{amc.mccId || 'N/A'}</TableCell>}
                         {columnVisibility.ppmLevel && <TableCell>
                           {(() => {
