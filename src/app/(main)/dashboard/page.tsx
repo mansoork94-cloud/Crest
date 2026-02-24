@@ -1628,29 +1628,33 @@ export default function DashboardPage() {
   }
 
   return (
-    <div>
-        <div className="flex items-center gap-4 mb-6">
+    <div className="space-y-4 sm:space-y-6">
+        <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
             {companyProfile?.logoUrl && (
-                <Avatar className="h-16 w-16 hidden sm:flex">
+                <Avatar className="h-12 w-12 sm:h-16 sm:w-16">
                     <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
                     <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                 </Avatar>
             )}
             <div>
-                <h1 className="text-sm font-headline text-bold">{companyProfile?.name || 'Dashboard'}</h1>
-                {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
+                <h1 className="text-xs sm:text-sm font-headline font-bold uppercase tracking-tight">{companyProfile?.name || 'Dashboard'}</h1>
+                <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
+                    <p className="text-[10px] sm:text-xs text-muted-foreground font-medium uppercase tracking-widest">Dashboard</p>
+                    <span className="hidden sm:inline text-muted-foreground">•</span>
+                    <p className="text-[10px] sm:text-xs text-primary font-bold">{format(now, 'eeee, MMM dd, yyyy')}</p>
+                </div>
             </div>
         </div>
         
         <HandoverNotification handovers={pendingHandovers || []} />
         
         {isUserOnOffDay && (
-            <Card className="mb-6 border-primary bg-primary/5">
-                <CardHeader className="flex flex-row items-center gap-4 pb-2">
-                    <Moon className="h-6 w-6 text-primary" />
+            <Card className="mb-4 sm:mb-6 border-primary bg-primary/5">
+                <CardHeader className="flex flex-row items-center gap-3 sm:gap-4 p-3 sm:p-6 pb-2 sm:pb-4">
+                    <Moon className="h-5 w-5 sm:h-6 sm:w-6 text-primary" />
                     <div>
-                        <CardTitle className="text-lg">You are on Off Day</CardTitle>
-                        <CardDescription className="text-primary/80">
+                        <CardTitle className="text-base sm:text-lg">You are on Off Day</CardTitle>
+                        <CardDescription className="text-[11px] sm:text-sm text-primary/80">
                             {todaysSchedulePlan?.offDayNote || 'Have a restful day!'}
                         </CardDescription>
                     </div>
@@ -1658,21 +1662,21 @@ export default function DashboardPage() {
             </Card>
         )}
 
-        <div className="space-y-8">
+        <div className="space-y-4 sm:space-y-8">
             {/* Today's Daily Plan and Pending Categories Grid */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                 {/* 1. Today's Daily Plan Section */}
                 {(profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager') && (
                     <section>
-                        <div className="flex items-center justify-between mb-3">
-                            <h2 className="text-lg font-headline font-bold flex items-center gap-2">
-                                <ClipboardList className="text-primary h-5 w-5" /> 
+                        <div className="flex items-center justify-between mb-2 sm:mb-3 px-1">
+                            <h2 className="text-sm sm:text-lg font-headline font-bold flex items-center gap-2">
+                                <ClipboardList className="text-primary h-4 w-4 sm:h-5 sm:w-5" /> 
                                 Today's Daily Plan
-                                <span className="text-xs font-normal text-muted-foreground ml-1">
+                                <span className="hidden sm:inline text-xs font-normal text-muted-foreground ml-1">
                                     — {format(new Date(), 'eeee, MMM dd')}
                                 </span>
                             </h2>
-                            {dailyPlanItems.length > 0 && <Badge variant="secondary" className="font-bold">{dailyPlanItems.length} Tasks</Badge>}
+                            {dailyPlanItems.length > 0 && <Badge variant="secondary" className="h-5 sm:h-6 font-bold text-[10px] sm:text-xs">{dailyPlanItems.length} Tasks</Badge>}
                         </div>
                         {dailyPlanItems.length > 0 ? (
                             <Card className="border-l-4 border-l-primary overflow-hidden">
@@ -1680,30 +1684,30 @@ export default function DashboardPage() {
                                     {dailyPlanItems.map((item) => (
                                         <div 
                                             key={item.key} 
-                                            className="p-3 hover:bg-muted/50 transition-colors cursor-pointer flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-6"
+                                            className="p-2 sm:p-3 hover:bg-muted/50 transition-colors cursor-pointer flex items-center gap-3 sm:gap-6"
                                             onClick={() => router.push(item.link)}
                                         >
-                                            <div className="flex-shrink-0 w-24">
-                                                <div className="flex items-center gap-1.5 text-primary font-black text-sm">
-                                                    <Clock className="h-3.5 w-3.5" />
+                                            <div className="flex-shrink-0 w-16 sm:w-24">
+                                                <div className="flex items-center gap-1 text-primary font-black text-[10px] sm:text-sm">
+                                                    <Clock className="h-3 w-3 sm:h-3.5 sm:w-3.5" />
                                                     {item.timeAtSite ? formatTime12h(item.timeAtSite) : '--:--'}
                                                 </div>
                                             </div>
                                             <div className="flex-1 min-w-0">
-                                                <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                                                    <span className="font-bold text-sm truncate">{item.title}</span>
-                                                    <Badge variant="outline" className="text-[9px] h-4 uppercase tracking-tighter border-muted-foreground/30 px-1 font-bold">
+                                                <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap mb-0.5">
+                                                    <span className="font-bold text-[11px] sm:text-sm truncate">{item.title}</span>
+                                                    <Badge variant="outline" className="text-[8px] sm:text-[9px] h-3.5 sm:h-4 uppercase tracking-tighter border-muted-foreground/30 px-1 font-bold">
                                                         {item.type}
                                                     </Badge>
                                                 </div>
                                                 {item.context && (
-                                                    <p className="text-[11px] text-destructive font-semibold line-clamp-1 italic">
+                                                    <p className="text-[9px] sm:text-[11px] text-destructive font-semibold line-clamp-1 italic leading-tight">
                                                         {item.context}
                                                     </p>
                                                 )}
                                             </div>
-                                            <div className="hidden sm:block text-muted-foreground">
-                                                <ArrowRight className="h-4 w-4" />
+                                            <div className="text-muted-foreground">
+                                                <ArrowRight className="h-3 w-3 sm:h-4 sm:w-4" />
                                             </div>
                                         </div>
                                     ))}
@@ -1711,9 +1715,9 @@ export default function DashboardPage() {
                             </Card>
                         ) : (
                             <Card className="bg-muted/30 border-dashed h-full">
-                                <CardContent className="py-8 text-center text-muted-foreground flex flex-col items-center justify-center h-full min-h-[150px]">
-                                    <p className="text-sm font-semibold">No official assignments confirmed for today.</p>
-                                    <p className="text-[10px] mt-1 uppercase tracking-widest opacity-70">Check back later or contact your supervisor</p>
+                                <CardContent className="py-6 sm:py-8 text-center text-muted-foreground flex flex-col items-center justify-center h-full min-h-[120px] sm:min-h-[150px]">
+                                    <p className="text-[11px] sm:text-sm font-semibold">No official assignments for today.</p>
+                                    <p className="text-[8px] sm:text-[10px] mt-1 uppercase tracking-widest opacity-70">Check with your supervisor</p>
                                 </CardContent>
                             </Card>
                         )}
@@ -1723,13 +1727,13 @@ export default function DashboardPage() {
                 {/* 2. Uncompleted Categories / Pending Work Section */}
                 {(profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager') && (
                     <section>
-                        <div className="flex items-center justify-between mb-3">
-                            <h2 className="text-lg font-headline font-bold flex items-center gap-2">
-                                <ListTodo className="text-primary h-5 w-5" /> 
+                        <div className="flex items-center justify-between mb-2 sm:mb-3 px-1">
+                            <h2 className="text-sm sm:text-lg font-headline font-bold flex items-center gap-2">
+                                <ListTodo className="text-primary h-4 w-4 sm:h-5 sm:w-5" /> 
                                 Your Pending Work
                             </h2>
                             {pendingItemsByType.length > 0 && (
-                                <Badge className="font-bold bg-orange-100 text-orange-800 hover:bg-orange-100 border-orange-200 animate-blink">
+                                <Badge className="h-5 sm:h-6 font-bold bg-orange-100 text-orange-800 hover:bg-orange-100 border-orange-200 animate-blink text-[10px] sm:text-xs">
                                     {pendingItemsByType.reduce((acc, i) => acc + i.count, 0)} Items
                                 </Badge>
                             )}
@@ -1740,21 +1744,21 @@ export default function DashboardPage() {
                                     {pendingItemsByType.map((item) => (
                                         <div 
                                             key={item.id} 
-                                            className="p-3 hover:bg-muted/50 transition-colors cursor-pointer flex items-center gap-4"
+                                            className="p-2 sm:p-3 hover:bg-muted/50 transition-colors cursor-pointer flex items-center gap-3 sm:gap-4"
                                             onClick={() => router.push(item.link)}
                                         >
-                                            <div className="p-2 bg-muted rounded-full">
+                                            <div className="p-1.5 sm:p-2 bg-muted rounded-full flex-shrink-0">
                                                 {item.icon}
                                             </div>
                                             <div className="flex-1">
-                                                <p className="text-sm font-bold">{item.label}</p>
-                                                <p className="text-[10px] text-muted-foreground uppercase tracking-widest">Awaiting action</p>
+                                                <p className="text-[11px] sm:text-sm font-bold">{item.label}</p>
+                                                <p className="text-[8px] sm:text-[10px] text-muted-foreground uppercase tracking-widest">Awaiting action</p>
                                             </div>
-                                            <div className="flex items-center gap-2">
-                                                <Badge variant="secondary" className="font-bold h-6 min-w-[2rem] flex justify-center">
+                                            <div className="flex items-center gap-1.5 sm:gap-2">
+                                                <Badge variant="secondary" className="font-bold h-5 sm:h-6 min-w-[1.5rem] sm:min-w-[2rem] flex justify-center text-[10px] sm:text-xs">
                                                     {item.count}
                                                 </Badge>
-                                                <ArrowRight className="h-4 w-4 text-muted-foreground" />
+                                                <ArrowRight className="h-3 w-3 sm:h-4 sm:w-4 text-muted-foreground" />
                                             </div>
                                         </div>
                                     ))}
@@ -1762,10 +1766,10 @@ export default function DashboardPage() {
                             </Card>
                         ) : (
                             <Card className="bg-muted/30 border-dashed h-full">
-                                <CardContent className="py-8 text-center text-muted-foreground flex flex-col items-center justify-center h-full min-h-[150px]">
-                                    <CheckCircle2 className="h-8 w-8 text-primary/40 mb-2" />
-                                    <p className="text-sm font-semibold">Great job! All your tasks are up to date.</p>
-                                    <p className="text-[10px] mt-1 uppercase tracking-widest opacity-70">No pending support, visits, or service calls</p>
+                                <CardContent className="py-6 sm:py-8 text-center text-muted-foreground flex flex-col items-center justify-center h-full min-h-[120px] sm:min-h-[150px]">
+                                    <CheckCircle2 className="h-6 w-6 sm:h-8 sm:w-8 text-primary/40 mb-2" />
+                                    <p className="text-[11px] sm:text-sm font-semibold">Great job! You're all caught up.</p>
+                                    <p className="text-[8px] sm:text-[10px] mt-1 uppercase tracking-widest opacity-70">No pending items found</p>
                                 </CardContent>
                             </Card>
                         )}
@@ -1773,43 +1777,43 @@ export default function DashboardPage() {
                 )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
                 {profile?.role === 'client' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 lg:col-span-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6 lg:col-span-2">
                     <section>
-                    <h2 className="text-md font-headline font-semibold mb-4 flex items-center gap-2"><LifeBuoy /> Recent Activity</h2>
+                    <h2 className="text-sm sm:text-md font-headline font-semibold mb-3 sm:mb-4 flex items-center gap-2"><LifeBuoy className="h-4 w-4 sm:h-5 sm:w-5"/> Recent Activity</h2>
                     <Card>
-                        <CardContent className="p-6">
+                        <CardContent className="p-4 sm:p-6">
                         {clientRecentActivities.length > 0 ? (
-                            <div className="space-y-4">
+                            <div className="space-y-3 sm:space-y-4">
                             {clientRecentActivities.map(activity => (
-                                <div key={activity.id} className="flex items-start justify-between gap-4">
-                                <div>
-                                    <p className="font-medium text-xs leading-tight">{activity.title}</p>
-                                    <p className="text-xs text-muted-foreground mt-1">{activity.description}</p>
-                                    <p className="text-xs text-muted-foreground mt-1">
+                                <div key={activity.id} className="flex items-start justify-between gap-3 sm:gap-4">
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-medium text-[11px] sm:text-xs leading-tight truncate">{activity.title}</p>
+                                    <p className="text-[10px] sm:text-xs text-muted-foreground mt-0.5 sm:mt-1 truncate">{activity.description}</p>
+                                    <p className="text-[9px] sm:text-xs text-muted-foreground mt-0.5 sm:mt-1">
                                     {formatDistanceToNow(new Date(activity.timestamp), { addSuffix: true })}
                                     </p>
                                 </div>
-                                <Button asChild variant="secondary" size="sm" className="flex-shrink-0" onClick={() => router.push(activity.link)}>View</Button>
+                                <Button asChild variant="secondary" size="sm" className="flex-shrink-0 h-7 sm:h-8 text-[10px] sm:text-xs" onClick={() => router.push(activity.link)}>View</Button>
                                 </div>
                             ))}
                             </div>
                         ) : (
-                            <p className="text-muted-foreground text-center">No recent activity.</p>
+                            <p className="text-[11px] sm:text-sm text-muted-foreground text-center">No recent activity.</p>
                         )}
                         </CardContent>
                     </Card>
                     </section>
                     <section>
                         <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
-                                <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-2 sm:pb-4">
+                                <CardTitle className="text-[11px] sm:text-sm font-medium">My Open Tickets</CardTitle>
+                                <LifeBuoy className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
                             </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{myOpenTickets.length}</div>
-                                <Link href="/tickets" className="text-xs text-muted-foreground hover:underline">View tickets</Link>
+                            <CardContent className="p-3 sm:p-6 pt-0">
+                                <div className="text-xl sm:text-2xl font-bold">{myOpenTickets.length}</div>
+                                <Link href="/tickets" className="text-[10px] sm:text-xs text-muted-foreground hover:underline">View tickets</Link>
                             </CardContent>
                         </Card>
                     </section>
@@ -1818,49 +1822,48 @@ export default function DashboardPage() {
 
                 {(profile?.role === 'manager' || profile?.role === 'staff') && (
                     <section className="lg:col-span-2">
-                        <h2 className="text-md font-headline font-semibold mb-4">Your Project Overview</h2>
-                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                        <h2 className="text-sm sm:text-md font-headline font-semibold mb-3 sm:mb-4 px-1">Your Project Overview</h2>
+                        <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
                         {(profile?.role === 'staff' || profile?.role === 'manager') && 
-                            <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">Your Projects</CardTitle>
-                                <FolderKanban className="h-4 w-4 text-muted-foreground" />
+                            <Card className="col-span-1">
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+                                <CardTitle className="text-[10px] sm:text-sm font-medium">Your Projects</CardTitle>
+                                <FolderKanban className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
                             </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{projects?.length || 0}</div>
-                                <Link href="/projects" className="text-xs text-muted-foreground hover:underline">View your projects</Link>
+                            <CardContent className="p-3 sm:p-6 pt-0">
+                                <div className="text-lg sm:text-2xl font-bold">{projects?.length || 0}</div>
+                                <Link href="/projects" className="text-[9px] sm:text-xs text-muted-foreground hover:underline">View projects</Link>
                             </CardContent>
                             </Card>
                         }
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Task Completion</CardTitle>
-                            <CheckCircle2 className="h-4 w-4 text-muted-foreground" />
+                        <Card className="col-span-1">
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+                            <CardTitle className="text-[10px] sm:text-sm font-medium">Completion</CardTitle>
+                            <CheckCircle2 className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
                             </CardHeader>
-                            <CardContent>
-                            <div className="text-2xl font-bold">{completedTasks} / {totalTasks}</div>
-                            <p className="text-xs text-muted-foreground">tasks completed across your projects</p>
-                            <Progress value={completionPercentage} className="mt-2 h-2" />
+                            <CardContent className="p-3 sm:p-6 pt-0">
+                            <div className="text-lg sm:text-2xl font-bold">{completedTasks} / {totalTasks}</div>
+                            <Progress value={completionPercentage} className="mt-1.5 sm:mt-2 h-1.5 sm:h-2" />
                             </CardContent>
                         </Card>
-                        <Card className={overdueTasks > 0 ? 'border-destructive/50 text-destructive' : ''}>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                            <CardTitle className="text-sm font-medium">Overdue Tasks</CardTitle>
-                            <AlertTriangle className="h-4 w-4 text-muted-foreground" />
+                        <Card className={cn("col-span-1", overdueTasks > 0 ? 'border-destructive/50 text-destructive' : '')}>
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+                            <CardTitle className="text-[10px] sm:text-sm font-medium">Overdue</CardTitle>
+                            <AlertTriangle className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
                             </CardHeader>
-                            <CardContent>
-                            <div className="text-2xl font-bold">{overdueTasks}</div>
-                            <p className="text-xs text-muted-foreground">tasks are past their due date</p>
+                            <CardContent className="p-3 sm:p-6 pt-0">
+                            <div className="text-lg sm:text-2xl font-bold">{overdueTasks}</div>
+                            <p className="text-[9px] sm:text-xs text-muted-foreground truncate">Past due date</p>
                             </CardContent>
                         </Card>
-                        <Card>
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                                <CardTitle className="text-sm font-medium">My Open Tickets</CardTitle>
-                                <LifeBuoy className="h-4 w-4 text-muted-foreground" />
+                        <Card className="col-span-1">
+                            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+                                <CardTitle className="text-[10px] sm:text-sm font-medium">Open Tickets</CardTitle>
+                                <LifeBuoy className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
                             </CardHeader>
-                            <CardContent>
-                                <div className="text-2xl font-bold">{myOpenTickets.length}</div>
-                                <Link href="/tickets" className="text-xs text-muted-foreground hover:underline">View tickets</Link>
+                            <CardContent className="p-3 sm:p-6 pt-0">
+                                <div className="text-lg sm:text-2xl font-bold">{myOpenTickets.length}</div>
+                                <Link href="/tickets" className="text-[9px] sm:text-xs text-muted-foreground hover:underline">View tickets</Link>
                             </CardContent>
                         </Card>
                         </div>
