@@ -1,6 +1,4 @@
 
-export type AnimationType = 'none' | 'scroll-up' | 'scroll-down' | 'scroll-left' | 'pulse';
-
 export type Layout = {
   i: string;
   x: number;
@@ -32,9 +30,6 @@ export type DashboardSettings = {
       [breakpoint: string]: Layout[];
     };
     activeLayout?: 'layout_1' | 'layout_2';
-    widgetAnimations?: {
-        [widgetId: string]: AnimationType;
-    };
     groupTaskHistoryColumns?: {
         time: boolean;
         hoursLogged: boolean;

@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType, Meeting, Schedule, GeneralTask, Inspection, Troubleshooting } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, Meeting, Schedule, GeneralTask, Inspection, Troubleshooting } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video, ClipboardCheck, Moon, ShieldQuestion, ListTodo } from 'lucide-react';
@@ -25,7 +26,6 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useSidebar } from '@/components/ui/sidebar';
 import { Separator } from '@/components/ui/separator';
-import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
 import DeclinedHandoverNotification from '@/components/dashboard/declined-handover-notification';
 
@@ -52,7 +52,7 @@ const leaveStatusColors: Record<LeaveRequestStatus, string> = {
     Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
-type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'widgetAnimations' | 'groupTaskHistoryColumns' | 'siteDetailsCameraColumns' | 'siteDetailsNvrColumns' | 'siteDetailsOtherDeviceColumns' | 'troubleshootingColumns' | 'meetingColumns' | 'generalTaskColumns' | 'siteDetailsColumns'>;
+type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'groupTaskHistoryColumns' | 'siteDetailsCameraColumns' | 'siteDetailsNvrColumns' | 'siteDetailsOtherDeviceColumns' | 'troubleshootingColumns' | 'meetingColumns' | 'generalTaskColumns' | 'siteDetailsColumns'>;
 
 const dashboardItems: { key: SettingsKeys; label: string; description: string }[] = [
     { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
@@ -60,20 +60,12 @@ const dashboardItems: { key: SettingsKeys; label: string; description: string }[
     { key: 'showOverdueTasks', label: 'Overdue Tasks Card', description: 'Shows a card with the count of overdue tasks.'},
     { key: 'showOpenTickets', label: 'Open Tickets Card', description: 'Shows a card with the number of open tickets.'},
     { key: 'showHoursLogged', label: 'Hours Logged Card', description: 'Shows a card with the total hours logged.'},
-    { key: 'showRecentActivity', label: 'Recent Activity', description: 'Shows a feed of recent system activities.'},
+    { key: 'showRecentActivity', label: 'Recent Activity', description: 'Shows an overview of recent system activities.'},
     { key: 'showUpcomingSchedule', label: 'Upcoming Schedule', description: 'Shows a list of upcoming scheduled items.'},
     { key: 'showActiveProjects', label: 'Active Projects Table', description: 'Shows a table of active projects.'},
     { key: 'showAllTickets', label: 'Tickets Table', description: 'Shows a table of the most recent tickets.'},
     { key: 'showRecentRequests', label: 'Recent Requests', description: 'Shows a feed of new signups, leave requests, etc.' },
     { key: 'showLiveFeed', label: 'Live Feed', description: 'Shows a live feed of all application updates.' }
-];
-
-const animations: { value: AnimationType; label: string }[] = [
-    { value: 'none', label: 'None' },
-    { value: 'scroll-up', label: 'Scroll Up' },
-    { value: 'scroll-down', label: 'Scroll Down' },
-    { value: 'scroll-left', label: 'Scroll Left' },
-    { value: 'pulse', label: 'Pulse' },
 ];
 
 export default function DashboardPage() {
@@ -82,11 +74,10 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
-  const [now, setNow] = useState(new Date());
+  const [now, setNow] = useState<Date | null>(null);
 
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [settings, setSettings] = useState<DashboardSettings>({});
-  const [widgetAnimations, setWidgetAnimations] = useState<{ [key: string]: AnimationType }>({});
   const [isSaving, setIsSaving] = useState(false);
   const [isEditLayout, setIsEditLayout] = useState(false);
   const { open, toggleSidebar } = useSidebar();
@@ -94,8 +85,9 @@ export default function DashboardPage() {
   const [currentLayouts, setCurrentLayouts] = useState<{[key: string]: Layout[]}>();
   const [activeLayoutSlot, setActiveLayoutSlot] = useState<'layout_1' | 'layout_2'>('layout_1');
 
-
   useEffect(() => {
+    // Avoid hydration mismatch by initializing time on mount
+    setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
   }, []);
@@ -107,9 +99,6 @@ export default function DashboardPage() {
               initialSettings[item.key] = profile.dashboardSettings[item.key] ?? true;
           }
           setSettings(initialSettings);
-          if (profile.dashboardSettings.widgetAnimations) {
-            setWidgetAnimations(profile.dashboardSettings.widgetAnimations);
-          }
       } else {
           const defaultSettings: DashboardSettings = {};
           dashboardItems.forEach(item => defaultSettings[item.key as keyof DashboardSettings] = true);
@@ -459,7 +448,10 @@ export default function DashboardPage() {
   const totalTasks = allTasks?.length || 0;
   const completedTasks = allTasks?.filter(t => t.status === 'Done').length || 0;
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-  const overdueTasks = allTasks?.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length || 0;
+  const overdueTasks = allTasks?.filter(t => {
+    if (!now) return false;
+    return new Date(t.dueDate) < now && t.status !== 'Done';
+  }).length || 0;
   
   const upcomingVisits = useMemo(() => {
     if (!amcs || !isAdmin) return [];
@@ -1006,7 +998,6 @@ export default function DashboardPage() {
         const newDashboardSettings = {
             ...profile.dashboardSettings,
             ...settings,
-            widgetAnimations,
         };
 
         updateDocumentNonBlocking(userDocRef, { dashboardSettings: newDashboardSettings });
@@ -1020,24 +1011,6 @@ export default function DashboardPage() {
         });
         setIsSaving(false);
         setIsSettingsOpen(false);
-    };
-
-    const getAnimationClass = (widgetId: string) => {
-      if (open) return '';
-      const animationType = widgetAnimations?.[widgetId] || 'none';
-  
-      switch (animationType) {
-        case 'scroll-up':
-          return 'animate-marquee-up';
-        case 'scroll-down':
-          return 'animate-marquee-down';
-        case 'scroll-left':
-          return 'animate-marquee';
-        case 'pulse':
-          return 'animate-pulse';
-        default:
-          return '';
-      }
     };
 
   const isUserOnOffDay = useMemo(() => {
@@ -1259,7 +1232,7 @@ export default function DashboardPage() {
                                         <div className="flex items-center -space-x-2">
                                         {staffMembers.slice(0, 3).map(member => (
                                             <Avatar key={member.uid} className="h-8 w-8 border-2 border-background">
-                                                <AvatarImage src={allUsers?.find(u => u.uid === member.uid)?.photoURL || undefined} />
+                                                <AvatarImage src={allUsers?.find(u => u.uid === member.uid)?.photoURL || undefined} className="object-cover" />
                                                 <AvatarFallback>{member.displayName?.charAt(0) || '?'}</AvatarFallback>
                                             </Avatar>
                                         ))}
@@ -1344,94 +1317,49 @@ export default function DashboardPage() {
                     <CardDescription className="text-xs">An overview of recent signups, leave, and purchase requests.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
-                    <div className={getAnimationClass('recentRequests')}>
-                        <Table>
-                            <TableHeader>
-                                 <TableRow>
-                                    <TableHead className="text-xs">Type</TableHead>
-                                    <TableHead className="text-xs">Details</TableHead>
-                                    <TableHead className="text-xs">Requested By</TableHead>
-                                    <TableHead className="text-xs">Status</TableHead>
-                                    <TableHead className="text-xs">Date</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody className="text-xs">
-                                {recentRequests && recentRequests.length > 0 ? recentRequests.map(req => {
-                                let statusBadge;
-                                switch(req.type) {
-                                    case 'New Signup':
-                                    statusBadge = <Badge variant="outline">Pending Approval</Badge>;
-                                    break;
-                                    case 'User Disabled':
-                                    statusBadge = <Badge variant="destructive">Disabled</Badge>;
-                                    break;
-                                    case 'Leave Request':
-                                    statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;
-                                    break;
-                                    case 'Purchase Request':
-                                    statusBadge = <Badge className={cn(purchaseStatusColors[req.status as PurchaseRequestStatus])}>{req.status}</Badge>;
-                                    break;
-                                    default:
-                                    statusBadge = <Badge>{req.status}</Badge>;
-                                }
-                                return (
-                                <TableRow key={`${req.id}-1`} className="cursor-pointer" onClick={() => router.push(req.link)}>
-                                    <TableCell className="font-medium">{req.type}</TableCell>
-                                    <TableCell>{req.title}</TableCell>
-                                    <TableCell>{req.requestedBy}</TableCell>
-                                    <TableCell>{statusBadge}</TableCell>
-                                    <TableCell>{formatDistanceToNow(new Date(req.timestamp), { addSuffix: true })}</TableCell>
-                                </TableRow>
-                                )
-                            }) : (
-                                <TableRow><TableCell colSpan={5} className="text-center h-24 text-xs">No recent requests.</TableCell></TableRow>
-                            )}
-                            </TableBody>
-                        </Table>
-                        <Table>
-                            <TableHeader className="invisible">
-                                 <TableRow>
-                                    <TableHead>Type</TableHead>
-                                    <TableHead>Details</TableHead>
-                                    <TableHead>Requested By</TableHead>
-                                    <TableHead>Status</TableHead>
-                                    <TableHead>Date</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody className="text-xs">
-                                {recentRequests && recentRequests.length > 0 ? recentRequests.map(req => {
-                                let statusBadge;
-                                switch(req.type) {
-                                    case 'New Signup':
-                                    statusBadge = <Badge variant="outline">Pending Approval</Badge>;
-                                    break;
-                                    case 'User Disabled':
-                                    statusBadge = <Badge variant="destructive">Disabled</Badge>;
-                                    break;
-                                    case 'Leave Request':
-                                    statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;
-                                    break;
-                                    case 'Purchase Request':
-                                    statusBadge = <Badge className={cn(purchaseStatusColors[req.status as PurchaseRequestStatus])}>{req.status}</Badge>;
-                                    break;
-                                    default:
-                                    statusBadge = <Badge>{req.status}</Badge>;
-                                }
-                                return (
-                                <TableRow key={`${req.id}-2`} className="cursor-pointer" onClick={() => router.push(req.link)}>
-                                    <TableCell className="font-medium">{req.type}</TableCell>
-                                    <TableCell>{req.title}</TableCell>
-                                    <TableCell>{req.requestedBy}</TableCell>
-                                    <TableCell>{statusBadge}</TableCell>
-                                    <TableCell>{formatDistanceToNow(new Date(req.timestamp), { addSuffix: true })}</TableCell>
-                                </TableRow>
-                                )
-                            }) : (
-                                <TableRow><TableCell colSpan={5} className="text-center h-24 text-xs">No recent requests.</TableCell></TableRow>
-                            )}
-                            </TableBody>
-                        </Table>
-                    </div>
+                    <Table>
+                        <TableHeader>
+                             <TableRow>
+                                <TableHead className="text-xs">Type</TableHead>
+                                <TableHead className="text-xs">Details</TableHead>
+                                <TableHead className="text-xs">Requested By</TableHead>
+                                <TableHead className="text-xs">Status</TableHead>
+                                <TableHead className="text-xs">Date</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="text-xs">
+                            {recentRequests && recentRequests.length > 0 ? recentRequests.map(req => {
+                            let statusBadge;
+                            switch(req.type) {
+                                case 'New Signup':
+                                statusBadge = <Badge variant="outline">Pending Approval</Badge>;
+                                break;
+                                case 'User Disabled':
+                                statusBadge = <Badge variant="destructive">Disabled</Badge>;
+                                break;
+                                case 'Leave Request':
+                                statusBadge = <Badge className={cn(leaveStatusColors[req.status as LeaveRequestStatus])}>{req.status}</Badge>;
+                                break;
+                                case 'Purchase Request':
+                                statusBadge = <Badge className={cn(purchaseStatusColors[req.status as PurchaseRequestStatus])}>{req.status}</Badge>;
+                                break;
+                                default:
+                                statusBadge = <Badge>{req.status}</Badge>;
+                            }
+                            return (
+                            <TableRow key={req.id} className="cursor-pointer" onClick={() => router.push(req.link)}>
+                                <TableCell className="font-medium">{req.type}</TableCell>
+                                <TableCell>{req.title}</TableCell>
+                                <TableCell>{req.requestedBy}</TableCell>
+                                <TableCell>{statusBadge}</TableCell>
+                                <TableCell>{formatDistanceToNow(new Date(req.timestamp), { addSuffix: true })}</TableCell>
+                            </TableRow>
+                            )
+                        }) : (
+                            <TableRow><TableCell colSpan={5} className="text-center h-24 text-xs">No recent requests.</TableCell></TableRow>
+                        )}
+                        </TableBody>
+                    </Table>
                 </CardContent>
             </Card>
         )},
@@ -1445,43 +1373,23 @@ export default function DashboardPage() {
                     {liveFeedActivities.length === 0 ? (
                        <p className="text-xs text-muted-foreground text-center py-4">No recent updates in the last 24 hours.</p>
                     ) : (
-                        <div className={getAnimationClass('liveFeed')}>
-                            <div className="space-y-4 p-6">
-                                {liveFeedActivities.slice(0, 10).map(item => (
-                                <div key={`${item.id}-1`} className="flex items-center gap-4">
-                                    {item.icon && <div className="p-2 bg-muted rounded-full">{item.icon}</div>}
-                                    <div className="flex-1">
-                                        <p className="text-xs font-medium">
-                                            {item.title}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {item.description}
-                                            {' | '}
-                                            {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
-                                        </p>
-                                    </div>
-                                    <Button asChild variant="secondary" size="sm" onClick={() => router.push(item.link)}>View</Button>
+                        <div className="space-y-4 p-6">
+                            {liveFeedActivities.slice(0, 10).map(item => (
+                            <div key={item.id} className="flex items-center gap-4">
+                                {item.icon && <div className="p-2 bg-muted rounded-full">{item.icon}</div>}
+                                <div className="flex-1">
+                                    <p className="text-xs font-medium">
+                                        {item.title}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {item.description}
+                                        {' | '}
+                                        {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
+                                    </p>
                                 </div>
-                            ))}
+                                <Button asChild variant="secondary" size="sm" onClick={() => router.push(item.link)}>View</Button>
                             </div>
-                             <div className="space-y-4 p-6">
-                                {liveFeedActivities.slice(0, 10).map(item => (
-                                <div key={`${item.id}-2`} className="flex items-center gap-4">
-                                    {item.icon && <div className="p-2 bg-muted rounded-full">{item.icon}</div>}
-                                    <div className="flex-1">
-                                        <p className="text-xs font-medium">
-                                            {item.title}
-                                        </p>
-                                        <p className="text-xs text-muted-foreground">
-                                            {item.description}
-                                            {' | '}
-                                            {formatDistanceToNow(new Date(item.timestamp), { addSuffix: true })}
-                                        </p>
-                                    </div>
-                                    <Button asChild variant="secondary" size="sm" onClick={() => router.push(item.link)}>View</Button>
-                                </div>
-                            ))}
-                            </div>
+                        ))}
                         </div>
                     )}
                 </CardContent>
@@ -1507,7 +1415,7 @@ export default function DashboardPage() {
               <div className="flex items-center gap-4">
                   {companyProfile?.logoUrl && (
                       <Avatar className="h-16 w-16 hidden sm:flex">
-                          <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
+                          <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} className="object-cover" />
                           <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                       </Avatar>
                   )}
@@ -1554,15 +1462,11 @@ export default function DashboardPage() {
                 isDraggable={isEditLayout}
                 isResizable={isEditLayout}
             >
-                {dashboardWidgets.filter(w => w.show).map(widget => {
-                    const isFeed = widget.id === 'recentRequests' || widget.id === 'liveFeed';
-                    const animationClass = !isFeed ? getAnimationClass(widget.id) : '';
-                    return (
-                        <div key={widget.id} className={cn("overflow-hidden", animationClass)}>
-                            {widget.content}
-                        </div>
-                    )
-                })}
+                {dashboardWidgets.filter(w => w.show).map(widget => (
+                    <div key={widget.id} className="overflow-hidden">
+                        {widget.content}
+                    </div>
+                ))}
             </ResponsiveGridLayout>
 
              <Sheet open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
@@ -1587,33 +1491,6 @@ export default function DashboardPage() {
                                 />
                             </div>
                         ))}
-                        <Separator className="my-4" />
-                        <div className="space-y-2">
-                            <h4 className="font-semibold text-foreground">Widget Animations</h4>
-                            <p className="text-sm text-muted-foreground">Select an animation for each widget.</p>
-                            <div className="space-y-4 pt-2">
-                                {dashboardItems.map(({ key, label }) => (
-                                    <div key={`anim-${key}`} className="flex items-center justify-between">
-                                        <Label htmlFor={`anim-select-${key}`}>{label}</Label>
-                                        <Select
-                                            value={widgetAnimations[key] || 'none'}
-                                            onValueChange={(value: AnimationType) => {
-                                                setWidgetAnimations(prev => ({...prev, [key]: value}));
-                                            }}
-                                        >
-                                            <SelectTrigger id={`anim-select-${key}`} className="w-[180px]">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                {animations.map(anim => (
-                                                    <SelectItem key={anim.value} value={anim.value}>{anim.label}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
                     </div>
                     <SheetFooter>
                         <Button variant="outline" onClick={() => setIsSettingsOpen(false)}>Cancel</Button>
@@ -1632,7 +1509,7 @@ export default function DashboardPage() {
         <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
             {companyProfile?.logoUrl && (
                 <Avatar className="h-12 w-12 sm:h-16 sm:w-16">
-                    <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} />
+                    <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name || ''} className="object-cover" />
                     <AvatarFallback>{companyProfile.name?.charAt(0) || 'D'}</AvatarFallback>
                 </Avatar>
             )}
@@ -1641,7 +1518,7 @@ export default function DashboardPage() {
                 <div className="flex flex-col sm:flex-row sm:items-center sm:gap-2">
                     <p className="text-[10px] sm:text-xs text-muted-foreground font-medium uppercase tracking-widest">Dashboard</p>
                     <span className="hidden sm:inline text-muted-foreground">•</span>
-                    <p className="text-[10px] sm:text-xs text-primary font-bold">{format(now, 'eeee, MMM dd, yyyy')}</p>
+                    <p className="text-[10px] sm:text-xs text-primary font-bold">{now ? format(now, 'eeee, MMM dd, yyyy') : ''}</p>
                 </div>
             </div>
         </div>
@@ -1663,9 +1540,7 @@ export default function DashboardPage() {
         )}
 
         <div className="space-y-4 sm:space-y-8">
-            {/* Today's Daily Plan and Pending Categories Grid */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-                {/* 1. Today's Daily Plan Section */}
                 {(profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager') && (
                     <section>
                         <div className="flex items-center justify-between mb-2 sm:mb-3 px-1">
@@ -1673,7 +1548,7 @@ export default function DashboardPage() {
                                 <ClipboardList className="text-primary h-4 w-4 sm:h-5 sm:w-5" /> 
                                 Today's Daily Plan
                                 <span className="hidden sm:inline text-xs font-normal text-muted-foreground ml-1">
-                                    — {format(new Date(), 'eeee, MMM dd')}
+                                    — {now ? format(now, 'eeee, MMM dd') : ''}
                                 </span>
                             </h2>
                             {dailyPlanItems.length > 0 && <Badge variant="secondary" className="h-5 sm:h-6 font-bold text-[10px] sm:text-xs">{dailyPlanItems.length} Tasks</Badge>}
@@ -1724,7 +1599,6 @@ export default function DashboardPage() {
                     </section>
                 )}
 
-                {/* 2. Uncompleted Categories / Pending Work Section */}
                 {(profile?.role === 'staff' || profile?.role === 'sales' || profile?.role === 'manager') && (
                     <section>
                         <div className="flex items-center justify-between mb-2 sm:mb-3 px-1">

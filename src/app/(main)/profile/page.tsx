@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, FormEvent, useMemo, useRef } from 'react';
@@ -113,7 +114,6 @@ export default function ProfilePage() {
     }
   };
 
-  // Camera Handlers
   const startCamera = async () => {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ 
@@ -151,7 +151,6 @@ export default function ProfilePage() {
       const canvas = canvasRef.current;
       const context = canvas.getContext('2d');
       if (context) {
-        // Capture a square from the center of the video
         const size = Math.min(video.videoWidth, video.videoHeight);
         const startX = (video.videoWidth - size) / 2;
         const startY = (video.videoHeight - size) / 2;
@@ -187,9 +186,7 @@ export default function ProfilePage() {
       };
       await updateDoc(userDocRef, dataToUpdate);
 
-      // Update profile in auth context
-      const updatedProfile = { ...profile, ...dataToUpdate };
-      setProfile(updatedProfile);
+      setProfile({ ...profile, ...dataToUpdate });
 
       toast({
         title: 'Profile Updated',
@@ -225,14 +222,7 @@ export default function ProfilePage() {
         });
         return;
     }
-    if (!profile || !profile.email) {
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'Could not find user information.',
-        });
-        return;
-    }
+    if (!profile || !profile.email) return;
 
     setIsChangingPassword(true);
     const auth = getAuth();
@@ -290,31 +280,13 @@ export default function ProfilePage() {
   const isLoading = isAuthLoading || isClientLoading;
 
   if (isLoading) {
-    return (
-        <div>
-            <Skeleton className="h-8 w-36 mb-6" />
-            <Card>
-            <CardHeader>
-                <Skeleton className="h-7 w-48" />
-                <Skeleton className="h-4 w-64 mt-2" />
-            </CardHeader>
-            <CardContent className="space-y-6 pt-6">
-                <Skeleton className="h-24 w-24 rounded-full mx-auto" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-                <Skeleton className="h-10 w-full" />
-            </CardContent>
-            </Card>
-        </div>
-    );
+    return <Skeleton className="h-screen w-full" />;
   }
 
-  if (!profile) {
-    return <div>User not found.</div>;
-  }
-  
+  if (!profile) return <div>User not found.</div>;
+
   return (
-    <div>
+    <div className="max-w-6xl mx-auto pb-12">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
             <ArrowLeft />
             Back
@@ -325,14 +297,13 @@ export default function ProfilePage() {
                     <div className="flex justify-between items-start">
                         <div>
                             <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
-                            <CardDescription>Update your personal details.</CardDescription>
+                            {profile.lastLoginAt && (
+                                <div className="mt-2 flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full text-xs font-medium w-fit">
+                                    <Clock className="h-3.5 w-3.5 text-primary" />
+                                    <span>Last Active: {format(new Date(profile.lastLoginAt), 'MMM dd, yyyy p')}</span>
+                                </div>
+                            )}
                         </div>
-                        {profile.lastLoginAt && (
-                            <div className="flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full text-xs font-medium">
-                                <Clock className="h-3.5 w-3.5 text-primary" />
-                                <span>Last Active: {format(new Date(profile.lastLoginAt), 'MMM dd, yyyy p')}</span>
-                            </div>
-                        )}
                     </div>
                 </CardHeader>
                 <CardContent className="pt-6">
@@ -413,11 +384,31 @@ export default function ProfilePage() {
             <div className="space-y-8">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg">Change Password</CardTitle>
-                        <CardDescription>Update your login credentials.</CardDescription>
+                        <CardTitle className="text-lg">Security & Notifications</CardTitle>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="space-y-6">
+                        <div className="space-y-4">
+                            <Label className="text-sm font-semibold">Push Notifications</Label>
+                            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                                <div className="flex items-center gap-2">
+                                    <Bell className={cn("h-4 w-4", isNotificationEnabled ? "text-primary" : "text-muted-foreground")} />
+                                    <span className="text-sm font-medium">{isNotificationEnabled ? 'Enabled' : 'Disabled'}</span>
+                                </div>
+                                <Button 
+                                    variant="outline" 
+                                    size="sm" 
+                                    onClick={handleNotificationSubscription} 
+                                    disabled={isSubscribing || isNotificationEnabled}
+                                >
+                                    {isSubscribing ? 'Wait...' : isNotificationEnabled ? 'Subscribed' : 'Enable'}
+                                </Button>
+                            </div>
+                        </div>
+
+                        <Separator />
+
                         <form onSubmit={handlePasswordChange} className="space-y-4">
+                            <Label className="text-sm font-semibold">Change Password</Label>
                             <div className="grid gap-2">
                                 <Label htmlFor="currentPassword">Current Password</Label>
                                 <Input id="currentPassword" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
@@ -437,42 +428,23 @@ export default function ProfilePage() {
                     </CardContent>
                 </Card>
 
-                <Card>
-                    <CardHeader>
-                        <CardTitle className="text-lg">Push Notifications</CardTitle>
-                        <CardDescription>Stay updated on this device.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
-                            <div className="flex items-center gap-2">
-                                <Bell className={cn("h-4 w-4", isNotificationEnabled ? "text-primary" : "text-muted-foreground")} />
-                                <span className="text-sm font-medium">{isNotificationEnabled ? 'Enabled' : 'Disabled'}</span>
-                            </div>
-                            <Button 
-                                variant="outline" 
-                                size="sm" 
-                                onClick={handleNotificationSubscription} 
-                                disabled={isSubscribing || isNotificationEnabled}
-                            >
-                                {isSubscribing ? 'Processing...' : isNotificationEnabled ? 'Subscribed' : 'Enable'}
-                            </Button>
-                        </div>
-                    </CardContent>
-                </Card>
-
                 {profile.loginHistory && profile.loginHistory.length > 0 && (
                     <Card>
                         <CardHeader>
                             <CardTitle className="text-lg">Recent Sessions</CardTitle>
-                            <CardDescription>Your 5 most recent sign-ins.</CardDescription>
                         </CardHeader>
                         <CardContent>
-                            <div className="space-y-3">
-                                {profile.loginHistory.slice(-5).reverse().map((timestamp, i) => (
-                                    <div key={i} className="flex items-center gap-3 text-xs">
-                                        <div className="h-1.5 w-1.5 rounded-full bg-primary" />
-                                        <span className="text-muted-foreground font-medium">
-                                            {format(new Date(timestamp), 'MMM dd, p')}
+                            <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
+                                {profile.loginHistory.slice(-10).reverse().map((timestamp, i) => (
+                                    <div key={i} className="flex items-center justify-between text-xs p-2 border rounded-md">
+                                        <div className="flex items-center gap-2">
+                                            <div className="h-1.5 w-1.5 rounded-full bg-primary" />
+                                            <span className="font-medium">
+                                                {format(new Date(timestamp), 'MMM dd, yyyy')}
+                                            </span>
+                                        </div>
+                                        <span className="text-muted-foreground">
+                                            {format(new Date(timestamp), 'p')}
                                         </span>
                                     </div>
                                 ))}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo } from 'react';
@@ -289,7 +290,7 @@ export default function EditUserPage() {
 
   if (isLoading || currentUserProfile?.role !== 'admin') {
     return (
-        <div>
+        <div className="space-y-6">
             <Skeleton className="h-8 w-36 mb-6" />
             <Card>
             <CardHeader>
@@ -315,9 +316,11 @@ export default function EditUserPage() {
   const safeFormatDate = (dateStr: string | undefined | null) => {
     if (!dateStr) return 'Never';
     try {
-        return format(new Date(dateStr), 'MMM dd, yyyy, p');
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return 'Never';
+        return format(d, 'MMM dd, yyyy, p');
     } catch (e) {
-        return dateStr;
+        return 'Never';
     }
   };
 
@@ -339,7 +342,7 @@ export default function EditUserPage() {
                     <CardContent className="pt-6">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
                             <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
-                                <Avatar className="h-32 w-32">
+                                <Avatar className="h-32 w-32 border-4 border-muted">
                                     <AvatarImage src={photoURL || undefined} alt={userToEdit.displayName || ''} className="object-cover" />
                                     <AvatarFallback className="text-4xl">{firstName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
                                 </Avatar>
@@ -541,7 +544,7 @@ export default function EditUserPage() {
                         {userToEdit.loginHistory && userToEdit.loginHistory.length > 0 && (
                             <div className="pt-2">
                                 <Label className="text-xs text-muted-foreground uppercase font-bold">Recent Sessions</Label>
-                                <div className="mt-2 space-y-2 max-h-48 overflow-y-auto pr-2">
+                                <div className="mt-2 space-y-2 max-h-48 overflow-y-auto pr-2 border rounded-md p-2">
                                     {userToEdit.loginHistory.slice(-10).reverse().map((ts, i) => (
                                         <div key={i} className="text-xs p-2 bg-muted/50 rounded flex justify-between items-center">
                                             <span>{format(new Date(ts), 'MMM dd, yyyy')}</span>
