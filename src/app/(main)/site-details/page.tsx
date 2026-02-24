@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -98,7 +97,8 @@ export default function SiteDetailsPage() {
           detail.name.toLowerCase().includes(lowercasedFilter) ||
           detail.clientName.toLowerCase().includes(lowercasedFilter) ||
           (detail.projectName || '').toLowerCase().includes(lowercasedFilter) ||
-          (detail.address || '').toLowerCase().includes(lowercasedFilter)
+          (detail.address || '').toLowerCase().includes(lowercasedFilter) ||
+          (detail.mccId || '').toLowerCase().includes(lowercasedFilter)
         );
     }
 
@@ -248,7 +248,7 @@ export default function SiteDetailsPage() {
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
-                          placeholder="Search by name, client, project, or address..."
+                          placeholder="Search by name, client, project, Entity ID or address..."
                           value={searchTerm}
                           onChange={(e) => setSearchTerm(e.target.value)}
                           className="pl-8"
