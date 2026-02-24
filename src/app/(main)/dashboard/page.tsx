@@ -3,10 +3,10 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, updateDocumentNonBlocking, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType, Meeting, Schedule, GeneralTask, Inspection } from '@/lib/types';
+import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, AnimationType, Meeting, Schedule, GeneralTask, Inspection, Troubleshooting } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video, ClipboardCheck, Moon } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video, ClipboardCheck, Moon, ShieldQuestion } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -144,6 +144,12 @@ export default function DashboardPage() {
     return collection(firestore, 'amcs');
   }, [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+
+  const troubleshootingsCollection = useMemoFirebase(() => {
+    if (!firestore) return null;
+    return collection(firestore, 'troubleshooting');
+  }, [firestore]);
+  const { data: troubleshootings, isLoading: isTroubleshootingsLoading } = useCollection<Troubleshooting>(troubleshootingsCollection);
 
   const appointmentsQuery = useMemoFirebase(() => {
     if (!firestore || !profile) return null;
@@ -310,7 +316,7 @@ export default function DashboardPage() {
       .slice(0, 7);
   }, [allHandoversData, projects, tickets, profile?.lastClearedActivityTimestamp, isAdmin]);
 
-  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading || isSchedulesLoading || isGeneralTasksLoading || isInspectionsLoading;
+  const isLoading = isProjectsLoading || isClientsLoading || isAmcsLoading || isAppointmentsLoading || isAuthLoading || isSiteVisitsLoading || isHandoversLoading || isAllHandoversLoading || isTicketsLoading || isCompanyProfileLoading || isPurchaseRequestsLoading || isLeaveRequestsLoading || isAllUsersLoading || isMeetingsLoading || isSchedulesLoading || isGeneralTasksLoading || isInspectionsLoading || isTroubleshootingsLoading;
 
   const liveFeedActivities = useMemo(() => {
     if (isLoading || !isAdmin) return [];
@@ -718,7 +724,7 @@ export default function DashboardPage() {
        if (allTasks.length === 0) return !handoverAccepted;
        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
        const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-       const isComplete = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 >= 100 : allTasks.every(t => t.status === 'Done');
+       const isComplete = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : allTasks.every(t => t.status === 'Done');
        return !(isComplete && handoverAccepted);
     });
 
@@ -1156,7 +1162,7 @@ export default function DashboardPage() {
                                 
                                 // Filter out client users from the avatar list
                                 const staffMembers = (project.members || []).filter(m => {
-                                  const user = allUsers?.find(u => u.uid === member.uid);
+                                  const user = allUsers?.find(u => u.uid === m.uid);
                                   return user?.role !== 'client';
                                 });
 
