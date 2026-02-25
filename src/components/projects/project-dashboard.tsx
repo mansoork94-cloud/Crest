@@ -4,7 +4,7 @@ import type { Project, ProjectHandover, WorkScope } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileBadge } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -97,6 +97,16 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                    </Link>
                  </Button>
                )}
+               
+               {completionPercentage >= 100 && (
+                 <Button asChild variant="secondary" className="gap-2">
+                   <Link href={`/projects/${project.id}/certificate`}>
+                     <FileBadge className="h-4 w-4" />
+                     View Certificate
+                   </Link>
+                 </Button>
+               )}
+
                {completionPercentage >= 100 && !isClient && (
                  <Button onClick={() => setShowHandoverDialog(true)} disabled={isHandoverAccepted}>Hand over</Button>
                )}
