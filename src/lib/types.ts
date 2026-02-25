@@ -749,3 +749,14 @@ export type GeneralTask = {
   createdAt: string;
   updatedAt: string;
 };
+
+export type PPMReport = {
+  id: string;
+  visitId: string;
+  amcId: string;
+  createdAt: string;
+  items: InspectionItem[];
+  summary?: string;
+  clientRepresentativeName?: string;
+  clientSignature?: string;
+};

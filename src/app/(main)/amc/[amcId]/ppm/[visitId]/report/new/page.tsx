@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -106,6 +107,7 @@ const inspectionItemSchema = z.object({
 
 const ppmReportSchema = z.object({
   summary: z.string().optional(),
+  clientRepresentativeName: z.string().min(1, 'Client Representative Name is required'),
   items: z.array(inspectionItemSchema),
 });
 
@@ -127,6 +129,7 @@ export default function NewPpmReportPage() {
     defaultValues: {
       items: [],
       summary: '',
+      clientRepresentativeName: '',
     },
   });
 
@@ -160,6 +163,7 @@ export default function NewPpmReportPage() {
       form.reset({
         items: initialItems,
         summary: '',
+        clientRepresentativeName: '',
       });
     }
   }, [amc, form]);
@@ -318,15 +322,28 @@ export default function NewPpmReportPage() {
           
            <Card>
                 <CardHeader>
-                    <CardTitle>Summary</CardTitle>
+                    <CardTitle>Acknowledgement & Summary</CardTitle>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="space-y-6">
+                    <FormField
+                        control={form.control}
+                        name="clientRepresentativeName"
+                        render={({ field }) => (
+                        <FormItem>
+                            <FormLabel>Client Representative Name</FormLabel>
+                            <FormControl>
+                                <Input placeholder="Name of person acknowledging the service" {...field} />
+                            </FormControl>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
                     <FormField
                         control={form.control}
                         name="summary"
                         render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Overall Summary & Recommendations</FormLabel>
+                            <FormLabel>Overall Summary & Recommendations (Optional)</FormLabel>
                             <FormControl>
                                 <Textarea {...field} rows={5} placeholder="Provide a summary of the visit and any recommendations..." />
                             </FormControl>

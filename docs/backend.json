@@ -374,14 +374,6 @@
                     "type": "string",
                     "enum": ["layout_1", "layout_2"],
                     "description": "The currently active dashboard layout slot."
-                },
-                "widgetAnimations": {
-                    "type": "object",
-                    "description": "Animation settings for each dashboard widget. Key is the widget ID.",
-                    "additionalProperties": {
-                        "type": "string",
-                        "enum": ["none", "scroll-up", "scroll-down", "scroll-left", "pulse"]
-                    }
                 }
             }
         },
@@ -390,6 +382,8 @@
             "format": "date-time",
             "description": "Timestamp of when the user last cleared their recent activity feed."
         },
+        "lastLoginAt": { "type": "string", "format": "date-time" },
+        "loginHistory": { "type": "array", "items": { "type": "string" } },
         "createdAt": { "type": "string", "format": "date-time", "description": "Timestamp of when the user account was created." }
       },
       "required": ["uid", "email", "role", "status"]
@@ -753,7 +747,9 @@
           "type": "array",
           "items": { "$ref": "#/backend/entities/InspectionItem" }
         },
-        "summary": { "type": "string", "description": "Overall summary of the visit." }
+        "summary": { "type": "string", "description": "Overall summary of the visit." },
+        "clientRepresentativeName": { "type": "string", "description": "The name of the client representative who signed the report." },
+        "clientSignature": { "type": "string", "description": "Data URI of the client's signature." }
       },
       "required": ["id", "visitId", "amcId", "createdAt", "items"]
     },
