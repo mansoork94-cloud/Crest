@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -126,9 +127,12 @@ export default function ProjectCompletionReportPage() {
                 </div>
               </div>
               <div className="text-right">
-                <h2 className="text-[10px] font-black font-headline uppercase tracking-tighter text-primary">Project Completion Report</h2>
                 <p className="text-[8px] text-muted-foreground font-medium">Date: {format(completionDate, 'PPP')}</p>
               </div>
+            </div>
+
+            <div className="text-center py-2 border-y my-2 border-dashed border-primary/20">
+                <h2 className="text-[14px] font-black font-headline uppercase tracking-widest text-primary">Project Completion Report</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-4 mt-1.5 border-t pt-1.5">
@@ -169,8 +173,8 @@ export default function ProjectCompletionReportPage() {
                     return (
                       <React.Fragment key={scope.id}>
                         <TableRow className="bg-muted/30 hover:bg-muted/30 border-y">
-                          <TableCell colSpan={6} className="h-4 px-3 py-0">
-                            <span className="text-[8px] font-black uppercase tracking-widest text-primary">{scope.name}</span>
+                          <TableCell colSpan={6} className="h-5 px-3 py-0">
+                            <span className="text-[11px] font-black uppercase tracking-widest text-primary">{scope.name}</span>
                           </TableCell>
                         </TableRow>
                         {taskPairs.map((pair, pIdx) => (

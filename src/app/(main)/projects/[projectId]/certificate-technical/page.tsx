@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -114,10 +115,13 @@ export default function TechnicalCompletionReportPage() {
                 </div>
               </div>
               <div className="text-right">
-                <h2 className="text-xs font-black font-headline uppercase tracking-tighter text-foreground/80">Deliverable Verification Sheet</h2>
                 <p className="text-[10px] text-primary font-bold">Ref: PRJ-{project.id.slice(-6).toUpperCase()}</p>
                 <p className="text-[9px] text-muted-foreground">Date: {format(completionDate, 'PPP')}</p>
               </div>
+            </div>
+
+            <div className="text-center py-3 border-y my-3 border-dashed border-primary/20">
+                <h2 className="text-[17px] font-black font-headline uppercase tracking-widest text-foreground/80">Project Completion Report</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-6 mt-3 border-t border-dashed pt-3">
@@ -143,7 +147,7 @@ export default function TechnicalCompletionReportPage() {
                 <section key={scope.id} className="break-inside-avoid">
                     <div className="flex items-center gap-2 mb-2 border-b border-primary/20 pb-1">
                         <ClipboardList className="h-3 w-3 text-primary" />
-                        <h3 className="text-[10px] font-black uppercase tracking-widest text-primary">{scope.name}</h3>
+                        <h3 className="text-[14px] font-black uppercase tracking-widest text-primary">{scope.name}</h3>
                     </div>
                     <div className="deliverable-grid">
                         {scope.tasks.map(task => (
