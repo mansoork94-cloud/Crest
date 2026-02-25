@@ -2,7 +2,7 @@
 'use client';
 
 import { useMemo } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { PPMReport, AMC, CompanyProfile, UserProfile } from '@/lib/types';
@@ -12,7 +12,6 @@ import { Button } from '@/components/ui/button';
 import Link from 'next/link';
 import { ArrowLeft, Printer, Edit } from 'lucide-react';
 import { format } from 'date-fns';
-import { Separator } from '@/components/ui/separator';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
@@ -34,6 +33,7 @@ export default function PpmReportPage() {
   const params = useParams<{ amcId: string; visitId: string; reportId: string }>();
   const { amcId, visitId, reportId } = params;
   const firestore = useFirestore();
+  const router = useRouter();
   const { profile } = useAuth();
 
   const reportRef = useMemoFirebase(() => (firestore ? doc(firestore, 'ppm-reports', reportId) : null), [firestore, reportId]);
@@ -95,11 +95,9 @@ export default function PpmReportPage() {
   if (!report) {
     return (
         <div className="p-6">
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/reports/amc">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to AMC Reports
-                </Link>
+            <Button variant="ghost" onClick={() => router.back()} className="mb-6">
+                <ArrowLeft className="mr-2 h-4 w-4" />
+                Back
             </Button>
             <Card>
                 <CardHeader>
@@ -116,7 +114,7 @@ export default function PpmReportPage() {
   return (
     <div className="max-w-4xl mx-auto pb-12">
       <div className="flex justify-between items-center mb-4 print:hidden">
-        <Button variant="ghost" asChild onClick={() => router.back()}>
+        <Button variant="ghost" onClick={() => router.back()}>
             <ArrowLeft className="mr-2 h-4 w-4" />
             Back
         </Button>
@@ -151,7 +149,6 @@ export default function PpmReportPage() {
         </style>
 
       <div className="space-y-2">
-        {/* Compact Header Section */}
         <Card className="print:shadow-none print:border shadow-sm overflow-hidden">
           <CardContent className="p-4 print:p-2">
              <div className="flex justify-between items-start">
@@ -200,7 +197,6 @@ export default function PpmReportPage() {
           </CardContent>
         </Card>
 
-        {/* Unified High-Density Checklist Table */}
         <section>
             <Card className="print:shadow-none print:border shadow-sm">
                 <CardContent className="p-0">
@@ -257,10 +253,8 @@ export default function PpmReportPage() {
           </section>
         )}
 
-        {/* Integrated Signature Section */}
         <section className="pt-2 print:pt-1">
             <div className="grid grid-cols-2 gap-4 px-2">
-                {/* Internal Verification */}
                 <div className="space-y-1">
                     <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Technical Team</p>
                     <div className="flex items-center gap-3 pt-1">
@@ -278,7 +272,6 @@ export default function PpmReportPage() {
                     </div>
                 </div>
 
-                {/* Client Acknowledgement */}
                 <div className="space-y-1">
                     <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Client Verification</p>
                     <div className="flex items-center gap-3 pt-1">
