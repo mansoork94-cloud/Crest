@@ -131,7 +131,7 @@ export default function ProjectCompletionReportPage() {
             </div>
 
             <div className="text-center py-2 border-y my-2 border-dashed border-primary/20">
-                <h2 className="text-[28px] print:text-[22px] font-black font-headline uppercase tracking-widest text-primary">Project Completion Report</h2>
+                <h2 className="text-xl print:text-base font-black font-headline uppercase tracking-widest text-primary">Project Completion Report</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-4 mt-1.5 border-t pt-1.5">
@@ -244,7 +244,7 @@ export default function ProjectCompletionReportPage() {
                   <p className="text-[9px] font-bold text-foreground leading-none">{leadTechnician?.displayName || 'Authorized Signatory'}</p>
                   <p className="text-[7px] text-muted-foreground uppercase font-medium mt-0.5">Digital Signature</p>
                 </div>
-                <div className="h-10 min-w-[100px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-0.5">
+                <div className="h-10 min-w-[120px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-0.5">
                   {leadTechnician?.signatureURL ? (
                     <img src={leadTechnician.signatureURL} alt="Signature" className="max-h-8 object-contain" />
                   ) : (
@@ -261,7 +261,7 @@ export default function ProjectCompletionReportPage() {
                   <p className="text-[9px] font-bold text-foreground leading-none">{handoverInfo?.representativeName || 'Customer Rep.'}</p>
                   <p className="text-[7px] text-muted-foreground uppercase font-medium mt-0.5">Stamp & Signature</p>
                 </div>
-                <div className="h-10 min-w-[100px] flex items-center justify-center border border-dashed rounded p-0.5">
+                <div className="h-10 min-w-[120px] flex items-center justify-center border border-dashed rounded p-0.5">
                   <div className="signature-line" />
                 </div>
               </div>
