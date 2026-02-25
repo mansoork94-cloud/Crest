@@ -99,34 +99,12 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                )}
                
                {completionPercentage >= 100 && (
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="secondary" className="gap-2">
-                            <FileBadge className="h-4 w-4" />
-                            View Documents
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-56">
-                        <DropdownMenuItem asChild>
-                            <Link href={`/projects/${project.id}/certificate`} className="cursor-pointer flex items-center">
-                                <FileText className="mr-2 h-4 w-4" />
-                                Report Style
-                            </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                            <Link href={`/projects/${project.id}/certificate-technical`} className="cursor-pointer flex items-center">
-                                <ClipboardList className="mr-2 h-4 w-4" />
-                                Technical Style
-                            </Link>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem asChild>
-                            <Link href={`/projects/${project.id}/certificate-classic`} className="cursor-pointer flex items-center">
-                                <LayoutTemplate className="mr-2 h-4 w-4" />
-                                Classic Style
-                            </Link>
-                        </DropdownMenuItem>
-                    </DropdownMenuContent>
-                 </DropdownMenu>
+                 <Button asChild variant="secondary" className="gap-2">
+                    <Link href={`/projects/${project.id}/certificate`}>
+                        <FileText className="h-4 w-4" />
+                        View Project Report
+                    </Link>
+                 </Button>
                )}
 
                {completionPercentage >= 100 && !isClient && (
