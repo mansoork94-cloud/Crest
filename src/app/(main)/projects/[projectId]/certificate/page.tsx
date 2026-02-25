@@ -117,7 +117,7 @@ export default function ProjectCompletionReportPage() {
                   </Avatar>
                 )}
                 <div>
-                  <CardTitle className="font-headline text-[28px] print:text-[22px] font-bold leading-tight">{companyProfile?.name || 'Company Name'}</CardTitle>
+                  <CardTitle className="font-headline text-2xl print:text-lg font-bold leading-tight">{companyProfile?.name || 'Company Name'}</CardTitle>
                   <p className="text-[8px] text-muted-foreground leading-none">{companyProfile?.address}</p>
                   <p className="text-[8px] text-muted-foreground mt-0.5">
                     {companyProfile?.phone && <span>{companyProfile.phone} | </span>}
@@ -173,7 +173,7 @@ export default function ProjectCompletionReportPage() {
                       <React.Fragment key={scope.id}>
                         <TableRow className="bg-muted/30 hover:bg-muted/30 border-y">
                           <TableCell colSpan={6} className="h-6 px-3 py-0.5">
-                            <span className="text-[22px] print:text-[18px] font-black font-headline uppercase tracking-widest text-primary">{scope.name}</span>
+                            <span className="text-lg print:text-base font-black font-headline uppercase tracking-widest text-primary">{scope.name}</span>
                           </TableCell>
                         </TableRow>
                         {taskPairs.map((pair, pIdx) => (
