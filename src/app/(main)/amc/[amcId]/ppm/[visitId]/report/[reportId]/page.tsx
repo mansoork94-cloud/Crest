@@ -54,13 +54,16 @@ export default function PpmReportPage() {
 
   const groupedItems = useMemo(() => {
     if (!report?.items) return {};
-    return report.items.reduce((acc, item) => {
-      if (!acc[item.category]) {
-        acc[item.category] = [];
-      }
-      acc[item.category].push(item);
-      return acc;
-    }, {} as Record<string, PPMReport['items']>);
+    // Filter out N/A items before grouping
+    return report.items
+      .filter(item => item.status !== 'N/A')
+      .reduce((acc, item) => {
+        if (!acc[item.category]) {
+          acc[item.category] = [];
+        }
+        acc[item.category].push(item);
+        return acc;
+      }, {} as Record<string, PPMReport['items']>);
   }, [report]);
 
   const sortedCategories = useMemo(() => {
@@ -172,9 +175,10 @@ export default function PpmReportPage() {
           <CardContent className="grid md:grid-cols-4 gap-2 text-xs p-2 pt-2">
             <div><span className="font-semibold">Visit Date:</span> {visit ? format(new Date(visit.scheduledDate), 'PPP') : 'Loading...'}</div>
             <div><span className="font-semibold">Technicians:</span> {visit ? (visit.members?.map(m => m.displayName).join(', ') || 'N/A') : 'Loading...'}</div>
-            <div><span className="font-semibold">AMC Type:</span> {amc?.amcType || 'N/A'}</div>
+            
             {amc?.amcType === 'ADMCC' && (
                 <>
+                    <div><span className="font-semibold">AMC Type:</span> ADMCC</div>
                     <div><span className="font-semibold">Entity ID:</span> {amc.mccId || 'N/A'}</div>
                     <div><span className="font-semibold">Total Cameras:</span> {amc.totalCamera ?? 'N/A'}</div>
                     <div><span className="font-semibold">Total NVRs:</span> {amc.totalNVR ?? 'N/A'}</div>
@@ -213,14 +217,16 @@ export default function PpmReportPage() {
           </Card>
         ))}
 
-        <Card>
-            <CardHeader className="p-2">
-                <CardTitle className="text-sm">Summary & Recommendations</CardTitle>
-            </CardHeader>
-            <CardContent className="p-2 pt-0">
-                <p className="whitespace-pre-wrap text-xs">{report.summary || 'No summary provided.'}</p>
-            </CardContent>
-        </Card>
+        {report.summary && (
+          <Card>
+              <CardHeader className="p-2">
+                  <CardTitle className="text-sm">Summary & Recommendations</CardTitle>
+              </CardHeader>
+              <CardContent className="p-2 pt-0">
+                  <p className="whitespace-pre-wrap text-xs">{report.summary}</p>
+              </CardContent>
+          </Card>
+        )}
       </div>
     </>
   );
