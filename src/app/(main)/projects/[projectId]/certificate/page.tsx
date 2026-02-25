@@ -15,6 +15,16 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { cn } from '@/lib/utils';
 import React from 'react';
 
+/**
+ * Utility to split an array into smaller chunks.
+ */
+const chunkArray = <T,>(arr: T[], size: number): T[][] => {
+  if (!arr) return [];
+  return Array.from({ length: Math.ceil(arr.length / size) }, (v, i) =>
+    arr.slice(i * size, i * size + size)
+  );
+};
+
 export default function ProjectCompletionReportPage() {
   const params = useParams<{ projectId: string }>();
   const { projectId } = params;
@@ -82,7 +92,7 @@ export default function ProjectCompletionReportPage() {
       <style type="text/css" media="print">
         {`
             @page { size: auto; margin: 6mm; }
-            body { font-size: 8pt; -webkit-print-color-adjust: exact; line-height: 1.1; }
+            body { font-size: 8pt; -webkit-print-color-adjust: exact; line-height: 1.1; background: #fff !important; }
             .no-print { display: none !important; }
             main { overflow: visible !important; padding: 0 !important; }
             .card { border: 1px solid #eee !important; border-radius: 4px !important; }
@@ -142,35 +152,67 @@ export default function ProjectCompletionReportPage() {
               <Table>
                 <TableHeader className="bg-muted/10">
                   <TableRow className="hover:bg-transparent">
-                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-1/2">Deliverables & Completed Tasks</TableHead>
-                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground text-center w-20">Quantity</TableHead>
-                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground">Verification</TableHead>
+                    {/* Left Column Headers */}
+                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[30%]">Task Description</TableHead>
+                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground text-center w-[10%]">Qty</TableHead>
+                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[10%]">Status</TableHead>
+                    
+                    {/* Right Column Headers */}
+                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[30%] border-l">Task Description</TableHead>
+                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground text-center w-[10%]">Qty</TableHead>
+                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[10%]">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {project.workScopes.map((scope) => (
-                    <React.Fragment key={scope.id}>
-                      <TableRow className="bg-muted/30 hover:bg-muted/30 border-y">
-                        <TableCell colSpan={3} className="h-4 px-3 py-0">
-                          <span className="text-[8px] font-black uppercase tracking-widest text-primary">{scope.name}</span>
-                        </TableCell>
-                      </TableRow>
-                      {scope.tasks.map(task => (
-                        <TableRow key={task.id} className="h-5 hover:bg-transparent">
-                          <TableCell className="px-3 py-0 text-[9px] font-medium text-foreground/90">{task.name}</TableCell>
-                          <TableCell className="px-3 py-0 text-center text-[9px] font-bold">
-                            {task.quantityDone ?? task.quantity ?? '1'} Units
-                          </TableCell>
-                          <TableCell className="px-3 py-0 text-[8px] text-green-600 font-black uppercase tracking-tighter italic">
-                            <div className="flex items-center gap-1">
-                              <CheckCircle2 className="h-2.5 w-2.5" />
-                              VERIFIED
-                            </div>
+                  {project.workScopes.map((scope) => {
+                    const taskPairs = chunkArray(scope.tasks, 2);
+                    return (
+                      <React.Fragment key={scope.id}>
+                        <TableRow className="bg-muted/30 hover:bg-muted/30 border-y">
+                          <TableCell colSpan={6} className="h-4 px-3 py-0">
+                            <span className="text-[8px] font-black uppercase tracking-widest text-primary">{scope.name}</span>
                           </TableCell>
                         </TableRow>
-                      ))}
-                    </React.Fragment>
-                  ))}
+                        {taskPairs.map((pair, pIdx) => (
+                          <TableRow key={`${scope.id}-pair-${pIdx}`} className="h-5 hover:bg-transparent">
+                            {/* Left Pair */}
+                            <TableCell className="px-3 py-0 text-[9px] font-medium text-foreground/90">{pair[0].name}</TableCell>
+                            <TableCell className="px-3 py-0 text-center text-[9px] font-bold">
+                              {pair[0].quantityDone ?? pair[0].quantity ?? '1'}
+                            </TableCell>
+                            <TableCell className="px-3 py-0 text-[8px] text-green-600 font-black uppercase tracking-tighter italic">
+                              <div className="flex items-center gap-1">
+                                <CheckCircle2 className="h-2.5 w-2.5" />
+                                VERIFIED
+                              </div>
+                            </TableCell>
+
+                            {/* Right Pair */}
+                            {pair[1] ? (
+                              <>
+                                <TableCell className="px-3 py-0 text-[9px] font-medium text-foreground/90 border-l">{pair[1].name}</TableCell>
+                                <TableCell className="px-3 py-0 text-center text-[9px] font-bold">
+                                  {pair[1].quantityDone ?? pair[1].quantity ?? '1'}
+                                </TableCell>
+                                <TableCell className="px-3 py-0 text-[8px] text-green-600 font-black uppercase tracking-tighter italic">
+                                  <div className="flex items-center gap-1">
+                                    <CheckCircle2 className="h-2.5 w-2.5" />
+                                    VERIFIED
+                                  </div>
+                                </TableCell>
+                              </>
+                            ) : (
+                              <>
+                                <TableCell className="border-l" />
+                                <TableCell />
+                                <TableCell />
+                              </>
+                            )}
+                          </TableRow>
+                        ))}
+                      </React.Fragment>
+                    );
+                  })}
                 </TableBody>
               </Table>
             </CardContent>
