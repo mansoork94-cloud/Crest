@@ -4,7 +4,7 @@ import type { Project, ProjectHandover } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileBadge, FileText, LayoutTemplate } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileBadge, FileText, LayoutTemplate, ClipboardList } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -111,6 +111,12 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                             <Link href={`/projects/${project.id}/certificate`} className="cursor-pointer flex items-center">
                                 <FileText className="mr-2 h-4 w-4" />
                                 Report Style
+                            </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                            <Link href={`/projects/${project.id}/certificate-technical`} className="cursor-pointer flex items-center">
+                                <ClipboardList className="mr-2 h-4 w-4" />
+                                Technical Style
                             </Link>
                         </DropdownMenuItem>
                         <DropdownMenuItem asChild>
