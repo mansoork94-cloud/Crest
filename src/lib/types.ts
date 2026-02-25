@@ -233,6 +233,7 @@ export type UserProfile = {
     lastName: string | null;
     displayName: string | null;
     photoURL: string | null;
+    signatureURL?: string | null;
     phoneNumber?: string | null;
     staffId?: string | null;
     emiratesId?: string | null;

@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useMemo } from 'react';
 import { useParams } from 'next/navigation';
-import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
-import { doc } from 'firebase/firestore';
-import type { PPMReport, AMC, CompanyProfile } from '@/lib/types';
+import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
+import type { PPMReport, AMC, CompanyProfile, UserProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -51,7 +52,16 @@ export default function PpmReportPage() {
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
   const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === visitId), [amc, visitId]);
+
+  const technicianSignature = useMemo(() => {
+    if (!visit?.members?.[0]?.uid || !allUsers) return null;
+    const leadTechnician = allUsers.find(u => u.uid === visit.members![0].uid);
+    return leadTechnician?.signatureURL;
+  }, [visit, allUsers]);
 
   const groupedItems = useMemo(() => {
     if (!report?.items) return {};
@@ -84,7 +94,7 @@ export default function PpmReportPage() {
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
-  const isLoading = isReportLoading || isAmcLoading || isCompanyProfileLoading;
+  const isLoading = isReportLoading || isAmcLoading || isCompanyProfileLoading || isUsersLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
@@ -254,7 +264,13 @@ export default function PpmReportPage() {
                     <div className="flex flex-col gap-1 pt-2">
                         <p className="text-xs font-bold">{visit?.members?.[0]?.displayName || 'Service Technician'}</p>
                         <p className="text-[10px] text-muted-foreground">Technical Team Signature</p>
-                        <div className="mt-4 border-b border-dotted border-muted-foreground w-48 h-12" />
+                        <div className="mt-2 min-h-[60px] flex items-center">
+                            {technicianSignature ? (
+                                <img src={technicianSignature} alt="Technician Signature" className="max-h-16 object-contain" />
+                            ) : (
+                                <div className="border-b border-dotted border-muted-foreground w-48 h-12" />
+                            )}
+                        </div>
                     </div>
                 </div>
 

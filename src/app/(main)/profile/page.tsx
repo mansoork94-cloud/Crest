@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, ChangeEvent, FormEvent, useMemo, useRef } from 'react';
+import { useEffect, useState, ChangeEvent, useMemo, useRef } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -35,6 +35,7 @@ export default function ProfilePage() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [photoURL, setPhotoURL] = useState('');
+  const [signatureURL, setSignatureURL] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
@@ -68,12 +69,13 @@ export default function ProfilePage() {
       firstName !== (profile.firstName || '') ||
       lastName !== (profile.lastName || '') ||
       photoURL !== (profile.photoURL || '') ||
+      signatureURL !== (profile.signatureURL || '') ||
       phoneNumber !== (profile.phoneNumber || '') ||
       emiratesId !== (profile.emiratesId || '') ||
       dateOfBirth !== (profile.dateOfBirth || '') ||
       gender !== (profile.gender || '')
     );
-  }, [firstName, lastName, photoURL, phoneNumber, emiratesId, dateOfBirth, gender, profile, currentPassword, newPassword, confirmPassword]);
+  }, [firstName, lastName, photoURL, signatureURL, phoneNumber, emiratesId, dateOfBirth, gender, profile, currentPassword, newPassword, confirmPassword]);
 
   useLeavePrompt(isDirty);
 
@@ -86,6 +88,7 @@ export default function ProfilePage() {
       setFirstName(profile.firstName || '');
       setLastName(profile.lastName || '');
       setPhotoURL(profile.photoURL || '');
+      setSignatureURL(profile.signatureURL || '');
       setPhoneNumber(profile.phoneNumber || '');
       setEmiratesId(profile.emiratesId || '');
       setDateOfBirth(profile.dateOfBirth || '');
@@ -108,6 +111,35 @@ export default function ProfilePage() {
       reader.onloadend = () => {
         if (typeof reader.result === 'string') {
           setPhotoURL(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSignatureUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.type !== 'image/png') {
+        toast({
+          variant: 'destructive',
+          title: 'Invalid File Format',
+          description: 'Please upload a transparent PNG for your signature.',
+        });
+        return;
+      }
+      if (file.size > 150 * 1024) { // 150KB limit for signature
+        toast({
+          variant: 'destructive',
+          title: 'Image too large',
+          description: 'Please upload a signature image smaller than 150KB.',
+        });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setSignatureURL(reader.result);
         }
       };
       reader.readAsDataURL(file);
@@ -178,6 +210,7 @@ export default function ProfilePage() {
         lastName,
         displayName,
         photoURL,
+        signatureURL,
         phoneNumber,
         emiratesId,
         dateOfBirth,
@@ -292,94 +325,151 @@ export default function ProfilePage() {
             Back
         </Button>
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-            <Card className="lg:col-span-2">
-                <CardHeader>
-                    <div className="flex justify-between items-start">
-                        <div>
-                            <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
-                            {profile.lastLoginAt && (
-                                <div className="mt-2 flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full text-xs font-medium w-fit">
-                                    <Clock className="h-3.5 w-3.5 text-primary" />
-                                    <span>Last Active: {format(new Date(profile.lastLoginAt), 'MMM dd, yyyy p')}</span>
+            <div className="lg:col-span-2 space-y-8">
+                <Card>
+                    <CardHeader>
+                        <div className="flex justify-between items-start">
+                            <div>
+                                <CardTitle className="font-headline text-2xl">My Profile</CardTitle>
+                                {profile.lastLoginAt && (
+                                    <div className="mt-2 flex items-center gap-2 px-3 py-1.5 bg-muted rounded-full text-xs font-medium w-fit">
+                                        <Clock className="h-3.5 w-3.5 text-primary" />
+                                        <span>Last Active: {format(new Date(profile.lastLoginAt), 'MMM dd, yyyy p')}</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </CardHeader>
+                    <CardContent className="pt-6">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                            <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
+                                <Avatar className="h-32 w-32 border-4 border-muted">
+                                    <AvatarImage src={photoURL || undefined} alt={profile.displayName || ''} className="object-cover" />
+                                    <AvatarFallback className="text-4xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
+                                </Avatar>
+                                <div className="flex flex-wrap gap-2 justify-center">
+                                    <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                                        Upload
+                                    </Button>
+                                    <Button variant="outline" size="sm" type="button" onClick={() => { setShowCamera(true); startCamera(); }}>
+                                        <Camera className="mr-2 h-4 w-4" />
+                                        Take Photo
+                                    </Button>
                                 </div>
-                            )}
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent className="pt-6">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                        <div className="md:col-span-1 flex flex-col items-center text-center gap-4">
-                            <Avatar className="h-32 w-32 border-4 border-muted">
-                                <AvatarImage src={photoURL || undefined} alt={profile.displayName || ''} className="object-cover" />
-                                <AvatarFallback className="text-4xl">{firstName?.charAt(0) || profile.email.charAt(0)}</AvatarFallback>
-                            </Avatar>
-                            <div className="flex flex-wrap gap-2 justify-center">
-                                <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
-                                    Upload
-                                </Button>
-                                <Button variant="outline" size="sm" type="button" onClick={() => { setShowCamera(true); startCamera(); }}>
-                                    <Camera className="mr-2 h-4 w-4" />
-                                    Take Photo
-                                </Button>
+                                <input 
+                                    id="photo-upload"
+                                    type="file"
+                                    accept="image/png, image/jpeg, image/gif"
+                                    className="hidden"
+                                    onChange={handlePhotoUpload}
+                                />
+                                <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
                             </div>
-                            <input 
-                                id="photo-upload"
-                                type="file"
-                                accept="image/png, image/jpeg, image/gif"
-                                className="hidden"
-                                onChange={handlePhotoUpload}
-                            />
-                            <p className="text-xs text-muted-foreground">Max file size: 250KB</p>
-                        </div>
-                        <div className="md:col-span-2 grid grid-cols-2 gap-6">
-                            <div className="grid gap-2">
-                                <Label htmlFor="firstName">First name</Label>
-                                <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="lastName">Last name</Label>
-                                <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="dateOfBirth">Date of Birth</Label>
-                                <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="gender">Gender</Label>
-                                <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
-                                    <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
-                                    <SelectContent>
-                                        {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="phoneNumber">Phone Number</Label>
-                                <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
-                            </div>
-                            <div className="grid gap-2">
-                                <Label htmlFor="emiratesId">Emirates ID</Label>
-                                <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
-                            </div>
-                            <div className="grid gap-2 col-span-2">
-                                <Label htmlFor="email">Email</Label>
-                                <Input id="email" type="email" value={profile.email} disabled />
-                            </div>
-                            {profile.role === 'client' && client && (
-                                <div className="grid gap-2 col-span-2">
-                                    <Label htmlFor="clientName">Represented Client</Label>
-                                    <Input id="clientName" value={client.name} disabled />
+                            <div className="md:col-span-2 grid grid-cols-2 gap-6">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="firstName">First name</Label>
+                                    <Input id="firstName" value={firstName} onChange={(e) => setFirstName(e.target.value)} />
                                 </div>
-                            )}
+                                <div className="grid gap-2">
+                                    <Label htmlFor="lastName">Last name</Label>
+                                    <Input id="lastName" value={lastName} onChange={(e) => setLastName(e.target.value)} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="dateOfBirth">Date of Birth</Label>
+                                    <Input id="dateOfBirth" type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="gender">Gender</Label>
+                                    <Select value={gender || ''} onValueChange={(value: UserGender) => setGender(value)}>
+                                        <SelectTrigger id="gender"><SelectValue placeholder="Select..." /></SelectTrigger>
+                                        <SelectContent>
+                                            {genders.map(g => <SelectItem key={g} value={g} className="capitalize">{g}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4 col-span-2">
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="phoneNumber">Phone Number</Label>
+                                        <Input id="phoneNumber" type="tel" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} placeholder="123-456-7890" />
+                                    </div>
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="emiratesId">Emirates ID</Label>
+                                        <Input id="emiratesId" value={emiratesId} onChange={(e) => setEmiratesId(e.target.value)} placeholder="784-1990-1234567-1" />
+                                    </div>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                </CardContent>
-                <CardFooter className="flex justify-end border-t pt-6">
-                    <Button onClick={handleSaveChanges} disabled={isSaving}>
-                        {isSaving ? 'Saving...' : 'Save All Changes'}
-                    </Button>
-                </CardFooter>
-            </Card>
+                        
+                        <Separator className="my-8" />
+
+                        <div className="space-y-6">
+                            <h3 className="text-lg font-medium flex items-center gap-2">
+                                <FileImage className="h-5 w-5" /> My Signature
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                                <div className="space-y-4">
+                                    <p className="text-sm text-muted-foreground">
+                                        Upload a digital signature to be used on official reports and acknowledgements. 
+                                        Please use a transparent PNG for the best result.
+                                    </p>
+                                    <div className="flex gap-2">
+                                        <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('signature-upload')?.click()}>
+                                            Upload PNG
+                                        </Button>
+                                        {signatureURL && (
+                                            <Button variant="ghost" size="sm" type="button" className="text-destructive" onClick={() => setSignatureURL('')}>
+                                                <Trash2 className="h-4 w-4 mr-2" /> Remove
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <input 
+                                        id="signature-upload"
+                                        type="file"
+                                        accept="image/png"
+                                        className="hidden"
+                                        onChange={handleSignatureUpload}
+                                    />
+                                </div>
+                                <div className="border rounded-lg p-4 bg-muted/30 flex flex-col items-center justify-center min-h-[120px]">
+                                    {signatureURL ? (
+                                        <div className="bg-white dark:bg-white p-2 rounded border shadow-sm">
+                                            <img src={signatureURL} alt="Signature Preview" className="max-h-24 object-contain" />
+                                        </div>
+                                    ) : (
+                                        <div className="text-center text-muted-foreground">
+                                            <FileImage className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                                            <p className="text-xs uppercase tracking-widest font-bold">No Signature</p>
+                                        </div>
+                                    )}
+                                </div>
+                            </div>
+                        </div>
+
+                        <Separator className="my-8" />
+
+                        <div className="space-y-4">
+                            <h3 className="text-lg font-medium">Account Details</h3>
+                            <div className="grid gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="email">Email</Label>
+                                    <Input id="email" type="email" value={profile.email} disabled />
+                                </div>
+                                {profile.role === 'client' && client && (
+                                    <div className="grid gap-2">
+                                        <Label htmlFor="clientName">Represented Client</Label>
+                                        <Input id="clientName" value={client.name} disabled />
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    </CardContent>
+                    <CardFooter className="flex justify-end border-t pt-6">
+                        <Button onClick={handleSaveChanges} disabled={isSaving}>
+                            {isSaving ? 'Saving...' : 'Save All Changes'}
+                        </Button>
+                    </CardFooter>
+                </Card>
+            </div>
 
             <div className="space-y-8">
                 <Card>

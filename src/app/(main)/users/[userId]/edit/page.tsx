@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -59,6 +59,7 @@ export default function EditUserPage() {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [photoURL, setPhotoURL] = useState('');
+  const [signatureURL, setSignatureURL] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [staffId, setStaffId] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
@@ -84,6 +85,7 @@ export default function EditUserPage() {
       firstName !== (userToEdit.firstName || '') ||
       lastName !== (userToEdit.lastName || '') ||
       photoURL !== (userToEdit.photoURL || '') ||
+      signatureURL !== (userToEdit.signatureURL || '') ||
       phoneNumber !== (userToEdit.phoneNumber || '') ||
       staffId !== (userToEdit.staffId || '') ||
       emiratesId !== (userToEdit.emiratesId || '') ||
@@ -97,7 +99,7 @@ export default function EditUserPage() {
       clientId !== (userToEdit.clientId || '') ||
       projectIdsChanged
     );
-  }, [firstName, lastName, photoURL, phoneNumber, staffId, emiratesId, jobTitle, dateOfBirth, gender, jobType, joinDate, role, status, clientId, projectIds, userToEdit]);
+  }, [firstName, lastName, photoURL, signatureURL, phoneNumber, staffId, emiratesId, jobTitle, dateOfBirth, gender, jobType, joinDate, role, status, clientId, projectIds, userToEdit]);
 
   useLeavePrompt(isDirty);
 
@@ -106,6 +108,7 @@ export default function EditUserPage() {
       setFirstName(userToEdit.firstName || '');
       setLastName(userToEdit.lastName || '');
       setPhotoURL(userToEdit.photoURL || '');
+      setSignatureURL(userToEdit.signatureURL || '');
       setPhoneNumber(userToEdit.phoneNumber || '');
       setStaffId(userToEdit.staffId || '');
       setEmiratesId(userToEdit.emiratesId || '');
@@ -152,6 +155,35 @@ export default function EditUserPage() {
       reader.readAsDataURL(file);
     }
   };
+
+  const handleSignatureUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.type !== 'image/png') {
+        toast({
+          variant: 'destructive',
+          title: 'Invalid File Format',
+          description: 'Please upload a transparent PNG for the signature.',
+        });
+        return;
+      }
+      if (file.size > 150 * 1024) { // 150KB limit for signature
+        toast({
+          variant: 'destructive',
+          title: 'Image too large',
+          description: 'Please upload a signature image smaller than 150KB.',
+        });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          setSignatureURL(reader.result);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
   
   const handleRoleChange = (value: UserRole) => {
     setRole(value);
@@ -176,6 +208,7 @@ export default function EditUserPage() {
         lastName,
         displayName,
         photoURL,
+        signatureURL,
         phoneNumber,
         staffId,
         emiratesId,
@@ -346,9 +379,11 @@ export default function EditUserPage() {
                                     <AvatarImage src={photoURL || undefined} alt={userToEdit.displayName || ''} className="object-cover" />
                                     <AvatarFallback className="text-4xl">{firstName?.charAt(0) || userToEdit.email.charAt(0)}</AvatarFallback>
                                 </Avatar>
-                                <Button variant="outline" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
-                                    Upload Photo
-                                </Button>
+                                <div className="flex flex-wrap gap-2 justify-center">
+                                    <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
+                                        Upload
+                                    </Button>
+                                </div>
                                 <input 
                                     id="photo-upload"
                                     type="file"
@@ -439,6 +474,50 @@ export default function EditUserPage() {
                                         <Switch id="status-switch" checked={status === 'active'} onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')} />
                                         <Label htmlFor="status-switch" className="capitalize">{status}</Label>
                                     </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <Separator className="my-8" />
+
+                        <div className="space-y-6">
+                            <h3 className="text-lg font-medium flex items-center gap-2">
+                                <FileImage className="h-5 w-5" /> Signature
+                            </h3>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                                <div className="space-y-4">
+                                    <p className="text-sm text-muted-foreground">
+                                        Upload a digital signature PNG for this user.
+                                    </p>
+                                    <div className="flex gap-2">
+                                        <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('signature-upload')?.click()}>
+                                            Upload Signature
+                                        </Button>
+                                        {signatureURL && (
+                                            <Button variant="ghost" size="sm" type="button" className="text-destructive" onClick={() => setSignatureURL('')}>
+                                                <Trash2 className="h-4 w-4 mr-2" /> Remove
+                                            </Button>
+                                        )}
+                                    </div>
+                                    <input 
+                                        id="signature-upload"
+                                        type="file"
+                                        accept="image/png"
+                                        className="hidden"
+                                        onChange={handleSignatureUpload}
+                                    />
+                                </div>
+                                <div className="border rounded-lg p-4 bg-muted/30 flex flex-col items-center justify-center min-h-[120px]">
+                                    {signatureURL ? (
+                                        <div className="bg-white dark:bg-white p-2 rounded border shadow-sm">
+                                            <img src={signatureURL} alt="Signature Preview" className="max-h-24 object-contain" />
+                                        </div>
+                                    ) : (
+                                        <div className="text-center text-muted-foreground">
+                                            <FileImage className="h-8 w-8 mx-auto mb-2 opacity-20" />
+                                            <p className="text-xs uppercase tracking-widest font-bold">No Signature</p>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
                         </div>
