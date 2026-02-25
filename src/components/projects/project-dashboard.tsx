@@ -1,10 +1,10 @@
 'use client';
 
-import type { Project, ProjectHandover, WorkScope } from '@/lib/types';
+import type { Project, ProjectHandover } from '@/lib/types';
 import { useState, useMemo } from 'react';
 import ProjectStats from './project-stats';
 import { Button } from '@/components/ui/button';
-import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileBadge } from 'lucide-react';
+import { FolderKanban, ArrowLeft, PlusCircle, Edit, FileBadge, FileText, LayoutTemplate } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import WorkScopeList from '../work-scopes/work-scope-list';
 import { formatDistanceToNow } from 'date-fns';
@@ -14,6 +14,7 @@ import Link from 'next/link';
 import GroupTaskHistory from './group-task-history';
 import HandoverDialog from './handover-dialog';
 import { collection, query, where } from 'firebase/firestore';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 
 interface ProjectDashboardProps {
   project: Project;
@@ -54,7 +55,6 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
         const totalQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
         return (totalQuantityDone / totalQuantity) * 100;
     } else {
-        // If no tasks have quantities, progress is based on task status
         const allTasksDone = allTasks.every(t => t.status === 'Done');
         return allTasksDone ? 100 : 0;
     }
@@ -99,12 +99,28 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                )}
                
                {completionPercentage >= 100 && (
-                 <Button asChild variant="secondary" className="gap-2">
-                   <Link href={`/projects/${project.id}/certificate`}>
-                     <FileBadge className="h-4 w-4" />
-                     View Certificate
-                   </Link>
-                 </Button>
+                 <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="secondary" className="gap-2">
+                            <FileBadge className="h-4 w-4" />
+                            View Documents
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56">
+                        <DropdownMenuItem asChild>
+                            <Link href={`/projects/${project.id}/certificate`} className="cursor-pointer flex items-center">
+                                <FileText className="mr-2 h-4 w-4" />
+                                Report Style
+                            </Link>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem asChild>
+                            <Link href={`/projects/${project.id}/certificate-classic`} className="cursor-pointer flex items-center">
+                                <LayoutTemplate className="mr-2 h-4 w-4" />
+                                Classic Style
+                            </Link>
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                 </DropdownMenu>
                )}
 
                {completionPercentage >= 100 && !isClient && (
