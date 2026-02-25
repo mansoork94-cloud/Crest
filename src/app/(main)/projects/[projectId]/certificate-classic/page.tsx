@@ -98,13 +98,13 @@ export default function ClassicCertificatePage() {
         <div className="z-10 space-y-6">
             <div className="flex flex-col items-center gap-4">
                 {companyProfile?.logoUrl ? (
-                    <img src={companyProfile.logoUrl} alt={companyProfile.name} className="h-20 w-auto object-contain" />
+                    <img src={companyProfile.logoUrl} alt={companyProfile.name} className="h-28 w-auto object-contain" />
                 ) : (
                     <div className="bg-primary p-4 rounded-xl">
-                        <Award className="h-12 w-12 text-white" />
+                        <Award className="h-16 w-16 text-white" />
                     </div>
                 )}
-                <h3 className="font-headline text-lg font-bold uppercase tracking-[0.2em] text-primary">{companyProfile?.name || 'Your Company Name'}</h3>
+                <h3 className="font-headline text-2xl font-bold uppercase tracking-[0.2em] text-primary">{companyProfile?.name || 'Your Company Name'}</h3>
             </div>
             
             <div className="space-y-2">

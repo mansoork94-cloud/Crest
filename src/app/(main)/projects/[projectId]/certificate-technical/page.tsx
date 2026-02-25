@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -98,15 +97,15 @@ export default function TechnicalCompletionReportPage() {
         <Card className="print:shadow-none print:border shadow-sm overflow-hidden">
           <CardContent className="p-4 print:p-2">
             <div className="flex justify-between items-start">
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-4">
                 {companyProfile?.logoUrl && (
-                  <Avatar className="h-14 w-14 print:h-10 print:w-10 rounded-lg">
+                  <Avatar className="h-20 w-20 print:h-14 print:w-14 rounded-lg">
                     <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name} className="object-contain" />
                     <AvatarFallback>{companyProfile.name.charAt(0)}</AvatarFallback>
                   </Avatar>
                 )}
                 <div>
-                  <CardTitle className="font-headline text-lg print:text-sm font-bold text-primary">{companyProfile?.name || 'Company Name'}</CardTitle>
+                  <CardTitle className="font-headline text-2xl print:text-lg font-bold text-primary">{companyProfile?.name || 'Company Name'}</CardTitle>
                   <p className="text-[10px] text-muted-foreground leading-none">{companyProfile?.address}</p>
                   <p className="text-[9px] text-muted-foreground mt-1">
                     {companyProfile?.phone && <span>{companyProfile.phone} | </span>}
@@ -121,7 +120,7 @@ export default function TechnicalCompletionReportPage() {
             </div>
 
             <div className="text-center py-3 border-y my-3 border-dashed border-primary/20">
-                <h2 className="text-[17px] font-black font-headline uppercase tracking-widest text-foreground/80">Project Completion Report</h2>
+                <h2 className="text-2xl font-black font-headline uppercase tracking-widest text-foreground/80">Project Completion Report</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-6 mt-3 border-t border-dashed pt-3">
@@ -147,7 +146,7 @@ export default function TechnicalCompletionReportPage() {
                 <section key={scope.id} className="break-inside-avoid">
                     <div className="flex items-center gap-2 mb-2 border-b border-primary/20 pb-1">
                         <ClipboardList className="h-3 w-3 text-primary" />
-                        <h3 className="text-[14px] font-black uppercase tracking-widest text-primary">{scope.name}</h3>
+                        <h3 className="text-xl font-black uppercase tracking-widest text-primary">{scope.name}</h3>
                     </div>
                     <div className="deliverable-grid">
                         {scope.tasks.map(task => (

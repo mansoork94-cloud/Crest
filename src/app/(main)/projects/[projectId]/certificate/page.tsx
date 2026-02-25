@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
@@ -110,15 +109,15 @@ export default function ProjectCompletionReportPage() {
         <Card className="print:shadow-none print:border shadow-sm overflow-hidden">
           <CardContent className="p-3 print:p-1.5">
             <div className="flex justify-between items-start">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-3">
                 {companyProfile?.logoUrl && (
-                  <Avatar className="h-10 w-10 print:h-8 print:w-8 rounded-lg">
+                  <Avatar className="h-14 w-14 print:h-11 print:w-11 rounded-lg">
                     <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name} className="object-contain" />
                     <AvatarFallback>{companyProfile.name.charAt(0)}</AvatarFallback>
                   </Avatar>
                 )}
                 <div>
-                  <CardTitle className="font-headline text-sm print:text-xs font-bold">{companyProfile?.name || 'Company Name'}</CardTitle>
+                  <CardTitle className="font-headline text-xl print:text-base font-bold">{companyProfile?.name || 'Company Name'}</CardTitle>
                   <p className="text-[8px] text-muted-foreground leading-none">{companyProfile?.address}</p>
                   <p className="text-[8px] text-muted-foreground mt-0.5">
                     {companyProfile?.phone && <span>{companyProfile.phone} | </span>}
@@ -132,7 +131,7 @@ export default function ProjectCompletionReportPage() {
             </div>
 
             <div className="text-center py-2 border-y my-2 border-dashed border-primary/20">
-                <h2 className="text-[14px] font-black font-headline uppercase tracking-widest text-primary">Project Completion Report</h2>
+                <h2 className="text-xl font-black font-headline uppercase tracking-widest text-primary">Project Completion Report</h2>
             </div>
 
             <div className="grid grid-cols-2 gap-4 mt-1.5 border-t pt-1.5">
@@ -173,8 +172,8 @@ export default function ProjectCompletionReportPage() {
                     return (
                       <React.Fragment key={scope.id}>
                         <TableRow className="bg-muted/30 hover:bg-muted/30 border-y">
-                          <TableCell colSpan={6} className="h-5 px-3 py-0">
-                            <span className="text-[11px] font-black uppercase tracking-widest text-primary">{scope.name}</span>
+                          <TableCell colSpan={6} className="h-6 px-3 py-0">
+                            <span className="text-base font-black uppercase tracking-widest text-primary">{scope.name}</span>
                           </TableCell>
                         </TableRow>
                         {taskPairs.map((pair, pIdx) => (
