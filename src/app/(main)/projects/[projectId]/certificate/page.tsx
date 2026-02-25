@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 import React from 'react';
 
 /**
- * Utility to split an array into smaller chunks.
+ * Utility to split an array into smaller chunks for the dual-column layout.
  */
 const chunkArray = <T,>(arr: T[], size: number): T[][] => {
   if (!arr) return [];
@@ -85,14 +85,14 @@ export default function ProjectCompletionReportPage() {
           Back
         </Button>
         <Button onClick={() => window.print()} className="gap-2">
-          <Printer className="h-4 w-4" /> Print
+          <Printer className="h-4 w-4" /> Print Report
         </Button>
       </div>
 
       <style type="text/css" media="print">
         {`
             @page { size: auto; margin: 6mm; }
-            body { font-size: 8pt; -webkit-print-color-adjust: exact; line-height: 1.1; background: #fff !important; }
+            body { font-size: 8.5pt; -webkit-print-color-adjust: exact; line-height: 1.1; background: #fff !important; }
             .no-print { display: none !important; }
             main { overflow: visible !important; padding: 0 !important; }
             .card { border: 1px solid #eee !important; border-radius: 4px !important; }
@@ -117,7 +117,7 @@ export default function ProjectCompletionReportPage() {
                   </Avatar>
                 )}
                 <div>
-                  <CardTitle className="font-headline text-[28px] print:text-[22px] font-bold">{companyProfile?.name || 'Company Name'}</CardTitle>
+                  <CardTitle className="font-headline text-[28px] print:text-[22px] font-bold leading-tight">{companyProfile?.name || 'Company Name'}</CardTitle>
                   <p className="text-[8px] text-muted-foreground leading-none">{companyProfile?.address}</p>
                   <p className="text-[8px] text-muted-foreground mt-0.5">
                     {companyProfile?.phone && <span>{companyProfile.phone} | </span>}
@@ -155,52 +155,52 @@ export default function ProjectCompletionReportPage() {
               <Table>
                 <TableHeader className="bg-muted/10">
                   <TableRow className="hover:bg-transparent">
-                    {/* Left Column Headers */}
-                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[30%]">Task Description</TableHead>
+                    {/* Headers for two sections: Left and Right */}
+                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[30%]">Deliverable</TableHead>
                     <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground text-center w-[10%]">Qty</TableHead>
                     <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[10%]">Status</TableHead>
                     
-                    {/* Right Column Headers */}
-                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[30%] border-l">Task Description</TableHead>
+                    <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[30%] border-l">Deliverable</TableHead>
                     <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground text-center w-[10%]">Qty</TableHead>
                     <TableHead className="h-5 px-3 py-0 text-[8px] font-black uppercase tracking-wider text-muted-foreground w-[10%]">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {project.workScopes.map((scope) => {
+                    // Using chunkArray to create pairs of tasks for the dual-column display
                     const taskPairs = chunkArray(scope.tasks, 2);
                     return (
                       <React.Fragment key={scope.id}>
                         <TableRow className="bg-muted/30 hover:bg-muted/30 border-y">
-                          <TableCell colSpan={6} className="h-6 px-3 py-0">
-                            <span className="text-[22px] print:text-[18px] font-black uppercase tracking-widest text-primary">{scope.name}</span>
+                          <TableCell colSpan={6} className="h-6 px-3 py-0.5">
+                            <span className="text-[22px] print:text-[18px] font-black font-headline uppercase tracking-widest text-primary">{scope.name}</span>
                           </TableCell>
                         </TableRow>
                         {taskPairs.map((pair, pIdx) => (
                           <TableRow key={`${scope.id}-pair-${pIdx}`} className="h-5 hover:bg-transparent">
-                            {/* Left Pair */}
-                            <TableCell className="px-3 py-0 text-[9px] font-medium text-foreground/90">{pair[0].name}</TableCell>
-                            <TableCell className="px-3 py-0 text-center text-[9px] font-bold">
+                            {/* Left Column Task */}
+                            <TableCell className="px-3 py-0.5 text-[9px] font-medium text-foreground/90">{pair[0].name}</TableCell>
+                            <TableCell className="px-3 py-0.5 text-center text-[9px] font-bold">
                               {pair[0].quantityDone ?? pair[0].quantity ?? '1'}
                             </TableCell>
-                            <TableCell className="px-3 py-0 text-[8px] text-green-600 font-black uppercase tracking-tighter italic">
+                            <TableCell className="px-3 py-0.5 text-[8px] text-green-600 font-black uppercase tracking-tighter italic">
                               <div className="flex items-center gap-1">
                                 <CheckCircle2 className="h-2.5 w-2.5" />
-                                VERIFIED
+                                COMPLETED
                               </div>
                             </TableCell>
 
-                            {/* Right Pair */}
+                            {/* Right Column Task (if exists) */}
                             {pair[1] ? (
                               <>
-                                <TableCell className="px-3 py-0 text-[9px] font-medium text-foreground/90 border-l">{pair[1].name}</TableCell>
-                                <TableCell className="px-3 py-0 text-center text-[9px] font-bold">
+                                <TableCell className="px-3 py-0.5 text-[9px] font-medium text-foreground/90 border-l">{pair[1].name}</TableCell>
+                                <TableCell className="px-3 py-0.5 text-center text-[9px] font-bold">
                                   {pair[1].quantityDone ?? pair[1].quantity ?? '1'}
                                 </TableCell>
-                                <TableCell className="px-3 py-0 text-[8px] text-green-600 font-black uppercase tracking-tighter italic">
+                                <TableCell className="px-3 py-0.5 text-[8px] text-green-600 font-black uppercase tracking-tighter italic">
                                   <div className="flex items-center gap-1">
                                     <CheckCircle2 className="h-2.5 w-2.5" />
-                                    VERIFIED
+                                    COMPLETED
                                   </div>
                                 </TableCell>
                               </>
@@ -229,24 +229,24 @@ export default function ProjectCompletionReportPage() {
             </div>
             <CardContent className="p-1.5 px-3">
               <p className="text-[9px] leading-tight text-foreground/90 italic">
-                This report formally confirms the successful completion of "{project.name}". All specified deliverables have been inspected and verified for compliance.
+                This document formally verifies the completion of "{project.name}". All technical specifications have been met and the site is officially handed over to the client.
               </p>
             </CardContent>
           </Card>
         </section>
 
-        <section className="pt-2 print:pt-1">
+        <section className="pt-2 print:pt-1 mt-auto">
           <div className="grid grid-cols-2 gap-4 px-2">
             <div className="space-y-1">
-              <p className="text-[7px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Internal Verification</p>
-              <div className="flex items-center gap-2 pt-0.5">
+              <p className="text-[7px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Project Manager</p>
+              <div className="flex items-center gap-3 pt-0.5">
                 <div className="flex-1">
-                  <p className="text-[9px] font-bold text-foreground leading-none">{leadTechnician?.displayName || 'Project Manager'}</p>
-                  <p className="text-[7px] text-muted-foreground uppercase font-medium mt-0.5">Authorised Signatory</p>
+                  <p className="text-[9px] font-bold text-foreground leading-none">{leadTechnician?.displayName || 'Authorized Signatory'}</p>
+                  <p className="text-[7px] text-muted-foreground uppercase font-medium mt-0.5">Digital Signature</p>
                 </div>
-                <div className="h-8 min-w-[80px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-0.5">
+                <div className="h-10 min-w-[100px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-0.5">
                   {leadTechnician?.signatureURL ? (
-                    <img src={leadTechnician.signatureURL} alt="PM Signature" className="max-h-6 object-contain" />
+                    <img src={leadTechnician.signatureURL} alt="Signature" className="max-h-8 object-contain" />
                   ) : (
                     <div className="signature-line" />
                   )}
@@ -255,20 +255,20 @@ export default function ProjectCompletionReportPage() {
             </div>
 
             <div className="space-y-1">
-              <p className="text-[7px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Client Acceptance</p>
-              <div className="flex items-center gap-2 pt-0.5">
+              <p className="text-[7px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Client Acknowledgement</p>
+              <div className="flex items-center gap-3 pt-0.5">
                 <div className="flex-1">
                   <p className="text-[9px] font-bold text-foreground leading-none">{handoverInfo?.representativeName || 'Customer Rep.'}</p>
-                  <p className="text-[7px] text-muted-foreground uppercase font-medium mt-0.5">Customer Signature</p>
+                  <p className="text-[7px] text-muted-foreground uppercase font-medium mt-0.5">Stamp & Signature</p>
                 </div>
-                <div className="h-8 min-w-[80px] flex items-center justify-center border border-dashed rounded p-0.5">
+                <div className="h-10 min-w-[100px] flex items-center justify-center border border-dashed rounded p-0.5">
                   <div className="signature-line" />
                 </div>
               </div>
             </div>
           </div>
           <div className="text-center mt-2 opacity-50">
-            <p className="text-[6px] text-muted-foreground italic uppercase tracking-widest">End of Official Document</p>
+            <p className="text-[6px] text-muted-foreground italic uppercase tracking-widest">End of Service Document | crest project solutions</p>
           </div>
         </section>
       </div>
