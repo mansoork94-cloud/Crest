@@ -10,11 +10,22 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Trash2 } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useAuth } from '@/firebase';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
@@ -91,6 +102,40 @@ export default function EditTaskPage() {
     router.push(`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}`);
   };
 
+  const handleDeleteTask = () => {
+    if (!project || !workScope || !task) return;
+
+    const updatedWorkScopes = project.workScopes.map(ws => {
+      if (ws.id === workScopeId) {
+        return {
+          ...ws,
+          tasks: ws.tasks.filter(t => t.id !== taskId)
+        };
+      }
+      return ws;
+    });
+
+    // Cleanup Daily Logs
+    const updatedGroupWorkLogs = (project.groupWorkLogs || []).map(log => ({
+      ...log,
+      loggedTasks: log.loggedTasks.filter(lt => lt.taskId !== taskId)
+    }));
+
+    const updatedProject = {
+      ...project,
+      workScopes: updatedWorkScopes,
+      groupWorkLogs: updatedGroupWorkLogs,
+      updatedAt: new Date().toISOString()
+    };
+
+    updateProject(updatedProject);
+    toast({
+      title: 'Task Deleted',
+      description: `Task "${task.name}" and associated entries in daily logs have been removed.`,
+    });
+    router.push(`/projects/${projectId}/work-scopes/${workScopeId}`);
+  };
+
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { id, value } = e.target;
     const numericFields = ['minutesPerQty', 'quantity'];
@@ -112,12 +157,36 @@ export default function EditTaskPage() {
 
   return (
     <>
-      <Button variant="ghost" asChild className="mb-6">
-          <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}`}>
-              <ArrowLeft />
-              Back to Task
-          </Link>
-      </Button>
+      <div className="flex justify-between items-center mb-6">
+        <Button variant="ghost" asChild>
+            <Link href={`/projects/${projectId}/work-scopes/${workScopeId}/tasks/${taskId}`}>
+                <ArrowLeft />
+                Back to Task
+            </Link>
+        </Button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <Button variant="destructive">
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete Task
+            </Button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+              <AlertDialogDescription>
+                This will permanently delete the task "{task.name}" from this work scope and remove it from all daily task logs. This action cannot be undone.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancel</AlertDialogCancel>
+              <AlertDialogAction onClick={handleDeleteTask} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                Delete
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+      </div>
       <Card>
           <CardHeader>
               <CardTitle className="font-headline text-2xl">Edit Task</CardTitle>

@@ -13,6 +13,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Trash2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
 
 interface EditTaskDialogProps {
   open: boolean;
@@ -121,16 +132,75 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
     onOpenChange(false);
   };
 
+  const handleDeleteTask = () => {
+    if (!project || !workScope || !task) return;
+
+    const updatedWorkScopes = project.workScopes.map(ws => {
+      if (ws.id === workScope.id) {
+        return {
+          ...ws,
+          tasks: ws.tasks.filter(t => t.id !== task.id)
+        };
+      }
+      return ws;
+    });
+
+    // Cleanup Daily Logs
+    const updatedGroupWorkLogs = (project.groupWorkLogs || []).map(log => ({
+      ...log,
+      loggedTasks: log.loggedTasks.filter(lt => lt.taskId !== task.id)
+    }));
+
+    const updatedProject = {
+      ...project,
+      workScopes: updatedWorkScopes,
+      groupWorkLogs: updatedGroupWorkLogs,
+      updatedAt: new Date().toISOString()
+    };
+
+    updateProject(updatedProject);
+    toast({
+      title: 'Task Deleted',
+      description: `Task "${task.name}" has been removed.`,
+    });
+    onOpenChange(false);
+  };
+
   if (!task) return null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="font-headline text-2xl">Edit Task</DialogTitle>
-          <DialogDescription>
-            Update details for {task.name}.
-          </DialogDescription>
+          <div className="flex justify-between items-start mr-8">
+            <div>
+              <DialogTitle className="font-headline text-2xl">Edit Task</DialogTitle>
+              <DialogDescription>
+                Update details for {task.name}.
+              </DialogDescription>
+            </div>
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" size="sm">
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This will permanently delete the task "{task.name}" and remove it from all daily task logs.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                  <AlertDialogAction onClick={handleDeleteTask} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
         </DialogHeader>
         <div className="max-h-[70vh] overflow-y-auto p-1 pr-4">
           <div className="grid gap-6 py-6">

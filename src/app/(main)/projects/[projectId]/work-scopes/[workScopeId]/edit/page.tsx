@@ -127,6 +127,10 @@ export default function EditWorkScopePage() {
   function onSubmit(values: z.infer<typeof workScopeSchema>) {
     if (!project || !workScope) return;
 
+    const deletedTaskIds = workScope.tasks
+      .filter(oldTask => !values.tasks.some(newTask => newTask.id === oldTask.id))
+      .map(t => t.id);
+
     const updatedTasks = values.tasks.map(taskData => {
         const existingTask = workScope.tasks.find(t => t.id === taskData.id);
         if (existingTask) {
@@ -154,7 +158,22 @@ export default function EditWorkScopePage() {
     };
 
     const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScopeId ? updatedWorkScope : ws);
-    updateProject({ ...project, workScopes: updatedWorkScopes, updatedAt: new Date().toISOString() });
+    
+    // Cleanup Daily Logs if tasks were deleted
+    let updatedGroupWorkLogs = project.groupWorkLogs || [];
+    if (deletedTaskIds.length > 0) {
+      updatedGroupWorkLogs = updatedGroupWorkLogs.map(log => ({
+        ...log,
+        loggedTasks: log.loggedTasks.filter(lt => !deletedTaskIds.includes(lt.taskId))
+      }));
+    }
+
+    updateProject({ 
+      ...project, 
+      workScopes: updatedWorkScopes, 
+      groupWorkLogs: updatedGroupWorkLogs,
+      updatedAt: new Date().toISOString() 
+    });
     
     toast({
       title: 'Work Scope Updated',

@@ -148,6 +148,10 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   };
   
   const onSubmit = (values: z.infer<typeof workScopeSchema>) => {
+    const deletedTaskIds = workScope.tasks
+      .filter(oldTask => !values.tasks.some(newTask => newTask.id === oldTask.id))
+      .map(t => t.id);
+
     const updatedTasks = values.tasks.map(taskData => {
         const existingTask = workScope.tasks.find(t => t.id === taskData.id);
         if (existingTask) {
@@ -172,13 +176,28 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
     };
 
     const updatedWorkScopes = project.workScopes.map(ws => ws.id === workScope.id ? updatedWorkScope : ws);
-    updateProject({ ...project, workScopes: updatedWorkScopes, updatedAt: new Date().toISOString() });
+    
+    // Cleanup Daily Logs if tasks were deleted
+    let updatedGroupWorkLogs = project.groupWorkLogs || [];
+    if (deletedTaskIds.length > 0) {
+      updatedGroupWorkLogs = updatedGroupWorkLogs.map(log => ({
+        ...log,
+        loggedTasks: log.loggedTasks.filter(lt => !deletedTaskIds.includes(lt.taskId))
+      }));
+    }
+
+    updateProject({ 
+      ...project, 
+      workScopes: updatedWorkScopes, 
+      groupWorkLogs: updatedGroupWorkLogs,
+      updatedAt: new Date().toISOString() 
+    });
     
     toast({
       title: 'Tasks Updated',
       description: `Tasks for "${workScope.name}" have been updated.`,
     });
-    form.reset(values); // Re-set with the new values to clear dirty state
+    form.reset(values);
   };
 
   if (!project || !workScope) {
@@ -297,7 +316,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                                             </TableCell>
                                             {canManage && (
                                                 <TableCell>
-                                                    <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
+                                                    <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length <= 1}>
                                                         <Trash2 className="h-4 w-4 text-destructive" />
                                                     </Button>
                                                 </TableCell>
