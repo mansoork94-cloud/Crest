@@ -471,68 +471,65 @@ export default function CreateSchedulePage() {
                       <Badge variant="secondary">{scheduledMeetingsForDate.length + (scheduledAppointmentsForDate?.length || 0)}</Badge>
                     </div>
                   </AccordionTrigger>
-                  <AccordionContent className="px-6 pb-6 pt-0">
+                  <AccordionContent className="px-6 pb-6 pt-0 space-y-4">
                       {(scheduledMeetingsForDate.length > 0 || (scheduledAppointmentsForDate && scheduledAppointmentsForDate.length > 0)) ? (
-                          <Table>
-                              <TableHeader>
-                                  <TableRow>
-                                      <TableHead>Client Name</TableHead>
-                                      <TableHead>Title</TableHead>
-                                      <TableHead>Members</TableHead>
-                                      <TableHead>Time at Site</TableHead>
-                                      <TableHead>Notes</TableHead>
-                                      <TableHead>Date</TableHead>
-                                  </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                                  {[...scheduledMeetingsForDate, ...(scheduledAppointmentsForDate || [])].map(meeting => (
-                                      <TableRow key={meeting.id}>
-                                          <TableCell>{meeting.clientName || 'N/A'}</TableCell>
-                                          <TableCell className="font-medium">
+                          [...scheduledMeetingsForDate, ...(scheduledAppointmentsForDate || [])].map(meeting => (
+                              <div key={meeting.id} className="p-4 border rounded-lg bg-muted/20 space-y-4">
+                                  <div className="flex flex-col md:flex-row gap-4 items-start">
+                                      <div className="flex-1">
+                                          <p className="font-bold text-base">
                                               <Link href={meeting.id.startsWith('meeting') ? `/meeting/${meeting.id}/edit` : `/appointment/${meeting.id}/edit`} className="hover:underline">
                                                   {meeting.title}
                                               </Link>
-                                          </TableCell>
-                                          <TableCell>
-                                              <MultiSelect
-                                                  options={availableStaffOptions}
-                                                  selected={meeting.members?.map((m: any) => m.uid) || []}
-                                                  onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
-                                                  placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-                                                  className="w-full"
-                                                  disabled={isUsersLoading}
-                                              />
-                                          </TableCell>
-                                          <TableCell>
+                                          </p>
+                                          <p className="text-xs text-muted-foreground uppercase tracking-wider">{meeting.clientName || 'Internal'}</p>
+                                      </div>
+                                      <div className="flex gap-2">
+                                          <div className="w-full md:w-32">
+                                              <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
                                               <Input
                                                   type="time"
                                                   value={meeting.timeAtSite || ''}
                                                   onChange={(e) => updateScheduleTime('meetings', meeting.id, e.target.value)}
-                                                  className="w-32"
+                                                  className="h-9"
                                               />
-                                          </TableCell>
-                                          <TableCell>
-                                              <Input
-                                                  placeholder="Add note..."
-                                                  value={meeting.note || ''}
-                                                  onChange={(e) => updateScheduleNote('meetings', meeting.id, e.target.value)}
-                                                  className="w-full min-w-[150px]"
-                                              />
-                                          </TableCell>
-                                          <TableCell>
+                                          </div>
+                                          <div className="w-full md:w-40">
+                                              <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
                                               <Input
                                                   type="date"
                                                   value={meeting.date}
                                                   onChange={(e) => handleMeetingDateChange(meeting.id, e.target.value)}
-                                                  className="w-fit"
+                                                  className="h-9"
                                               />
-                                          </TableCell>
-                                      </TableRow>
-                                  ))}
-                              </TableBody>
-                          </Table>
+                                          </div>
+                                      </div>
+                                  </div>
+                                  <div className="space-y-1.5">
+                                      <Label className="text-[10px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
+                                      <MultiSelect
+                                          options={availableStaffOptions}
+                                          selected={meeting.members?.map((m: any) => m.uid) || []}
+                                          onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
+                                          placeholder={isUsersLoading ? "Loading..." : "Select members..."}
+                                          className="w-full"
+                                          disabled={isUsersLoading}
+                                      />
+                                  </div>
+                                  <div className="space-y-1.5">
+                                      <Label htmlFor={`note-${meeting.id}`} className="text-[10px] uppercase font-bold text-muted-foreground block">Meeting/Appointment Note</Label>
+                                      <Input
+                                          id={`note-${meeting.id}`}
+                                          placeholder="Enter specific instructions or details..."
+                                          value={meeting.note || ''}
+                                          onChange={(e) => updateScheduleNote('meetings', meeting.id, e.target.value)}
+                                          className="w-full"
+                                      />
+                                  </div>
+                              </div>
+                          ))
                       ) : (
-                          <p className="text-muted-foreground text-center py-8">No meetings scheduled for this date.</p>
+                          <p className="text-muted-foreground text-center py-8">No meetings or appointments scheduled for this date.</p>
                       )}
                   </AccordionContent>
                 </AccordionItem>
