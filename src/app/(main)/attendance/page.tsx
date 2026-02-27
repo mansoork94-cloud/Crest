@@ -7,9 +7,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
-import { format, isWithinInterval, subDays } from 'date-fns';
+import { format, isWithinInterval, subDays, startOfDay, endOfDay } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays } from 'lucide-react';
+import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -56,6 +56,7 @@ export default function AttendancePage() {
     const [activeTab, setActiveTab] = useState('live');
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+    const [expandedUsers, setExpandedUsers] = useState<string[]>([]);
 
     const [columnVisibility, setColumnVisibility] = useState({
         checkInLocation: false,
@@ -232,7 +233,7 @@ export default function AttendancePage() {
 
     // --- Logic for admin users ---
     const allAttendanceCollection = useMemoFirebase(() => {
-        if (!firestore || !profile || (profile.role !== 'admin')) return null;
+        if (!firestore || !profile || (profile.role !== 'admin' && profile.role !== 'manager')) return null;
         return collection(firestore, 'timeAttendance');
     }, [firestore, profile]);
     const { data: allAttendances, isLoading: isAllAttendancesLoading } = useCollection<TimeAttendance>(allAttendanceCollection);
@@ -278,27 +279,19 @@ export default function AttendancePage() {
         if (activeTab === 'live') {
             const todayStr = new Date().toISOString().split('T')[0];
             filtered = allAttendances.filter(att => att.date === todayStr);
-        } else if (activeTab === 'history') {
+        } else if (activeTab === 'history' || activeTab === 'report') {
             if (startDate && endDate) {
                 try {
-                    const start = new Date(startDate);
-                    const end = new Date(endDate);
-                    if (start > end) {
-                        toast({
-                            variant: 'destructive',
-                            title: 'Invalid Date Range',
-                            description: 'Start date cannot be after end date.',
-                        });
-                        return [];
-                    }
-                    start.setUTCHours(0, 0, 0, 0);
-                    end.setUTCHours(23, 59, 59, 999);
+                    const start = startOfDay(new Date(startDate));
+                    const end = endOfDay(new Date(endDate));
+                    if (start > end) return [];
+                    
                     filtered = allAttendances.filter(att => {
                         const attDate = new Date(att.date);
                         return isWithinInterval(attDate, { start, end });
                     });
                 } catch (e) {
-                    return []; // Invalid date
+                    return [];
                 }
             } else {
                 filtered = [];
@@ -316,12 +309,53 @@ export default function AttendancePage() {
                 userName: user?.displayName || user?.email || 'Unknown User',
             };
         }).sort((a, b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
-    }, [allAttendances, users, activeTab, startDate, endDate, toast]);
+    }, [allAttendances, users, activeTab, startDate, endDate]);
+
+    const attendanceReportData = useMemo(() => {
+        if (activeTab !== 'report' || !users || !allAttendances || !startDate || !endDate) return [];
+
+        const start = startOfDay(new Date(startDate));
+        const end = endOfDay(new Date(endDate));
+        
+        const staffRoles = ['staff', 'sales', 'manager'];
+        const staff = users.filter(u => staffRoles.includes(u.role));
+
+        return staff.map(user => {
+            const userLogs = allAttendances
+                .filter(att => att.userId === user.uid && isWithinInterval(new Date(att.date), { start, end }))
+                .sort((a, b) => b.date.localeCompare(a.date));
+            
+            const totalHours = userLogs.reduce((acc, log) => {
+                if (log.checkInTime && log.checkOutTime) {
+                    const diff = new Date(log.checkOutTime).getTime() - new Date(log.checkInTime).getTime();
+                    return acc + (diff / 3600000);
+                }
+                return acc;
+            }, 0);
+
+            const daysPresent = new Set(userLogs.map(l => l.date)).size;
+
+            return {
+                userId: user.uid,
+                userName: user.displayName || user.email,
+                role: user.role,
+                daysPresent,
+                totalHours,
+                logs: userLogs
+            };
+        }).filter(data => data.logs.length > 0).sort((a, b) => a.userName.localeCompare(b.userName));
+    }, [activeTab, users, allAttendances, startDate, endDate]);
 
     const mySortedAttendances = useMemo(() => {
         if (!myAttendances) return [];
         return [...myAttendances].sort((a,b) => new Date(b.checkInTime).getTime() - new Date(a.checkInTime).getTime());
     }, [myAttendances]);
+
+    const toggleUserExpansion = (userId: string) => {
+        setExpandedUsers(prev => 
+            prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]
+        );
+    };
 
     if (isLoading || isClient) {
         return (
@@ -335,7 +369,7 @@ export default function AttendancePage() {
         );
     }
     
-    if (profile?.role === 'admin') {
+    if (profile?.role === 'admin' || profile?.role === 'manager') {
         const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
         const colSpan = 4 + visibleColumns.length;
 
@@ -345,6 +379,8 @@ export default function AttendancePage() {
                     return `Showing records for today, ${format(new Date(), 'PPP')}`;
                 case 'history':
                     return 'A log of all user check-ins and check-outs for the selected date range.';
+                case 'report':
+                    return 'Grouped attendance summary per staff member.';
                 case 'all':
                     return 'A complete log of all user check-ins and check-outs.';
                 default:
@@ -352,154 +388,120 @@ export default function AttendancePage() {
             }
         };
 
-        const content = (
-            <Card>
-                <CardHeader>
-                    <div className="flex justify-between items-center">
-                        <div>
-                            <CardTitle>Attendance Records</CardTitle>
-                            <CardDescription>{getDescription()}</CardDescription>
-                        </div>
-                    </div>
-                </CardHeader>
-                <CardContent>
-                    <div className="flex justify-end py-4">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger asChild>
-                            <Button variant="outline" className="ml-auto">
-                                Columns <Columns className="ml-2 h-4 w-4" />
-                            </Button>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                            <DropdownMenuSeparator />
-                            {Object.keys(columnVisibility).map((key) => (
-                                <DropdownMenuCheckboxItem
-                                key={key}
-                                className="capitalize"
-                                checked={columnVisibility[key as keyof typeof columnVisibility]}
-                                onCheckedChange={(value) =>
-                                    setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+        const renderAdminTable = () => (
+            <div className="rounded-md border">
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>User</TableHead>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Check-in Time</TableHead>
+                            {columnVisibility.checkInLocation && <TableHead>Check-in Location</TableHead>}
+                            <TableHead>Check-out Time</TableHead>
+                            {columnVisibility.checkOutLocation && <TableHead>Check-out Location</TableHead>}
+                            {columnVisibility.duration && <TableHead>Duration</TableHead>}
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {enrichedAttendances.length > 0 ? (
+                            enrichedAttendances.map(att => {
+                                let duration = 'N/A';
+                                if (att.checkInTime && att.checkOutTime) {
+                                    const checkIn = new Date(att.checkInTime);
+                                    const checkOut = new Date(att.checkOutTime);
+                                    const diffMs = checkOut.getTime() - checkIn.getTime();
+                                    const hours = Math.floor(diffMs / 3600000);
+                                    const minutes = Math.floor((diffMs % 3600000) / 60000);
+                                    duration = `${hours}h ${minutes}m`;
                                 }
-                                >
-                                {key.replace(/([A-Z])/g, ' $1')}
-                                </DropdownMenuCheckboxItem>
-                            ))}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </div>
-                    <Table>
-                        <TableHeader>
-                            <TableRow>
-                                <TableHead>User</TableHead>
-                                <TableHead>Date</TableHead>
-                                <TableHead>Check-in Time</TableHead>
-                                {columnVisibility.checkInLocation && <TableHead>Check-in Location</TableHead>}
-                                <TableHead>Check-out Time</TableHead>
-                                {columnVisibility.checkOutLocation && <TableHead>Check-out Location</TableHead>}
-                                {columnVisibility.duration && <TableHead>Duration</TableHead>}
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {enrichedAttendances.length > 0 ? (
-                                enrichedAttendances.map(att => {
-                                    let duration = 'N/A';
-                                    if (att.checkInTime && att.checkOutTime) {
-                                        const checkIn = new Date(att.checkInTime);
-                                        const checkOut = new Date(att.checkOutTime);
-                                        const diffMs = checkOut.getTime() - checkIn.getTime();
-                                        const hours = Math.floor(diffMs / 3600000);
-                                        const minutes = Math.floor((diffMs % 3600000) / 60000);
-                                        duration = `${hours}h ${minutes}m`;
-                                    }
 
-                                    return (
-                                        <TableRow key={att.id}>
-                                            <TableCell className="font-medium">{att.userName}</TableCell>
-                                            <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
-                                            <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
-                                            {columnVisibility.checkInLocation &&
-                                                <TableCell>
-                                                    {att.checkInLatitude && att.checkInLongitude ? (
-                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkInLatitude},${att.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                                            View Map
-                                                        </a>
-                                                    ) : 'N/A'}
-                                                </TableCell>
-                                            }
-                                            <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
-                                            {columnVisibility.checkOutLocation &&
-                                                <TableCell>
-                                                    {att.checkOutLatitude && att.checkOutLongitude ? (
-                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkOutLatitude},${att.checkOutLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
-                                                            View Map
-                                                        </a>
-                                                    ) : 'N/A'}
-                                                </TableCell>
-                                            }
-                                            {columnVisibility.duration && <TableCell>{duration}</TableCell>}
-                                        </TableRow>
-                                    );
-                                })
-                            ) : (
-                                <TableRow>
-                                    <TableCell colSpan={colSpan} className="text-center h-24">No attendance records found.</TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
+                                return (
+                                    <TableRow key={att.id}>
+                                        <TableCell className="font-medium">{att.userName}</TableCell>
+                                        <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
+                                        <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
+                                        {columnVisibility.checkInLocation &&
+                                            <TableCell>
+                                                {att.checkInLatitude && att.checkInLongitude ? (
+                                                    <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkInLatitude},${att.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                                        View Map
+                                                    </a>
+                                                ) : 'N/A'}
+                                            </TableCell>
+                                        }
+                                        <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
+                                        {columnVisibility.checkOutLocation &&
+                                            <TableCell>
+                                                {att.checkOutLatitude && att.checkOutLongitude ? (
+                                                    <a href={`https://www.google.com/maps/search/?api=1&query=${att.checkOutLatitude},${att.checkOutLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+                                                        View Map
+                                                    </a>
+                                                ) : 'N/A'}
+                                            </TableCell>
+                                        }
+                                        {columnVisibility.duration && <TableCell>{duration}</TableCell>}
+                                    </TableRow>
+                                );
+                            })
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={colSpan} className="text-center h-24">No attendance records found.</TableCell>
+                            </TableRow>
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
         );
 
         return (
             <div>
                  <div className="flex justify-between items-center mb-6">
-                    <h1 className="text-3xl font-headline font-bold">Attendance</h1>
+                    <h1 className="text-3xl font-headline font-bold">Attendance Management</h1>
                     <div className="flex items-center gap-2">
-                        {(profile?.role === 'manager' || profile?.role === 'admin') && (
-                            <Button asChild>
-                                <Link href="/attendance/manage-leaves">
-                                    <CalendarDays />
-                                    Manage Leaves
-                                </Link>
-                            </Button>
+                        <Button asChild variant="outline">
+                            <Link href="/attendance/manage-leaves">
+                                <CalendarDays />
+                                Manage Leaves
+                            </Link>
+                        </Button>
+                        {profile?.role === 'admin' && (
+                            <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>
+                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        {isClearing ? 'Clearing...' : 'Clear All Records'}
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                        <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                        <AlertDialogDescription>
+                                            This action cannot be undone. This will permanently delete all attendance records.
+                                        </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                        <AlertDialogAction 
+                                        onClick={handleClearAll}
+                                        className={buttonVariants({ variant: "destructive" })}
+                                        >
+                                            Yes, clear all records
+                                        </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
                         )}
-                        <AlertDialog>
-                            <AlertDialogTrigger asChild>
-                                <Button variant="destructive" disabled={isClearing || !allAttendances || allAttendances.length === 0}>
-                                    <Trash2 className="mr-2 h-4 w-4" />
-                                    {isClearing ? 'Clearing...' : 'Clear All Records'}
-                                </Button>
-                            </AlertDialogTrigger>
-                            <AlertDialogContent>
-                                <AlertDialogHeader>
-                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                                    <AlertDialogDescription>
-                                        This action cannot be undone. This will permanently delete all attendance records.
-                                    </AlertDialogDescription>
-                                </AlertDialogHeader>
-                                <AlertDialogFooter>
-                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                                    <AlertDialogAction 
-                                    onClick={handleClearAll}
-                                    className={buttonVariants({ variant: "destructive" })}
-                                    >
-                                        Yes, clear all records
-                                    </AlertDialogAction>
-                                </AlertDialogFooter>
-                            </AlertDialogContent>
-                        </AlertDialog>
                     </div>
                 </div>
                  <Tabs value={activeTab} onValueChange={setActiveTab}>
-                    <div className="flex justify-between items-center mb-4">
-                        <TabsList>
+                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+                        <TabsList className="grid grid-cols-2 md:flex">
                             <TabsTrigger value="live">Live Monitoring</TabsTrigger>
-                            <TabsTrigger value="history">History</TabsTrigger>
+                            <TabsTrigger value="report">Attendance Report</TabsTrigger>
+                            <TabsTrigger value="history">Log History</TabsTrigger>
                             <TabsTrigger value="all">All Records</TabsTrigger>
                         </TabsList>
-                        {activeTab === 'history' && (
+                        {(activeTab === 'history' || activeTab === 'report') && (
                              <div className="flex items-center gap-4">
                                 <div className="flex items-center gap-2">
                                     <Label htmlFor="start-date" className="text-sm">From:</Label>
@@ -512,9 +514,136 @@ export default function AttendancePage() {
                             </div>
                         )}
                     </div>
-                    <TabsContent value="live" className="mt-0">{content}</TabsContent>
-                    <TabsContent value="history" className="mt-0">{content}</TabsContent>
-                    <TabsContent value="all" className="mt-0">{content}</TabsContent>
+                    
+                    <Card>
+                        <CardHeader>
+                            <div className="flex justify-between items-center">
+                                <div>
+                                    <CardTitle className="text-lg">{activeTab === 'report' ? 'Attendance Summary Report' : 'Records'}</CardTitle>
+                                    <CardDescription>{getDescription()}</CardDescription>
+                                </div>
+                                {activeTab !== 'report' && (
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" className="ml-auto">
+                                            Columns <Columns className="ml-2 h-4 w-4" />
+                                        </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end">
+                                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                                        <DropdownMenuSeparator />
+                                        {Object.keys(columnVisibility).map((key) => (
+                                            <DropdownMenuCheckboxItem
+                                            key={key}
+                                            className="capitalize"
+                                            checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                            onCheckedChange={(value) =>
+                                                setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                                            }
+                                            >
+                                            {key.replace(/([A-Z])/g, ' $1')}
+                                            </DropdownMenuCheckboxItem>
+                                        ))}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                )}
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <TabsContent value="live" className="mt-0">{renderAdminTable()}</TabsContent>
+                            <TabsContent value="history" className="mt-0">{renderAdminTable()}</TabsContent>
+                            <TabsContent value="all" className="mt-0">{renderAdminTable()}</TabsContent>
+                            <TabsContent value="report" className="mt-0">
+                                <div className="rounded-md border">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead className="w-[40px]"></TableHead>
+                                                <TableHead>Staff Member</TableHead>
+                                                <TableHead>Role</TableHead>
+                                                <TableHead className="text-center">Days Present</TableHead>
+                                                <TableHead className="text-center">Total Hours</TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {attendanceReportData.length > 0 ? (
+                                                attendanceReportData.map(data => (
+                                                    <React.Fragment key={data.userId}>
+                                                        <TableRow 
+                                                            className="cursor-pointer hover:bg-muted/50"
+                                                            onClick={() => toggleUserExpansion(data.userId)}
+                                                        >
+                                                            <TableCell>
+                                                                {expandedUsers.includes(data.userId) ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                                                            </TableCell>
+                                                            <TableCell className="font-bold">{data.userName}</TableCell>
+                                                            <TableCell className="capitalize">{data.role}</TableCell>
+                                                            <TableCell className="text-center font-medium">{data.daysPresent}</TableCell>
+                                                            <TableCell className="text-center font-medium">{data.totalHours.toFixed(2)}</TableCell>
+                                                        </TableRow>
+                                                        {expandedUsers.includes(data.userId) && (
+                                                            <TableRow className="bg-muted/30">
+                                                                <TableCell colSpan={5} className="p-0">
+                                                                    <div className="px-12 py-4">
+                                                                        <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2">
+                                                                            <FileText className="h-3 w-3" /> Detailed Logs for Period
+                                                                        </h4>
+                                                                        <div className="rounded-md border bg-background">
+                                                                            <Table>
+                                                                                <TableHeader className="bg-muted/20">
+                                                                                    <TableRow className="h-8">
+                                                                                        <TableHead className="text-[10px] h-8">Date</TableHead>
+                                                                                        <TableHead className="text-[10px] h-8">In</TableHead>
+                                                                                        <TableHead className="text-[10px] h-8">Out</TableHead>
+                                                                                        <TableHead className="text-[10px] h-8">Duration</TableHead>
+                                                                                        <TableHead className="text-[10px] h-8">Location</TableHead>
+                                                                                    </TableRow>
+                                                                                </TableHeader>
+                                                                                <TableBody>
+                                                                                    {data.logs.map(log => {
+                                                                                        let duration = 'N/A';
+                                                                                        if (log.checkInTime && log.checkOutTime) {
+                                                                                            const diff = new Date(log.checkOutTime).getTime() - new Date(log.checkInTime).getTime();
+                                                                                            const h = Math.floor(diff / 3600000);
+                                                                                            const m = Math.floor((diff % 3600000) / 60000);
+                                                                                            duration = `${h}h ${m}m`;
+                                                                                        }
+                                                                                        return (
+                                                                                            <TableRow key={log.id} className="h-8 text-xs hover:bg-transparent">
+                                                                                                <TableCell className="py-1">{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
+                                                                                                <TableCell className="py-1">{format(new Date(log.checkInTime), 'p')}</TableCell>
+                                                                                                <TableCell className="py-1">{log.checkOutTime ? format(new Date(log.checkOutTime), 'p') : '---'}</TableCell>
+                                                                                                <TableCell className="py-1">{duration}</TableCell>
+                                                                                                <TableCell className="py-1">
+                                                                                                    {log.checkInLatitude && (
+                                                                                                        <a href={`https://www.google.com/maps/search/?api=1&query=${log.checkInLatitude},${log.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1">
+                                                                                                            <MapPin className="h-3 w-3" /> Map
+                                                                                                        </a>
+                                                                                                    )}
+                                                                                                </TableCell>
+                                                                                            </TableRow>
+                                                                                        );
+                                                                                    })}
+                                                                                </TableBody>
+                                                                            </Table>
+                                                                        </div>
+                                                                    </div>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                        )}
+                                                    </React.Fragment>
+                                                ))
+                                            ) : (
+                                                <TableRow>
+                                                    <TableCell colSpan={5} className="text-center h-24 text-muted-foreground italic">No staff data available for the selected period.</TableCell>
+                                                </TableRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </div>
+                            </TabsContent>
+                        </CardContent>
+                    </Card>
                  </Tabs>
             </div>
         );
@@ -525,14 +654,6 @@ export default function AttendancePage() {
             <div className="flex justify-between items-center mb-6">
                 <h1 className="text-3xl font-headline font-bold">Attendance</h1>
                 <div className="flex items-center gap-2">
-                    {(profile?.role === 'manager' || profile?.role === 'admin') && (
-                        <Button asChild>
-                            <Link href="/attendance/manage-leaves">
-                                <CalendarDays />
-                                Manage Leaves
-                            </Link>
-                        </Button>
-                    )}
                     {!isClient && (
                         <Button asChild>
                             <Link href="/attendance/request-leave">
