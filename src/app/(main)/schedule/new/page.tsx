@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -20,6 +20,7 @@ import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { format, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -70,7 +71,7 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    // Strictly filter to internal operational roles: Manager, Staff (Excluding Admin per user request)
+    // Strictly filter to internal operational roles: Manager, Staff
     return allUsers.filter(user => user.status === 'active' && ['manager', 'staff'].includes(user.role));
   }, [allUsers]);
 
@@ -86,6 +87,35 @@ export default function CreateSchedulePage() {
     const inactiveUids = new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids]);
     return staffUserOptions.filter(opt => !inactiveUids.has(opt.value));
   }, [staffUserOptions, offDayUids, dayInLieuUids, restDaySwapUids]);
+
+  // Calculate monthly off-day counts for selected users
+  const monthlyOffDayCounts = useMemo(() => {
+    if (!existingSchedules || !date) return {};
+    
+    // Get month and year from selected date
+    const planDate = new Date(date);
+    const monthStart = startOfMonth(planDate);
+    const monthEnd = endOfMonth(planDate);
+    
+    const counts: Record<string, number> = {};
+    
+    existingSchedules.forEach(s => {
+      const sDate = new Date(s.date);
+      if (isWithinInterval(sDate, { start: monthStart, end: monthEnd })) {
+        const uids = new Set([
+            ...(s.offDayUids || []),
+            ...(s.dayInLieuUids || []),
+            ...(s.restDaySwapUids || [])
+        ]);
+        
+        uids.forEach(uid => {
+            counts[uid] = (counts[uid] || 0) + 1;
+        });
+      }
+    });
+    
+    return counts;
+  }, [existingSchedules, date]);
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
@@ -437,6 +467,35 @@ export default function CreateSchedulePage() {
                         />
                     </div>
                   </div>
+
+                  {/* Monthly Stats Summary */}
+                  {(offDayUids.length > 0 || dayInLieuUids.length > 0 || restDaySwapUids.length > 0) && (
+                    <div className="pt-4 border-t border-dashed space-y-3">
+                        <div className="flex items-center gap-2">
+                            <Info className="h-3.5 w-3.5 text-primary" />
+                            <p className="text-[10px] uppercase font-black text-muted-foreground">Monthly Allowance Check ({format(new Date(date), 'MMMM yyyy')})</p>
+                        </div>
+                        <div className="flex flex-wrap gap-3">
+                            {Array.from(new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids])).map(uid => {
+                                const user = staffUsers.find(u => u.uid === uid);
+                                if (!user) return null;
+                                const count = monthlyOffDayCounts[uid] || 0;
+                                return (
+                                    <div key={uid} className="flex items-center gap-2 px-2.5 py-1.5 bg-muted rounded-md text-xs border">
+                                        <span className="font-bold text-foreground/80">{user.displayName || user.email}:</span>
+                                        <Badge 
+                                            variant={count > 4 ? "destructive" : "secondary"} 
+                                            className={cn("h-5 px-1.5 text-[9px] font-black uppercase", count > 4 ? "animate-pulse" : "bg-primary/10 text-primary border-primary/20")}
+                                        >
+                                            {count} Days Used
+                                        </Badge>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                  )}
+
                   <div className="space-y-1.5">
                     <Label htmlFor="offDayNote" className="text-[10px] uppercase font-bold text-muted-foreground">General Note</Label>
                     <Input 
