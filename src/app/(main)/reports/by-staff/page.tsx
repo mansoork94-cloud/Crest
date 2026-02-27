@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon, CalendarPlus, Search, FilterX } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { UserProfile, Project, AMC, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile } from '@/lib/types';
@@ -26,11 +27,25 @@ const statusColors: Record<TicketStatus, string> = {
     Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
 };
 
+const activityCategories = [
+    'Project Work',
+    'PPM Visit',
+    'Troubleshooting',
+    'Meeting',
+    'Appointment',
+    'Site Visit',
+    'Ticket Task',
+    'General Task',
+    'Inspection'
+];
+
 export default function ReportByStaffPage() {
     const firestore = useFirestore();
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedStaffId, setSelectedStaffId] = useState<string>('');
+    const [searchTerm, setSearchTerm] = useState('');
+    const [categoryFilter, setCategoryFilter] = useState<string>('all');
     const [reportType, setReportType] = useState('summary');
     const [sortConfig, setSortConfig] = useState<{ key: string; direction: 'ascending' | 'descending' } | null>(null);
     const [isPreviewMode, setIsPreviewMode] = useState(false);
@@ -169,9 +184,14 @@ export default function ReportByStaffPage() {
             };
         });
 
+        if (searchTerm) {
+            const lower = searchTerm.toLowerCase();
+            return report.filter(r => r.staffName.toLowerCase().includes(lower));
+        }
+
         return report;
 
-    }, [staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId]);
+    }, [staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId, searchTerm]);
     
     const attendanceReportData = useMemo(() => {
         if (isLoading || !allAttendances || !dateRange || !staffUsers) return [];
@@ -380,6 +400,7 @@ export default function ReportByStaffPage() {
         const activities: any[] = [];
 
         const addActivity = (date: Date, type: string, title: string, details: string, staffName: string, icon: React.ReactNode) => {
+            if (categoryFilter !== 'all' && type !== categoryFilter) return;
             activities.push({ date, type, title, details, staffName, icon });
         };
 
@@ -479,7 +500,7 @@ export default function ReportByStaffPage() {
         });
 
         return activities.sort((a, b) => b.date.getTime() - a.date.getTime());
-    }, [isLoading, dateRange, staffUsers, selectedStaffId, projects, amcs, troubleshootings, meetings, appointments, tickets, generalTasks, inspections, allUsers]);
+    }, [isLoading, dateRange, staffUsers, selectedStaffId, projects, amcs, troubleshootings, meetings, appointments, tickets, generalTasks, inspections, allUsers, categoryFilter]);
 
     const getTroubleshootingBadgeVariant = (status: Troubleshooting['status']) => {
         switch (status) {
@@ -761,7 +782,7 @@ export default function ReportByStaffPage() {
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={5} className="text-center h-24">No activity found for this period.</TableCell>
+                                    <TableCell colSpan={5} className="text-center h-24">No activity found for the selected criteria.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
@@ -814,7 +835,7 @@ export default function ReportByStaffPage() {
                                 </TableRow>
                             )) : (
                                 <TableRow>
-                                    <TableCell colSpan={11} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
+                                    <TableCell colSpan={11} className="text-center h-24">No activity found for the selected criteria.</TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
@@ -894,7 +915,7 @@ export default function ReportByStaffPage() {
     }
 
     return (
-        <div>
+        <div className="space-y-6">
             <div className="flex justify-between items-center mb-6">
                 <Button variant="ghost" asChild>
                     <Link href="/reports">
@@ -902,10 +923,16 @@ export default function ReportByStaffPage() {
                         Back to Reports
                     </Link>
                 </Button>
-                <Button onClick={() => setIsPreviewMode(true)} className="gap-2">
-                    <FileText className="h-4 w-4" />
-                    Generate Report
-                </Button>
+                <div className="flex items-center gap-2">
+                    <Button variant="outline" onClick={handleClearFilters} size="sm">
+                        <FilterX className="h-4 w-4 mr-2" />
+                        Clear All
+                    </Button>
+                    <Button onClick={() => setIsPreviewMode(true)} className="gap-2">
+                        <FileText className="h-4 w-4" />
+                        Generate Report
+                    </Button>
+                </div>
             </div>
 
             <Card>
@@ -913,8 +940,8 @@ export default function ReportByStaffPage() {
                     <CardTitle>Staff Performance Filters</CardTitle>
                     <CardDescription>Select parameters to generate a detailed staff activity report.</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <div className="flex flex-col md:flex-row items-end gap-4">
+                <CardContent className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                         <div className="grid gap-2">
                             <Label htmlFor="start-date">Start Date</Label>
                             <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
@@ -926,7 +953,7 @@ export default function ReportByStaffPage() {
                         <div className="grid gap-2">
                             <Label htmlFor="staff-select">Staff Member</Label>
                             <Select value={selectedStaffId} onValueChange={(value) => setSelectedStaffId(value === 'all' ? '' : value)}>
-                                <SelectTrigger id="staff-select" className="w-[200px]">
+                                <SelectTrigger id="staff-select">
                                     <SelectValue placeholder="All Staff" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -940,7 +967,7 @@ export default function ReportByStaffPage() {
                         <div className="grid gap-2">
                             <Label htmlFor="report-type">Report Type</Label>
                             <Select value={reportType} onValueChange={setReportType}>
-                                <SelectTrigger id="report-type" className="w-[200px]">
+                                <SelectTrigger id="report-type">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -960,12 +987,49 @@ export default function ReportByStaffPage() {
                             </Select>
                         </div>
                     </div>
+
+                    <Separator />
+
+                    <div className="flex flex-col md:flex-row gap-4 items-center">
+                        <div className="relative flex-1 w-full">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input 
+                                placeholder="Search staff members by name..." 
+                                value={searchTerm} 
+                                onChange={(e) => setSearchTerm(e.target.value)} 
+                                className="pl-8"
+                            />
+                        </div>
+                        {reportType === 'consolidated-audit' && (
+                            <div className="flex items-center gap-2 w-full md:w-auto">
+                                <Label className="whitespace-nowrap text-sm font-medium">Audit Category:</Label>
+                                <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+                                    <SelectTrigger className="w-[200px]">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="all">All Categories</SelectItem>
+                                        {activityCategories.map(cat => (
+                                            <SelectItem key={cat} value={cat}>{cat}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+                    </div>
                 </CardContent>
             </Card>
 
-            <Card className="mt-6">
+            <Card>
                 <CardHeader>
-                    <CardTitle className="capitalize">{reportType.replace('-', ' ')} Data</CardTitle>
+                    <div className="flex justify-between items-center">
+                        <div>
+                            <CardTitle className="capitalize">{reportType.replace('-', ' ')} Data</CardTitle>
+                            {reportType === 'consolidated-audit' && (
+                                <CardDescription>Showing {consolidatedAuditData.length} tracked activities.</CardDescription>
+                            )}
+                        </div>
+                    </div>
                 </CardHeader>
                 <CardContent>
                     <div className="rounded-md border">
