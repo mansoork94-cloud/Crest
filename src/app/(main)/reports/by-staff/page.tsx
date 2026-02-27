@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Printer } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { UserProfile, Project, AMC, Appointment, Ticket, SiteVisit, PurchaseRequest, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection } from '@/lib/types';
@@ -400,25 +401,25 @@ export default function ReportByStaffPage() {
         switch(reportType) {
             case 'attendance':
                 return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('userName')}>Staff Name {getSortIndicator('userName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('checkInTime')}>Check-in {getSortIndicator('checkInTime')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('checkOutTime')}>Check-out {getSortIndicator('checkOutTime')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('duration')}>Duration {getSortIndicator('duration')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('userName')}>Staff Name {getSortIndicator('userName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('checkInTime')}>Check-in {getSortIndicator('checkInTime')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('checkOutTime')}>Check-out {getSortIndicator('checkOutTime')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('duration')}>Duration {getSortIndicator('duration')}</Button></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(attendanceReportData).length > 0 ? sortData(attendanceReportData).map((att: any) => (
                                     <TableRow key={att.id}>
-                                        <TableCell>{att.userName}</TableCell>
-                                        <TableCell>{format(new Date(att.date), 'PPP')}</TableCell>
-                                        <TableCell>{format(new Date(att.checkInTime), 'p')}</TableCell>
-                                        <TableCell>{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
-                                        <TableCell>{att.duration}</TableCell>
+                                        <TableCell className="print:text-black">{att.userName}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(att.date), 'PPP')}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(att.checkInTime), 'p')}</TableCell>
+                                        <TableCell className="print:text-black">{att.checkOutTime ? format(new Date(att.checkOutTime), 'p') : 'Still checked in'}</TableCell>
+                                        <TableCell className="print:text-black">{att.duration}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -431,14 +432,14 @@ export default function ReportByStaffPage() {
                 );
             case 'projects':
                  return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>Project {getSortIndicator('name')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                                    <TableHead>Members</TableHead>
-                                    <TableHead>Progress</TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('name')}>Project {getSortIndicator('name')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead className="print:text-black font-bold">Members</TableHead>
+                                    <TableHead className="print:text-black font-bold">Progress</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -455,14 +456,14 @@ export default function ReportByStaffPage() {
                                     return (
                                         <TableRow key={project.id}>
                                             <TableCell>
-                                                <Link href={`/projects/${project.id}`} className="hover:underline text-primary">{project.name}</Link>
+                                                <Link href={`/projects/${project.id}`} className="hover:underline text-primary print:text-black print:font-bold">{project.name}</Link>
                                             </TableCell>
-                                            <TableCell>{project.clientName}</TableCell>
-                                            <TableCell>{projectStaffMembers.map((m: any) => m.displayName).join(', ')}</TableCell>
+                                            <TableCell className="print:text-black">{project.clientName}</TableCell>
+                                            <TableCell className="print:text-black">{projectStaffMembers.map((m: any) => m.displayName).join(', ')}</TableCell>
                                             <TableCell>
                                                 <div className="flex items-center gap-2">
-                                                <Progress value={completionPercentage} className="h-2 w-24" />
-                                                <span>{completionPercentage.toFixed(0)}%</span>
+                                                <Progress value={completionPercentage} className="h-2 w-24 print:bg-slate-200" />
+                                                <span className="print:text-black">{completionPercentage.toFixed(0)}%</span>
                                             </div>
                                             </TableCell>
                                         </TableRow>
@@ -478,27 +479,27 @@ export default function ReportByStaffPage() {
                 );
             case 'appointments':
                 return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Appointment {getSortIndicator('title')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('time')}>Time {getSortIndicator('time')}</Button></TableHead>
-                                    <TableHead>Members</TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('title')}>Appointment {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('time')}>Time {getSortIndicator('time')}</Button></TableHead>
+                                    <TableHead className="print:text-black font-bold">Members</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(appointmentsReportData).length > 0 ? sortData(appointmentsReportData).map((appt: any) => (
                                     <TableRow key={appt.id}>
                                         <TableCell>
-                                            <Link href={`/appointment/${appt.id}/edit`} className="hover:underline text-primary">{appt.title}</Link>
+                                            <Link href={`/appointment/${appt.id}/edit`} className="hover:underline text-primary print:text-black print:font-bold">{appt.title}</Link>
                                         </TableCell>
-                                        <TableCell>{appt.clientName || 'N/A'}</TableCell>
-                                        <TableCell>{format(new Date(appt.date), 'PPP')}</TableCell>
-                                        <TableCell>{appt.time}</TableCell>
-                                        <TableCell>{appt.staffMembers}</TableCell>
+                                        <TableCell className="print:text-black">{appt.clientName || 'N/A'}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(appt.date), 'PPP')}</TableCell>
+                                        <TableCell className="print:text-black">{appt.time}</TableCell>
+                                        <TableCell className="print:text-black">{appt.staffMembers}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -511,29 +512,29 @@ export default function ReportByStaffPage() {
                 );
             case 'site-visits':
                 return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('time')}>Time {getSortIndicator('time')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                                    <TableHead>Members</TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('time')}>Time {getSortIndicator('time')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead className="print:text-black font-bold">Members</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(siteVisitsReportData).length > 0 ? sortData(siteVisitsReportData).map((visit: any) => (
                                     <TableRow key={visit.id}>
                                         <TableCell>
-                                            <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline text-primary">{visit.title}</Link>
+                                            <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline text-primary print:text-black print:font-bold">{visit.title}</Link>
                                         </TableCell>
-                                        <TableCell>{visit.clientName || 'N/A'}</TableCell>
-                                        <TableCell>{format(new Date(visit.date), 'PPP')}</TableCell>
-                                        <TableCell>{visit.time}</TableCell>
-                                        <TableCell><Badge variant={visit.status === 'completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge></TableCell>
-                                        <TableCell>{visit.staffMembers}</TableCell>
+                                        <TableCell className="print:text-black">{visit.clientName || 'N/A'}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(visit.date), 'PPP')}</TableCell>
+                                        <TableCell className="print:text-black">{visit.time}</TableCell>
+                                        <TableCell><Badge variant={visit.status === 'completed' ? 'default' : 'secondary'} className="capitalize print:border-slate-400 print:text-black">{visit.status}</Badge></TableCell>
+                                        <TableCell className="print:text-black">{visit.staffMembers}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -546,27 +547,27 @@ export default function ReportByStaffPage() {
                 );
             case 'tickets':
                 return (
-                     <div className="rounded-md border">
+                     <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(ticketsReportData).length > 0 ? sortData(ticketsReportData).map((ticket: any) => (
                                     <TableRow key={ticket.id}>
                                         <TableCell>
-                                            <Link href={`/tickets/${ticket.id}`} className="hover:underline text-primary">{ticket.title}</Link>
+                                            <Link href={`/tickets/${ticket.id}`} className="hover:underline text-primary print:text-black print:font-bold">{ticket.title}</Link>
                                         </TableCell>
-                                        <TableCell>{ticket.clientName}</TableCell>
-                                        <TableCell>{ticket.priority}</TableCell>
-                                        <TableCell><Badge className={cn(statusColors[ticket.status])}>{ticket.status}</Badge></TableCell>
-                                        <TableCell>{format(new Date(ticket.createdAt), 'PPP')}</TableCell>
+                                        <TableCell className="print:text-black">{ticket.clientName}</TableCell>
+                                        <TableCell className="print:text-black">{ticket.priority}</TableCell>
+                                        <TableCell><Badge className={cn(statusColors[ticket.status], "print:border-slate-400 print:text-black")}>{ticket.status}</Badge></TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(ticket.createdAt), 'PPP')}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -579,33 +580,33 @@ export default function ReportByStaffPage() {
                 );
             case 'troubleshooting':
                 return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('supportType')}>Support Type {getSortIndicator('supportType')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                                    <TableHead>Members</TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('supportType')}>Support Type {getSortIndicator('supportType')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead className="print:text-black font-bold">Members</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(troubleshootingReportData).length > 0 ? sortData(troubleshootingReportData).map((ts: any) => (
                                     <TableRow key={ts.id}>
                                         <TableCell>
-                                            <Link href={`/troubleshooting/${ts.id}/edit`} className="hover:underline text-primary">{ts.title}</Link>
+                                            <Link href={`/troubleshooting/${ts.id}/edit`} className="hover:underline text-primary print:text-black print:font-bold">{ts.title}</Link>
                                         </TableCell>
-                                        <TableCell>{ts.clientName || 'N/A'}</TableCell>
-                                        <TableCell>{format(new Date(ts.date), 'PPP')}</TableCell>
-                                        <TableCell>{ts.supportType || 'N/A'}</TableCell>
+                                        <TableCell className="print:text-black">{ts.clientName || 'N/A'}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(ts.date), 'PPP')}</TableCell>
+                                        <TableCell className="print:text-black">{ts.supportType || 'N/A'}</TableCell>
                                         <TableCell>
-                                            <Badge variant={getTroubleshootingBadgeVariant(ts.status)} className="capitalize">
+                                            <Badge variant={getTroubleshootingBadgeVariant(ts.status)} className="capitalize print:border-slate-400 print:text-black">
                                                 {ts.status}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell>{ts.staffMembers}</TableCell>
+                                        <TableCell className="print:text-black">{ts.staffMembers}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -618,25 +619,25 @@ export default function ReportByStaffPage() {
                 );
             case 'ppm-visits':
                 return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('scheduledDate')}>Date {getSortIndicator('scheduledDate')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('amcName')}>AMC {getSortIndicator('amcName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                                    <TableHead>Staff</TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('scheduledDate')}>Date {getSortIndicator('scheduledDate')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('amcName')}>AMC {getSortIndicator('amcName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead className="print:text-black font-bold">Staff</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(ppmVisitsReportData).length > 0 ? sortData(ppmVisitsReportData).map((visit: any) => (
                                     <TableRow key={visit.id}>
-                                        <TableCell>{format(new Date(visit.scheduledDate), 'PPP')}</TableCell>
-                                        <TableCell>{visit.amcName}</TableCell>
-                                        <TableCell>{visit.clientName}</TableCell>
-                                        <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'}>{visit.status}</Badge></TableCell>
-                                        <TableCell>{visit.staffMembers}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(visit.scheduledDate), 'PPP')}</TableCell>
+                                        <TableCell className="print:text-black">{visit.amcName}</TableCell>
+                                        <TableCell className="print:text-black">{visit.clientName}</TableCell>
+                                        <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="print:border-slate-400 print:text-black">{visit.status}</Badge></TableCell>
+                                        <TableCell className="print:text-black">{visit.staffMembers}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -649,27 +650,27 @@ export default function ReportByStaffPage() {
                 );
             case 'meetings':
                 return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                                    <TableHead>Members</TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead className="print:text-black font-bold">Members</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(meetingsReportData).length > 0 ? sortData(meetingsReportData).map((m: any) => (
                                     <TableRow key={m.id}>
                                         <TableCell>
-                                            <Link href={`/meeting/${m.id}/edit`} className="hover:underline text-primary">{m.title}</Link>
+                                            <Link href={`/meeting/${m.id}/edit`} className="hover:underline text-primary print:text-black print:font-bold">{m.title}</Link>
                                         </TableCell>
-                                        <TableCell>{m.clientName || 'Internal'}</TableCell>
-                                        <TableCell>{format(new Date(m.date), 'PPP')}</TableCell>
-                                        <TableCell><Badge variant={m.status === 'attended' ? 'default' : 'secondary'}>{m.status}</Badge></TableCell>
-                                        <TableCell>{m.staffMembers}</TableCell>
+                                        <TableCell className="print:text-black">{m.clientName || 'Internal'}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(m.date), 'PPP')}</TableCell>
+                                        <TableCell><Badge variant={m.status === 'attended' ? 'default' : 'secondary'} className="print:border-slate-400 print:text-black">{m.status}</Badge></TableCell>
+                                        <TableCell className="print:text-black">{m.staffMembers}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -682,27 +683,27 @@ export default function ReportByStaffPage() {
                 );
             case 'general-tasks':
                 return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                                    <TableHead>Staff</TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead className="print:text-black font-bold">Staff</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(generalTasksReportData).length > 0 ? sortData(generalTasksReportData).map((gt: any) => (
                                     <TableRow key={gt.id}>
                                         <TableCell>
-                                            <Link href={`/general-tasks/${gt.id}/edit`} className="hover:underline text-primary">{gt.title}</Link>
+                                            <Link href={`/general-tasks/${gt.id}/edit`} className="hover:underline text-primary print:text-black print:font-bold">{gt.title}</Link>
                                         </TableCell>
-                                        <TableCell>{gt.priority}</TableCell>
-                                        <TableCell>{format(new Date(gt.dueDate), 'PPP')}</TableCell>
-                                        <TableCell><Badge variant={gt.status === 'Done' ? 'default' : 'secondary'}>{gt.status}</Badge></TableCell>
-                                        <TableCell>{gt.staffMembers}</TableCell>
+                                        <TableCell className="print:text-black">{gt.priority}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(gt.dueDate), 'PPP')}</TableCell>
+                                        <TableCell><Badge variant={gt.status === 'Done' ? 'default' : 'secondary'} className="print:border-slate-400 print:text-black">{gt.status}</Badge></TableCell>
+                                        <TableCell className="print:text-black">{gt.staffMembers}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -715,27 +716,27 @@ export default function ReportByStaffPage() {
                 );
             case 'inspections':
                 return (
-                    <div className="rounded-md border">
+                    <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('siteName')}>Site {getSortIndicator('siteName')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                                    <TableHead>Inspectors</TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('siteName')}>Site {getSortIndicator('siteName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead className="print:text-black font-bold">Inspectors</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(inspectionsReportData).length > 0 ? sortData(inspectionsReportData).map((i: any) => (
                                     <TableRow key={i.id}>
                                         <TableCell>
-                                            <Link href={`/inspection/${i.id}/edit`} className="hover:underline text-primary">{i.title}</Link>
+                                            <Link href={`/inspection/${i.id}/edit`} className="hover:underline text-primary print:text-black print:font-bold">{i.title}</Link>
                                         </TableCell>
-                                        <TableCell>{i.siteName}</TableCell>
-                                        <TableCell>{format(new Date(i.date), 'PPP')}</TableCell>
-                                        <TableCell><Badge variant={i.status === 'Completed' ? 'default' : 'secondary'}>{i.status}</Badge></TableCell>
-                                        <TableCell>{i.staffMembers}</TableCell>
+                                        <TableCell className="print:text-black">{i.siteName}</TableCell>
+                                        <TableCell className="print:text-black">{format(new Date(i.date), 'PPP')}</TableCell>
+                                        <TableCell><Badge variant={i.status === 'Completed' ? 'default' : 'secondary'} className="print:border-slate-400 print:text-black">{i.status}</Badge></TableCell>
+                                        <TableCell className="print:text-black">{i.staffMembers}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -749,41 +750,41 @@ export default function ReportByStaffPage() {
             case 'summary':
             default:
                 return (
-                     <div className="rounded-md border">
+                     <div className="rounded-md border print:border-slate-300">
                         <Table>
                             <TableHeader>
                                 <TableRow>
-                                    <TableHead><Button variant="ghost" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('ppmVisitsCount')}>PPM {getSortIndicator('ppmVisitsCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('meetingsCount')}>Meetings {getSortIndicator('meetingsCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('appointmentsCount')}>Appt {getSortIndicator('appointmentsCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('siteVisitsCount')}>Site Visits {getSortIndicator('siteVisitsCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('ticketsAssignedCount')}>Tickets {getSortIndicator('ticketsAssignedCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('troubleshootingCount')}>Troubleshoot {getSortIndicator('troubleshootingCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('generalTasksCount')}>G. Tasks {getSortIndicator('generalTasksCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('inspectionsCount')}>Inspect {getSortIndicator('inspectionsCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('purchaseRequestsCount')}>PR {getSortIndicator('purchaseRequestsCount')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('ppmVisitsCount')}>PPM {getSortIndicator('ppmVisitsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('meetingsCount')}>Meetings {getSortIndicator('meetingsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('appointmentsCount')}>Appt {getSortIndicator('appointmentsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('siteVisitsCount')}>Site Visits {getSortIndicator('siteVisitsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('ticketsAssignedCount')}>Tickets {getSortIndicator('ticketsAssignedCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('troubleshootingCount')}>Troubleshoot {getSortIndicator('troubleshootingCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('generalTasksCount')}>G. Tasks {getSortIndicator('generalTasksCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('inspectionsCount')}>Inspect {getSortIndicator('inspectionsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" className="print:text-black font-bold" onClick={() => requestSort('purchaseRequestsCount')}>PR {getSortIndicator('purchaseRequestsCount')}</Button></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
                                 {sortData(staffReportData).length > 0 ? sortData(staffReportData).map((data: any) => (
                                     <TableRow key={data.staffId}>
                                         <TableCell className="font-medium">
-                                            <Link href={`/reports/by-staff/${data.staffId}?startDate=${startDate}&endDate=${endDate}`} className="hover:underline">
+                                            <Link href={`/reports/by-staff/${data.staffId}?startDate=${startDate}&endDate=${endDate}`} className="hover:underline print:text-black">
                                                 {data.staffName}
                                             </Link>
                                         </TableCell>
-                                        <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.ppmVisitsCount > 0 ? data.ppmVisitsCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.meetingsCount > 0 ? data.meetingsCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.troubleshootingCount > 0 ? data.troubleshootingCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.generalTasksCount > 0 ? data.generalTasksCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.inspectionsCount > 0 ? data.inspectionsCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.purchaseRequestsCount > 0 ? data.purchaseRequestsCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.ppmVisitsCount > 0 ? data.ppmVisitsCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.meetingsCount > 0 ? data.meetingsCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.troubleshootingCount > 0 ? data.troubleshootingCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.generalTasksCount > 0 ? data.generalTasksCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.inspectionsCount > 0 ? data.inspectionsCount : '-'}</TableCell>
+                                        <TableCell className="text-center print:text-black">{data.purchaseRequestsCount > 0 ? data.purchaseRequestsCount : '-'}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
@@ -799,19 +800,50 @@ export default function ReportByStaffPage() {
 
     return (
         <div>
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/reports">
-                    <ArrowLeft />
-                    Back to Reports
-                </Link>
-            </Button>
-            <Card>
-                <CardHeader>
+            <style type="text/css" media="print">
+            {`
+                @page { size: landscape; margin: 10mm; }
+                body { font-size: 9pt; background: white !important; color: black !important; }
+                .print-header { display: block !important; margin-bottom: 5mm; }
+                .no-print, .print-hide { display: none !important; }
+                main { padding: 0 !important; overflow: visible !important; }
+                .card { border: none !important; box-shadow: none !important; }
+                .card-header { padding: 0 !important; margin-bottom: 5mm; }
+                .card-content { padding: 0 !important; }
+                table { width: 100% !important; border-collapse: collapse !important; }
+                th, td { border: 1px solid #ddd !important; padding: 4px !important; }
+                th { background-color: #f9f9f9 !important; }
+            `}
+            </style>
+
+            <div className="flex justify-between items-center mb-6 print:hidden">
+                <Button variant="ghost" asChild>
+                    <Link href="/reports">
+                        <ArrowLeft />
+                        Back to Reports
+                    </Link>
+                </Button>
+                <Button onClick={() => window.print()} className="gap-2">
+                    <Printer className="h-4 w-4" />
+                    Print Report
+                </Button>
+            </div>
+
+            <div className="hidden print:block print-header border-b pb-4 mb-6">
+                <h1 className="text-2xl font-bold font-headline uppercase text-primary">Staff Activity Report</h1>
+                <div className="flex justify-between mt-2 text-sm text-slate-600">
+                    <p>Period: {format(new Date(startDate), 'PPP')} to {format(new Date(endDate), 'PPP')}</p>
+                    <p>Report Type: <span className="capitalize font-bold">{reportType.replace('-', ' ')}</span></p>
+                </div>
+            </div>
+
+            <Card className="print:border-none print:shadow-none">
+                <CardHeader className="print:hidden">
                     <CardTitle>Report by Staff User</CardTitle>
                     <CardDescription>A summary of staff activity within the selected date range.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="flex flex-col md:flex-row items-end gap-4 mb-6">
+                    <div className="flex flex-col md:flex-row items-end gap-4 mb-6 print:hidden">
                         <div className="grid gap-2">
                             <Label htmlFor="start-date">Start Date</Label>
                             <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
