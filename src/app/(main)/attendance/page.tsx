@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -7,9 +8,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
-import { format, isWithinInterval, subDays, startOfDay, endOfDay } from 'date-fns';
+import { format, isWithinInterval, subDays, startOfDay, endOfDay, eachDayOfInterval, isSameDay } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText } from 'lucide-react';
+import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -317,6 +318,9 @@ export default function AttendancePage() {
         const start = startOfDay(new Date(startDate));
         const end = endOfDay(new Date(endDate));
         
+        const daysInRange = eachDayOfInterval({ start, end });
+        const totalDaysCount = daysInRange.length;
+
         const staffRoles = ['staff', 'sales', 'manager'];
         const staff = users.filter(u => staffRoles.includes(u.role));
 
@@ -333,17 +337,39 @@ export default function AttendancePage() {
                 return acc;
             }, 0);
 
-            const daysPresent = new Set(userLogs.map(l => l.date)).size;
+            const presentDates = new Set(userLogs.map(l => l.date));
+            const daysPresent = presentDates.size;
+            const daysAbsent = totalDaysCount - daysPresent;
+
+            // Generate daily report items (Present logs + Absent placeholders)
+            const dailyLogs = daysInRange.map(day => {
+                const dayStr = format(day, 'yyyy-MM-dd');
+                const logsForDay = userLogs.filter(l => l.date === dayStr);
+                
+                if (logsForDay.length > 0) {
+                    return logsForDay.map(log => ({ ...log, status: 'Present' as const }));
+                } else {
+                    return [{
+                        id: `absent-${user.uid}-${dayStr}`,
+                        date: dayStr,
+                        userId: user.uid,
+                        status: 'Absent' as const,
+                        checkInTime: null,
+                        checkOutTime: null,
+                    }];
+                }
+            }).flat().sort((a, b) => b.date.localeCompare(a.date));
 
             return {
                 userId: user.uid,
                 userName: user.displayName || user.email,
                 role: user.role,
                 daysPresent,
+                daysAbsent,
                 totalHours,
-                logs: userLogs
+                logs: dailyLogs
             };
-        }).filter(data => data.logs.length > 0).sort((a, b) => a.userName.localeCompare(b.userName));
+        }).sort((a, b) => a.userName.localeCompare(b.userName));
     }, [activeTab, users, allAttendances, startDate, endDate]);
 
     const mySortedAttendances = useMemo(() => {
@@ -380,7 +406,7 @@ export default function AttendancePage() {
                 case 'history':
                     return 'A log of all user check-ins and check-outs for the selected date range.';
                 case 'report':
-                    return 'Grouped attendance summary per staff member.';
+                    return 'Aggregated performance summary showing presence and absences per staff member.';
                 case 'all':
                     return 'A complete log of all user check-ins and check-outs.';
                 default:
@@ -519,7 +545,7 @@ export default function AttendancePage() {
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <div>
-                                    <CardTitle className="text-lg">{activeTab === 'report' ? 'Attendance Summary Report' : 'Records'}</CardTitle>
+                                    <CardTitle className="text-lg">{activeTab === 'report' ? 'Staff Presence & Absence Report' : 'Records'}</CardTitle>
                                     <CardDescription>{getDescription()}</CardDescription>
                                 </div>
                                 {activeTab !== 'report' && (
@@ -562,6 +588,7 @@ export default function AttendancePage() {
                                                 <TableHead>Staff Member</TableHead>
                                                 <TableHead>Role</TableHead>
                                                 <TableHead className="text-center">Days Present</TableHead>
+                                                <TableHead className="text-center">Days Absent</TableHead>
                                                 <TableHead className="text-center">Total Hours</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -578,21 +605,31 @@ export default function AttendancePage() {
                                                             </TableCell>
                                                             <TableCell className="font-bold">{data.userName}</TableCell>
                                                             <TableCell className="capitalize">{data.role}</TableCell>
-                                                            <TableCell className="text-center font-medium">{data.daysPresent}</TableCell>
+                                                            <TableCell className="text-center font-medium">
+                                                                <Badge variant="secondary" className="bg-green-50 text-green-700 border-green-200">
+                                                                    {data.daysPresent}
+                                                                </Badge>
+                                                            </TableCell>
+                                                            <TableCell className="text-center font-medium">
+                                                                <Badge variant="secondary" className={cn("bg-red-50 text-red-700 border-red-200", data.daysAbsent === 0 && "opacity-30")}>
+                                                                    {data.daysAbsent}
+                                                                </Badge>
+                                                            </TableCell>
                                                             <TableCell className="text-center font-medium">{data.totalHours.toFixed(2)}</TableCell>
                                                         </TableRow>
                                                         {expandedUsers.includes(data.userId) && (
                                                             <TableRow className="bg-muted/30">
-                                                                <TableCell colSpan={5} className="p-0">
+                                                                <TableCell colSpan={6} className="p-0">
                                                                     <div className="px-12 py-4">
                                                                         <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2">
-                                                                            <FileText className="h-3 w-3" /> Detailed Logs for Period
+                                                                            <FileText className="h-3 w-3" /> Chronological Daily Log
                                                                         </h4>
-                                                                        <div className="rounded-md border bg-background">
+                                                                        <div className="rounded-md border bg-background overflow-hidden">
                                                                             <Table>
                                                                                 <TableHeader className="bg-muted/20">
                                                                                     <TableRow className="h-8">
                                                                                         <TableHead className="text-[10px] h-8">Date</TableHead>
+                                                                                        <TableHead className="text-[10px] h-8">Status</TableHead>
                                                                                         <TableHead className="text-[10px] h-8">In</TableHead>
                                                                                         <TableHead className="text-[10px] h-8">Out</TableHead>
                                                                                         <TableHead className="text-[10px] h-8">Duration</TableHead>
@@ -601,25 +638,42 @@ export default function AttendancePage() {
                                                                                 </TableHeader>
                                                                                 <TableBody>
                                                                                     {data.logs.map(log => {
-                                                                                        let duration = 'N/A';
+                                                                                        let duration = '---';
                                                                                         if (log.checkInTime && log.checkOutTime) {
                                                                                             const diff = new Date(log.checkOutTime).getTime() - new Date(log.checkInTime).getTime();
                                                                                             const h = Math.floor(diff / 3600000);
                                                                                             const m = Math.floor((diff % 3600000) / 60000);
                                                                                             duration = `${h}h ${m}m`;
                                                                                         }
+                                                                                        
+                                                                                        const isAbsent = log.status === 'Absent';
+
                                                                                         return (
-                                                                                            <TableRow key={log.id} className="h-8 text-xs hover:bg-transparent">
+                                                                                            <TableRow key={log.id} className={cn("h-8 text-xs hover:bg-transparent", isAbsent && "bg-red-50/30 opacity-80")}>
                                                                                                 <TableCell className="py-1">{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
-                                                                                                <TableCell className="py-1">{format(new Date(log.checkInTime), 'p')}</TableCell>
-                                                                                                <TableCell className="py-1">{log.checkOutTime ? format(new Date(log.checkOutTime), 'p') : '---'}</TableCell>
-                                                                                                <TableCell className="py-1">{duration}</TableCell>
                                                                                                 <TableCell className="py-1">
-                                                                                                    {log.checkInLatitude && (
+                                                                                                    <Badge variant="outline" className={cn(
+                                                                                                        "text-[9px] h-4 uppercase tracking-tighter",
+                                                                                                        isAbsent ? "text-destructive border-destructive/30" : "text-green-600 border-green-600/30"
+                                                                                                    )}>
+                                                                                                        {log.status}
+                                                                                                    </Badge>
+                                                                                                </TableCell>
+                                                                                                <TableCell className={cn("py-1", isAbsent && "text-muted-foreground/40")}>
+                                                                                                    {log.checkInTime ? format(new Date(log.checkInTime), 'p') : '---'}
+                                                                                                </TableCell>
+                                                                                                <TableCell className={cn("py-1", isAbsent && "text-muted-foreground/40")}>
+                                                                                                    {log.checkOutTime ? format(new Date(log.checkOutTime), 'p') : '---'}
+                                                                                                </TableCell>
+                                                                                                <TableCell className={cn("py-1", isAbsent && "text-muted-foreground/40")}>{duration}</TableCell>
+                                                                                                <TableCell className="py-1">
+                                                                                                    {log.checkInLatitude ? (
                                                                                                         <a href={`https://www.google.com/maps/search/?api=1&query=${log.checkInLatitude},${log.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1">
                                                                                                             <MapPin className="h-3 w-3" /> Map
                                                                                                         </a>
-                                                                                                    )}
+                                                                                                    ) : isAbsent ? (
+                                                                                                        <span className="flex items-center gap-1 text-muted-foreground/40 italic"><AlertCircle className="h-2.5 w-2.5" /> No Data</span>
+                                                                                                    ) : '---'}
                                                                                                 </TableCell>
                                                                                             </TableRow>
                                                                                         );
@@ -635,7 +689,7 @@ export default function AttendancePage() {
                                                 ))
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={5} className="text-center h-24 text-muted-foreground italic">No staff data available for the selected period.</TableCell>
+                                                    <TableCell colSpan={6} className="text-center h-24 text-muted-foreground italic">No staff data available for the selected period.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
