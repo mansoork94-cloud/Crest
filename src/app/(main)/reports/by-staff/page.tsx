@@ -1,13 +1,14 @@
+
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye } from 'lucide-react';
+import { ArrowLeft, ArrowUp, ArrowDown, Printer, FileText, ChevronLeft, Eye, FolderKanban, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck, Moon } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Project, AMC, Appointment, Ticket, SiteVisit, PurchaseRequest, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile } from '@/lib/types';
+import type { UserProfile, Project, AMC, Appointment, Ticket, SiteVisit, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection, CompanyProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -57,9 +58,6 @@ export default function ReportByStaffPage() {
     const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
     const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
     
-    const purchaseRequestsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'purchase-requests') : null), [firestore]);
-    const { data: purchaseRequests, isLoading: isPurchaseRequestsLoading } = useCollection<PurchaseRequest>(purchaseRequestsCollection);
-
     const timeAttendanceCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'timeAttendance') : null), [firestore]);
     const { data: allAttendances, isLoading: isAttendanceLoading } = useCollection<TimeAttendance>(timeAttendanceCollection);
 
@@ -75,7 +73,7 @@ export default function ReportByStaffPage() {
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
     
-    const isLoading = isUsersLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isAttendanceLoading || isTroubleshootingsLoading || isMeetingsLoading || isGeneralTasksLoading || isInspectionsLoading || isCompanyLoading;
+    const isLoading = isUsersLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isAttendanceLoading || isTroubleshootingsLoading || isMeetingsLoading || isGeneralTasksLoading || isInspectionsLoading || isCompanyLoading;
 
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
@@ -120,7 +118,7 @@ export default function ReportByStaffPage() {
     };
 
     const staffReportData = useMemo(() => {
-        if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !purchaseRequests || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections) return [];
+        if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
 
@@ -130,7 +128,6 @@ export default function ReportByStaffPage() {
             const appointmentsCount = appointments.filter(appt => appt.memberUids?.includes(staff.uid) && appt.date && isWithinInterval(new Date(appt.date), dateRange)).length;
             const siteVisitsCount = siteVisits.filter(visit => visit.memberUids?.includes(staff.uid) && visit.date && isWithinInterval(new Date(visit.date), dateRange)).length;
             const ticketsAssignedCount = tickets.filter(ticket => ticket.assignedToUid === staff.uid && ticket.createdAt && isWithinInterval(new Date(ticket.createdAt), dateRange)).length;
-            const purchaseRequestsCount = purchaseRequests.filter(pr => pr.requestedByUid === staff.uid && pr.createdAt && isWithinInterval(new Date(pr.createdAt), dateRange)).length;
             const troubleshootingCount = troubleshootings.filter(ts => ts.memberUids?.includes(staff.uid) && isWithinInterval(new Date(ts.date), dateRange)).length;
             
             const ppmVisitsCount = amcs.reduce((acc, amc) => {
@@ -164,7 +161,6 @@ export default function ReportByStaffPage() {
                 appointmentsCount,
                 siteVisitsCount,
                 ticketsAssignedCount,
-                purchaseRequestsCount,
                 hoursLogged,
                 troubleshootingCount,
                 ppmVisitsCount,
@@ -176,7 +172,7 @@ export default function ReportByStaffPage() {
 
         return report;
 
-    }, [staffUsers, projects, appointments, siteVisits, tickets, purchaseRequests, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId]);
+    }, [staffUsers, projects, appointments, siteVisits, tickets, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId]);
     
     const attendanceReportData = useMemo(() => {
         if (isLoading || !allAttendances || !dateRange || !staffUsers) return [];
@@ -375,6 +371,116 @@ export default function ReportByStaffPage() {
                 staffMembers: i.inspectors.filter(ins => staffIdsToConsider.has(ins.uid)).map(ins => ins.displayName).join(', ')
             }));
     }, [inspections, isLoading, dateRange, selectedStaffId, staffUsers]);
+
+    const consolidatedAuditData = useMemo(() => {
+        if (isLoading || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        const activities: any[] = [];
+
+        const addActivity = (date: Date, type: string, title: string, details: string, staffName: string, icon: React.ReactNode) => {
+            activities.push({ date, type, title, details, staffName, icon });
+        };
+
+        // Project Work
+        (projects || []).forEach(p => {
+            (p.groupWorkLogs || []).forEach(log => {
+                const logDate = new Date(log.date);
+                if (isWithinInterval(logDate, dateRange)) {
+                    log.users.forEach(u => {
+                        if (staffIdsToConsider.has(u.uid)) {
+                            addActivity(logDate, 'Project Work', `Logged ${log.hours.toFixed(2)} hrs`, `Project: ${p.name}`, u.displayName, <FolderKanban className="h-4 w-4 text-blue-500" />);
+                        }
+                    });
+                }
+            });
+        });
+
+        // PPM Visits
+        amcs?.forEach(amc => {
+            amc.ppmVisits?.forEach(visit => {
+                const vDate = new Date(visit.scheduledDate);
+                if (isWithinInterval(vDate, dateRange)) {
+                    visit.members?.forEach(m => {
+                        if (staffIdsToConsider.has(m.uid)) {
+                            addActivity(vDate, 'PPM Visit', 'Scheduled Service', `AMC: ${amc.name} | Client: ${amc.clientName}`, m.displayName, <Wrench className="h-4 w-4 text-orange-500" />);
+                        }
+                    });
+                }
+            });
+        });
+
+        // Troubleshooting
+        troubleshootings?.forEach(ts => {
+            const tsDate = new Date(ts.date);
+            if (isWithinInterval(tsDate, dateRange)) {
+                ts.members?.forEach(m => {
+                    if (staffIdsToConsider.has(m.uid)) {
+                        addActivity(tsDate, 'Troubleshooting', ts.title, `Client: ${ts.clientName || 'Internal'}`, m.displayName, <ShieldQuestion className="h-4 w-4 text-orange-600" />);
+                    }
+                });
+                ts.assistanceUids?.forEach(uid => {
+                    if (staffIdsToConsider.has(uid)) {
+                        const user = allUsers?.find(u => u.uid === uid);
+                        addActivity(tsDate, 'Troubleshooting', `Assistance for ${ts.title}`, `Lead: ${ts.members[0]?.displayName}`, user?.displayName || user?.email || 'Unknown', <ShieldQuestion className="h-4 w-4 text-orange-600" />);
+                    }
+                });
+            }
+        });
+
+        // Meetings & Appointments
+        [...(meetings || []), ...(appointments || [])].forEach((item: any) => {
+            const itemDate = new Date(item.date);
+            if (isWithinInterval(itemDate, dateRange)) {
+                item.memberUids?.forEach((uid: string) => {
+                    if (staffIdsToConsider.has(uid)) {
+                        const user = allUsers?.find(u => u.uid === uid);
+                        const isMeeting = item.id.startsWith('meeting');
+                        addActivity(itemDate, isMeeting ? 'Meeting' : 'Appointment', item.title, `With: ${item.clientName || 'Internal'}`, user?.displayName || user?.email || 'Unknown', isMeeting ? <Video className="h-4 w-4 text-cyan-500" /> : <CalendarPlus className="h-4 w-4 text-purple-500" />);
+                    }
+                });
+            }
+        });
+
+        // Tickets
+        tickets?.forEach(t => {
+            const tDate = new Date(t.createdAt);
+            if (isWithinInterval(tDate, dateRange) && t.assignedToUid && staffIdsToConsider.has(t.assignedToUid)) {
+                const user = allUsers?.find(u => u.uid === t.assignedToUid);
+                addActivity(tDate, 'Ticket Task', t.title, `Client: ${t.clientName}`, user?.displayName || user?.email || 'Unknown', <LifeBuoy className="h-4 w-4 text-yellow-500" />);
+            }
+        });
+
+        // General Tasks
+        generalTasks?.forEach(gt => {
+            const gtDate = new Date(gt.dueDate);
+            if (isWithinInterval(gtDate, dateRange)) {
+                gt.memberUids?.forEach(uid => {
+                    if (staffIdsToConsider.has(uid)) {
+                        const user = allUsers?.find(u => u.uid === uid);
+                        addActivity(gtDate, 'General Task', gt.title, `Priority: ${gt.priority}`, user?.displayName || user?.email || 'Unknown', <ClipboardList className="h-4 w-4 text-indigo-500" />);
+                    }
+                });
+            }
+        });
+
+        // Inspections
+        inspections?.forEach(i => {
+            const iDate = new Date(i.date);
+            if (isWithinInterval(iDate, dateRange)) {
+                i.inspectorUids?.forEach(uid => {
+                    if (staffIdsToConsider.has(uid)) {
+                        const user = allUsers?.find(u => u.uid === uid);
+                        addActivity(iDate, 'Inspection', i.title, `Site: ${i.siteName}`, user?.displayName || user?.email || 'Unknown', <ClipboardCheck className="h-4 w-4 text-green-500" />);
+                    }
+                });
+            }
+        });
+
+        return activities.sort((a, b) => b.date.getTime() - a.date.getTime());
+    }, [isLoading, dateRange, staffUsers, selectedStaffId, projects, amcs, troubleshootings, meetings, appointments, tickets, generalTasks, inspections, allUsers]);
 
     const getTroubleshootingBadgeVariant = (status: Troubleshooting['status']) => {
         switch (status) {
@@ -628,6 +734,40 @@ export default function ReportByStaffPage() {
                         </TableBody>
                     </Table>
                 );
+            case 'consolidated-audit':
+                return (
+                    <Table>
+                        <TableHeader>
+                            <TableRow>
+                                <TableHead className="w-[140px]">Date</TableHead>
+                                <TableHead className="w-[120px]">Category</TableHead>
+                                <TableHead>Title</TableHead>
+                                <TableHead>Context</TableHead>
+                                <TableHead>Staff Member</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                            {consolidatedAuditData.length > 0 ? consolidatedAuditData.map((item, index) => (
+                                <TableRow key={index}>
+                                    <TableCell className="text-xs font-medium">{format(item.date, 'MMM dd, yyyy')}</TableCell>
+                                    <TableCell>
+                                        <div className="flex items-center gap-2">
+                                            {item.icon}
+                                            <span className="text-[10px] font-black uppercase text-muted-foreground">{item.type}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="font-bold text-sm">{item.title}</TableCell>
+                                    <TableCell className="text-xs text-muted-foreground italic">{item.details}</TableCell>
+                                    <TableCell className="font-medium text-xs">{item.staffName}</TableCell>
+                                </TableRow>
+                            )) : (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="text-center h-24">No activity found for this period.</TableCell>
+                                </TableRow>
+                            )}
+                        </TableBody>
+                    </Table>
+                );
             case 'summary':
             default:
                 return (
@@ -806,6 +946,7 @@ export default function ReportByStaffPage() {
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="summary">Overall Summary</SelectItem>
+                                    <SelectItem value="consolidated-audit">Consolidated Activity Audit</SelectItem>
                                     <SelectItem value="attendance">Attendance Logs</SelectItem>
                                     <SelectItem value="projects">Active Projects</SelectItem>
                                     <SelectItem value="ppm-visits">PPM Visits</SelectItem>
