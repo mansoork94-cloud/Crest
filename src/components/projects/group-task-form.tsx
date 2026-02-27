@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, SelectGroup, SelectLabel } from '@/components/ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { ArrowLeft, PlusCircle, Trash2, ChevronDown, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
@@ -74,7 +74,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     (user.displayName || user.email).toLowerCase().includes(userSearch.toLowerCase())
   ), [staffAndUsers, userSearch]);
   
-  const allProjectTasks = project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))) || [];
+  const allProjectTasks = useMemo(() => project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))), [project.workScopes]);
 
   const calculateHours = (start: string, end: string) => {
     if (!start || !end) return 0;
@@ -96,61 +96,65 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const hours = calculateHours(timeIn, timeOut);
 
   const handleLoggedTaskChange = (localId: string, field: keyof LoggedTaskEntry, value: any) => {
+    const taskIndex = loggedTasks.findIndex(t => t.localId === localId);
+    if (taskIndex === -1) return;
+
+    let newValue = value;
+
+    // Validation logic moved outside of setState to avoid "Cannot update a component while rendering" error
+    if (field === 'quantityDone') {
+      const numericValue = Number(value);
+      const currentEntry = loggedTasks[taskIndex];
+      const selectedTaskFromProject = allProjectTasks.find(t => t.id === currentEntry.taskId);
+      
+      if (selectedTaskFromProject && selectedTaskFromProject.quantity != null) {
+          let originalTotalInThisLog = 0;
+          if (groupWorkLog) {
+              groupWorkLog.loggedTasks
+                  .filter(lt => lt.taskId === selectedTaskFromProject.id && lt.logStatus === 'Complete')
+                  .forEach(lt => {
+                      originalTotalInThisLog += (lt.quantityDone || 0)
+                  });
+          }
+
+          const otherEntriesInFormTotal = loggedTasks
+              .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id && t.logStatus === 'Complete')
+              .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
+
+          const quantityDoneOutsideThisLog = (selectedTaskFromProject.workLogs || [])
+              .filter(wl => wl.groupWorkLogId !== groupWorkLog?.id && wl.logStatus === 'Complete')
+              .reduce((acc, log) => acc + (log.quantityDone || 0), 0);
+
+          const maxForThisInput = (selectedTaskFromProject.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
+
+          if (numericValue > maxForThisInput) {
+              toast({
+                  variant: 'destructive',
+                  title: 'Quantity Exceeded',
+                  description: `Total logged quantity for this task cannot exceed the remaining quantity.`,
+              });
+              newValue = maxForThisInput < 0 ? 0 : maxForThisInput;
+          } else {
+              newValue = numericValue;
+          }
+      } else {
+          newValue = numericValue;
+      }
+    }
+
     setLoggedTasks(currentTasks => {
       const newTasks = [...currentTasks];
-      const taskIndex = newTasks.findIndex(t => t.localId === localId);
-      if (taskIndex > -1) {
-          let updatedTaskInForm = { ...newTasks[taskIndex], [field]: value };
+      const tIndex = newTasks.findIndex(t => t.localId === localId);
+      if (tIndex > -1) {
+          let updatedTaskInForm = { ...newTasks[tIndex], [field]: newValue };
           
-          if (field === 'quantityDone') {
-            const numericValue = Number(value);
-            const selectedTaskFromProject = allProjectTasks.find(t => t.id === updatedTaskInForm.taskId);
-            
-            if (selectedTaskFromProject && selectedTaskFromProject.quantity != null) {
-                // Total quantity for this task originally in this group log (if editing)
-                let originalTotalInThisLog = 0;
-                if (groupWorkLog) {
-                    groupWorkLog.loggedTasks
-                        .filter(lt => lt.taskId === selectedTaskFromProject.id && lt.logStatus === 'Complete')
-                        .forEach(lt => {
-                            originalTotalInThisLog += (lt.quantityDone || 0)
-                        });
-                }
-
-                // Total quantity from other entries for this task in the current form state, that are marked complete
-                const otherEntriesInFormTotal = currentTasks
-                    .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id && t.logStatus === 'Complete')
-                    .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
-
-                // Task's quantity done outside of this specific group log
-                const quantityDoneOutsideThisLog = (selectedTaskFromProject.workLogs || [])
-                    .filter(wl => wl.groupWorkLogId !== groupWorkLog?.id && wl.logStatus === 'Complete')
-                    .reduce((acc, log) => acc + (log.quantityDone || 0), 0);
-
-                const maxForThisInput = (selectedTaskFromProject.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
-
-                if (numericValue > maxForThisInput) {
-                    toast({
-                        variant: 'destructive',
-                        title: 'Quantity Exceeded',
-                        description: `Total logged quantity for this task cannot exceed the remaining quantity.`,
-                    });
-                    updatedTaskInForm.quantityDone = maxForThisInput < 0 ? 0 : maxForThisInput;
-                } else {
-                    updatedTaskInForm.quantityDone = numericValue;
-                }
-            } else {
-                updatedTaskInForm.quantityDone = numericValue;
-            }
-          } else if (field === 'taskId') {
-             // when task is changed, reset quantity done
+          if (field === 'taskId') {
              updatedTaskInForm = {...updatedTaskInForm, quantityDone: 0, logStatus: 'Complete'}
           } else if (field === 'workScopeId') {
-            // when scope changes, reset task and quantity
             updatedTaskInForm = {...updatedTaskInForm, taskId: '', quantityDone: 0, logStatus: 'Complete'}
           }
           
-          newTasks[taskIndex] = updatedTaskInForm;
+          newTasks[tIndex] = updatedTaskInForm;
       }
       return newTasks;
     });
