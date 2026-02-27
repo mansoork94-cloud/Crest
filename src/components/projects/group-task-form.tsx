@@ -67,7 +67,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const { data: allUsers } = useCollection<UserProfile>(usersQuery);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.role === 'staff' || user.role === 'user'
+    user.role === 'staff' || user.role === 'user' || user.role === 'admin' || user.role === 'manager'
   ), [allUsers]);
 
   const filteredUsers = useMemo(() => staffAndUsers.filter(user =>
@@ -341,6 +341,17 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                     ? selectedTask.quantity - selectedTask.quantityDone
                     : selectedTask?.quantity || 0;
 
+                // Tasks already selected in other rows
+                const otherSelectedTaskIds = new Set(
+                    loggedTasks
+                        .filter(lt => lt.localId !== loggedTask.localId)
+                        .map(lt => lt.taskId)
+                        .filter(Boolean)
+                );
+
+                const availableTasksForScope = (project.workScopes.find(ws => ws.id === loggedTask.workScopeId)?.tasks || [])
+                    .filter(task => !otherSelectedTaskIds.has(task.id));
+
                 return (
                     <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
                         <div className="grid gap-2 flex-1">
@@ -370,9 +381,15 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                     <SelectValue placeholder="Select a task" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    {(project.workScopes.find(ws => ws.id === loggedTask.workScopeId)?.tasks || []).map(task => (
+                                    {availableTasksForScope.map(task => (
                                       <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>
                                     ))}
+                                    {loggedTask.taskId && !availableTasksForScope.find(t => t.id === loggedTask.taskId) && (
+                                        // Include the currently selected task if it was filtered out by availableTasksForScope
+                                        <SelectItem key={loggedTask.taskId} value={loggedTask.taskId}>
+                                            {allProjectTasks.find(t => t.id === loggedTask.taskId)?.name || 'Selected Task'}
+                                        </SelectItem>
+                                    )}
                                 </SelectContent>
                             </Select>
                         </div>
