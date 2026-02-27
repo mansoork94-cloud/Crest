@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -490,7 +491,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             <div>
                 {formFields}
                 <div className="flex justify-end pt-6">
-                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Daily Work'}</Button>
+                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Save'}</Button>
                 </div>
             </div>
         );
@@ -515,7 +516,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 {formFields}
                 </CardContent>
                 <CardFooter className="justify-end pt-6">
-                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Log Daily Work'}</Button>
+                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Save'}</Button>
                 </CardFooter>
             </Card>
         </div>
