@@ -6,14 +6,16 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer } from 'lucide-react';
+import { ArrowLeft, Printer, Clock, FileText, CheckCircle2, Wrench, ShieldQuestion, LifeBuoy, MapPin, Video, ClipboardList, ClipboardCheck } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { UserProfile, Project, Appointment, SiteVisit, Ticket, PurchaseRequest, CompanyProfile } from '@/lib/types';
+import type { UserProfile, Project, Appointment, SiteVisit, Ticket, PurchaseRequest, CompanyProfile, Troubleshooting, Meeting, GeneralTask, Inspection, AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isWithinInterval } from 'date-fns';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 
 export default function StaffMemberReportPage() {
     const params = useParams<{ staffId: string }>();
@@ -31,8 +33,14 @@ export default function StaffMemberReportPage() {
     const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
     const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsCollection);
 
+    const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+    const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+
     const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
     const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
+
+    const meetingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'meetings') : null), [firestore]);
+    const { data: meetings, isLoading: isMeetingsLoading } = useCollection<Meeting>(meetingsCollection);
 
     const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
     const { data: siteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
@@ -40,27 +48,33 @@ export default function StaffMemberReportPage() {
     const ticketsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'tickets') : null), [firestore]);
     const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsCollection);
     
-    const purchaseRequestsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'purchase-requests') : null), [firestore]);
-    const { data: purchaseRequests, isLoading: isPurchaseRequestsLoading } = useCollection<PurchaseRequest>(purchaseRequestsCollection);
+    const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
+    const { data: troubleshootings, isLoading: isTroubleshootingsLoading } = useCollection<Troubleshooting>(troubleshootingsCollection);
+
+    const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+    const { data: generalTasks, isLoading: areGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
+
+    const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
+    const { data: inspections, isLoading: areInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
 
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-    const isLoading = isStaffUserLoading || isProjectsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isCompanyLoading;
+    const isLoading = isStaffUserLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isMeetingsLoading || isSiteVisitsLoading || isTicketsLoading || isTroubleshootingsLoading || areGeneralTasksLoading || areInspectionsLoading || isCompanyLoading;
 
     const reportData = useMemo(() => {
         if (isLoading || !startDate || !endDate || !staffUser) return null;
 
-        let range;
+        let range: Interval;
         try {
             const start = new Date(startDate);
             const end = new Date(endDate);
             if (start > end) return null;
-            start.setUTCHours(0, 0, 0, 0);
-            end.setUTCHours(23, 59, 59, 999);
+            start.setHours(0, 0, 0, 0);
+            end.setHours(23, 59, 59, 999);
             range = { start, end };
         } catch (e) {
-            return null; // Invalid date string
+            return null;
         }
 
         const activities: {
@@ -69,126 +83,174 @@ export default function StaffMemberReportPage() {
             title: string;
             details: string;
             link?: string;
+            icon?: React.ReactNode;
         }[] = [];
 
-        // Logged work from projects
-        const userProjects = (projects || []).filter(p => p.memberUids?.includes(staffId));
+        // 1. Project Work Logs
         let hoursLogged = 0;
-        userProjects.forEach(p => {
+        (projects || []).forEach(p => {
             (p.groupWorkLogs || []).forEach(log => {
                 const logDate = new Date(log.date);
-                logDate.setUTCHours(12,0,0,0);
                 if (isWithinInterval(logDate, range)) {
-                    const isUserInLog = log.users.some(u => u.uid === staffId);
-                    if (isUserInLog) {
-                        const userCount = log.users.length || 1;
-                        hoursLogged += (log.hours / userCount);
+                    if (log.users.some(u => u.uid === staffId)) {
+                        const userWeight = log.users.length || 1;
+                        const weightedHours = log.hours / userWeight;
+                        hoursLogged += weightedHours;
                         activities.push({
                             date: logDate,
                             type: 'Project Work',
-                            title: `Logged ${log.hours.toFixed(2)} hours`,
-                            details: p.name,
-                            link: `/projects/${p.id}`
+                            title: `Logged ${log.hours.toFixed(2)} hrs (${weightedHours.toFixed(2)} weighted)`,
+                            details: `Project: ${p.name}`,
+                            link: `/projects/${p.id}`,
+                            icon: <FolderKanban className="h-4 w-4 text-blue-500" />
                         });
                     }
                 }
             });
         });
-        
-        // Appointments
-        (appointments || []).forEach(item => {
-            const itemDate = new Date(item.date);
-            itemDate.setUTCHours(12,0,0,0);
-            if (item.memberUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
+
+        // 2. AMC / PPM Visits
+        (amcs || []).forEach(amc => {
+            (amc.ppmVisits || []).forEach(visit => {
+                const visitDate = new Date(visit.scheduledDate);
+                if (isWithinInterval(visitDate, range) && visit.members?.some(m => m.uid === staffId)) {
+                    activities.push({
+                        date: visitDate,
+                        type: 'PPM Visit',
+                        title: `PPM Service`,
+                        details: `Client: ${amc.clientName} | AMC: ${amc.name}`,
+                        link: `/amc/${amc.id}`,
+                        icon: <Wrench className="h-4 w-4 text-orange-500" />
+                    });
+                }
+            });
+        });
+
+        // 3. Troubleshooting
+        (troubleshootings || []).forEach(ts => {
+            const tsDate = new Date(ts.date);
+            const isMember = ts.memberUids?.includes(staffId);
+            const isAssistant = ts.assistanceUids?.includes(staffId);
+            if (isWithinInterval(tsDate, range) && (isMember || isAssistant)) {
                 activities.push({
-                    date: itemDate,
-                    type: 'Appointment',
-                    title: item.title,
-                    details: item.clientName || 'N/A',
-                    link: `/appointment/${item.id}/edit`
+                    date: tsDate,
+                    type: 'Troubleshooting',
+                    title: ts.title,
+                    details: `${isAssistant ? '(Assisting) ' : ''}Client: ${ts.clientName || 'Internal'}`,
+                    link: `/troubleshooting/${ts.id}/edit`,
+                    icon: <ShieldQuestion className="h-4 w-4 text-orange-600" />
                 });
             }
         });
-        
-        // Site Visits
+
+        // 4. Appointments & Meetings
+        [...(appointments || []), ...(meetings || [])].forEach((item: any) => {
+            const itemDate = new Date(item.date);
+            if (isWithinInterval(itemDate, range) && item.memberUids?.includes(staffId)) {
+                const isMeeting = item.id.startsWith('meeting');
+                activities.push({
+                    date: itemDate,
+                    type: isMeeting ? 'Meeting' : 'Appointment',
+                    title: item.title,
+                    details: `With: ${item.clientName || 'Internal Staff'}`,
+                    link: isMeeting ? `/meeting/${item.id}/edit` : `/appointment/${item.id}/edit`,
+                    icon: isMeeting ? <Video className="h-4 w-4 text-cyan-500" /> : <CalendarPlus className="h-4 w-4 text-purple-500" />
+                });
+            }
+        });
+
+        // 5. Site Visits
         (siteVisits || []).forEach(item => {
             const itemDate = new Date(item.date);
-            itemDate.setUTCHours(12,0,0,0);
-            if (item.memberUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
+            if (isWithinInterval(itemDate, range) && item.memberUids?.includes(staffId)) {
                 activities.push({
                     date: itemDate,
                     type: 'Site Visit',
                     title: item.title,
-                    details: item.clientName || 'N/A',
-                    link: `/site-visit/${item.id}/edit`
+                    details: `Location: ${item.clientName || 'N/A'}`,
+                    link: `/site-visit/${item.id}/edit`,
+                    icon: <MapPin className="h-4 w-4 text-teal-500" />
                 });
             }
         });
 
-        // Assigned Tickets
+        // 6. Support Tickets
         (tickets || []).forEach(item => {
             const itemDate = new Date(item.createdAt);
-            if (item.assignedToUid === staffId && isWithinInterval(itemDate, range)) {
+            if (item.assignedToUids?.includes(staffId) && isWithinInterval(itemDate, range)) {
                 activities.push({
                     date: itemDate,
-                    type: 'Ticket Assigned',
+                    type: 'Ticket Task',
                     title: item.title,
-                    details: item.clientName,
-                    link: `/tickets/${item.id}`
+                    details: `Client: ${item.clientName} | Status: ${item.status}`,
+                    link: `/tickets/${item.id}`,
+                    icon: <LifeBuoy className="h-4 w-4 text-yellow-500" />
                 });
             }
         });
-        
-        // Purchase Requests
-        (purchaseRequests || []).forEach(item => {
-            const itemDate = new Date(item.createdAt);
-            if (item.requestedByUid === staffId && isWithinInterval(itemDate, range)) {
+
+        // 7. General Tasks
+        (generalTasks || []).forEach(gt => {
+            const taskDate = new Date(gt.dueDate);
+            const isMember = gt.memberUids?.includes(staffId);
+            const isAssistant = gt.assistanceUids?.includes(staffId);
+            if (isWithinInterval(taskDate, range) && (isMember || isAssistant)) {
                 activities.push({
-                    date: itemDate,
-                    type: 'Purchase Request',
-                    title: item.title,
-                    details: item.projectName || 'N/A',
-                    link: `/purchase-request/${item.id}`
+                    date: taskDate,
+                    type: 'General Task',
+                    title: gt.title,
+                    details: `${isAssistant ? '(Assisting) ' : ''}Priority: ${gt.priority}`,
+                    link: `/general-tasks/${gt.id}/edit`,
+                    icon: <ClipboardList className="h-4 w-4 text-indigo-500" />
                 });
             }
         });
-        
-        const sortedActivities = activities.sort((a, b) => b.date.getTime() - a.date.getTime());
+
+        // 8. Inspections
+        (inspections || []).forEach(i => {
+            const iDate = new Date(i.date);
+            if (isWithinInterval(iDate, range) && i.inspectorUids?.includes(staffId)) {
+                activities.push({
+                    date: iDate,
+                    type: 'Inspection',
+                    title: i.title,
+                    details: `Site: ${i.siteName} | Status: ${i.status}`,
+                    link: `/inspection/${i.id}/edit`,
+                    icon: <ClipboardCheck className="h-4 w-4 text-green-500" />
+                });
+            }
+        });
 
         return {
-            activities: sortedActivities,
-            hoursLogged: hoursLogged,
+            activities: activities.sort((a, b) => b.date.getTime() - a.date.getTime()),
+            hoursLogged,
         };
 
-    }, [isLoading, startDate, endDate, staffId, staffUser, projects, appointments, siteVisits, tickets, purchaseRequests]);
+    }, [isLoading, startDate, endDate, staffId, staffUser, projects, amcs, troubleshootings, appointments, meetings, siteVisits, tickets, generalTasks, inspections]);
 
     if (isLoading) {
-        return (
-            <div>
-                <Skeleton className="h-8 w-48 mb-6" />
-                <Skeleton className="h-96 w-full" />
-            </div>
-        );
+        return <Skeleton className="h-screen w-full" />;
     }
     
     if (!staffUser) {
-        return <div>Staff member not found.</div>
+        return <div className="p-12 text-center">Staff member not found.</div>;
     }
 
-    const reportRange = (startDate && endDate) ? `${format(new Date(startDate), 'PPP')} to ${format(new Date(endDate), 'PPP')}` : '...';
+    const reportRange = (startDate && endDate) ? `${format(new Date(startDate), 'PPP')} to ${format(new Date(endDate), 'PPP')}` : 'Full History';
 
     return (
         <div className="max-w-5xl mx-auto pb-12">
             <style type="text/css" media="print">
             {`
-                @page { size: portrait; margin: 15mm; }
-                body { font-size: 10pt; background: white !important; color: black !important; }
+                @page { size: portrait; margin: 12mm; }
+                body { font-size: 9pt; background: white !important; color: black !important; }
                 .no-print { display: none !important; }
                 main { padding: 0 !important; overflow: visible !important; }
-                .card { border: 1px solid #eee !important; box-shadow: none !important; margin-bottom: 5mm !important; }
+                .card { border: 1px solid #e2e8f0 !important; box-shadow: none !important; margin-bottom: 4mm !important; }
                 table { width: 100% !important; border-collapse: collapse !important; }
-                th, td { border: 1px solid #ddd !important; padding: 6px !important; }
-                th { background-color: #f9f9f9 !important; }
+                th, td { border: 1px solid #e2e8f0 !important; padding: 6px !important; }
+                th { background-color: #f8fafc !important; color: #475569 !important; font-weight: 800 !important; text-transform: uppercase !important; font-size: 7pt !important; }
+                .badge { border: 1px solid #e2e8f0 !important; padding: 1px 4px !important; border-radius: 4px !important; }
             `}
             </style>
 
@@ -199,56 +261,60 @@ export default function StaffMemberReportPage() {
                 </Button>
                 <Button onClick={() => window.print()} className="gap-2">
                     <Printer className="h-4 w-4" />
-                    Print Detailed Report
+                    Print Activity Audit
                 </Button>
             </div>
 
-            <div className="hidden print:flex justify-between items-start mb-8 border-b pb-6">
+            <div className="hidden print:flex justify-between items-start mb-8 border-b-2 pb-6 border-slate-100">
                 <div className="flex items-center gap-4">
                     {companyProfile?.logoUrl && (
-                        <img src={companyProfile.logoUrl} alt={companyProfile.name} className="h-16 w-auto" />
+                        <img src={companyProfile.logoUrl} alt={companyProfile.name} className="h-14 w-auto object-contain" />
                     )}
                     <div>
-                        <h1 className="text-xl font-bold font-headline">{companyProfile?.name}</h1>
-                        <p className="text-xs text-slate-500">{companyProfile?.address}</p>
+                        <h1 className="text-xl font-black font-headline uppercase tracking-tight">{companyProfile?.name}</h1>
+                        <p className="text-[8pt] text-slate-500 font-medium">{companyProfile?.address}</p>
                     </div>
                 </div>
                 <div className="text-right">
                     <h2 className="text-lg font-black uppercase tracking-tighter text-primary">Staff Performance Audit</h2>
-                    <p className="text-xs text-slate-500">Generated: {format(new Date(), 'PPP p')}</p>
+                    <p className="text-[8pt] text-slate-500 font-bold uppercase tracking-widest">Report Ref: {staffUser.staffId || 'EXT-' + staffUser.uid.slice(0, 5).toUpperCase()}</p>
+                    <p className="text-[7pt] text-slate-400 mt-1">Generated: {format(new Date(), 'PPP p')}</p>
                 </div>
             </div>
 
-            <Card className="mb-6">
-                <CardHeader>
-                    <div className="flex items-center gap-4">
-                        <Avatar className="h-16 w-16">
-                            <AvatarImage src={staffUser.photoURL || undefined} alt={staffUser.displayName || ''} />
-                            <AvatarFallback>{staffUser.displayName?.charAt(0) || '?'}</AvatarFallback>
+            <Card className="mb-6 overflow-hidden">
+                <CardHeader className="bg-muted/30 pb-8">
+                    <div className="flex items-center gap-6">
+                        <Avatar className="h-20 w-20 border-4 border-background shadow-sm">
+                            <AvatarImage src={staffUser.photoURL || undefined} alt={staffUser.displayName || ''} className="object-cover" />
+                            <AvatarFallback className="text-2xl font-bold bg-primary/10 text-primary">{staffUser.displayName?.charAt(0) || '?'}</AvatarFallback>
                         </Avatar>
                         <div>
-                            <CardTitle className="text-2xl font-headline">{staffUser.displayName}</CardTitle>
-                            <CardDescription>Activity from {reportRange}</CardDescription>
+                            <CardTitle className="text-2xl font-black tracking-tight">{staffUser.displayName}</CardTitle>
+                            <p className="text-sm font-bold text-primary uppercase tracking-widest">{staffUser.jobTitle || staffUser.role}</p>
+                            <CardDescription className="mt-1 font-medium italic">Performance Period: {reportRange}</CardDescription>
                         </div>
                     </div>
                 </CardHeader>
-                <CardContent className="pt-2">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-4 bg-muted/30 rounded-lg">
-                        <div className="space-y-1">
-                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Hours Logged</p>
-                            <p className="text-xl font-bold">{reportData?.hoursLogged.toFixed(2) || '0.00'}</p>
+                <CardContent className="pt-0 -mt-4">
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
+                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Hours Logged</p>
+                            <p className="text-2xl font-black text-primary">{reportData?.hoursLogged.toFixed(2) || '0.00'}</p>
                         </div>
-                        <div className="space-y-1">
-                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Total Activities</p>
-                            <p className="text-xl font-bold">{reportData?.activities.length || 0}</p>
+                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
+                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Total Activities</p>
+                            <p className="text-2xl font-black">{reportData?.activities.length || 0}</p>
                         </div>
-                        <div className="space-y-1">
-                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Role</p>
-                            <p className="text-xl font-bold capitalize">{staffUser.role}</p>
+                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
+                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Staff ID</p>
+                            <p className="text-2xl font-black">{staffUser.staffId || 'N/A'}</p>
                         </div>
-                        <div className="space-y-1">
-                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Staff ID</p>
-                            <p className="text-xl font-bold">{staffUser.staffId || 'N/A'}</p>
+                        <div className="p-4 bg-background border rounded-lg shadow-sm space-y-1">
+                            <p className="text-[9px] uppercase font-black text-muted-foreground tracking-widest">Account Status</p>
+                            <Badge variant={staffUser.status === 'active' ? 'default' : 'destructive'} className="h-6 font-bold uppercase text-[10px]">
+                                {staffUser.status}
+                            </Badge>
                         </div>
                     </div>
                 </CardContent>
@@ -256,38 +322,76 @@ export default function StaffMemberReportPage() {
 
             <Card>
                 <CardHeader>
-                    <CardTitle>Activity Log</CardTitle>
-                    <CardDescription>Comprehensive list of all tracked items for this period.</CardDescription>
+                    <CardTitle className="flex items-center gap-2">
+                        <FileText className="h-5 w-5 text-primary" />
+                        Consolidated Activity Log
+                    </CardTitle>
+                    <CardDescription>Comprehensive chronologial list of all tracked activities.</CardDescription>
                 </CardHeader>
                 <CardContent>
                     {reportData?.activities && reportData.activities.length > 0 ? (
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead className="print:text-black font-bold">Date</TableHead>
-                                    <TableHead className="print:text-black font-bold">Type</TableHead>
-                                    <TableHead className="print:text-black font-bold">Title</TableHead>
-                                    <TableHead className="print:text-black font-bold">Details</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                            {reportData.activities.map((item, index) => (
-                                <TableRow key={index}>
-                                    <TableCell className="print:text-black">{format(item.date, 'PPP')}</TableCell>
-                                    <TableCell className="print:text-black font-medium">{item.type}</TableCell>
-                                    <TableCell>
-                                        <Link href={item.link || '#'} className="hover:underline text-primary print:text-black font-bold">
-                                            {item.title}
-                                        </Link>
-                                    </TableCell>
-                                    <TableCell className="print:text-black">{item.details}</TableCell>
-                                </TableRow>
-                            ))}
-                            </TableBody>
-                        </Table>
-                    ) : <p className="text-muted-foreground text-center py-12">No activity found for this user in the selected period.</p>}
+                        <div className="rounded-md border overflow-hidden">
+                            <Table>
+                                <TableHeader>
+                                    <TableRow className="bg-muted/50">
+                                        <TableHead className="w-[140px]">Date</TableHead>
+                                        <TableHead className="w-[120px]">Category</TableHead>
+                                        <TableHead>Activity Title</TableHead>
+                                        <TableHead>Context / Metadata</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                {reportData.activities.map((item, index) => (
+                                    <TableRow key={index} className="hover:bg-muted/30">
+                                        <TableCell className="font-medium whitespace-nowrap text-xs">
+                                            {format(item.date, 'MMM dd, yyyy')}
+                                        </TableCell>
+                                        <TableCell>
+                                            <div className="flex items-center gap-2">
+                                                <div className="flex-shrink-0">{item.icon}</div>
+                                                <span className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground whitespace-nowrap">
+                                                    {item.type}
+                                                </span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell>
+                                            <Link href={item.link || '#'} className="hover:underline text-sm font-bold text-foreground print:text-black">
+                                                {item.title}
+                                            </Link>
+                                        </TableCell>
+                                        <TableCell className="text-xs text-muted-foreground italic leading-tight print:text-black">
+                                            {item.details}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ) : (
+                        <div className="text-center py-20 bg-muted/10 rounded-lg border border-dashed">
+                            <CheckCircle2 className="h-10 w-10 text-muted-foreground/30 mx-auto mb-3" />
+                            <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">No Activity Tracked</p>
+                            <p className="text-xs text-muted-foreground mt-1">Try expanding the date range to see more results.</p>
+                        </div>
+                    )}
                 </CardContent>
             </Card>
+            
+            <div className="hidden print:block mt-12 pt-8 border-t border-dashed">
+                <div className="grid grid-cols-2 gap-12">
+                    <div className="space-y-8">
+                        <div className="border-b border-slate-300 pb-1"></div>
+                        <p className="text-[8pt] font-black uppercase tracking-widest text-slate-400">Department Head Approval</p>
+                    </div>
+                    <div className="space-y-8 text-right">
+                        <div className="border-b border-slate-300 pb-1"></div>
+                        <p className="text-[8pt] font-black uppercase tracking-widest text-slate-400">Human Resources Verification</p>
+                    </div>
+                </div>
+                <div className="text-center mt-12 opacity-30">
+                    <p className="text-[7pt] text-slate-500 uppercase tracking-[0.3em]">Crest Project Solutions Audit System | Confidential</p>
+                </div>
+            </div>
         </div>
     );
 }
