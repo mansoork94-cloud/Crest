@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -390,8 +389,9 @@ export default function AttendancePage() {
             }).flat();
 
             const daysAbsent = dailyLogs.filter(l => l.status === 'Absent').length;
+            const daysOff = dailyLogs.filter(l => l.status === 'Off Day').length;
 
-            // NEW: Apply status filter
+            // Apply status filter
             const filteredLogs = selectedStatusFilter === 'all' 
                 ? dailyLogs 
                 : dailyLogs.filter(log => log.status === selectedStatusFilter);
@@ -407,6 +407,7 @@ export default function AttendancePage() {
                 role: user.role,
                 daysPresent,
                 daysAbsent,
+                daysOff,
                 totalHours,
                 logs: filteredLogs.sort((a, b) => b.date.localeCompare(a.date))
             };
@@ -664,6 +665,7 @@ export default function AttendancePage() {
                                                 <TableHead>Role</TableHead>
                                                 <TableHead className="text-center">Days Present</TableHead>
                                                 <TableHead className="text-center">Days Absent</TableHead>
+                                                <TableHead className="text-center">Off Days</TableHead>
                                                 <TableHead className="text-center">Total Hours</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -690,11 +692,16 @@ export default function AttendancePage() {
                                                                     {data.daysAbsent}
                                                                 </Badge>
                                                             </TableCell>
+                                                            <TableCell className="text-center font-medium">
+                                                                <Badge variant="secondary" className={cn("bg-purple-50 text-purple-700 border-purple-200", data.daysOff === 0 && "opacity-30")}>
+                                                                    {data.daysOff}
+                                                                </Badge>
+                                                            </TableCell>
                                                             <TableCell className="text-center font-medium">{data.totalHours.toFixed(2)}</TableCell>
                                                         </TableRow>
                                                         {expandedUsers.includes(data.userId) && (
                                                             <TableRow className="bg-muted/30">
-                                                                <TableCell colSpan={6} className="p-0">
+                                                                <TableCell colSpan={7} className="p-0">
                                                                     <div className="px-12 py-4">
                                                                         <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-3 flex items-center gap-2">
                                                                             <FileText className="h-3 w-3" /> Chronological Daily Log
@@ -769,7 +776,7 @@ export default function AttendancePage() {
                                                 ))
                                             ) : (
                                                 <TableRow>
-                                                    <TableCell colSpan={6} className="text-center h-24 text-muted-foreground italic">No staff data available for the selected period.</TableCell>
+                                                    <TableCell colSpan={7} className="text-center h-24 text-muted-foreground italic">No staff data available for the selected period.</TableCell>
                                                 </TableRow>
                                             )}
                                         </TableBody>
