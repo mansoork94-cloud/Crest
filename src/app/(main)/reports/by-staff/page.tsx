@@ -7,7 +7,7 @@ import Link from 'next/link';
 import { ArrowLeft, ArrowUp, ArrowDown } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import type { UserProfile, Project, AMC, Appointment, Ticket, ProjectHandover, SiteVisit, PurchaseRequest, TimeAttendance, Troubleshooting, TicketStatus } from '@/lib/types';
+import type { UserProfile, Project, AMC, Appointment, Ticket, SiteVisit, PurchaseRequest, TimeAttendance, Troubleshooting, TicketStatus, Meeting, GeneralTask, Inspection } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, subDays, isWithinInterval } from 'date-fns';
@@ -33,8 +33,14 @@ export default function ReportByStaffPage() {
     const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
     const { data: projects, isLoading: isProjectsLoading } = useCollection<Project>(projectsCollection);
 
+    const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+    const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+
     const appointmentsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'appointments') : null), [firestore]);
     const { data: appointments, isLoading: isAppointmentsLoading } = useCollection<Appointment>(appointmentsCollection);
+
+    const meetingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'meetings') : null), [firestore]);
+    const { data: meetings, isLoading: isMeetingsLoading } = useCollection<Meeting>(meetingsCollection);
 
     const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
     const { data: siteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
@@ -50,8 +56,14 @@ export default function ReportByStaffPage() {
 
     const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
     const { data: troubleshootings, isLoading: isTroubleshootingsLoading } = useCollection<Troubleshooting>(troubleshootingsCollection);
+
+    const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+    const { data: generalTasks, isLoading: isGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
+
+    const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
+    const { data: inspections, isLoading: isInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
     
-    const isLoading = isUsersLoading || isProjectsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isAttendanceLoading || isTroubleshootingsLoading;
+    const isLoading = isUsersLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isPurchaseRequestsLoading || isAttendanceLoading || isTroubleshootingsLoading || isMeetingsLoading || isGeneralTasksLoading || isInspectionsLoading;
 
     const staffUsers = useMemo(() => {
         if (!allUsers) return [];
@@ -96,7 +108,7 @@ export default function ReportByStaffPage() {
     };
 
     const staffReportData = useMemo(() => {
-        if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !purchaseRequests || !troubleshootings) return [];
+        if (isLoading || !dateRange || !staffUsers || !projects || !appointments || !tickets || !siteVisits || !purchaseRequests || !troubleshootings || !amcs || !meetings || !generalTasks || !inspections) return [];
 
         const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
 
@@ -109,6 +121,18 @@ export default function ReportByStaffPage() {
             const purchaseRequestsCount = purchaseRequests.filter(pr => pr.requestedByUid === staff.uid && pr.createdAt && isWithinInterval(new Date(pr.createdAt), dateRange)).length;
             const troubleshootingCount = troubleshootings.filter(ts => ts.memberUids?.includes(staff.uid) && isWithinInterval(new Date(ts.date), dateRange)).length;
             
+            const ppmVisitsCount = amcs.reduce((acc, amc) => {
+                const visitsInRange = (amc.ppmVisits || []).filter(v => 
+                    v.members?.some(m => m.uid === staff.uid) && 
+                    isWithinInterval(new Date(v.scheduledDate), dateRange)
+                ).length;
+                return acc + visitsInRange;
+            }, 0);
+
+            const meetingsCount = meetings.filter(m => m.memberUids?.includes(staff.uid) && isWithinInterval(new Date(m.date), dateRange)).length;
+            const generalTasksCount = generalTasks.filter(gt => (gt.memberUids?.includes(staff.uid) || gt.assistanceUids?.includes(staff.uid)) && isWithinInterval(new Date(gt.dueDate), dateRange)).length;
+            const inspectionsCount = inspections.filter(i => i.inspectorUids?.includes(staff.uid) && isWithinInterval(new Date(i.date), dateRange)).length;
+
             let hoursLogged = 0;
             userProjects.forEach(p => {
                 (p.groupWorkLogs || []).forEach(log => {
@@ -131,12 +155,16 @@ export default function ReportByStaffPage() {
                 purchaseRequestsCount,
                 hoursLogged,
                 troubleshootingCount,
+                ppmVisitsCount,
+                meetingsCount,
+                generalTasksCount,
+                inspectionsCount,
             };
         });
 
         return report;
 
-    }, [staffUsers, projects, appointments, siteVisits, tickets, purchaseRequests, troubleshootings, isLoading, dateRange, selectedStaffId]);
+    }, [staffUsers, projects, appointments, siteVisits, tickets, purchaseRequests, troubleshootings, amcs, meetings, generalTasks, inspections, isLoading, dateRange, selectedStaffId]);
     
     const attendanceReportData = useMemo(() => {
         if (isLoading || !allAttendances || !dateRange || !staffUsers) return [];
@@ -262,6 +290,79 @@ export default function ReportByStaffPage() {
             );
 
     }, [tickets, isLoading, dateRange, selectedStaffId, staffUsers]);
+
+    const ppmVisitsReportData = useMemo(() => {
+        if (isLoading || !amcs || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        const result: any[] = [];
+        amcs.forEach(amc => {
+            (amc.ppmVisits || []).forEach(visit => {
+                if (visit.members?.some(m => staffIdsToConsider.has(m.uid)) && isWithinInterval(new Date(visit.scheduledDate), dateRange)) {
+                    result.push({
+                        ...visit,
+                        amcName: amc.name,
+                        clientName: amc.clientName,
+                        staffMembers: visit.members?.filter(m => staffIdsToConsider.has(m.uid)).map(m => m.displayName).join(', ')
+                    });
+                }
+            });
+        });
+        return result;
+    }, [amcs, isLoading, dateRange, selectedStaffId, staffUsers]);
+
+    const meetingsReportData = useMemo(() => {
+        if (isLoading || !meetings || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        return meetings
+            .filter(m => 
+                m.memberUids?.some(uid => staffIdsToConsider.has(uid)) &&
+                isWithinInterval(new Date(m.date), dateRange)
+            )
+            .map(m => ({
+                ...m,
+                staffMembers: m.members.filter(mem => staffIdsToConsider.has(mem.uid)).map(mem => mem.displayName).join(', ')
+            }));
+    }, [meetings, isLoading, dateRange, selectedStaffId, staffUsers]);
+
+    const generalTasksReportData = useMemo(() => {
+        if (isLoading || !generalTasks || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        return generalTasks
+            .filter(gt => 
+                (gt.memberUids?.some(uid => staffIdsToConsider.has(uid)) || gt.assistanceUids?.some(uid => staffIdsToConsider.has(uid))) &&
+                isWithinInterval(new Date(gt.dueDate), dateRange)
+            )
+            .map(gt => ({
+                ...gt,
+                staffMembers: gt.members.filter(m => staffIdsToConsider.has(m.uid)).map(m => m.displayName).join(', ')
+            }));
+    }, [generalTasks, isLoading, dateRange, selectedStaffId, staffUsers]);
+
+    const inspectionsReportData = useMemo(() => {
+        if (isLoading || !inspections || !dateRange || !staffUsers) return [];
+
+        const staffToConsider = selectedStaffId ? staffUsers.filter(s => s.uid === selectedStaffId) : staffUsers;
+        const staffIdsToConsider = new Set(staffToConsider.map(u => u.uid));
+
+        return inspections
+            .filter(i => 
+                i.inspectorUids?.some(uid => staffIdsToConsider.has(uid)) &&
+                isWithinInterval(new Date(i.date), dateRange)
+            )
+            .map(i => ({
+                ...i,
+                staffMembers: i.inspectors.filter(ins => staffIdsToConsider.has(ins.uid)).map(ins => ins.displayName).join(', ')
+            }));
+    }, [inspections, isLoading, dateRange, selectedStaffId, staffUsers]);
 
     const getTroubleshootingBadgeVariant = (status: Troubleshooting['status']) => {
         switch (status) {
@@ -515,6 +616,136 @@ export default function ReportByStaffPage() {
                         </Table>
                     </div>
                 );
+            case 'ppm-visits':
+                return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('scheduledDate')}>Date {getSortIndicator('scheduledDate')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('amcName')}>AMC {getSortIndicator('amcName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead>Staff</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {sortData(ppmVisitsReportData).length > 0 ? sortData(ppmVisitsReportData).map((visit: any) => (
+                                    <TableRow key={visit.id}>
+                                        <TableCell>{format(new Date(visit.scheduledDate), 'PPP')}</TableCell>
+                                        <TableCell>{visit.amcName}</TableCell>
+                                        <TableCell>{visit.clientName}</TableCell>
+                                        <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'}>{visit.status}</Badge></TableCell>
+                                        <TableCell>{visit.staffMembers}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-center h-24">No PPM visits found for this period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+            case 'meetings':
+                return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead>Members</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {sortData(meetingsReportData).length > 0 ? sortData(meetingsReportData).map((m: any) => (
+                                    <TableRow key={m.id}>
+                                        <TableCell>
+                                            <Link href={`/meeting/${m.id}/edit`} className="hover:underline text-primary">{m.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{m.clientName || 'Internal'}</TableCell>
+                                        <TableCell>{format(new Date(m.date), 'PPP')}</TableCell>
+                                        <TableCell><Badge variant={m.status === 'attended' ? 'default' : 'secondary'}>{m.status}</Badge></TableCell>
+                                        <TableCell>{m.staffMembers}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-center h-24">No meetings found for this period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+            case 'general-tasks':
+                return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead>Staff</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {sortData(generalTasksReportData).length > 0 ? sortData(generalTasksReportData).map((gt: any) => (
+                                    <TableRow key={gt.id}>
+                                        <TableCell>
+                                            <Link href={`/general-tasks/${gt.id}/edit`} className="hover:underline text-primary">{gt.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{gt.priority}</TableCell>
+                                        <TableCell>{format(new Date(gt.dueDate), 'PPP')}</TableCell>
+                                        <TableCell><Badge variant={gt.status === 'Done' ? 'default' : 'secondary'}>{gt.status}</Badge></TableCell>
+                                        <TableCell>{gt.staffMembers}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-center h-24">No general tasks found for this period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
+            case 'inspections':
+                return (
+                    <div className="rounded-md border">
+                        <Table>
+                            <TableHeader>
+                                <TableRow>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('siteName')}>Site {getSortIndicator('siteName')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
+                                    <TableHead><Button variant="ghost" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
+                                    <TableHead>Inspectors</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {sortData(inspectionsReportData).length > 0 ? sortData(inspectionsReportData).map((i: any) => (
+                                    <TableRow key={i.id}>
+                                        <TableCell>
+                                            <Link href={`/inspection/${i.id}/edit`} className="hover:underline text-primary">{i.title}</Link>
+                                        </TableCell>
+                                        <TableCell>{i.siteName}</TableCell>
+                                        <TableCell>{format(new Date(i.date), 'PPP')}</TableCell>
+                                        <TableCell><Badge variant={i.status === 'Completed' ? 'default' : 'secondary'}>{i.status}</Badge></TableCell>
+                                        <TableCell>{i.staffMembers}</TableCell>
+                                    </TableRow>
+                                )) : (
+                                    <TableRow>
+                                        <TableCell colSpan={5} className="text-center h-24">No inspections found for this period.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </div>
+                );
             case 'summary':
             default:
                 return (
@@ -524,11 +755,15 @@ export default function ReportByStaffPage() {
                                 <TableRow>
                                     <TableHead><Button variant="ghost" onClick={() => requestSort('staffName')}>Staff Name {getSortIndicator('staffName')}</Button></TableHead>
                                     <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('hoursLogged')}>Hours {getSortIndicator('hoursLogged')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('appointmentsCount')}>Appointments {getSortIndicator('appointmentsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('ppmVisitsCount')}>PPM {getSortIndicator('ppmVisitsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('meetingsCount')}>Meetings {getSortIndicator('meetingsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('appointmentsCount')}>Appt {getSortIndicator('appointmentsCount')}</Button></TableHead>
                                     <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('siteVisitsCount')}>Site Visits {getSortIndicator('siteVisitsCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('ticketsAssignedCount')}>Tickets Assigned {getSortIndicator('ticketsAssignedCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('purchaseRequestsCount')}>Purchase Requests {getSortIndicator('purchaseRequestsCount')}</Button></TableHead>
-                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('troubleshootingCount')}>Troubleshooting {getSortIndicator('troubleshootingCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('ticketsAssignedCount')}>Tickets {getSortIndicator('ticketsAssignedCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('troubleshootingCount')}>Troubleshoot {getSortIndicator('troubleshootingCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('generalTasksCount')}>G. Tasks {getSortIndicator('generalTasksCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('inspectionsCount')}>Inspect {getSortIndicator('inspectionsCount')}</Button></TableHead>
+                                    <TableHead className="text-center"><Button variant="ghost" onClick={() => requestSort('purchaseRequestsCount')}>PR {getSortIndicator('purchaseRequestsCount')}</Button></TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -540,15 +775,19 @@ export default function ReportByStaffPage() {
                                             </Link>
                                         </TableCell>
                                         <TableCell className="text-center">{data.hoursLogged > 0 ? data.hoursLogged.toFixed(2) : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.ppmVisitsCount > 0 ? data.ppmVisitsCount : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.meetingsCount > 0 ? data.meetingsCount : '-'}</TableCell>
                                         <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
                                         <TableCell className="text-center">{data.siteVisitsCount > 0 ? data.siteVisitsCount : '-'}</TableCell>
                                         <TableCell className="text-center">{data.ticketsAssignedCount > 0 ? data.ticketsAssignedCount : '-'}</TableCell>
-                                        <TableCell className="text-center">{data.purchaseRequestsCount > 0 ? data.purchaseRequestsCount : '-'}</TableCell>
                                         <TableCell className="text-center">{data.troubleshootingCount > 0 ? data.troubleshootingCount : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.generalTasksCount > 0 ? data.generalTasksCount : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.inspectionsCount > 0 ? data.inspectionsCount : '-'}</TableCell>
+                                        <TableCell className="text-center">{data.purchaseRequestsCount > 0 ? data.purchaseRequestsCount : '-'}</TableCell>
                                     </TableRow>
                                 )) : (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
+                                        <TableCell colSpan={11} className="text-center h-24">No activity found for the selected staff and period.</TableCell>
                                     </TableRow>
                                 )}
                             </TableBody>
@@ -605,10 +844,14 @@ export default function ReportByStaffPage() {
                                     <SelectItem value="summary">Summary</SelectItem>
                                     <SelectItem value="attendance">Attendance</SelectItem>
                                     <SelectItem value="projects">Projects</SelectItem>
+                                    <SelectItem value="ppm-visits">PPM Visits</SelectItem>
+                                    <SelectItem value="meetings">Meetings</SelectItem>
                                     <SelectItem value="appointments">Appointments</SelectItem>
                                     <SelectItem value="site-visits">Site Visits</SelectItem>
                                     <SelectItem value="tickets">Tickets</SelectItem>
                                     <SelectItem value="troubleshooting">Troubleshooting</SelectItem>
+                                    <SelectItem value="general-tasks">General Tasks</SelectItem>
+                                    <SelectItem value="inspections">Inspections</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
