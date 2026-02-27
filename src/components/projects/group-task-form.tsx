@@ -101,22 +101,13 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
 
     let newValue = value;
 
-    // Validation logic moved outside of setState to avoid "Cannot update a component while rendering" error
-    if (field === 'quantityDone') {
-      const numericValue = Number(value);
+    if (field === 'quantityDone' || field === 'logStatus') {
+      const numericValue = field === 'quantityDone' ? Number(value) : (loggedTasks[taskIndex].quantityDone || 0);
+      const newStatus = field === 'logStatus' ? value : (loggedTasks[taskIndex].logStatus || 'Complete');
       const currentEntry = loggedTasks[taskIndex];
       const selectedTaskFromProject = allProjectTasks.find(t => t.id === currentEntry.taskId);
       
-      if (selectedTaskFromProject && selectedTaskFromProject.quantity != null) {
-          let originalTotalInThisLog = 0;
-          if (groupWorkLog) {
-              groupWorkLog.loggedTasks
-                  .filter(lt => lt.taskId === selectedTaskFromProject.id && lt.logStatus === 'Complete')
-                  .forEach(lt => {
-                      originalTotalInThisLog += (lt.quantityDone || 0)
-                  });
-          }
-
+      if (selectedTaskFromProject && selectedTaskFromProject.quantity != null && newStatus === 'Complete') {
           const otherEntriesInFormTotal = loggedTasks
               .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id && t.logStatus === 'Complete')
               .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
@@ -131,14 +122,16 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
               toast({
                   variant: 'destructive',
                   title: 'Quantity Exceeded',
-                  description: `Total logged quantity for this task cannot exceed the remaining quantity.`,
+                  description: `Total completed quantity for this task cannot exceed the total quantity.`,
               });
               newValue = maxForThisInput < 0 ? 0 : maxForThisInput;
           } else {
               newValue = numericValue;
           }
-      } else {
+      } else if (field === 'quantityDone') {
           newValue = numericValue;
+      } else {
+          newValue = newStatus;
       }
     }
 
@@ -228,7 +221,11 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             
             // Recalculate totals for the task
             task.loggedHours = task.workLogs.reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
-            task.quantityDone = task.workLogs.filter(log => log.logStatus === 'Complete').reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
+            
+            // Quantity Done ONLY counts "Complete" work logs
+            task.quantityDone = task.workLogs
+                .filter(log => log.logStatus === 'Complete')
+                .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
 
             // Update task status
             if (!task.startDate && task.workLogs.length > 0) {
@@ -237,6 +234,9 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             if (task.quantity != null && task.quantityDone >= task.quantity) {
                 task.status = 'Done';
             } else if (task.quantityDone > 0 && task.status === 'To-do') {
+                task.status = 'In Progress';
+            } else if (task.workLogs.length > 0 && task.status === 'To-do') {
+                // If there are logs (even incomplete ones), it's in progress
                 task.status = 'In Progress';
             }
         }
@@ -341,9 +341,15 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             <Label>Tasks</Label>
             {loggedTasks.map((loggedTask) => {
                 const selectedTask = allProjectTasks.find(t => t.id === loggedTask.taskId);
+                
+                // Calculate remaining quantity reactive to other rows in the same form
+                const otherEntriesInFormTotal = loggedTasks
+                    .filter(t => t.localId !== loggedTask.localId && t.taskId === loggedTask.taskId && t.logStatus === 'Complete')
+                    .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
+
                 const remainingQty = selectedTask?.quantity != null && selectedTask?.quantityDone != null
-                    ? selectedTask.quantity - selectedTask.quantityDone
-                    : selectedTask?.quantity || 0;
+                    ? selectedTask.quantity - selectedTask.quantityDone - otherEntriesInFormTotal
+                    : (selectedTask?.quantity || 0) - otherEntriesInFormTotal;
 
                 // Tasks already selected in other rows
                 const otherSelectedTaskIds = new Set(
@@ -412,7 +418,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                             <Input
                                 value={remainingQty < 0 ? 0 : remainingQty}
                                 disabled
-                                className="w-24"
+                                className="w-24 font-semibold text-primary"
                             />
                         </div>
 

@@ -84,7 +84,11 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
     
     // Recalculate logged hours and quantity done from workLogs
     const totalLoggedHours = (updatedTask.workLogs || []).reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
-    const totalQuantityDone = (updatedTask.workLogs || []).reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
+    
+    // Quantity Done ONLY counts "Complete" work logs
+    const totalQuantityDone = (updatedTask.workLogs || [])
+        .filter(log => log.logStatus === 'Complete')
+        .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
     
     updatedTask.loggedHours = totalLoggedHours;
     updatedTask.quantityDone = totalQuantityDone;
@@ -197,6 +201,16 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
                         <div className="grid gap-1">
                             <Label htmlFor={`log-qty-${index}`} className="text-xs">Qty Done</Label>
                             <Input id={`log-qty-${index}`} type="number" value={log.quantityDone ?? ''} className="w-20" onChange={(e) => handleWorkLogChange(index, 'quantityDone', e.target.value)} />
+                        </div>
+                        <div className="grid gap-1">
+                            <Label className="text-xs">Status</Label>
+                            <Select value={log.logStatus || 'Complete'} onValueChange={(v) => handleWorkLogChange(index, 'logStatus', v)}>
+                                <SelectTrigger className="w-32 h-10"><SelectValue /></SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="Complete">Complete</SelectItem>
+                                    <SelectItem value="Incomplete">Incomplete</SelectItem>
+                                </SelectContent>
+                            </Select>
                         </div>
                         <Button variant="ghost" size="icon" onClick={() => handleDeleteWorkLog(index)}><Trash2 className="text-destructive h-4 w-4"/></Button>
                     </div>

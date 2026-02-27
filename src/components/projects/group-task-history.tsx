@@ -92,6 +92,8 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           
           // Recalculate totals from remaining work logs
           task.loggedHours = task.workLogs.reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
+          
+          // Quantity Done ONLY counts "Complete" work logs
           task.quantityDone = task.workLogs
             .filter(log => log.logStatus === 'Complete')
             .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
@@ -106,7 +108,8 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
             } else if (task.quantityDone > 0) {
               task.status = 'In Progress';
             } else {
-              task.status = 'To-do';
+              // If there are logs (even incomplete ones), it's in progress
+              task.status = 'In Progress';
             }
           }
         }
@@ -136,6 +139,8 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           task.workLogs = filteredWorkLogs;
           
           task.loggedHours = task.workLogs.reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
+          
+          // Quantity Done ONLY counts "Complete" work logs
           task.quantityDone = task.workLogs
             .filter(log => log.logStatus === 'Complete')
             .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
@@ -149,7 +154,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
             } else if (task.quantityDone > 0) {
               task.status = 'In Progress';
             } else {
-              task.status = 'To-do';
+              task.status = 'In Progress';
             }
           }
         }
@@ -263,7 +268,9 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                     return acc;
                 }, 0);
                 
-                const totalQtyDone = log.loggedTasks.reduce((acc, loggedTask) => acc + (loggedTask.quantityDone || 0), 0);
+                const totalQtyDone = log.loggedTasks
+                    .filter(lt => lt.logStatus !== 'Incomplete')
+                    .reduce((acc, loggedTask) => acc + (loggedTask.quantityDone || 0), 0);
 
                 return (
                     <TableRow 
@@ -292,10 +299,11 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                             const task = allProjectTasks.find(t => t.id === loggedTask.taskId);
                             return (
                                 <div key={`${loggedTask.taskId}-${index}`}>
-                                    <Link href={`/projects/${project.id}/work-scopes/${loggedTask.workScopeId}/tasks/${loggedTask.taskId}`} className="text-xs hover:underline" onClick={(e) => e.stopPropagation()}>
+                                    <Link href={`/projects/${project.id}/work-scopes/${loggedTask.workScopeId}/tasks/${loggedTask.taskId}`} className={cn("text-xs hover:underline", loggedTask.logStatus === 'Incomplete' && "text-muted-foreground line-through")} onClick={(e) => e.stopPropagation()}>
                                         {task?.name || 'Unknown Task'}
                                     </Link>
                                     <span className="text-xs text-muted-foreground">: {loggedTask.quantityDone}</span>
+                                    {loggedTask.logStatus === 'Incomplete' && <Badge variant="outline" className="ml-1 text-[8px] h-3 px-1">Incomplete</Badge>}
                                 </div>
                             )
                           })}
