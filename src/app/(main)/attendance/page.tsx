@@ -7,10 +7,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
-import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus } from '@/lib/types';
-import { format, isWithinInterval, subDays, startOfDay, endOfDay, eachDayOfInterval, isSameDay, getDay } from 'date-fns';
+import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus, Schedule } from '@/lib/types';
+import { format, isWithinInterval, subDays, startOfDay, endOfDay, eachDayOfInterval, getDay } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText, AlertCircle } from 'lucide-react';
+import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText, AlertCircle, Moon } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -245,7 +245,10 @@ export default function AttendancePage() {
     }, [firestore]);
     const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-    const isLoading = isAuthLoading || isMyAttendancesLoading || isAllAttendancesLoading || isUsersLoading || isMyLeavesLoading;
+    const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
+    const { data: allSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
+
+    const isLoading = isAuthLoading || isMyAttendancesLoading || isAllAttendancesLoading || isUsersLoading || isMyLeavesLoading || isSchedulesLoading;
 
     const handleClearAll = async () => {
         if (!firestore || !allAttendances) return;
@@ -339,14 +342,27 @@ export default function AttendancePage() {
             const presentDates = new Set(userLogs.map(l => l.date));
             const daysPresent = presentDates.size;
 
-            // Generate daily report items (Present logs + Absent placeholders)
+            // Generate daily report items
             const dailyLogs = daysInRange.map(day => {
                 const dayStr = format(day, 'yyyy-MM-dd');
                 const logsForDay = userLogs.filter(l => l.date === dayStr);
                 const isSunday = getDay(day) === 0;
                 
+                // Check schedule for "Off Day" status
+                const daySchedule = allSchedules?.find(s => s.date === dayStr);
+                const isScheduledOff = daySchedule?.offDayUids?.includes(user.uid);
+                
                 if (logsForDay.length > 0) {
                     return logsForDay.map(log => ({ ...log, status: 'Present' as const }));
+                } else if (isScheduledOff) {
+                    return [{
+                        id: `off-day-${user.uid}-${dayStr}`,
+                        date: dayStr,
+                        userId: user.uid,
+                        status: 'Off Day' as const,
+                        checkInTime: null,
+                        checkOutTime: null,
+                    }];
                 } else if (isSunday) {
                     return [{
                         id: `weekend-${user.uid}-${dayStr}`,
@@ -380,7 +396,7 @@ export default function AttendancePage() {
                 logs: dailyLogs.sort((a, b) => b.date.localeCompare(a.date))
             };
         }).sort((a, b) => a.userName.localeCompare(b.userName));
-    }, [activeTab, users, allAttendances, startDate, endDate]);
+    }, [activeTab, users, allAttendances, allSchedules, startDate, endDate]);
 
     const mySortedAttendances = useMemo(() => {
         if (!myAttendances) return [];
@@ -416,7 +432,7 @@ export default function AttendancePage() {
                 case 'history':
                     return 'A log of all user check-ins and check-outs for the selected date range.';
                 case 'report':
-                    return 'Aggregated performance summary showing presence, absences (excluding Sundays), and total hours.';
+                    return 'Aggregated performance summary showing presence, absences, and total hours.';
                 case 'all':
                     return 'A complete log of all user check-ins and check-outs.';
                 default:
@@ -658,33 +674,35 @@ export default function AttendancePage() {
                                                                                         
                                                                                         const isAbsent = log.status === 'Absent';
                                                                                         const isWeekend = log.status === 'Weekend';
+                                                                                        const isOffDay = log.status === 'Off Day';
 
                                                                                         return (
-                                                                                            <TableRow key={log.id} className={cn("h-8 text-xs hover:bg-transparent", isAbsent && "bg-red-50/30 opacity-80", isWeekend && "bg-muted/30 opacity-60")}>
+                                                                                            <TableRow key={log.id} className={cn("h-8 text-xs hover:bg-transparent", isAbsent && "bg-red-50/30 opacity-80", (isWeekend || isOffDay) && "bg-muted/30 opacity-60")}>
                                                                                                 <TableCell className="py-1">{format(new Date(log.date), 'MMM dd, yyyy')}</TableCell>
                                                                                                 <TableCell className="py-1">
                                                                                                     <Badge variant="outline" className={cn(
-                                                                                                        "text-[9px] h-4 uppercase tracking-tighter",
+                                                                                                        "text-[9px] h-4 uppercase tracking-tighter font-bold",
                                                                                                         isAbsent ? "text-destructive border-destructive/30" : 
                                                                                                         isWeekend ? "text-muted-foreground border-muted-foreground/30" :
+                                                                                                        isOffDay ? "text-purple-600 border-purple-600/30 bg-purple-50/50" :
                                                                                                         "text-green-600 border-green-600/30"
                                                                                                     )}>
-                                                                                                        {log.status}
+                                                                                                        {log.status === 'Off Day' ? <span className="flex items-center gap-1"><Moon className="h-2 w-2"/>Off Day</span> : log.status}
                                                                                                     </Badge>
                                                                                                 </TableCell>
-                                                                                                <TableCell className={cn("py-1", (isAbsent || isWeekend) && "text-muted-foreground/40")}>
+                                                                                                <TableCell className={cn("py-1", (isAbsent || isWeekend || isOffDay) && "text-muted-foreground/40")}>
                                                                                                     {log.checkInTime ? format(new Date(log.checkInTime), 'p') : '---'}
                                                                                                 </TableCell>
-                                                                                                <TableCell className={cn("py-1", (isAbsent || isWeekend) && "text-muted-foreground/40")}>
+                                                                                                <TableCell className={cn("py-1", (isAbsent || isWeekend || isOffDay) && "text-muted-foreground/40")}>
                                                                                                     {log.checkOutTime ? format(new Date(log.checkOutTime), 'p') : '---'}
                                                                                                 </TableCell>
-                                                                                                <TableCell className={cn("py-1", (isAbsent || isWeekend) && "text-muted-foreground/40")}>{duration}</TableCell>
+                                                                                                <TableCell className={cn("py-1", (isAbsent || isWeekend || isOffDay) && "text-muted-foreground/40")}>{duration}</TableCell>
                                                                                                 <TableCell className="py-1">
                                                                                                     {log.checkInLatitude ? (
                                                                                                         <a href={`https://www.google.com/maps/search/?api=1&query=${log.checkInLatitude},${log.checkInLongitude}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline flex items-center gap-1">
                                                                                                             <MapPin className="h-3 w-3" /> Map
                                                                                                         </a>
-                                                                                                    ) : (isAbsent || isWeekend) ? (
+                                                                                                    ) : (isAbsent || isWeekend || isOffDay) ? (
                                                                                                         <span className="flex items-center gap-1 text-muted-foreground/40 italic"><AlertCircle className="h-2.5 w-2.5" /> No Data</span>
                                                                                                     ) : '---'}
                                                                                                 </TableCell>
