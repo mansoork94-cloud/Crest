@@ -31,6 +31,8 @@ import Link from 'next/link';
 import { Checkbox } from '../ui/checkbox';
 import { useRouter } from 'next/navigation';
 import { doc } from 'firebase/firestore';
+import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 interface GroupTaskHistoryProps {
   project: Project;
@@ -105,10 +107,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           } else {
             if (task.quantity != null && task.quantityDone >= task.quantity) {
               task.status = 'Done';
-            } else if (task.quantityDone > 0) {
-              task.status = 'In Progress';
             } else {
-              // If there are logs (even incomplete ones), it's in progress
               task.status = 'In Progress';
             }
           }
@@ -151,8 +150,6 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
           } else {
             if (task.quantity != null && task.quantityDone >= task.quantity) {
               task.status = 'Done';
-            } else if (task.quantityDone > 0) {
-              task.status = 'In Progress';
             } else {
               task.status = 'In Progress';
             }
@@ -191,7 +188,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
   const isIndeterminate = numSelected > 0 && numSelected < groupWorkLogs.length;
 
   if (groupWorkLogs.length === 0) {
-    return null; // Don't render anything if there's no history
+    return null;
   }
 
   return (
@@ -299,7 +296,11 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
                             const task = allProjectTasks.find(t => t.id === loggedTask.taskId);
                             return (
                                 <div key={`${loggedTask.taskId}-${index}`}>
-                                    <Link href={`/projects/${project.id}/work-scopes/${loggedTask.workScopeId}/tasks/${loggedTask.taskId}`} className={cn("text-xs hover:underline", loggedTask.logStatus === 'Incomplete' && "text-muted-foreground line-through")} onClick={(e) => e.stopPropagation()}>
+                                    <Link 
+                                      href={`/projects/${project.id}/work-scopes/${loggedTask.workScopeId}/tasks/${loggedTask.taskId}`} 
+                                      className={cn("text-xs hover:underline", loggedTask.logStatus === 'Incomplete' && "text-muted-foreground line-through")} 
+                                      onClick={(e) => e.stopPropagation()}
+                                    >
                                         {task?.name || 'Unknown Task'}
                                     </Link>
                                     <span className="text-xs text-muted-foreground">: {loggedTask.quantityDone}</span>
