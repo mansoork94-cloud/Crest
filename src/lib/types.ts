@@ -509,6 +509,7 @@ export type Schedule = {
   };
   offDayUids?: string[];
   dayInLieuUids?: string[];
+  restDaySwapUids?: string[];
   offDayNote?: string;
 };
 

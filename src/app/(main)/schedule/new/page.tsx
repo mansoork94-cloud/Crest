@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -66,6 +66,7 @@ export default function CreateSchedulePage() {
 
   const offDayUids = useMemo(() => scheduleForDate?.offDayUids || [], [scheduleForDate]);
   const dayInLieuUids = useMemo(() => scheduleForDate?.dayInLieuUids || [], [scheduleForDate]);
+  const restDaySwapUids = useMemo(() => scheduleForDate?.restDaySwapUids || [], [scheduleForDate]);
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
@@ -80,10 +81,11 @@ export default function CreateSchedulePage() {
         }));
   }, [staffUsers]);
 
-  // Options filtered to exclude members on Off-Day or Day in Lieu
+  // Options filtered to exclude members on Off-Day, Day in Lieu or Rest Day Swap
   const availableStaffOptions = useMemo(() => {
-    return staffUserOptions.filter(opt => !offDayUids.includes(opt.value) && !dayInLieuUids.includes(opt.value));
-  }, [staffUserOptions, offDayUids, dayInLieuUids]);
+    const inactiveUids = new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids]);
+    return staffUserOptions.filter(opt => !inactiveUids.has(opt.value));
+  }, [staffUserOptions, offDayUids, dayInLieuUids, restDaySwapUids]);
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
@@ -94,7 +96,7 @@ export default function CreateSchedulePage() {
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
     (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
     (scheduledInspectionsForDate.length > 0 ? 'inspections' : undefined),
-    (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
+    (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
   ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, scheduleForDate]);
 
   const isDirty = useMemo(() => {
@@ -162,6 +164,19 @@ export default function CreateSchedulePage() {
     setDocumentNonBlocking(scheduleRef, {
         ...baseData,
         dayInLieuUids: uids
+    }, { merge: true });
+  };
+
+  const updateRestDaySwapUids = (uids: string[]) => {
+    if (!firestore || !profile || !date) return;
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const baseData = getBaseScheduleData();
+    if (!baseData) return;
+
+    setDocumentNonBlocking(scheduleRef, {
+        ...baseData,
+        restDaySwapUids: uids
     }, { merge: true });
   };
 
@@ -376,12 +391,12 @@ export default function CreateSchedulePage() {
                 <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
                   <div className="flex items-center gap-3">
                     <Moon className="h-4 w-4 text-primary"/>
-                    <span>Off Day & Day in Lieu</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{ (scheduleForDate?.offDayUids?.length || 0) + (scheduleForDate?.dayInLieuUids?.length || 0) }</Badge>
+                    <span>Absence & Day Swaps</span>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{ (scheduleForDate?.offDayUids?.length || 0) + (scheduleForDate?.dayInLieuUids?.length || 0) + (scheduleForDate?.restDaySwapUids?.length || 0) }</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-6 border-t">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div className="space-y-1.5">
                         <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
                             <Moon className="h-3 w-3" /> Staff on Off-Day
@@ -408,12 +423,25 @@ export default function CreateSchedulePage() {
                         disabled={isUsersLoading}
                         />
                     </div>
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
+                            <Replace className="h-3 w-3" /> Rest Day Swap
+                        </Label>
+                        <MultiSelect
+                        options={staffUserOptions}
+                        selected={scheduleForDate?.restDaySwapUids || []}
+                        onChange={updateRestDaySwapUids}
+                        placeholder="Select staff on swap..."
+                        className="w-full"
+                        disabled={isUsersLoading}
+                        />
+                    </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="offDayNote" className="text-[10px] uppercase font-bold text-muted-foreground">General Note</Label>
                     <Input 
                       id="offDayNote"
-                      placeholder="Add general context for today's off-staff..."
+                      placeholder="Add general context for today's absences or swaps..."
                       value={scheduleForDate?.offDayNote || ''}
                       onChange={(e) => updateOffDayNote(e.target.value)}
                       className="h-9"
