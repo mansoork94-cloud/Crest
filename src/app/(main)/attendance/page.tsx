@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useMemo, useState, useEffect } from 'react';
@@ -8,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, addDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus, Schedule } from '@/lib/types';
-import { format, isWithinInterval, subDays, startOfDay, endOfDay, eachDayOfInterval, getDay } from 'date-fns';
+import { format, subDays, eachDayOfInterval, getDay } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText, AlertCircle, Moon, Filter, RefreshCw, Replace } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
@@ -77,7 +76,6 @@ export default function AttendancePage() {
         }
     }, [isAuthLoading, isClient, router]);
 
-    // --- Logic for non-admin users ---
     const todayStr = useMemo(() => new Date().toISOString().split('T')[0], []);
   
     const myAttendanceQuery = useMemoFirebase(() => {
@@ -118,7 +116,7 @@ export default function AttendancePage() {
     const [checkInAvailableTime, setCheckInAvailableTime] = useState<Date | null>(null);
 
     useEffect(() => {
-        const timer = setInterval(() => setNow(new Date()), 1000); // update every second
+        const timer = setInterval(() => setNow(new Date()), 1000);
         return () => clearInterval(timer);
     }, []);
 
@@ -235,7 +233,6 @@ export default function AttendancePage() {
         );
     };
 
-    // --- Logic for admin users ---
     const allAttendanceCollection = useMemoFirebase(() => {
         if (!firestore || !profile || (profile.role !== 'admin' && profile.role !== 'manager')) return null;
         return collection(firestore, 'timeAttendance');
@@ -288,18 +285,8 @@ export default function AttendancePage() {
             filtered = allAttendances.filter(att => att.date === todayStr);
         } else if (activeTab === 'history' || activeTab === 'all') {
             if (startDate && endDate) {
-                try {
-                    const start = startOfDay(new Date(startDate));
-                    const end = endOfDay(new Date(endDate));
-                    if (start > end) return [];
-                    
-                    filtered = allAttendances.filter(att => {
-                        const attDate = new Date(att.date);
-                        return isWithinInterval(attDate, { start, end });
-                    });
-                } catch (e) {
-                    return [];
-                }
+                // Robust string-based date range comparison
+                filtered = allAttendances.filter(att => att.date >= startDate && att.date <= endDate);
             } else {
                 filtered = [];
             }
@@ -319,11 +306,6 @@ export default function AttendancePage() {
     const attendanceReportData = useMemo(() => {
         if (activeTab !== 'report' || !users || !allAttendances || !startDate || !endDate) return [];
 
-        const start = startOfDay(new Date(startDate));
-        const end = endOfDay(new Date(endDate));
-        
-        const daysInRange = eachDayOfInterval({ start, end });
-
         const staffRoles = ['staff', 'sales', 'manager'];
         const staff = users.filter(u => {
             const isStaffRole = staffRoles.includes(u.role);
@@ -331,9 +313,22 @@ export default function AttendancePage() {
             return isStaffRole && matchesSelection;
         });
 
+        // Use string comparison for date parsing to avoid timezone shift errors
+        const getDaysInInterval = () => {
+            const [startY, startM, startD] = startDate.split('-').map(Number);
+            const [endY, endM, endD] = endDate.split('-').map(Number);
+            return eachDayOfInterval({ 
+                start: new Date(startY, startM - 1, startD), 
+                end: new Date(endY, endM - 1, endD) 
+            });
+        };
+        
+        const daysInRange = getDaysInInterval();
+
         return staff.map(user => {
+            // Robust string-based range filter
             const userLogs = allAttendances
-                .filter(att => att.userId === user.uid && isWithinInterval(new Date(att.date), { start, end }))
+                .filter(att => att.userId === user.uid && att.date >= startDate && att.date <= endDate)
                 .sort((a, b) => b.date.localeCompare(a.date));
             
             const totalHours = userLogs.reduce((acc, log) => {
@@ -347,13 +342,11 @@ export default function AttendancePage() {
             const presentDates = new Set(userLogs.map(l => l.date));
             const daysPresent = presentDates.size;
 
-            // Generate daily report items
             const dailyLogs = daysInRange.map(day => {
                 const dayStr = format(day, 'yyyy-MM-dd');
                 const logsForDay = userLogs.filter(l => l.date === dayStr);
                 const isSunday = getDay(day) === 0;
                 
-                // Check schedule for statuses
                 const daySchedule = allSchedules?.find(s => s.date === dayStr);
                 const isScheduledOff = daySchedule?.offDayUids?.includes(user.uid);
                 const isScheduledDayInLieu = daySchedule?.dayInLieuUids?.includes(user.uid);
@@ -362,50 +355,15 @@ export default function AttendancePage() {
                 if (logsForDay.length > 0) {
                     return logsForDay.map(log => ({ ...log, status: 'Present' as const }));
                 } else if (isScheduledRestDaySwap) {
-                    return [{
-                        id: `swap-${user.uid}-${dayStr}`,
-                        date: dayStr,
-                        userId: user.uid,
-                        status: 'Rest Day Swap' as const,
-                        checkInTime: null,
-                        checkOutTime: null,
-                    }];
+                    return [{ id: `swap-${user.uid}-${dayStr}`, date: dayStr, userId: user.uid, status: 'Rest Day Swap' as const, checkInTime: null, checkOutTime: null }];
                 } else if (isScheduledDayInLieu) {
-                    return [{
-                        id: `lieu-${user.uid}-${dayStr}`,
-                        date: dayStr,
-                        userId: user.uid,
-                        status: 'Day in Lieu' as const,
-                        checkInTime: null,
-                        checkOutTime: null,
-                    }];
+                    return [{ id: `lieu-${user.uid}-${dayStr}`, date: dayStr, userId: user.uid, status: 'Day in Lieu' as const, checkInTime: null, checkOutTime: null }];
                 } else if (isScheduledOff) {
-                    return [{
-                        id: `off-day-${user.uid}-${dayStr}`,
-                        date: dayStr,
-                        userId: user.uid,
-                        status: 'Off Day' as const,
-                        checkInTime: null,
-                        checkOutTime: null,
-                    }];
+                    return [{ id: `off-day-${user.uid}-${dayStr}`, date: dayStr, userId: user.uid, status: 'Off Day' as const, checkInTime: null, checkOutTime: null }];
                 } else if (isSunday) {
-                    return [{
-                        id: `weekend-${user.uid}-${dayStr}`,
-                        date: dayStr,
-                        userId: user.uid,
-                        status: 'Weekend' as const,
-                        checkInTime: null,
-                        checkOutTime: null,
-                    }];
+                    return [{ id: `weekend-${user.uid}-${dayStr}`, date: dayStr, userId: user.uid, status: 'Weekend' as const, checkInTime: null, checkOutTime: null }];
                 } else {
-                    return [{
-                        id: `absent-${user.uid}-${dayStr}`,
-                        date: dayStr,
-                        userId: user.uid,
-                        status: 'Absent' as const,
-                        checkInTime: null,
-                        checkOutTime: null,
-                    }];
+                    return [{ id: `absent-${user.uid}-${dayStr}`, date: dayStr, userId: user.uid, status: 'Absent' as const, checkInTime: null, checkOutTime: null }];
                 }
             }).flat();
 
@@ -414,12 +372,10 @@ export default function AttendancePage() {
             const daysInLieu = dailyLogs.filter(l => l.status === 'Day in Lieu').length;
             const daysRestDaySwap = dailyLogs.filter(l => l.status === 'Rest Day Swap').length;
 
-            // Apply status filter
             const filteredLogs = selectedStatusFilter === 'all' 
                 ? dailyLogs 
                 : dailyLogs.filter(log => log.status === selectedStatusFilter);
 
-            // If we are filtering by status and this user has no logs matching that status, hide them
             if (selectedStatusFilter !== 'all' && filteredLogs.length === 0) {
                 return null;
             }
@@ -469,16 +425,11 @@ export default function AttendancePage() {
 
         const getDescription = () => {
             switch(activeTab) {
-                case 'live':
-                    return `Showing records for today, ${format(new Date(), 'PPP')}`;
-                case 'history':
-                    return 'A log of all user check-ins and check-outs for the selected date range.';
-                case 'report':
-                    return 'Aggregated performance summary showing presence, absences, and total hours.';
-                case 'all':
-                    return 'A complete log of all user check-ins and check-outs.';
-                default:
-                    return 'A log of all user check-ins and check-outs.';
+                case 'live': return `Showing records for today, ${format(new Date(), 'PPP')}`;
+                case 'history': return 'A log of all user check-ins and check-outs for the selected date range.';
+                case 'report': return 'Aggregated performance summary showing presence, absences, and total hours.';
+                case 'all': return 'A complete log of all user check-ins and check-outs.';
+                default: return 'A log of all user check-ins and check-outs.';
             }
         };
 

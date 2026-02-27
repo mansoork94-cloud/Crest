@@ -88,27 +88,26 @@ export default function CreateSchedulePage() {
     return staffUserOptions.filter(opt => !inactiveUids.has(opt.value));
   }, [staffUserOptions, offDayUids, dayInLieuUids, restDaySwapUids]);
 
-  // Calculate monthly off-day counts for selected users
+  // Calculate monthly off-day counts for selected users using robust string comparison
   const monthlyOffDayCounts = useMemo(() => {
     if (!existingSchedules || !date) return {};
     
-    // Get month and year from selected date
-    const planDate = new Date(date);
-    const monthStart = startOfMonth(planDate);
-    const monthEnd = endOfMonth(planDate);
+    // Use string comparison for month to avoid timezone shifts at boundaries (e.g. "2023-10-27" -> "2023-10")
+    const currentMonthPrefix = date.substring(0, 7); 
     
     const counts: Record<string, number> = {};
     
     existingSchedules.forEach(s => {
-      const sDate = new Date(s.date);
-      if (isWithinInterval(sDate, { start: monthStart, end: monthEnd })) {
-        const uids = new Set([
+      if (s.date.startsWith(currentMonthPrefix)) {
+        // Collect all unique users who have any type of off-day status on this specific day
+        // Using a Set handles cases where a user might accidentally be in multiple categories on one day
+        const uidsForDay = new Set([
             ...(s.offDayUids || []),
             ...(s.dayInLieuUids || []),
             ...(s.restDaySwapUids || [])
         ]);
         
-        uids.forEach(uid => {
+        uidsForDay.forEach(uid => {
             counts[uid] = (counts[uid] || 0) + 1;
         });
       }
@@ -468,7 +467,7 @@ export default function CreateSchedulePage() {
                     </div>
                   </div>
 
-                  {/* Monthly Stats Summary - Updated label and display per user request */}
+                  {/* Monthly Stats Summary */}
                   {(offDayUids.length > 0 || dayInLieuUids.length > 0 || restDaySwapUids.length > 0) && (
                     <div className="pt-4 border-t border-dashed space-y-3">
                         <div className="flex items-center gap-2">
