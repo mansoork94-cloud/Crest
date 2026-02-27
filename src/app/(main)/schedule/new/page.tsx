@@ -755,62 +755,63 @@ export default function CreateSchedulePage() {
                       <Badge variant="secondary">{scheduledTroubleshootingsForDate.length}</Badge>
                     </div>
                   </AccordionTrigger>
-                  <AccordionContent className="px-6 pb-6 pt-0">
+                  <AccordionContent className="px-6 pb-6 pt-0 space-y-4">
                     {scheduledTroubleshootingsForDate.length > 0 ? (
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Client Name</TableHead>
-                            <TableHead>Title</TableHead>
-                            <TableHead>Members</TableHead>
-                            <TableHead>Time at Site</TableHead>
-                            <TableHead>Notes</TableHead>
-                            <TableHead>Date</TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {scheduledTroubleshootingsForDate.map(session => (
-                            <TableRow key={session.id}>
-                              <TableCell>{session.clientName || 'N/A'}</TableCell>
-                              <TableCell className="font-medium">{session.title}</TableCell>
-                              <TableCell>
+                      scheduledTroubleshootingsForDate.map(session => (
+                        <div key={session.id} className="p-4 border rounded-lg bg-muted/20 space-y-4">
+                            <div className="flex flex-col md:flex-row gap-4 items-start">
+                                <div className="flex-1">
+                                    <p className="font-bold text-base">
+                                        <Link href={`/troubleshooting/${session.id}/edit`} className="hover:underline">
+                                            {session.title}
+                                        </Link>
+                                    </p>
+                                    <p className="text-xs text-muted-foreground uppercase tracking-wider">{session.clientName || 'Internal'}</p>
+                                </div>
+                                <div className="flex gap-2">
+                                    <div className="w-full md:w-32">
+                                        <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                        <Input
+                                            type="time"
+                                            value={session.timeAtSite || ''}
+                                            onChange={(e) => updateScheduleTime('troubleshootings', session.id, e.target.value)}
+                                            className="h-9"
+                                        />
+                                    </div>
+                                    <div className="w-full md:w-40">
+                                        <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
+                                        <Input
+                                            type="date"
+                                            value={session.date}
+                                            onChange={(e) => handleTroubleshootingDateChange(session.id, e.target.value)}
+                                            className="h-9"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
                                 <MultiSelect
-                                  options={availableStaffOptions}
-                                  selected={session.members?.map((m: any) => m.uid) || []}
-                                  onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
-                                  placeholder={isUsersLoading ? 'Loading...' : 'Select members...'}
-                                  className="w-full"
-                                  disabled={isUsersLoading}
+                                    options={availableStaffOptions}
+                                    selected={session.members?.map((m: any) => m.uid) || []}
+                                    onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
+                                    placeholder={isUsersLoading ? 'Loading...' : 'Select members...'}
+                                    className="w-full"
+                                    disabled={isUsersLoading}
                                 />
-                              </TableCell>
-                              <TableCell>
-                                  <Input
-                                      type="time"
-                                      value={session.timeAtSite || ''}
-                                      onChange={(e) => updateScheduleTime('troubleshootings', session.id, e.target.value)}
-                                      className="w-32"
-                                  />
-                              </TableCell>
-                              <TableCell>
-                                  <Input
-                                      placeholder="Add note..."
-                                      value={session.note || ''}
-                                      onChange={(e) => updateScheduleNote('troubleshootings', session.id, e.target.value)}
-                                      className="w-full min-w-[150px]"
-                                  />
-                              </TableCell>
-                              <TableCell>
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label htmlFor={`note-${session.id}`} className="text-[10px] uppercase font-bold text-muted-foreground block">Troubleshooting Note</Label>
                                 <Input
-                                  type="date"
-                                  value={session.date}
-                                  onChange={(e) => handleTroubleshootingDateChange(session.id, e.target.value)}
-                                  className="w-fit"
+                                    id={`note-${session.id}`}
+                                    placeholder="Enter specific instructions or details..."
+                                    value={session.note || ''}
+                                    onChange={(e) => updateScheduleNote('troubleshootings', session.id, e.target.value)}
+                                    className="w-full"
                                 />
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
+                            </div>
+                        </div>
+                      ))
                     ) : (
                       <p className="text-muted-foreground text-center py-8">No troubleshooting sessions scheduled for this date.</p>
                     )}
