@@ -828,64 +828,62 @@ export default function CreateSchedulePage() {
                       <Badge variant="secondary">{scheduledGeneralTasksForDate.length}</Badge>
                     </div>
                   </AccordionTrigger>
-                  <AccordionContent className="px-6 pb-6 pt-0">
+                  <AccordionContent className="px-6 pb-6 pt-0 space-y-4">
                       {scheduledGeneralTasksForDate.length > 0 ? (
-                          <Table>
-                              <TableHeader>
-                                  <TableRow>
-                                      <TableHead>Title</TableHead>
-                                      <TableHead>Assigned To</TableHead>
-                                      <TableHead>Priority</TableHead>
-                                      <TableHead>Time at Site</TableHead>
-                                      <TableHead>Notes</TableHead>
-                                      <TableHead>Due Date</TableHead>
-                                  </TableRow>
-                              </TableHeader>
-                              <TableBody>
-                              {scheduledGeneralTasksForDate.map(task => (
-                                  <TableRow key={task.id}>
-                                      <TableCell className="font-medium">{task.title}</TableCell>
-                                      <TableCell>
-                                          <MultiSelect
-                                              options={availableStaffOptions}
-                                              selected={task.assignedToUids || []}
-                                              onChange={(newIds) => handleGeneralTaskAssignmentChange(task.id, newIds)}
-                                              placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
-                                              className="w-full"
-                                              disabled={isUsersLoading}
-                                          />
-                                      </TableCell>
-                                      <TableCell>
-                                        <Badge variant="outline">{task.priority}</Badge>
-                                      </TableCell>
-                                      <TableCell>
-                                          <Input
-                                              type="time"
-                                              value={task.timeAtSite || ''}
-                                              onChange={(e) => updateScheduleTime('generalTasks', task.id, e.target.value)}
-                                              className="w-32"
-                                          />
-                                      </TableCell>
-                                      <TableCell>
-                                          <Input
-                                              placeholder="Add note..."
-                                              value={task.note || ''}
-                                              onChange={(e) => updateScheduleNote('generalTasks', task.id, e.target.value)}
-                                              className="w-full min-w-[150px]"
-                                          />
-                                      </TableCell>
-                                      <TableCell>
-                                          <Input
-                                              type="date"
-                                              value={task.dueDate || ''}
-                                              onChange={(e) => handleGeneralTaskDateChange(task.id, e.target.value)}
-                                              className="w-fit"
-                                          />
-                                      </TableCell>
-                                  </TableRow>
-                              ))}
-                              </TableBody>
-                          </Table>
+                          scheduledGeneralTasksForDate.map(task => (
+                              <div key={task.id} className="p-4 border rounded-lg bg-muted/20 space-y-4">
+                                  <div className="flex flex-col md:flex-row gap-4 items-start">
+                                      <div className="flex-1">
+                                          <div className="flex items-center gap-2">
+                                              <p className="font-bold text-base">{task.title}</p>
+                                              <Badge variant="outline" className="text-[10px]">{task.priority}</Badge>
+                                          </div>
+                                          <p className="text-xs text-muted-foreground uppercase tracking-wider">General Task</p>
+                                      </div>
+                                      <div className="flex gap-2">
+                                          <div className="w-full md:w-32">
+                                              <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                              <Input
+                                                  type="time"
+                                                  value={task.timeAtSite || ''}
+                                                  onChange={(e) => updateScheduleTime('generalTasks', task.id, e.target.value)}
+                                                  className="h-9"
+                                              />
+                                          </div>
+                                          <div className="w-full md:w-40">
+                                              <Label className="text-[10px] uppercase font-bold text-muted-foreground mb-1 block">Due Date</Label>
+                                              <Input
+                                                  type="date"
+                                                  value={task.dueDate}
+                                                  onChange={(e) => handleGeneralTaskDateChange(task.id, e.target.value)}
+                                                  className="h-9"
+                                              />
+                                          </div>
+                                      </div>
+                                  </div>
+                                  <div className="space-y-1.5">
+                                      <Label className="text-[10px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
+                                      <MultiSelect
+                                          options={availableStaffOptions}
+                                          selected={task.assignedToUids || []}
+                                          onChange={(newIds) => handleGeneralTaskAssignmentChange(task.id, newIds)}
+                                          placeholder={isUsersLoading ? "Loading..." : "Select staff..."}
+                                          className="w-full"
+                                          disabled={isUsersLoading}
+                                      />
+                                  </div>
+                                  <div className="space-y-1.5">
+                                      <Label htmlFor={`note-${task.id}`} className="text-[10px] uppercase font-bold text-muted-foreground block">Task Note</Label>
+                                      <Input
+                                          id={`note-${task.id}`}
+                                          placeholder="Enter specific instructions or details..."
+                                          value={task.note || ''}
+                                          onChange={(e) => updateScheduleNote('generalTasks', task.id, e.target.value)}
+                                          className="w-full"
+                                      />
+                                  </div>
+                              </div>
+                          ))
                       ) : (
                            <p className="text-muted-foreground text-center py-8">No general tasks scheduled for this date.</p>
                       )}
