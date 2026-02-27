@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -78,6 +79,7 @@ export default function EditMeetingPage() {
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
+  const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
 
   const meetingRef = useMemoFirebase(() => {
     if (!firestore || !meetingId) return null;
@@ -267,6 +269,12 @@ export default function EditMeetingPage() {
   if (isLoading || !canEditDetails) {
     return (
       <div className="space-y-6">
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/meeting">
+                <ArrowLeft />
+                Back to Meetings
+            </Link>
+        </Button>
         <Skeleton className="h-10 w-48" />
         <Skeleton className="h-64 w-full" />
         <Skeleton className="h-96 w-full" />
@@ -287,9 +295,9 @@ export default function EditMeetingPage() {
             </Link>
         </Button>
         
-        <Card>
-            <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)}>
+        <Form {...form}>
+            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <Card>
                     <CardHeader>
                         <div className="flex justify-between items-start">
                             <div>
@@ -638,19 +646,19 @@ export default function EditMeetingPage() {
                                 )}
                             />
                         </div>
-
-                        <div className="flex justify-end gap-4 pt-4">
-                            <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
-                            <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                            </Button>
-                        </div>
                     </CardContent>
-                </form>
-            </Form>
-        </Card>
+                </Card>
 
-        {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
+                {isManagerOrAdmin && <MeetingMembers meeting={meeting} />}
+
+                <div className="flex justify-end gap-4 pt-4">
+                    <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                    </Button>
+                </div>
+            </form>
+        </Form>
     </div>
   );
 }
