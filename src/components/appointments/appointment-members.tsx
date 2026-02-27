@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -11,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Trash2, UserPlus } from 'lucide-react';
+import { Trash2, UserPlus, Check, ChevronsUpDown } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -23,6 +22,9 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
 
 
 interface AppointmentMembersProps {
@@ -40,6 +42,7 @@ export default function AppointmentMembers({ appointment }: AppointmentMembersPr
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<AppointmentRole>('viewer');
   const [memberToRemove, setMemberToRemove] = useState<AppointmentMember | null>(null);
+  const [openUserPopover, setOpenUserPopover] = useState(false);
 
   useEffect(() => {
     setMembers(Array.isArray(appointment.members) ? appointment.members : []);
@@ -139,20 +142,49 @@ export default function AppointmentMembers({ appointment }: AppointmentMembersPr
         <CardContent>
           {canManageMembers && (
             <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
-              <Select value={newMemberId} onValueChange={setNewMemberId}>
-                <SelectTrigger className="flex-1" disabled={isUsersLoading}>
-                  <SelectValue placeholder={isUsersLoading ? 'Loading users...' : 'Select a user to add'} />
-                </SelectTrigger>
-                <SelectContent>
-                  {potentialNewMembers.length > 0 ? (
-                    potentialNewMembers.map(user => (
-                      <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                    ))
-                  ) : (
-                    <div className="p-2 text-sm text-muted-foreground">No new users to add.</div>
-                  )}
-                </SelectContent>
-              </Select>
+              <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
+                <PopoverTrigger asChild>
+                    <Button
+                        variant="outline"
+                        role="combobox"
+                        className={cn("flex-1 justify-between", !newMemberId && "text-muted-foreground")}
+                        disabled={isUsersLoading}
+                    >
+                        {newMemberId
+                            ? allUsers?.find((user) => user.uid === newMemberId)?.displayName || allUsers?.find((user) => user.uid === newMemberId)?.email
+                            : "Select a user to add"}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                    <Command>
+                        <CommandInput placeholder="Search users..." />
+                        <CommandList>
+                            <CommandEmpty>No user found.</CommandEmpty>
+                            <CommandGroup>
+                                {potentialNewMembers.map((user) => (
+                                    <CommandItem
+                                        key={user.uid}
+                                        value={user.displayName || user.email || ''}
+                                        onSelect={() => {
+                                            setNewMemberId(user.uid);
+                                            setOpenUserPopover(false);
+                                        }}
+                                    >
+                                        <Check
+                                            className={cn(
+                                                "mr-2 h-4 w-4",
+                                                newMemberId === user.uid ? "opacity-100" : "opacity-0"
+                                            )}
+                                        />
+                                        {user.displayName || user.email}
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                </PopoverContent>
+              </Popover>
               <Select value={newMemberRole} onValueChange={(value: AppointmentRole) => setNewMemberRole(value)}>
                 <SelectTrigger className="w-[120px]">
                   <SelectValue />

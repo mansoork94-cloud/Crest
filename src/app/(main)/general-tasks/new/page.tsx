@@ -17,7 +17,7 @@ import {
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2, UserPlus } from 'lucide-react';
 import Link from 'next/link';
@@ -82,6 +82,7 @@ export default function NewGeneralTaskPage() {
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openPriorityPopover, setOpenPriorityPopover] = useState(false);
+  const [openUserPopover, setOpenUserPopover] = useState(false);
   
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<GeneralTaskRole>('viewer');
@@ -570,20 +571,49 @@ export default function NewGeneralTaskPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
-                            <Select value={newMemberId} onValueChange={setNewMemberId}>
-                                <SelectTrigger className="flex-1" disabled={isUsersLoading}>
-                                    <SelectValue placeholder={isUsersLoading ? 'Loading users...' : 'Select a user to add'} />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {potentialNewMembers.length > 0 ? (
-                                        potentialNewMembers.map(user => (
-                                            <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                        ))
-                                    ) : (
-                                        <div className="p-2 text-sm text-muted-foreground">No authorized users to add.</div>
-                                    )}
-                                </SelectContent>
-                            </Select>
+                            <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
+                                <PopoverTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        role="combobox"
+                                        className={cn("flex-1 justify-between", !newMemberId && "text-muted-foreground")}
+                                        disabled={isUsersLoading}
+                                    >
+                                        {newMemberId
+                                            ? allUsers?.find((user) => user.uid === newMemberId)?.displayName || allUsers?.find((user) => user.uid === newMemberId)?.email
+                                            : "Select a user to add"}
+                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                    <Command>
+                                        <CommandInput placeholder="Search users..." />
+                                        <CommandList>
+                                            <CommandEmpty>No user found.</CommandEmpty>
+                                            <CommandGroup>
+                                                {potentialNewMembers.map((user) => (
+                                                    <CommandItem
+                                                        key={user.uid}
+                                                        value={user.displayName || user.email || ''}
+                                                        onSelect={() => {
+                                                            setNewMemberId(user.uid);
+                                                            setOpenUserPopover(false);
+                                                        }}
+                                                    >
+                                                        <Check
+                                                            className={cn(
+                                                                "mr-2 h-4 w-4",
+                                                                newMemberId === user.uid ? "opacity-100" : "opacity-0"
+                                                            )}
+                                                        />
+                                                        {user.displayName || user.email}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
                             <Select value={newMemberRole} onValueChange={(value: GeneralTaskRole) => setNewMemberRole(value)}>
                                 <SelectTrigger className="w-[120px]">
                                     <SelectValue />
