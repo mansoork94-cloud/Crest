@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -361,7 +360,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 );
 
                 const availableTasksForScope = (project.workScopes.find(ws => ws.id === loggedTask.workScopeId)?.tasks || [])
-                    .filter(task => !otherSelectedTaskIds.has(task.id));
+                    .filter(task => !otherSelectedTaskIds.has(task.id) && task.status !== 'Done');
 
                 return (
                     <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
@@ -488,9 +487,9 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
 
     if (isEmbedded) {
         return (
-            <div>
+            <div className="space-y-6">
                 {formFields}
-                <div className="flex justify-end pt-6">
+                <div className="flex justify-end">
                     <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Save'}</Button>
                 </div>
             </div>
