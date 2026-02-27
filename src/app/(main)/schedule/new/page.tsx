@@ -468,12 +468,12 @@ export default function CreateSchedulePage() {
                     </div>
                   </div>
 
-                  {/* Monthly Stats Summary */}
+                  {/* Monthly Stats Summary - Updated label and display per user request */}
                   {(offDayUids.length > 0 || dayInLieuUids.length > 0 || restDaySwapUids.length > 0) && (
                     <div className="pt-4 border-t border-dashed space-y-3">
                         <div className="flex items-center gap-2">
                             <Info className="h-3.5 w-3.5 text-primary" />
-                            <p className="text-[10px] uppercase font-black text-muted-foreground">Monthly Allowance Check ({format(new Date(date), 'MMMM yyyy')})</p>
+                            <p className="text-[10px] uppercase font-black text-muted-foreground">Total Off Days Already Given ({format(new Date(date), 'MMMM yyyy')})</p>
                         </div>
                         <div className="flex flex-wrap gap-3">
                             {Array.from(new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids])).map(uid => {
@@ -487,7 +487,7 @@ export default function CreateSchedulePage() {
                                             variant={count > 4 ? "destructive" : "secondary"} 
                                             className={cn("h-5 px-1.5 text-[9px] font-black uppercase", count > 4 ? "animate-pulse" : "bg-primary/10 text-primary border-primary/20")}
                                         >
-                                            {count} Days Used
+                                            {count} Days
                                         </Badge>
                                     </div>
                                 );
