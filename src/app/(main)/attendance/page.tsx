@@ -38,6 +38,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 
 const statusColors: Record<LeaveRequestStatus, string> = {
@@ -57,6 +58,7 @@ export default function AttendancePage() {
     const [activeTab, setActiveTab] = useState('live');
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
+    const [selectedReportUserId, setSelectedReportUserId] = useState<string>('all');
     const [expandedUsers, setExpandedUsers] = useState<string[]>([]);
 
     const [columnVisibility, setColumnVisibility] = useState({
@@ -324,7 +326,11 @@ export default function AttendancePage() {
         const daysInRange = eachDayOfInterval({ start, end });
 
         const staffRoles = ['staff', 'sales', 'manager'];
-        const staff = users.filter(u => staffRoles.includes(u.role));
+        const staff = users.filter(u => {
+            const isStaffRole = staffRoles.includes(u.role);
+            const matchesSelection = selectedReportUserId === 'all' || u.uid === selectedReportUserId;
+            return isStaffRole && matchesSelection;
+        });
 
         return staff.map(user => {
             const userLogs = allAttendances
@@ -396,7 +402,7 @@ export default function AttendancePage() {
                 logs: dailyLogs.sort((a, b) => b.date.localeCompare(a.date))
             };
         }).sort((a, b) => a.userName.localeCompare(b.userName));
-    }, [activeTab, users, allAttendances, allSchedules, startDate, endDate]);
+    }, [activeTab, users, allAttendances, allSchedules, startDate, endDate, selectedReportUserId]);
 
     const mySortedAttendances = useMemo(() => {
         if (!myAttendances) return [];
@@ -546,7 +552,7 @@ export default function AttendancePage() {
                     </div>
                 </div>
                  <Tabs value={activeTab} onValueChange={setActiveTab}>
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-4">
+                    <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4 mb-4">
                         <TabsList className="grid grid-cols-2 md:flex">
                             <TabsTrigger value="live">Live Monitoring</TabsTrigger>
                             <TabsTrigger value="report">Attendance Report</TabsTrigger>
@@ -554,14 +560,30 @@ export default function AttendancePage() {
                             <TabsTrigger value="all">All Records</TabsTrigger>
                         </TabsList>
                         {(activeTab === 'history' || activeTab === 'report') && (
-                             <div className="flex items-center gap-4">
+                             <div className="flex flex-wrap items-center gap-4">
+                                {activeTab === 'report' && (
+                                    <div className="flex items-center gap-2">
+                                        <Label htmlFor="staff-filter" className="text-sm whitespace-nowrap">Staff Member:</Label>
+                                        <Select value={selectedReportUserId} onValueChange={setSelectedReportUserId}>
+                                            <SelectTrigger id="staff-filter" className="w-[180px] h-9">
+                                                <SelectValue placeholder="All Staff" />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="all">All Staff</SelectItem>
+                                                {users?.filter(u => ['manager', 'staff', 'sales'].includes(u.role)).map(user => (
+                                                    <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                )}
                                 <div className="flex items-center gap-2">
                                     <Label htmlFor="start-date" className="text-sm">From:</Label>
-                                    <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-fit" />
+                                    <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} className="w-fit h-9" />
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Label htmlFor="end-date" className="text-sm">To:</Label>
-                                    <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-fit" />
+                                    <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} className="w-fit h-9" />
                                 </div>
                             </div>
                         )}
