@@ -1126,6 +1126,11 @@
           "type": "array",
           "description": "UIDs of staff members who are off on this day.",
           "items": { "type": "string" }
+        },
+        "dayInLieuUids": {
+          "type": "array",
+          "description": "UIDs of staff members who are on Day in Lieu on this day.",
+          "items": { "type": "string" }
         }
       },
       "required": ["date", "createdAt", "createdBy"]

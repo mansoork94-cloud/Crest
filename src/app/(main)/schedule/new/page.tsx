@@ -12,7 +12,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -65,6 +65,7 @@ export default function CreateSchedulePage() {
   const isEditing = !!scheduleForDate;
 
   const offDayUids = useMemo(() => scheduleForDate?.offDayUids || [], [scheduleForDate]);
+  const dayInLieuUids = useMemo(() => scheduleForDate?.dayInLieuUids || [], [scheduleForDate]);
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
@@ -79,10 +80,10 @@ export default function CreateSchedulePage() {
         }));
   }, [staffUsers]);
 
-  // Options filtered to exclude members on Off-Day
+  // Options filtered to exclude members on Off-Day or Day in Lieu
   const availableStaffOptions = useMemo(() => {
-    return staffUserOptions.filter(opt => !offDayUids.includes(opt.value));
-  }, [staffUserOptions, offDayUids]);
+    return staffUserOptions.filter(opt => !offDayUids.includes(opt.value) && !dayInLieuUids.includes(opt.value));
+  }, [staffUserOptions, offDayUids, dayInLieuUids]);
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
@@ -93,7 +94,7 @@ export default function CreateSchedulePage() {
     (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
     (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
     (scheduledInspectionsForDate.length > 0 ? 'inspections' : undefined),
-    (scheduleForDate?.offDayUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
+    (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
   ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, scheduleForDate]);
 
   const isDirty = useMemo(() => {
@@ -148,6 +149,19 @@ export default function CreateSchedulePage() {
     setDocumentNonBlocking(scheduleRef, {
         ...baseData,
         offDayUids: uids
+    }, { merge: true });
+  };
+
+  const updateDayInLieuUids = (uids: string[]) => {
+    if (!firestore || !profile || !date) return;
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    const baseData = getBaseScheduleData();
+    if (!baseData) return;
+
+    setDocumentNonBlocking(scheduleRef, {
+        ...baseData,
+        dayInLieuUids: uids
     }, { merge: true });
   };
 
@@ -362,21 +376,38 @@ export default function CreateSchedulePage() {
                 <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
                   <div className="flex items-center gap-3">
                     <Moon className="h-4 w-4 text-primary"/>
-                    <span>Off Day Status</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{scheduleForDate?.offDayUids?.length || 0}</Badge>
+                    <span>Off Day & Day in Lieu</span>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{ (scheduleForDate?.offDayUids?.length || 0) + (scheduleForDate?.dayInLieuUids?.length || 0) }</Badge>
                   </div>
                 </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                  <div className="space-y-1.5">
-                    <Label className="text-[10px] uppercase font-bold text-muted-foreground">Staff on Off-Day</Label>
-                    <MultiSelect
-                      options={staffUserOptions}
-                      selected={scheduleForDate?.offDayUids || []}
-                      onChange={updateOffDays}
-                      placeholder="No staff marked as off..."
-                      className="w-full"
-                      disabled={isUsersLoading}
-                    />
+                <AccordionContent className="px-4 py-4 space-y-6 border-t">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
+                            <Moon className="h-3 w-3" /> Staff on Off-Day
+                        </Label>
+                        <MultiSelect
+                        options={staffUserOptions}
+                        selected={scheduleForDate?.offDayUids || []}
+                        onChange={updateOffDays}
+                        placeholder="Select off-staff..."
+                        className="w-full"
+                        disabled={isUsersLoading}
+                        />
+                    </div>
+                    <div className="space-y-1.5">
+                        <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
+                            <RefreshCw className="h-3 w-3" /> Staff on Day in Lieu
+                        </Label>
+                        <MultiSelect
+                        options={staffUserOptions}
+                        selected={scheduleForDate?.dayInLieuUids || []}
+                        onChange={updateDayInLieuUids}
+                        placeholder="Select staff on lieu..."
+                        className="w-full"
+                        disabled={isUsersLoading}
+                        />
+                    </div>
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="offDayNote" className="text-[10px] uppercase font-bold text-muted-foreground">General Note</Label>

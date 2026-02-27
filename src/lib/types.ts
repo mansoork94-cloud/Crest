@@ -508,6 +508,7 @@ export type Schedule = {
     inspections?: Record<string, string>;
   };
   offDayUids?: string[];
+  dayInLieuUids?: string[];
   offDayNote?: string;
 };
 
