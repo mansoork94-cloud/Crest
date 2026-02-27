@@ -80,19 +80,40 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
 
     const updatedProject = { ...project };
     
-    // Reverse quantity updates
-    logToDelete.loggedTasks.forEach(loggedTask => {
-        const workScope = updatedProject.workScopes.find(ws => ws.id === loggedTask.workScopeId);
-        if (workScope) {
-            const task = workScope.tasks.find(t => t.id === loggedTask.taskId);
-            if (task) {
-                task.quantityDone = (task.quantityDone || 0) - loggedTask.quantityDone;
-                if (task.quantityDone < 0) task.quantityDone = 0; // Prevent negative quantity
+    // Deep cleanup: Remove individual work logs from tasks and recalculate totals
+    updatedProject.workScopes.forEach(ws => {
+      ws.tasks.forEach(task => {
+        const initialLogCount = (task.workLogs || []).length;
+        const filteredWorkLogs = (task.workLogs || []).filter(wl => wl.groupWorkLogId !== logToDelete.id);
+        
+        // If this task was part of the deleted log
+        if (filteredWorkLogs.length !== initialLogCount) {
+          task.workLogs = filteredWorkLogs;
+          
+          // Recalculate totals from remaining work logs
+          task.loggedHours = task.workLogs.reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
+          task.quantityDone = task.workLogs
+            .filter(log => log.logStatus === 'Complete')
+            .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
+          
+          // Re-evaluate status based on new totals
+          if (task.workLogs.length === 0) {
+            task.status = 'To-do';
+            task.startDate = null;
+          } else {
+            if (task.quantity != null && task.quantityDone >= task.quantity) {
+              task.status = 'Done';
+            } else if (task.quantityDone > 0) {
+              task.status = 'In Progress';
+            } else {
+              task.status = 'To-do';
             }
+          }
         }
+      });
     });
 
-    // Remove the group log
+    // Remove the group log from history
     updatedProject.groupWorkLogs = (updatedProject.groupWorkLogs || []).filter(log => log.id !== logToDelete.id);
     
     updateProject(updatedProject);
@@ -103,24 +124,40 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
     if (selectedLogIds.length === 0) return;
 
     const updatedProject = { ...project };
-    const logsToDelete = (updatedProject.groupWorkLogs || []).filter(log => selectedLogIds.includes(log.id));
+    const logsToDeleteIds = new Set(selectedLogIds);
 
-    // Reverse quantities for all deleted logs
-    logsToDelete.forEach(log => {
-        log.loggedTasks.forEach(loggedTask => {
-            const workScope = updatedProject.workScopes.find(ws => ws.id === loggedTask.workScopeId);
-            if (workScope) {
-                const task = workScope.tasks.find(t => t.id === loggedTask.taskId);
-                if (task) {
-                    task.quantityDone = (task.quantityDone || 0) - loggedTask.quantityDone;
-                    if (task.quantityDone < 0) task.quantityDone = 0;
-                }
+    // Deep cleanup for multiple logs
+    updatedProject.workScopes.forEach(ws => {
+      ws.tasks.forEach(task => {
+        const initialLogCount = (task.workLogs || []).length;
+        const filteredWorkLogs = (task.workLogs || []).filter(wl => !wl.groupWorkLogId || !logsToDeleteIds.has(wl.groupWorkLogId));
+        
+        if (filteredWorkLogs.length !== initialLogCount) {
+          task.workLogs = filteredWorkLogs;
+          
+          task.loggedHours = task.workLogs.reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
+          task.quantityDone = task.workLogs
+            .filter(log => log.logStatus === 'Complete')
+            .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
+          
+          if (task.workLogs.length === 0) {
+            task.status = 'To-do';
+            task.startDate = null;
+          } else {
+            if (task.quantity != null && task.quantityDone >= task.quantity) {
+              task.status = 'Done';
+            } else if (task.quantityDone > 0) {
+              task.status = 'In Progress';
+            } else {
+              task.status = 'To-do';
             }
-        });
+          }
+        }
+      });
     });
 
-    // Remove the selected logs
-    updatedProject.groupWorkLogs = (updatedProject.groupWorkLogs || []).filter(log => !selectedLogIds.includes(log.id));
+    // Remove all selected logs from history
+    updatedProject.groupWorkLogs = (updatedProject.groupWorkLogs || []).filter(log => !logsToDeleteIds.has(log.id));
 
     updateProject(updatedProject);
     setSelectedLogIds([]);
@@ -277,7 +314,7 @@ export default function GroupTaskHistory({ project }: GroupTaskHistoryProps) {
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
               This will permanently delete the daily work log from {format(new Date(logToDelete?.date || Date.now()), 'MMM dd, yyyy')}.
-              This will also reverse the quantity updates made to the tasks. This action cannot be undone.
+              This will also reverse the quantity updates made to the tasks and adjust their status. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
