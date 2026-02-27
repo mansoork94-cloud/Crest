@@ -10,7 +10,7 @@ import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus, Schedule } from '@/lib/types';
 import { format, isWithinInterval, subDays, startOfDay, endOfDay, eachDayOfInterval, getDay } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText, AlertCircle, Moon } from 'lucide-react';
+import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText, AlertCircle, Moon, Filter } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
@@ -59,6 +59,7 @@ export default function AttendancePage() {
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedReportUserId, setSelectedReportUserId] = useState<string>('all');
+    const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all');
     const [expandedUsers, setExpandedUsers] = useState<string[]>([]);
 
     const [columnVisibility, setColumnVisibility] = useState({
@@ -285,7 +286,7 @@ export default function AttendancePage() {
         if (activeTab === 'live') {
             const todayStr = new Date().toISOString().split('T')[0];
             filtered = allAttendances.filter(att => att.date === todayStr);
-        } else if (activeTab === 'history' || activeTab === 'report') {
+        } else if (activeTab === 'history' || activeTab === 'all') {
             if (startDate && endDate) {
                 try {
                     const start = startOfDay(new Date(startDate));
@@ -302,8 +303,6 @@ export default function AttendancePage() {
             } else {
                 filtered = [];
             }
-        } else if (activeTab === 'all') {
-            filtered = allAttendances;
         } else {
             filtered = [];
         }
@@ -392,6 +391,16 @@ export default function AttendancePage() {
 
             const daysAbsent = dailyLogs.filter(l => l.status === 'Absent').length;
 
+            // NEW: Apply status filter
+            const filteredLogs = selectedStatusFilter === 'all' 
+                ? dailyLogs 
+                : dailyLogs.filter(log => log.status === selectedStatusFilter);
+
+            // If we are filtering by status and this user has no logs matching that status, hide them
+            if (selectedStatusFilter !== 'all' && filteredLogs.length === 0) {
+                return null;
+            }
+
             return {
                 userId: user.uid,
                 userName: user.displayName || user.email,
@@ -399,10 +408,11 @@ export default function AttendancePage() {
                 daysPresent,
                 daysAbsent,
                 totalHours,
-                logs: dailyLogs.sort((a, b) => b.date.localeCompare(a.date))
+                logs: filteredLogs.sort((a, b) => b.date.localeCompare(a.date))
             };
-        }).sort((a, b) => a.userName.localeCompare(b.userName));
-    }, [activeTab, users, allAttendances, allSchedules, startDate, endDate, selectedReportUserId]);
+        }).filter((item): item is NonNullable<typeof item> => item !== null)
+          .sort((a, b) => a.userName.localeCompare(b.userName));
+    }, [activeTab, users, allAttendances, allSchedules, startDate, endDate, selectedReportUserId, selectedStatusFilter]);
 
     const mySortedAttendances = useMemo(() => {
         if (!myAttendances) return [];
@@ -562,20 +572,37 @@ export default function AttendancePage() {
                         {(activeTab === 'history' || activeTab === 'report') && (
                              <div className="flex flex-wrap items-center gap-4">
                                 {activeTab === 'report' && (
-                                    <div className="flex items-center gap-2">
-                                        <Label htmlFor="staff-filter" className="text-sm whitespace-nowrap">Staff Member:</Label>
-                                        <Select value={selectedReportUserId} onValueChange={setSelectedReportUserId}>
-                                            <SelectTrigger id="staff-filter" className="w-[180px] h-9">
-                                                <SelectValue placeholder="All Staff" />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="all">All Staff</SelectItem>
-                                                {users?.filter(u => ['manager', 'staff', 'sales'].includes(u.role)).map(user => (
-                                                    <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
+                                    <>
+                                        <div className="flex items-center gap-2">
+                                            <Label htmlFor="staff-filter" className="text-sm whitespace-nowrap">Staff Member:</Label>
+                                            <Select value={selectedReportUserId} onValueChange={setSelectedReportUserId}>
+                                                <SelectTrigger id="staff-filter" className="w-[180px] h-9">
+                                                    <SelectValue placeholder="All Staff" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">All Staff</SelectItem>
+                                                    {users?.filter(u => ['manager', 'staff', 'sales'].includes(u.role)).map(user => (
+                                                        <SelectItem key={user.uid} value={user.uid}>{user.displayName || user.email}</SelectItem>
+                                                    ))}
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                        <div className="flex items-center gap-2">
+                                            <Label htmlFor="status-filter" className="text-sm whitespace-nowrap">Status:</Label>
+                                            <Select value={selectedStatusFilter} onValueChange={setSelectedStatusFilter}>
+                                                <SelectTrigger id="status-filter" className="w-[150px] h-9">
+                                                    <SelectValue placeholder="All Statuses" />
+                                                </SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectItem value="all">All Statuses</SelectItem>
+                                                    <SelectItem value="Present">Present</SelectItem>
+                                                    <SelectItem value="Absent">Absent</SelectItem>
+                                                    <SelectItem value="Off Day">Off Day</SelectItem>
+                                                    <SelectItem value="Weekend">Weekend</SelectItem>
+                                                </SelectContent>
+                                            </Select>
+                                        </div>
+                                    </>
                                 )}
                                 <div className="flex items-center gap-2">
                                     <Label htmlFor="start-date" className="text-sm">From:</Label>
