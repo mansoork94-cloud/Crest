@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo } from 'react';
@@ -15,8 +16,8 @@ function getOrdinalSuffix(i: number) {
 
 const isStaff = (user?: UserProfile) => {
     if (!user) return false;
-    // Strictly filter to internal operational roles: Admin, Manager, Staff
-    return ['admin', 'manager', 'staff'].includes(user.role);
+    // Strictly filter to internal operational roles: Manager, Staff (Excluding Admin per user request)
+    return ['manager', 'staff'].includes(user.role);
 }
 
 export function useScheduleReportData(date: string | null, filterUnassigned = false) {

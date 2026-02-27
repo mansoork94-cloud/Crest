@@ -69,8 +69,8 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    // Strictly filter to internal operational roles: Admin, Manager, Staff
-    return allUsers.filter(user => user.status === 'active' && ['admin', 'manager', 'staff'].includes(user.role));
+    // Strictly filter to internal operational roles: Manager, Staff (Excluding Admin per user request)
+    return allUsers.filter(user => user.status === 'active' && ['manager', 'staff'].includes(user.role));
   }, [allUsers]);
 
   const staffUserOptions: OptionType[] = useMemo(() => {
