@@ -2,7 +2,7 @@
 'use client';
 
 import { useEffect } from 'react';
-import { useAuth, useMemoFirebase } from '@/firebase';
+import { useAuth } from '@/firebase';
 import { collection, query, where, onSnapshot, orderBy, limit } from 'firebase/firestore';
 import { useFirestore } from '@/firebase';
 import type { AppNotification } from '@/lib/types';
@@ -40,20 +40,26 @@ export function useNotificationListener() {
   }, [profile, firestore]);
 }
 
-function triggerBrowserNotification(notification: AppNotification) {
-  if (!('Notification' in window)) return;
+async function triggerBrowserNotification(notification: AppNotification) {
+  if (!('serviceWorker' in navigator)) return;
 
-  if (Notification.permission === 'granted') {
-    const n = new Notification(notification.title, {
-      body: notification.body,
-      icon: '/favicon.ico',
-    });
-
-    n.onclick = (e) => {
-      e.preventDefault();
-      if (notification.url) {
-        window.open(notification.url, '_blank');
-      }
-    };
+  try {
+    const registration = await navigator.serviceWorker.ready;
+    
+    // Check permission - we don't request it here to avoid annoying popups
+    // User should have enabled it in the Profile page
+    if (Notification.permission === 'granted') {
+      registration.showNotification(notification.title, {
+        body: notification.body,
+        icon: '/favicon.ico',
+        badge: '/favicon.ico', // monochrome badge for Android status bar
+        vibrate: [100, 50, 100],
+        data: {
+          url: notification.url || '/',
+        },
+      });
+    }
+  } catch (error) {
+    console.error("Error showing notification via Service Worker:", error);
   }
 }

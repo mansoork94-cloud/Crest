@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -295,21 +295,17 @@ export default function ProfilePage() {
     if (!firestore || !profile) return;
     setIsSubscribing(true);
     try {
-        if (Notification.permission === 'default') {
-            await Notification.requestPermission();
-        }
-        
         await subscribeToPushNotifications(profile.uid, firestore);
         setIsNotificationEnabled(true);
         toast({
             title: 'Notifications Enabled',
-            description: 'You will now receive updates on this device.',
+            description: 'You will now receive operational updates on this device.',
         });
     } catch (error: any) {
         toast({
             variant: 'destructive',
-            title: 'Failed to Enable Notifications',
-            description: error.message,
+            title: 'Action Required',
+            description: error.message || 'Please enable notifications in your browser settings.',
         });
     } finally {
         setIsSubscribing(false);
@@ -320,12 +316,12 @@ export default function ProfilePage() {
     if (!profile) return;
     setIsSendingTest(true);
     const result = await sendNotification(profile.uid, {
-        title: "Push Notification Test",
-        body: "Success! Your browser notification system is working perfectly.",
+        title: "Crest Notification Test",
+        body: "Success! Your device is now correctly receiving system alerts.",
         url: "/profile"
     });
     if (result.success) {
-        toast({ title: "Test Sent", description: "A system notification should appear shortly." });
+        toast({ title: "Test Triggered", description: "If you don't see a popup, check your browser notification settings." });
     } else {
         toast({ variant: "destructive", title: "Test Failed", description: result.error });
     }
@@ -508,20 +504,29 @@ export default function ProfilePage() {
                                     </Button>
                                 )}
                             </div>
-                            <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
+                            <div className={cn(
+                                "flex items-center justify-between p-3 rounded-lg border",
+                                isNotificationEnabled ? "bg-primary/5 border-primary/20" : "bg-muted/50 border-transparent"
+                            )}>
                                 <div className="flex items-center gap-2">
                                     <Bell className={cn("h-4 w-4", isNotificationEnabled ? "text-primary" : "text-muted-foreground")} />
-                                    <span className="text-sm font-medium">{isNotificationEnabled ? 'Enabled' : 'Disabled'}</span>
+                                    <span className="text-sm font-medium">{isNotificationEnabled ? 'Notifications Ready' : 'System Alerts Disabled'}</span>
                                 </div>
                                 <Button 
-                                    variant="outline" 
+                                    variant={isNotificationEnabled ? "outline" : "default"} 
                                     size="sm" 
                                     onClick={handleNotificationSubscription} 
-                                    disabled={isSubscribing || isNotificationEnabled}
+                                    disabled={isSubscribing}
                                 >
-                                    {isSubscribing ? 'Wait...' : isNotificationEnabled ? 'Subscribed' : 'Enable'}
+                                    {isSubscribing ? 'Processing...' : isNotificationEnabled ? 'Refresh Access' : 'Enable System Alerts'}
                                 </Button>
                             </div>
+                            {isNotificationEnabled && (
+                                <p className="text-[10px] text-muted-foreground leading-tight px-1 italic">
+                                    <CheckCircle2 className="inline h-3 w-3 mr-1 text-green-500" />
+                                    Real-time Operational Alerts are active on this device.
+                                </p>
+                            )}
                         </div>
 
                         <Separator />
