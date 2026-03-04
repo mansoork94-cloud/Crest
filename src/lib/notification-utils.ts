@@ -1,4 +1,3 @@
-
 'use client';
 import { collection, doc } from 'firebase/firestore';
 import { Firestore } from 'firebase/firestore';
@@ -31,6 +30,8 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   // 2. Attempt background push subscription (optional enhancement)
+  // We use a try-catch so that mobile users can still use real-time alerts even if 
+  // the background push service registration fails.
   const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   
   if (VAPID_PUBLIC_KEY && VAPID_PUBLIC_KEY.trim() !== '' && 'serviceWorker' in navigator) {
@@ -47,15 +48,18 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
 
       if (subscription) {
         const subscriptionsCollection = collection(firestore, 'users', userId, 'pushSubscriptions');
-        const subId = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(subscription.endpoint))
-          .then(hash => Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2, '0')).join(''));
+        const encoder = new TextEncoder();
+        const data = encoder.encode(subscription.endpoint);
+        const hashBuffer = await crypto.subtle.digest('SHA-1', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        const subId = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 
         const subRef = doc(subscriptionsCollection, subId);
         setDocumentNonBlocking(subRef, JSON.parse(JSON.stringify(subscription)), { merge: true });
       }
     } catch (pushError) {
-      // Log but don't fail the whole process - simulated real-time push will still work
-      console.warn("Native PushManager registration failed. Falling back to real-time Firestore alerts.", pushError);
+      // Log but don't fail - real-time alerts via Firestore are the primary mechanism
+      console.warn("Mobile PushManager registration skipped or failed. Real-time alerts will still function while app is active.", pushError);
     }
   }
 
