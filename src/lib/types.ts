@@ -254,6 +254,15 @@ export type UserProfile = {
     updatedAt?: string;
 };
 
+export type AppNotification = {
+  id: string;
+  title: string;
+  body: string;
+  url?: string;
+  read: boolean;
+  createdAt: string;
+};
+
 export type AMCStatus = 'active' | 'expired' | 'cancelled';
 export type AMCType = 'ADMCC' | 'non ADMCC';
 export type AMCEntityStatus = 'comply' | 'non comply';

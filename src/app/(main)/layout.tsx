@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -9,10 +10,14 @@ import { ProjectsProvider } from '@/context/projects-context';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import AppHeader from '@/components/layout/app-header';
 import { UnsavedChangesProvider } from '@/context/unsaved-changes-context';
+import { useNotificationListener } from '@/hooks/use-notification-listener';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
+
+  // Initialize the persistent notification listener
+  useNotificationListener();
 
   useEffect(() => {
     // If loading is finished and there's no user, redirect to login

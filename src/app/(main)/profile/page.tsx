@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, ChangeEvent, useMemo, useRef } from 'react';
+import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
 import { doc, updateDoc } from 'firebase/firestore';
@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2 } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -23,6 +23,7 @@ import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { sendNotification } from '@/app/notifications/actions';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -43,6 +44,7 @@ export default function ProfilePage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isNotificationEnabled, setIsNotificationEnabled] = useState(false);
   const [isSubscribing, setIsSubscribing] = useState(false);
+  const [isSendingTest, setIsSendingTest] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -293,6 +295,10 @@ export default function ProfilePage() {
     if (!firestore || !profile) return;
     setIsSubscribing(true);
     try {
+        if (Notification.permission === 'default') {
+            await Notification.requestPermission();
+        }
+        
         await subscribeToPushNotifications(profile.uid, firestore);
         setIsNotificationEnabled(true);
         toast({
@@ -308,6 +314,22 @@ export default function ProfilePage() {
     } finally {
         setIsSubscribing(false);
     }
+  };
+
+  const handleSendTestNotification = async () => {
+    if (!profile) return;
+    setIsSendingTest(true);
+    const result = await sendNotification(profile.uid, {
+        title: "Push Notification Test",
+        body: "Success! Your browser notification system is working perfectly.",
+        url: "/profile"
+    });
+    if (result.success) {
+        toast({ title: "Test Sent", description: "A system notification should appear shortly." });
+    } else {
+        toast({ variant: "destructive", title: "Test Failed", description: result.error });
+    }
+    setIsSendingTest(false);
   };
 
   const isLoading = isAuthLoading || isClientLoading;
@@ -478,7 +500,14 @@ export default function ProfilePage() {
                     </CardHeader>
                     <CardContent className="space-y-6">
                         <div className="space-y-4">
-                            <Label className="text-sm font-semibold">Push Notifications</Label>
+                            <div className="flex items-center justify-between">
+                                <Label className="text-sm font-semibold">Push Notifications</Label>
+                                {isNotificationEnabled && (
+                                    <Button variant="ghost" size="sm" onClick={handleSendTestNotification} disabled={isSendingTest} className="h-7 text-[10px] uppercase font-black">
+                                        <Send className="h-3 w-3 mr-1" /> Test
+                                    </Button>
+                                )}
+                            </div>
                             <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg">
                                 <div className="flex items-center gap-2">
                                     <Bell className={cn("h-4 w-4", isNotificationEnabled ? "text-primary" : "text-muted-foreground")} />
