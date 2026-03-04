@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -187,7 +187,7 @@ export default function ProfilePage() {
       if (context) {
         const size = Math.min(video.videoWidth, video.videoHeight);
         const startX = (video.videoWidth - size) / 2;
-        const startY = (video.videoHeight - size) / 2;
+        const startY = (video.videoWidth - size) / 2;
         
         canvas.width = 512;
         canvas.height = 512;
@@ -521,6 +521,16 @@ export default function ProfilePage() {
                                     {isSubscribing ? 'Processing...' : isNotificationEnabled ? 'Refresh Access' : 'Enable System Alerts'}
                                 </Button>
                             </div>
+                            
+                            {!isNotificationEnabled && (
+                                <div className="p-3 bg-blue-50 border border-blue-100 rounded-md">
+                                    <p className="text-[11px] text-blue-800 leading-snug">
+                                        <AlertCircle className="inline h-3 w-3 mr-1 mb-0.5" />
+                                        <strong>For Android Users:</strong> To receive notifications when the app is closed, please first <strong>Install</strong> the app via the "Install App" button in the header.
+                                    </p>
+                                </div>
+                            )}
+
                             {isNotificationEnabled && (
                                 <p className="text-[10px] text-muted-foreground leading-tight px-1 italic">
                                     <CheckCircle2 className="inline h-3 w-3 mr-1 text-green-500" />
