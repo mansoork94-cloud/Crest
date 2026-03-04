@@ -315,16 +315,19 @@ export default function ProfilePage() {
   const handleSendTestNotification = async () => {
     if (!profile) return;
     setIsSendingTest(true);
+    
+    toast({ title: "Testing Notifications", description: "Request sent. Please wait up to 10 seconds." });
+    
     const result = await sendNotification(profile.uid, {
         title: "Crest Notification Test",
         body: "Success! Your device is now correctly receiving system alerts.",
         url: "/profile"
     });
-    if (result.success) {
-        toast({ title: "Test Triggered", description: "If you don't see a popup, check your browser notification settings." });
-    } else {
+    
+    if (!result.success) {
         toast({ variant: "destructive", title: "Test Failed", description: result.error });
     }
+    
     setIsSendingTest(false);
   };
 
