@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key, ShieldCheck, Info, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key, ShieldCheck, Info, ExternalLink, RefreshCw } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -37,6 +37,7 @@ export default function ProfilePage() {
   const [photoURL, setPhotoURL] = useState('');
   const [signatureURL, setSignatureURL] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
+  const [staffId, setStaffId] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<UserGender | ''>('');
@@ -93,6 +94,7 @@ export default function ProfilePage() {
       setPhotoURL(profile.photoURL || '');
       setSignatureURL(profile.signatureURL || '');
       setPhoneNumber(profile.phoneNumber || '');
+      setStaffId(profile.staffId || '');
       setEmiratesId(profile.emiratesId || '');
       setDateOfBirth(profile.dateOfBirth || '');
       setGender(profile.gender || '');
@@ -512,30 +514,31 @@ export default function ProfilePage() {
                     <CardContent className="space-y-4">
                         <div className={cn(
                             "flex flex-col gap-3 p-3 rounded-lg border bg-background shadow-sm",
-                            isNotificationEnabled ? "border-primary/20" : "border-muted"
+                            (isNotificationEnabled && profile.fcmToken) ? "border-primary/20" : "border-muted"
                         )}>
                             <div className="flex items-center justify-between">
                                 <div className="flex items-center gap-2">
-                                    {isNotificationEnabled ? (
+                                    {(isNotificationEnabled && profile.fcmToken) ? (
                                         <ShieldCheck className="h-4 w-4 text-primary" />
                                     ) : (
                                         <AlertCircle className="h-4 w-4 text-muted-foreground" />
                                     )}
                                     <span className="text-sm font-bold">
-                                        {isNotificationEnabled ? 'Notifications Ready' : 'Disabled'}
+                                        {(isNotificationEnabled && profile.fcmToken) ? 'Linked & Active' : 'Disconnected'}
                                     </span>
                                 </div>
                                 <Button 
-                                    variant={isNotificationEnabled ? "outline" : "default"} 
+                                    variant={(isNotificationEnabled && profile.fcmToken) ? "outline" : "default"} 
                                     size="sm" 
                                     onClick={() => setShowVapidDialog(true)} 
                                     disabled={isSubscribing}
                                 >
-                                    {isSubscribing ? 'Registering...' : isNotificationEnabled ? 'Update Key' : 'Enable FCM'}
+                                    {isSubscribing ? <RefreshCw className="h-3 w-3 animate-spin mr-2" /> : null}
+                                    {isSubscribing ? 'Registering...' : (isNotificationEnabled && profile.fcmToken) ? 'Refresh Link' : 'Register Device'}
                                 </Button>
                             </div>
                             
-                            {isNotificationEnabled && (
+                            {(isNotificationEnabled && profile.fcmToken) && (
                                 <Button variant="ghost" size="sm" onClick={handleSendTestNotification} disabled={isSendingTest} className="w-full text-xs h-8 border border-dashed border-primary/30">
                                     <Send className="h-3 w-3 mr-2" /> Send Test Notification
                                 </Button>

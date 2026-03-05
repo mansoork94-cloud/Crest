@@ -1,4 +1,3 @@
-
 'use client';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Firestore } from 'firebase/firestore';
@@ -12,6 +11,8 @@ import { getToken, onMessage } from 'firebase/messaging';
  * @param vapidKey The Public VAPID Key from Firebase Console (Cloud Messaging tab).
  */
 export async function subscribeToPushNotifications(userId: string, firestore: Firestore, vapidKey?: string) {
+  if (typeof window === 'undefined') return;
+
   if (!('Notification' in window)) {
     throw new Error('Notifications are not supported by this browser.');
   }
@@ -22,10 +23,10 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
     throw new Error('Permission for notifications was denied. Please enable them in your browser settings.');
   }
 
-  // 2. Initialize FCM and get Token
+  // 2. Initialize FCM
   const { messaging } = initializeFirebase();
   if (!messaging) {
-    throw new Error('Messaging service not available.');
+    throw new Error('Messaging service not available or not supported in this environment.');
   }
 
   if (!vapidKey || vapidKey.trim() === '') {
@@ -33,23 +34,22 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   try {
-    // FIX: Explicitly get the active service worker registration.
-    // This prevents Firebase from looking for the default 'firebase-messaging-sw.js' (404 error)
-    // and instead uses the already registered PWA worker.
+    // 3. Ensure Service Worker is active
+    // We use the existing PWA service worker instead of the default firebase-messaging-sw.js
     const registration = await navigator.serviceWorker.ready;
 
     if (!registration) {
         throw new Error('Service Worker registration not found. Ensure the app is loaded correctly.');
     }
 
-    // Register for FCM Token using the existing PWA registration
+    // 4. Register for FCM Token
     const token = await getToken(messaging, {
       vapidKey: vapidKey.trim(),
       serviceWorkerRegistration: registration,
     });
 
     if (token) {
-      console.log("FCM Token Generated Successfully:", token);
+      console.log("FCM Token Generated:", token);
       
       // Store token in User Profile for backend usage
       const userRef = doc(firestore, 'users', userId);
@@ -58,27 +58,45 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
         updatedAt: new Date().toISOString()
       });
 
-      // Also setup foreground message handler
+      // 5. Setup foreground message handler
+      // This triggers when the app is OPEN and focused
       onMessage(messaging, (payload) => {
         console.log('Foreground message received:', payload);
+        
+        // Show a native notification if possible
         if (payload.notification) {
-            new Notification(payload.notification.title || 'Crest Notification', {
-                body: payload.notification.body,
-                icon: '/favicon.ico'
-            });
+            const { title, body } = payload.notification;
+            
+            // On mobile, we prefer using the registration to show the notification
+            if (registration && 'showNotification' in registration) {
+                registration.showNotification(title || 'Crest Notification', {
+                    body: body || '',
+                    icon: '/favicon.ico',
+                    badge: '/favicon.ico',
+                    tag: 'foreground-alert',
+                });
+            } else {
+                new Notification(title || 'Crest Notification', {
+                    body: body || '',
+                    icon: '/favicon.ico'
+                });
+            }
         }
       });
 
       return token;
     } else {
-      throw new Error('No registration token available. Request permission to generate one.');
+      throw new Error('No registration token available. Check your VAPID key and browser compatibility.');
     }
   } catch (error: any) {
-    console.error("FCM Subscription Error Detail:", error);
+    console.error("FCM Subscription Error:", error);
     throw error;
   }
 }
 
+/**
+ * Checks if the browser has notification permissions.
+ */
 export async function isSubscribed() {
     if (typeof window === 'undefined' || !('Notification' in window)) {
         return false;
