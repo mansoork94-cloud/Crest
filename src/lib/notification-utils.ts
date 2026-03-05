@@ -34,21 +34,30 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   try {
-    // 3. Ensure Service Worker is active and ready with a timeout
-    console.log("Waiting for Service Worker to be ready...");
+    // 3. Ensure Service Worker is active and ready
+    console.log("Locating Service Worker...");
     
-    // Timeout promise to prevent indefinite hanging on mobile
-    const timeoutPromise = new Promise((_, reject) => 
-      setTimeout(() => reject(new Error('Service Worker registration timed out. Try refreshing the page.')), 10000)
-    );
+    let registration: ServiceWorkerRegistration | undefined;
 
-    const registration = await (Promise.race([
-      navigator.serviceWorker.ready,
-      timeoutPromise
-    ]) as Promise<ServiceWorkerRegistration>);
+    // Try to get the ready registration with a generous timeout
+    try {
+        const timeoutPromise = new Promise<never>((_, reject) => 
+            setTimeout(() => reject(new Error('TIMEOUT')), 20000)
+        );
+
+        registration = await (Promise.race([
+            navigator.serviceWorker.ready,
+            timeoutPromise
+        ]) as Promise<ServiceWorkerRegistration>);
+    } catch (e) {
+        console.warn("SW Ready event timed out or failed, searching active registrations...");
+        const registrations = await navigator.serviceWorker.getRegistrations();
+        // Fallback to the first active registration found
+        registration = registrations.find(reg => reg.active);
+    }
 
     if (!registration) {
-        throw new Error('Service Worker registration not found. Ensure the app is loaded correctly.');
+        throw new Error('Service Worker not found. Please ensure the app is installed/added to home screen, refresh, and try again.');
     }
 
     // 4. Register for FCM Token
@@ -73,14 +82,13 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
         console.log('Foreground message received:', payload);
         if (payload.notification) {
             const { title, body } = payload.notification;
-            if (registration && 'showNotification' in registration) {
-                registration.showNotification(title || 'Crest Notification', {
-                    body: body || '',
-                    icon: '/favicon.ico',
-                    badge: '/favicon.ico',
-                    tag: 'foreground-alert',
-                });
-            }
+            // Use the registration we found to show the notification
+            registration?.showNotification(title || 'Crest Notification', {
+                body: body || '',
+                icon: '/favicon.ico',
+                badge: '/favicon.ico',
+                tag: 'foreground-alert',
+            });
         }
       });
 
@@ -93,6 +101,7 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
     if (error.code === 'messaging/permission-blocked') {
         throw new Error('Notification permission was blocked. Please reset permissions in your browser address bar.');
     }
+    // Re-throw the original error message if it's our custom timeout/missing error
     throw error;
   }
 }
