@@ -6,7 +6,7 @@ import { getToken, onMessage } from 'firebase/messaging';
 
 /**
  * Subscribes the user to push notifications using Firebase Cloud Messaging (FCM).
- * Handles aggressive Service Worker registration for mobile reliability.
+ * Optimized for domain-specific registration and high reliability on mobile.
  */
 export async function subscribeToPushNotifications(userId: string, firestore: Firestore, vapidKey?: string) {
   if (typeof window === 'undefined') return;
@@ -32,27 +32,26 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   try {
-    // 3. Persistent Service Worker Discovery
-    console.log("Checking for Service Worker...");
+    // 3. Robust Service Worker Handshake
+    console.log("Locating Service Worker for FCM...");
     
-    // Timeout promise to prevent indefinite hanging on mobile
     const timeoutPromise = new Promise<never>((_, reject) => 
-      setTimeout(() => reject(new Error('Service Worker registration timed out. Please refresh the page and ensure the app is installed.')), 20000)
+      setTimeout(() => reject(new Error('Service Worker discovery timed out. Try refreshing the page.')), 20000)
     );
 
     const getRegistration = async () => {
-        // First try the 'ready' promise
+        // Try the standard ready promise
         let reg = await navigator.serviceWorker.ready;
         
-        // If not ready, check existing list
+        // If not ready, scan active list
         if (!reg) {
             const regs = await navigator.serviceWorker.getRegistrations();
-            reg = regs.find(r => r.active) || regs[0];
+            reg = regs.find(r => r.active && r.active.scriptURL.includes('sw.js')) || regs[0];
         }
 
-        // If still nothing, attempt a manual register of the compiled file
+        // Final fallback: Manual re-registration
         if (!reg) {
-            console.log("Attempting manual registration of /sw.js...");
+            console.log("Manually registering /sw.js...");
             reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
         }
         
@@ -65,18 +64,18 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
     ]) as ServiceWorkerRegistration;
 
     if (!registration) {
-        throw new Error('Service Worker not found. Please ensure the app is added to home screen, refresh, and try again.');
+        throw new Error('Service Worker not found. Please ensure the app is installed (Add to Home Screen) and refresh.');
     }
 
-    // 4. Register for FCM Token
-    console.log("Requesting FCM token with registration:", registration.scope);
+    // 4. Register for FCM Token using the specific registration
+    console.log("Requesting FCM token with registration scope:", registration.scope);
     const token = await getToken(messaging, {
       vapidKey: vapidKey.trim(),
       serviceWorkerRegistration: registration,
     });
 
     if (token) {
-      console.log("FCM Token Generated:", token);
+      console.log("FCM Token Active:", token);
       
       // Store token in User Profile
       const userRef = doc(firestore, 'users', userId);
@@ -85,7 +84,7 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
         updatedAt: new Date().toISOString()
       });
 
-      // Setup foreground message handler
+      // Handle foreground messages
       onMessage(messaging, (payload) => {
         console.log('Foreground message received:', payload);
         if (payload.notification) {
@@ -93,16 +92,17 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
             new Notification(title || 'Crest Alert', {
                 body: body || '',
                 icon: '/favicon.ico',
+                vibrate: [200, 100, 200],
             });
         }
       });
 
       return token;
     } else {
-      throw new Error('No registration token available. Check your VAPID key.');
+      throw new Error('No registration token available. Verify your VAPID key in the console.');
     }
   } catch (error: any) {
-    console.error("FCM Subscription Error:", error);
+    console.error("FCM Subscription Critical Error:", error);
     throw error;
   }
 }

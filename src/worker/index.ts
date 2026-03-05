@@ -2,7 +2,7 @@
 
 declare const self: ServiceWorkerGlobalScope;
 
-// Basic install/activate to ensure control
+// Ensure the new worker takes control immediately
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -13,7 +13,7 @@ self.addEventListener('activate', (event) => {
 
 /**
  * FCM Background Message Handler (Push Event)
- * Configured for High-Priority delivery on mobile devices.
+ * Optimized for High-Priority delivery on Android and iOS.
  */
 self.addEventListener('push', (event: PushEvent) => {
   if (!event.data) return;
@@ -24,28 +24,29 @@ self.addEventListener('push', (event: PushEvent) => {
       console.log("Background push received:", data);
 
       // Extract details from standard FCM Console or Custom payload formats
-      const notification = data.notification || data;
+      const notification = data.notification || data.data || data;
       const title = notification.title || 'Crest Update';
-      const body = notification.body || notification.message || 'Check the app for details.';
+      const body = notification.body || notification.message || 'New update available in Crest.';
       const url = data.data?.url || notification.url || '/dashboard';
 
-      // Show high-priority notification
+      // Show high-priority notification with aggressive visibility settings
       return self.registration.showNotification(title, {
         body: body,
         icon: '/favicon.ico',
         badge: '/favicon.ico',
         // HIGH PRIORITY SETTINGS:
-        vibrate: [200, 100, 200, 100, 200], // Strong vibration pattern
-        tag: data.tag || 'crest-urgent-alert', // Replacing existing tags with same ID
-        renotify: true, // Alert even if same tag is already visible
-        requireInteraction: true, // Don't auto-hide on mobile
+        vibrate: [300, 100, 300, 100, 400], // Stronger vibration pattern
+        tag: 'crest-urgent-alert', // Standardized tag
+        renotify: true, // Re-trigger alert/vibration for every message
+        requireInteraction: true, // Keep notification visible until user interacts
+        silent: false,
         data: { url },
         actions: [
-          { action: 'open', title: 'View Details' }
+          { action: 'open', title: 'Open App' }
         ]
       });
     } catch (e) {
-      console.warn("Raw text payload received:", event.data.text());
+      console.warn("Raw payload received:", event.data.text());
       return self.registration.showNotification('Crest Alert', {
         body: event.data.text(),
         icon: '/favicon.ico',
@@ -57,7 +58,7 @@ self.addEventListener('push', (event: PushEvent) => {
 });
 
 /**
- * Handle notification clicks
+ * Handle notification clicks to open the app at the correct URL
  */
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close();
@@ -69,13 +70,13 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
       type: 'window',
       includeUncontrolled: true,
     }).then((clientList) => {
-      // If a window is already open at this URL, focus it
+      // Focus existing window if open
       for (const client of clientList) {
         if (client.url === urlToOpen && 'focus' in client) {
           return (client as any).focus();
         }
       }
-      // Otherwise open a new window
+      // Otherwise open new
       if (self.clients.openWindow) {
         return self.clients.openWindow(urlToOpen);
       }
