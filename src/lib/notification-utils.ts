@@ -1,4 +1,3 @@
-
 'use client';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Firestore } from 'firebase/firestore';
@@ -35,16 +34,24 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   try {
-    // 3. Ensure Service Worker is active and ready
+    // 3. Ensure Service Worker is active and ready with a timeout
     console.log("Waiting for Service Worker to be ready...");
-    const registration = await navigator.serviceWorker.ready;
+    
+    // Timeout promise to prevent indefinite hanging on mobile
+    const timeoutPromise = new Promise((_, reject) => 
+      setTimeout(() => reject(new Error('Service Worker registration timed out. Try refreshing the page.')), 10000)
+    );
+
+    const registration = await (Promise.race([
+      navigator.serviceWorker.ready,
+      timeoutPromise
+    ]) as Promise<ServiceWorkerRegistration>);
 
     if (!registration) {
         throw new Error('Service Worker registration not found. Ensure the app is loaded correctly.');
     }
 
     // 4. Register for FCM Token
-    // We pass the registration explicitly to use our custom PWA worker
     console.log("Requesting FCM token with VAPID key...");
     const token = await getToken(messaging, {
       vapidKey: vapidKey.trim(),
