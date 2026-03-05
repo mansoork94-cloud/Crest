@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -11,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key, ShieldCheck, Info } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
