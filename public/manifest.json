@@ -1,12 +1,12 @@
-
 {
-  "name": "Crest Project Solutions",
+  "name": "Crest",
   "short_name": "Crest",
-  "description": "Enterprise Project Management & Site Audit System",
-  "start_url": "/",
+  "description": "Enterprise Project Management Solutions",
+  "start_url": "/dashboard",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#6AB475",
+  "gcm_sender_id": "103953800507",
   "icons": [
     {
       "src": "https://picsum.photos/seed/crest/192/192",
@@ -17,9 +17,7 @@
     {
       "src": "https://picsum.photos/seed/crest/512/512",
       "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
+      "type": "image/png"
     }
-  ],
-  "gcm_sender_id": "103953800507"
+  ]
 }

@@ -3,7 +3,7 @@ import withPWAInit from '@ducanh2912/next-pwa';
 
 const withPWA = withPWAInit({
     dest: 'public',
-    sw: 'src/worker/index.ts',
+    sw: 'sw.js', // This is the output filename in the public folder
 });
 
 const nextConfig: NextConfig = {

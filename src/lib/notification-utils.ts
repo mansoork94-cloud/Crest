@@ -1,4 +1,3 @@
-
 'use client';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Firestore } from 'firebase/firestore';
@@ -25,48 +24,52 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   // 2. Initialize FCM
   const { messaging } = initializeFirebase();
   if (!messaging) {
-    throw new Error('Messaging service not available or not supported in this environment.');
+    throw new Error('Messaging service not available.');
   }
 
   if (!vapidKey || vapidKey.trim() === '') {
-    throw new Error('VAPID Key is missing. Please provide your Web Push Key from Firebase Console.');
+    throw new Error('VAPID Key is missing.');
   }
 
   try {
-    // 3. Robust Service Worker Discovery
-    let registration: ServiceWorkerRegistration | undefined;
+    // 3. Persistent Service Worker Discovery
+    console.log("Checking for Service Worker...");
+    
+    // Timeout promise to prevent indefinite hanging on mobile
+    const timeoutPromise = new Promise<never>((_, reject) => 
+      setTimeout(() => reject(new Error('Service Worker registration timed out. Please refresh the page and ensure the app is installed.')), 20000)
+    );
 
-    // A. Check if a registration is already ready
-    try {
-        const timeoutPromise = new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error('TIMEOUT')), 5000)
-        );
-        registration = await (Promise.race([
-            navigator.serviceWorker.ready,
-            timeoutPromise
-        ]) as Promise<ServiceWorkerRegistration>);
-    } catch (e) {
-        console.log("Ready promise timed out, checking existing registrations...");
-    }
+    const getRegistration = async () => {
+        // First try the 'ready' promise
+        let reg = await navigator.serviceWorker.ready;
+        
+        // If not ready, check existing list
+        if (!reg) {
+            const regs = await navigator.serviceWorker.getRegistrations();
+            reg = regs.find(r => r.active) || regs[0];
+        }
 
-    // B. Fallback to existing registrations
+        // If still nothing, attempt a manual register of the compiled file
+        if (!reg) {
+            console.log("Attempting manual registration of /sw.js...");
+            reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+        }
+        
+        return reg;
+    };
+
+    const registration = await Promise.race([
+      getRegistration(),
+      timeoutPromise
+    ]) as ServiceWorkerRegistration;
+
     if (!registration) {
-        const registrations = await navigator.serviceWorker.getRegistrations();
-        registration = registrations.find(reg => reg.active || reg.waiting || reg.installing);
-    }
-
-    // C. Final attempt: Manual registration of the PWA worker
-    if (!registration) {
-        console.log("No registration found, attempting manual registration...");
-        registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
-    }
-
-    if (!registration) {
-        throw new Error('Service Worker could not be initialized. Please refresh and try again.');
+        throw new Error('Service Worker not found. Please ensure the app is added to home screen, refresh, and try again.');
     }
 
     // 4. Register for FCM Token
-    console.log("Requesting FCM token...");
+    console.log("Requesting FCM token with registration:", registration.scope);
     const token = await getToken(messaging, {
       vapidKey: vapidKey.trim(),
       serviceWorkerRegistration: registration,
