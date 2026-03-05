@@ -13,7 +13,7 @@ self.addEventListener('activate', (event) => {
 
 /**
  * FCM Background Message Handler (Push Event)
- * Optimized for High-Priority delivery on Android and iOS.
+ * Optimized for High-Priority delivery on Android and iOS lock screens.
  */
 self.addEventListener('push', (event: PushEvent) => {
   if (!event.data) return;
