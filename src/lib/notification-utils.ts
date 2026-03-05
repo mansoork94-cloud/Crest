@@ -49,7 +49,7 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
             reg = regs.find(r => r.active && r.active.scriptURL.includes('sw.js')) || regs[0];
         }
 
-        // Final fallback: Manual re-registration
+        // Final fallback: Manual re-registration to fix 404 errors
         if (!reg) {
             console.log("Manually registering /sw.js...");
             reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
