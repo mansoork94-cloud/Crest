@@ -10,7 +10,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key, ShieldCheck, Info } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key, ShieldCheck, Info, ExternalLink } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -543,12 +543,28 @@ export default function ProfilePage() {
                         </div>
 
                         {profile.fcmToken && (
-                            <div className="space-y-1.5">
+                            <div className="space-y-2">
                                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Device Token (FCM)</Label>
                                 <div className="flex gap-2">
                                     <Input value={profile.fcmToken} readOnly className="h-8 text-[10px] font-mono bg-muted/30" />
                                     <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => copyToClipboard(profile.fcmToken!)}>
                                         <Copy className="h-3 w-3" />
+                                    </Button>
+                                </div>
+                                <div className="p-3 bg-muted rounded-md space-y-2">
+                                    <p className="text-[10px] font-bold flex items-center gap-1.5">
+                                        <Info className="h-3 w-3" /> HOW TO TEST:
+                                    </p>
+                                    <p className="text-[10px] text-muted-foreground leading-snug">
+                                        1. Copy the token above.<br/>
+                                        2. Go to <strong>Firebase Console</strong> &gt; <strong>Messaging</strong>.<br/>
+                                        3. Create a campaign, click <strong>"Send test message"</strong>.<br/>
+                                        4. Paste the token and click <strong>Test</strong>.
+                                    </p>
+                                    <Button variant="link" size="sm" className="h-auto p-0 text-[10px] font-bold h-4" asChild>
+                                        <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">
+                                            Open Firebase Console <ExternalLink className="ml-1 h-2 w-2" />
+                                        </a>
                                     </Button>
                                 </div>
                             </div>
