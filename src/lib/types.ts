@@ -246,6 +246,7 @@ export type UserProfile = {
     status: UserStatus;
     clientId?: string | null;
     projectIds?: string[] | null;
+    fcmToken?: string | null;
     dashboardSettings?: DashboardSettings;
     lastClearedActivityTimestamp?: string;
     lastLoginAt?: string;

@@ -1,20 +1,33 @@
+
 /// <reference lib="webworker" />
 
 declare const self: ServiceWorkerGlobalScope;
 
+// FCM Background Message Handler
 self.addEventListener('push', (event: PushEvent) => {
-  const data = event.data?.json() ?? {};
-  const title = data.title || 'Crest';
-  const options: NotificationOptions = {
-    body: data.body || 'You have a new update.',
-    icon: '/images/icons/icon-192x192.png',
-    badge: '/images/icons/icon-128x128.png',
-    data: {
-      url: data.url || '/',
-    },
-    ...data,
-  };
-  event.waitUntil(self.registration.showNotification(title, options));
+  if (!event.data) return;
+
+  try {
+    const data = event.data.json();
+    console.log("Push event received in worker:", data);
+
+    const title = data.notification?.title || data.title || 'Crest';
+    const options: NotificationOptions = {
+      body: data.notification?.body || data.body || 'You have a new update.',
+      icon: '/favicon.ico',
+      badge: '/favicon.ico',
+      vibrate: [200, 100, 200],
+      tag: data.tag || 'crest-alert',
+      renotify: true,
+      data: {
+        url: data.url || data.data?.url || '/',
+      },
+    };
+
+    event.waitUntil(self.registration.showNotification(title, options));
+  } catch (e) {
+    console.error("Error parsing push data:", e);
+  }
 });
 
 self.addEventListener('notificationclick', (event: NotificationEvent) => {

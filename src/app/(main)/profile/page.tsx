@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -22,7 +22,7 @@ import { isSubscribed, subscribeToPushNotifications } from '@/lib/notification-u
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { sendNotification } from '@/app/notifications/actions';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
@@ -45,6 +45,8 @@ export default function ProfilePage() {
   const [isNotificationEnabled, setIsNotificationEnabled] = useState(false);
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
+  const [vapidKey, setVapidKey] = useState('');
+  const [showVapidDialog, setShowVapidDialog] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -295,17 +297,18 @@ export default function ProfilePage() {
     if (!firestore || !profile) return;
     setIsSubscribing(true);
     try {
-        await subscribeToPushNotifications(profile.uid, firestore);
+        await subscribeToPushNotifications(profile.uid, firestore, vapidKey);
         setIsNotificationEnabled(true);
         toast({
-            title: 'Notifications Enabled',
-            description: 'You will now receive operational updates on this device.',
+            title: 'FCM Registered',
+            description: 'Cloud Messaging is now active for this device.',
         });
+        setShowVapidDialog(false);
     } catch (error: any) {
         toast({
             variant: 'destructive',
-            title: 'Action Required',
-            description: error.message || 'Please enable notifications in your browser settings.',
+            title: 'FCM Error',
+            description: error.message || 'Registration failed.',
         });
     } finally {
         setIsSubscribing(false);
@@ -329,6 +332,11 @@ export default function ProfilePage() {
     }
     
     setIsSendingTest(false);
+  };
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
+    toast({ title: 'Token Copied', description: 'Paste this into the Firebase Console to test.' });
   };
 
   const isLoading = isAuthLoading || isClientLoading;
@@ -508,37 +516,44 @@ export default function ProfilePage() {
                                 )}
                             </div>
                             <div className={cn(
-                                "flex items-center justify-between p-3 rounded-lg border",
+                                "flex flex-col gap-3 p-3 rounded-lg border",
                                 isNotificationEnabled ? "bg-primary/5 border-primary/20" : "bg-muted/50 border-transparent"
                             )}>
-                                <div className="flex items-center gap-2">
-                                    <Bell className={cn("h-4 w-4", isNotificationEnabled ? "text-primary" : "text-muted-foreground")} />
-                                    <span className="text-sm font-medium">{isNotificationEnabled ? 'Notifications Ready' : 'System Alerts Disabled'}</span>
+                                <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-2">
+                                        <Bell className={cn("h-4 w-4", isNotificationEnabled ? "text-primary" : "text-muted-foreground")} />
+                                        <span className="text-sm font-medium">{isNotificationEnabled ? 'Notifications Ready' : 'Cloud Messaging Disabled'}</span>
+                                    </div>
+                                    <Button 
+                                        variant={isNotificationEnabled ? "outline" : "default"} 
+                                        size="sm" 
+                                        onClick={() => setShowVapidDialog(true)} 
+                                        disabled={isSubscribing}
+                                    >
+                                        {isSubscribing ? 'Registering...' : isNotificationEnabled ? 'Refresh Token' : 'Enable FCM'}
+                                    </Button>
                                 </div>
-                                <Button 
-                                    variant={isNotificationEnabled ? "outline" : "default"} 
-                                    size="sm" 
-                                    onClick={handleNotificationSubscription} 
-                                    disabled={isSubscribing}
-                                >
-                                    {isSubscribing ? 'Processing...' : isNotificationEnabled ? 'Refresh Access' : 'Enable System Alerts'}
-                                </Button>
+                                
+                                {profile.fcmToken && (
+                                    <div className="space-y-1 mt-2">
+                                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Device Token (for Testing)</Label>
+                                        <div className="flex gap-2">
+                                            <Input value={profile.fcmToken} readOnly className="h-7 text-[10px] font-mono bg-background" />
+                                            <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => copyToClipboard(profile.fcmToken!)}>
+                                                <Copy className="h-3 w-3" />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                             
                             {!isNotificationEnabled && (
                                 <div className="p-3 bg-blue-50 border border-blue-100 rounded-md">
                                     <p className="text-[11px] text-blue-800 leading-snug">
                                         <AlertCircle className="inline h-3 w-3 mr-1 mb-0.5" />
-                                        <strong>For Android Users:</strong> To receive notifications when the app is closed, please first <strong>Install</strong> the app via the "Install App" button in the header.
+                                        <strong>True Push Notifications:</strong> Requires a VAPID key from the Firebase Console (Settings &gt; Cloud Messaging).
                                     </p>
                                 </div>
-                            )}
-
-                            {isNotificationEnabled && (
-                                <p className="text-[10px] text-muted-foreground leading-tight px-1 italic">
-                                    <CheckCircle2 className="inline h-3 w-3 mr-1 text-green-500" />
-                                    Real-time Operational Alerts are active on this device.
-                                </p>
                             )}
                         </div>
 
@@ -611,6 +626,37 @@ export default function ProfilePage() {
                 <DialogFooter className="flex-row justify-center gap-2">
                     <Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button>
                     <Button onClick={capturePhoto}>Capture</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={showVapidDialog} onOpenChange={setShowVapidDialog}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle className="flex items-center gap-2"><Key className="h-5 w-5" /> Enable Cloud Messaging</DialogTitle>
+                    <DialogDescription>
+                        To register this device for true push notifications, please enter your **Web Push Certificate Key (VAPID)** from the Firebase Console.
+                    </DialogDescription>
+                </DialogHeader>
+                <div className="py-4 space-y-4">
+                    <div className="grid gap-2">
+                        <Label htmlFor="vapidKey">VAPID Public Key</Label>
+                        <Input 
+                            id="vapidKey" 
+                            placeholder="Enter the long key string from Firebase console..." 
+                            value={vapidKey} 
+                            onChange={(e) => setVapidKey(e.target.value)}
+                        />
+                    </div>
+                    <p className="text-[10px] text-muted-foreground">
+                        Found at: Console &gt; Settings &gt; Cloud Messaging &gt; Web configuration &gt; Web Push certificates.
+                    </p>
+                </div>
+                <DialogFooter>
+                    <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
+                    <Button onClick={handleNotificationSubscription} disabled={!vapidKey.trim() || isSubscribing}>
+                        {isSubscribing ? 'Registering...' : 'Register Device'}
+                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

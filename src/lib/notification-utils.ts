@@ -1,69 +1,73 @@
-'use client';
-import { collection, doc } from 'firebase/firestore';
-import { Firestore } from 'firebase/firestore';
-import { setDocumentNonBlocking } from '@/firebase';
 
-function urlBase64ToUint8Array(base64String: string) {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-  const rawData = window.atob(base64);
-  const outputArray = new Uint8Array(rawData.length);
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
+'use client';
+import { collection, doc, updateDoc } from 'firebase/firestore';
+import { Firestore } from 'firebase/firestore';
+import { setDocumentNonBlocking, initializeFirebase } from '@/firebase';
+import { getToken, onMessage } from 'firebase/messaging';
 
 /**
- * Subscribes the user to push notifications.
- * Prioritizes permission granting for real-time Firestore listeners.
+ * Subscribes the user to push notifications using Firebase Cloud Messaging (FCM).
+ * @param userId The UID of the current user.
+ * @param firestore The Firestore instance.
+ * @param vapidKey The Public VAPID Key from Firebase Console (Cloud Messaging tab).
  */
-export async function subscribeToPushNotifications(userId: string, firestore: Firestore) {
+export async function subscribeToPushNotifications(userId: string, firestore: Firestore, vapidKey?: string) {
   if (!('Notification' in window)) {
     throw new Error('Notifications are not supported by this browser.');
   }
   
-  // 1. Always request permission first.
+  // 1. Request Permission
   const permission = await Notification.requestPermission();
   if (permission !== 'granted') {
     throw new Error('Permission for notifications was denied. Please enable them in your browser settings.');
   }
 
-  // 2. Attempt background push subscription (optional enhancement)
-  // We use a try-catch so that mobile users can still use real-time alerts even if 
-  // the background push service registration fails.
-  const VAPID_PUBLIC_KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
-  
-  if (VAPID_PUBLIC_KEY && VAPID_PUBLIC_KEY.trim() !== '' && 'serviceWorker' in navigator) {
-    try {
-      const registration = await navigator.serviceWorker.ready;
-      let subscription = await registration.pushManager.getSubscription();
-      
-      if (subscription === null) {
-          subscription = await registration.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: urlBase64ToUint8Array(VAPID_PUBLIC_KEY),
-          });
-      }
-
-      if (subscription) {
-        const subscriptionsCollection = collection(firestore, 'users', userId, 'pushSubscriptions');
-        const encoder = new TextEncoder();
-        const data = encoder.encode(subscription.endpoint);
-        const hashBuffer = await crypto.subtle.digest('SHA-1', data);
-        const hashArray = Array.from(new Uint8Array(hashBuffer));
-        const subId = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-
-        const subRef = doc(subscriptionsCollection, subId);
-        setDocumentNonBlocking(subRef, JSON.parse(JSON.stringify(subscription)), { merge: true });
-      }
-    } catch (pushError) {
-      // Log but don't fail - real-time alerts via Firestore are the primary mechanism
-      console.warn("Mobile PushManager registration skipped or failed. Real-time alerts will still function while app is active.", pushError);
-    }
+  // 2. Initialize FCM and get Token
+  const { messaging } = initializeFirebase();
+  if (!messaging) {
+    throw new Error('Messaging service not available.');
   }
 
-  return true;
+  if (!vapidKey || vapidKey.trim() === '') {
+    throw new Error('VAPID Key is missing. Please provide your Web Push Key from Firebase Console.');
+  }
+
+  try {
+    // Register for FCM Token
+    const token = await getToken(messaging, {
+      vapidKey: vapidKey.trim(),
+    });
+
+    if (token) {
+      console.log("FCM Token Generated:", token);
+      
+      // Store token in User Profile for backend usage
+      const userRef = doc(firestore, 'users', userId);
+      await updateDoc(userRef, {
+        fcmToken: token,
+        updatedAt: new Date().toISOString()
+      });
+
+      // Also setup foreground message handler
+      onMessage(messaging, (payload) => {
+        console.log('Foreground message received:', payload);
+        // Browser won't automatically show popups in foreground, we trigger it manually
+        if (payload.notification) {
+            new Notification(payload.notification.title || 'Notification', {
+                body: payload.notification.body,
+                icon: '/favicon.ico'
+            });
+        }
+      });
+
+      return token;
+    } else {
+      throw new Error('No registration token available. Request permission to generate one.');
+    }
+  } catch (error: any) {
+    console.error("FCM Subscription Error:", error);
+    throw error;
+  }
 }
 
 export async function isSubscribed() {
