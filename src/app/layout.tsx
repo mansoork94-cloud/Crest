@@ -1,3 +1,4 @@
+
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
@@ -7,8 +8,8 @@ import { ThemeProvider } from '@/components/theme-provider';
 import DynamicFavicon from '@/components/layout/dynamic-favicon';
 
 export const metadata: Metadata = {
-  title: 'Daylight',
-  description: 'A project management application focused on daily task tracking and progress updates.',
+  title: 'Crest',
+  description: 'Enterprise Project Management Solutions',
   manifest: '/manifest.json',
   icons: {
     icon: '/favicon.ico',
@@ -33,7 +34,7 @@ export default function RootLayout({
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="Daylight" />
+        <meta name="apple-mobile-web-app-title" content="Crest" />
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
       </head>
       <body className="font-body antialiased" suppressHydrationWarning>

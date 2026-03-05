@@ -1,3 +1,4 @@
+
 'use client';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Firestore } from 'firebase/firestore';
@@ -86,7 +87,7 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
         console.log('Foreground message received:', payload);
         if (payload.notification) {
             const { title, body } = payload.notification;
-            new Notification(title || 'Daylight Alert', {
+            new Notification(title || 'Crest Alert', {
                 body: body || '',
                 icon: '/favicon.ico',
             });

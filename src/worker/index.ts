@@ -1,3 +1,4 @@
+
 /// <reference lib="webworker" />
 
 declare const self: ServiceWorkerGlobalScope;
@@ -23,7 +24,7 @@ self.addEventListener('push', (event: PushEvent) => {
 
       // Handle standard FCM console payloads (nested under 'notification')
       const notification = data.notification || data;
-      const title = notification.title || 'Daylight Notification';
+      const title = notification.title || 'Crest Notification';
       const body = notification.body || notification.message || 'New update received.';
       
       // Data for clicking the notification
@@ -34,13 +35,13 @@ self.addEventListener('push', (event: PushEvent) => {
         icon: '/favicon.ico',
         badge: '/favicon.ico',
         vibrate: [200, 100, 200],
-        tag: data.tag || 'daylight-alert',
+        tag: data.tag || 'crest-alert',
         renotify: true,
         data: { url },
       });
     } catch (e) {
       // Fallback for non-JSON payloads
-      return self.registration.showNotification('Daylight', {
+      return self.registration.showNotification('Crest', {
         body: event.data.text(),
         icon: '/favicon.ico',
       });
