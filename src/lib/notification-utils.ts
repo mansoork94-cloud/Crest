@@ -1,3 +1,4 @@
+
 'use client';
 import { doc, updateDoc } from 'firebase/firestore';
 import { Firestore } from 'firebase/firestore';
@@ -34,8 +35,8 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   try {
-    // 3. Ensure Service Worker is active
-    // We use the existing PWA service worker instead of the default firebase-messaging-sw.js
+    // 3. Ensure Service Worker is active and ready
+    console.log("Waiting for Service Worker to be ready...");
     const registration = await navigator.serviceWorker.ready;
 
     if (!registration) {
@@ -43,13 +44,15 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
     }
 
     // 4. Register for FCM Token
+    // We pass the registration explicitly to use our custom PWA worker
+    console.log("Requesting FCM token with VAPID key...");
     const token = await getToken(messaging, {
       vapidKey: vapidKey.trim(),
       serviceWorkerRegistration: registration,
     });
 
     if (token) {
-      console.log("FCM Token Generated:", token);
+      console.log("FCM Token Generated Successfully:", token);
       
       // Store token in User Profile for backend usage
       const userRef = doc(firestore, 'users', userId);
@@ -59,26 +62,16 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
       });
 
       // 5. Setup foreground message handler
-      // This triggers when the app is OPEN and focused
       onMessage(messaging, (payload) => {
         console.log('Foreground message received:', payload);
-        
-        // Show a native notification if possible
         if (payload.notification) {
             const { title, body } = payload.notification;
-            
-            // On mobile, we prefer using the registration to show the notification
             if (registration && 'showNotification' in registration) {
                 registration.showNotification(title || 'Crest Notification', {
                     body: body || '',
                     icon: '/favicon.ico',
                     badge: '/favicon.ico',
                     tag: 'foreground-alert',
-                });
-            } else {
-                new Notification(title || 'Crest Notification', {
-                    body: body || '',
-                    icon: '/favicon.ico'
                 });
             }
         }
@@ -89,7 +82,10 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
       throw new Error('No registration token available. Check your VAPID key and browser compatibility.');
     }
   } catch (error: any) {
-    console.error("FCM Subscription Error:", error);
+    console.error("FCM Subscription Error Detail:", error);
+    if (error.code === 'messaging/permission-blocked') {
+        throw new Error('Notification permission was blocked. Please reset permissions in your browser address bar.');
+    }
     throw error;
   }
 }

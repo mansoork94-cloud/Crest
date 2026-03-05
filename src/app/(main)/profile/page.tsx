@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -306,10 +307,11 @@ export default function ProfilePage() {
         });
         setShowVapidDialog(false);
     } catch (error: any) {
+        console.error("Linking error:", error);
         toast({
             variant: 'destructive',
-            title: 'FCM Error',
-            description: error.message || 'Registration failed.',
+            title: 'Linking Failed',
+            description: error.message || 'Could not register device. Please check your VAPID key.',
         });
     } finally {
         setIsSubscribing(false);

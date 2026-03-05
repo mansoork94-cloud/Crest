@@ -1,34 +1,24 @@
+
 {
   "name": "Crest Project Solutions",
   "short_name": "Crest",
-  "description": "Professional project management and daily operations tracking.",
+  "description": "Project management and task tracking for Crest.",
   "start_url": "/dashboard",
   "display": "standalone",
-  "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#82a08f",
   "icons": [
     {
-      "src": "/favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
-    },
-    {
-      "src": "https://placehold.co/192x192/82a08f/ffffff?text=C",
+      "src": "https://picsum.photos/seed/crest/192/192",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any"
+      "purpose": "any maskable"
     },
     {
-      "src": "https://placehold.co/192x192/82a08f/ffffff?text=C",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "maskable"
-    },
-    {
-      "src": "https://placehold.co/512x512/82a08f/ffffff?text=Crest",
+      "src": "https://picsum.photos/seed/crest/512/512",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ],
   "gcm_sender_id": "103953800507"
