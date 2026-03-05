@@ -1,8 +1,8 @@
 
 'use client';
-import { collection, doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc } from 'firebase/firestore';
 import { Firestore } from 'firebase/firestore';
-import { setDocumentNonBlocking, initializeFirebase } from '@/firebase';
+import { initializeFirebase } from '@/firebase';
 import { getToken, onMessage } from 'firebase/messaging';
 
 /**
@@ -33,9 +33,13 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   try {
-    // Register for FCM Token
+    // FIX: Get the active service worker registration to avoid the default 404 lookup for firebase-messaging-sw.js
+    const registration = await navigator.serviceWorker.ready;
+
+    // Register for FCM Token using the existing PWA registration
     const token = await getToken(messaging, {
       vapidKey: vapidKey.trim(),
+      serviceWorkerRegistration: registration,
     });
 
     if (token) {
