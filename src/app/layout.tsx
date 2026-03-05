@@ -7,7 +7,7 @@ import { ThemeProvider } from '@/components/theme-provider';
 import DynamicFavicon from '@/components/layout/dynamic-favicon';
 
 export const metadata: Metadata = {
-  title: 'Crest',
+  title: 'Daylight',
   description: 'A project management application focused on daily task tracking and progress updates.',
   manifest: '/manifest.json',
   icons: {
@@ -29,11 +29,11 @@ export default function RootLayout({
         <link rel="manifest" href="/manifest.json" />
         
         {/* PWA & Mobile Meta Tags */}
-        <meta name="theme-color" content="#82a08f" />
+        <meta name="theme-color" content="#6AB475" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="Crest" />
+        <meta name="apple-mobile-web-app-title" content="Daylight" />
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
       </head>
       <body className="font-body antialiased" suppressHydrationWarning>

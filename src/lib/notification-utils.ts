@@ -6,9 +6,7 @@ import { getToken, onMessage } from 'firebase/messaging';
 
 /**
  * Subscribes the user to push notifications using Firebase Cloud Messaging (FCM).
- * @param userId The UID of the current user.
- * @param firestore The Firestore instance.
- * @param vapidKey The Public VAPID Key from Firebase Console (Cloud Messaging tab).
+ * Handles aggressive Service Worker registration for mobile reliability.
  */
 export async function subscribeToPushNotifications(userId: string, firestore: Firestore, vapidKey?: string) {
   if (typeof window === 'undefined') return;
@@ -34,74 +32,73 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   try {
-    // 3. Ensure Service Worker is active and ready
-    console.log("Locating Service Worker...");
-    
+    // 3. Robust Service Worker Discovery
     let registration: ServiceWorkerRegistration | undefined;
 
-    // Try to get the ready registration with a generous timeout
+    // A. Check if a registration is already ready
     try {
         const timeoutPromise = new Promise<never>((_, reject) => 
-            setTimeout(() => reject(new Error('TIMEOUT')), 20000)
+            setTimeout(() => reject(new Error('TIMEOUT')), 5000)
         );
-
         registration = await (Promise.race([
             navigator.serviceWorker.ready,
             timeoutPromise
         ]) as Promise<ServiceWorkerRegistration>);
     } catch (e) {
-        console.warn("SW Ready event timed out or failed, searching active registrations...");
+        console.log("Ready promise timed out, checking existing registrations...");
+    }
+
+    // B. Fallback to existing registrations
+    if (!registration) {
         const registrations = await navigator.serviceWorker.getRegistrations();
-        // Fallback to the first active registration found
-        registration = registrations.find(reg => reg.active);
+        registration = registrations.find(reg => reg.active || reg.waiting || reg.installing);
+    }
+
+    // C. Final attempt: Manual registration of the PWA worker
+    if (!registration) {
+        console.log("No registration found, attempting manual registration...");
+        registration = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
     }
 
     if (!registration) {
-        throw new Error('Service Worker not found. Please ensure the app is installed/added to home screen, refresh, and try again.');
+        throw new Error('Service Worker could not be initialized. Please refresh and try again.');
     }
 
     // 4. Register for FCM Token
-    console.log("Requesting FCM token with VAPID key...");
+    console.log("Requesting FCM token...");
     const token = await getToken(messaging, {
       vapidKey: vapidKey.trim(),
       serviceWorkerRegistration: registration,
     });
 
     if (token) {
-      console.log("FCM Token Generated Successfully:", token);
+      console.log("FCM Token Generated:", token);
       
-      // Store token in User Profile for backend usage
+      // Store token in User Profile
       const userRef = doc(firestore, 'users', userId);
       await updateDoc(userRef, {
         fcmToken: token,
         updatedAt: new Date().toISOString()
       });
 
-      // 5. Setup foreground message handler
+      // Setup foreground message handler
       onMessage(messaging, (payload) => {
         console.log('Foreground message received:', payload);
         if (payload.notification) {
             const { title, body } = payload.notification;
-            // Use the registration we found to show the notification
-            registration?.showNotification(title || 'Crest Notification', {
+            new Notification(title || 'Daylight Alert', {
                 body: body || '',
                 icon: '/favicon.ico',
-                badge: '/favicon.ico',
-                tag: 'foreground-alert',
             });
         }
       });
 
       return token;
     } else {
-      throw new Error('No registration token available. Check your VAPID key and browser compatibility.');
+      throw new Error('No registration token available. Check your VAPID key.');
     }
   } catch (error: any) {
-    console.error("FCM Subscription Error Detail:", error);
-    if (error.code === 'messaging/permission-blocked') {
-        throw new Error('Notification permission was blocked. Please reset permissions in your browser address bar.');
-    }
-    // Re-throw the original error message if it's our custom timeout/missing error
+    console.error("FCM Subscription Error:", error);
     throw error;
   }
 }

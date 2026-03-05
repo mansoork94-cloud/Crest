@@ -1,9 +1,8 @@
-
 /// <reference lib="webworker" />
 
 declare const self: ServiceWorkerGlobalScope;
 
-// Ensure the worker activates and takes control immediately
+// Basic install/activate to ensure control
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
@@ -13,45 +12,36 @@ self.addEventListener('activate', (event) => {
 });
 
 // FCM Background Message Handler
-// This event is triggered by the OS when a push message is received from FCM/APNS
+// This handles the 'push' event which is low-level and works when the app is closed.
 self.addEventListener('push', (event: PushEvent) => {
   if (!event.data) return;
 
   event.waitUntil((async () => {
     try {
       const data = event.data.json();
-      console.log("Background Push received:", data);
+      console.log("Background push payload:", data);
 
-      // FCM payloads from the console are usually nested under 'notification'
+      // Handle standard FCM console payloads (nested under 'notification')
       const notification = data.notification || data;
-      const title = notification.title || 'Crest Update';
-      const body = notification.body || notification.message || 'You have a new update.';
+      const title = notification.title || 'Daylight Notification';
+      const body = notification.body || notification.message || 'New update received.';
       
-      // Extract custom data like redirect URL
+      // Data for clicking the notification
       const url = data.data?.url || notification.url || '/dashboard';
 
-      const options: NotificationOptions = {
+      return self.registration.showNotification(title, {
         body: body,
         icon: '/favicon.ico',
         badge: '/favicon.ico',
         vibrate: [200, 100, 200],
-        tag: data.tag || 'crest-alert',
+        tag: data.tag || 'daylight-alert',
         renotify: true,
-        data: {
-          url: url,
-        },
-        // High priority for mobile display
-        dir: 'auto',
-        lang: 'en',
-        requireInteraction: false,
-      };
-
-      return self.registration.showNotification(title, options);
+        data: { url },
+      });
     } catch (e) {
-      console.warn("Raw text push received:", e);
-      const text = event.data.text();
-      return self.registration.showNotification('Crest', {
-        body: text,
+      // Fallback for non-JSON payloads
+      return self.registration.showNotification('Daylight', {
+        body: event.data.text(),
         icon: '/favicon.ico',
       });
     }
@@ -59,7 +49,7 @@ self.addEventListener('push', (event: PushEvent) => {
 });
 
 /**
- * Handle notification clicks - open the specific URL and focus the app
+ * Handle notification clicks - open the specific URL
  */
 self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close();
@@ -71,13 +61,13 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
       type: 'window',
       includeUncontrolled: true,
     }).then((clientList) => {
-      // If a window is already open, focus it and navigate
+      // Focus if already open
       for (const client of clientList) {
         if (client.url === urlToOpen && 'focus' in client) {
           return (client as any).focus();
         }
       }
-      // Otherwise open a new window
+      // Or open new window
       if (self.clients.openWindow) {
         return self.clients.openWindow(urlToOpen);
       }

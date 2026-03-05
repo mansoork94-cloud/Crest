@@ -1,16 +1,23 @@
 {
-  "name": "Crest Project Solutions",
-  "short_name": "Crest",
-  "description": "Project management and daily task tracking.",
+  "name": "Daylight Project Management",
+  "short_name": "Daylight",
+  "description": "Daily project tracking and progress prediction.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#82a08f",
+  "background_color": "#F5F5F5",
+  "theme_color": "#6AB475",
   "icons": [
     {
-      "src": "/favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "https://picsum.photos/seed/crest-icon/192/192",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "https://picsum.photos/seed/crest-icon/512/512",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ],
   "gcm_sender_id": "103953800507"
