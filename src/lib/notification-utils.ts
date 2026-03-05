@@ -33,8 +33,14 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
   }
 
   try {
-    // FIX: Get the active service worker registration to avoid the default 404 lookup for firebase-messaging-sw.js
+    // FIX: Explicitly get the active service worker registration.
+    // This prevents Firebase from looking for the default 'firebase-messaging-sw.js' (404 error)
+    // and instead uses the already registered PWA worker.
     const registration = await navigator.serviceWorker.ready;
+
+    if (!registration) {
+        throw new Error('Service Worker registration not found. Ensure the app is loaded correctly.');
+    }
 
     // Register for FCM Token using the existing PWA registration
     const token = await getToken(messaging, {
@@ -43,7 +49,7 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
     });
 
     if (token) {
-      console.log("FCM Token Generated:", token);
+      console.log("FCM Token Generated Successfully:", token);
       
       // Store token in User Profile for backend usage
       const userRef = doc(firestore, 'users', userId);
@@ -55,9 +61,8 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
       // Also setup foreground message handler
       onMessage(messaging, (payload) => {
         console.log('Foreground message received:', payload);
-        // Browser won't automatically show popups in foreground, we trigger it manually
         if (payload.notification) {
-            new Notification(payload.notification.title || 'Notification', {
+            new Notification(payload.notification.title || 'Crest Notification', {
                 body: payload.notification.body,
                 icon: '/favicon.ico'
             });
@@ -69,7 +74,7 @@ export async function subscribeToPushNotifications(userId: string, firestore: Fi
       throw new Error('No registration token available. Request permission to generate one.');
     }
   } catch (error: any) {
-    console.error("FCM Subscription Error:", error);
+    console.error("FCM Subscription Error Detail:", error);
     throw error;
   }
 }

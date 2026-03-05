@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key } from 'lucide-react';
+import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key, ShieldCheck } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -501,64 +501,74 @@ export default function ProfilePage() {
             </div>
 
             <div className="space-y-8">
-                <Card>
+                {/* Dedicated Cloud Messaging Section */}
+                <Card className="border-primary/20 bg-primary/5">
                     <CardHeader>
-                        <CardTitle className="text-lg">Security & Notifications</CardTitle>
+                        <CardTitle className="text-lg flex items-center gap-2">
+                            <Bell className="h-5 w-5 text-primary" />
+                            Cloud Messaging (FCM)
+                        </CardTitle>
+                        <CardDescription>Register this device to receive real-time push notifications.</CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="space-y-4">
+                    <CardContent className="space-y-4">
+                        <div className={cn(
+                            "flex flex-col gap-3 p-3 rounded-lg border bg-background shadow-sm",
+                            isNotificationEnabled ? "border-primary/20" : "border-muted"
+                        )}>
                             <div className="flex items-center justify-between">
-                                <Label className="text-sm font-semibold">Push Notifications</Label>
-                                {isNotificationEnabled && (
-                                    <Button variant="ghost" size="sm" onClick={handleSendTestNotification} disabled={isSendingTest} className="h-7 text-[10px] uppercase font-black">
-                                        <Send className="h-3 w-3 mr-1" /> Test
-                                    </Button>
-                                )}
-                            </div>
-                            <div className={cn(
-                                "flex flex-col gap-3 p-3 rounded-lg border",
-                                isNotificationEnabled ? "bg-primary/5 border-primary/20" : "bg-muted/50 border-transparent"
-                            )}>
-                                <div className="flex items-center justify-between">
-                                    <div className="flex items-center gap-2">
-                                        <Bell className={cn("h-4 w-4", isNotificationEnabled ? "text-primary" : "text-muted-foreground")} />
-                                        <span className="text-sm font-medium">{isNotificationEnabled ? 'Notifications Ready' : 'Cloud Messaging Disabled'}</span>
-                                    </div>
-                                    <Button 
-                                        variant={isNotificationEnabled ? "outline" : "default"} 
-                                        size="sm" 
-                                        onClick={() => setShowVapidDialog(true)} 
-                                        disabled={isSubscribing}
-                                    >
-                                        {isSubscribing ? 'Registering...' : isNotificationEnabled ? 'Refresh Token' : 'Enable FCM'}
-                                    </Button>
+                                <div className="flex items-center gap-2">
+                                    {isNotificationEnabled ? (
+                                        <ShieldCheck className="h-4 w-4 text-primary" />
+                                    ) : (
+                                        <AlertCircle className="h-4 w-4 text-muted-foreground" />
+                                    )}
+                                    <span className="text-sm font-bold">
+                                        {isNotificationEnabled ? 'Notifications Ready' : 'Disabled'}
+                                    </span>
                                 </div>
-                                
-                                {profile.fcmToken && (
-                                    <div className="space-y-1 mt-2">
-                                        <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Device Token (for Testing)</Label>
-                                        <div className="flex gap-2">
-                                            <Input value={profile.fcmToken} readOnly className="h-7 text-[10px] font-mono bg-background" />
-                                            <Button size="icon" variant="outline" className="h-7 w-7" onClick={() => copyToClipboard(profile.fcmToken!)}>
-                                                <Copy className="h-3 w-3" />
-                                            </Button>
-                                        </div>
-                                    </div>
-                                )}
+                                <Button 
+                                    variant={isNotificationEnabled ? "outline" : "default"} 
+                                    size="sm" 
+                                    onClick={() => setShowVapidDialog(true)} 
+                                    disabled={isSubscribing}
+                                >
+                                    {isSubscribing ? 'Registering...' : isNotificationEnabled ? 'Update Key' : 'Enable FCM'}
+                                </Button>
                             </div>
                             
-                            {!isNotificationEnabled && (
-                                <div className="p-3 bg-blue-50 border border-blue-100 rounded-md">
-                                    <p className="text-[11px] text-blue-800 leading-snug">
-                                        <AlertCircle className="inline h-3 w-3 mr-1 mb-0.5" />
-                                        <strong>True Push Notifications:</strong> Requires a VAPID key from the Firebase Console (Settings &gt; Cloud Messaging).
-                                    </p>
-                                </div>
+                            {isNotificationEnabled && (
+                                <Button variant="ghost" size="sm" onClick={handleSendTestNotification} disabled={isSendingTest} className="w-full text-xs h-8 border border-dashed border-primary/30">
+                                    <Send className="h-3 w-3 mr-2" /> Send Test Notification
+                                </Button>
                             )}
                         </div>
 
-                        <Separator />
+                        {profile.fcmToken && (
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Device Token (FCM)</Label>
+                                <div className="flex gap-2">
+                                    <Input value={profile.fcmToken} readOnly className="h-8 text-[10px] font-mono bg-muted/30" />
+                                    <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => copyToClipboard(profile.fcmToken!)}>
+                                        <Copy className="h-3 w-3" />
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
 
+                        <div className="p-3 bg-blue-50 border border-blue-100 rounded-md">
+                            <p className="text-[11px] text-blue-800 leading-snug">
+                                <Info className="inline h-3 w-3 mr-1 mb-0.5" />
+                                <strong>Setup:</strong> You need your **Web Push Certificate Key** from Firebase Console &gt; Project Settings &gt; Cloud Messaging.
+                            </p>
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card>
+                    <CardHeader>
+                        <CardTitle className="text-lg">Account Security</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-6">
                         <form onSubmit={handlePasswordChange} className="space-y-4">
                             <Label className="text-sm font-semibold">Change Password</Label>
                             <div className="grid gap-2">
@@ -633,9 +643,9 @@ export default function ProfilePage() {
         <Dialog open={showVapidDialog} onOpenChange={setShowVapidDialog}>
             <DialogContent>
                 <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2"><Key className="h-5 w-5" /> Enable Cloud Messaging</DialogTitle>
+                    <DialogTitle className="flex items-center gap-2"><Key className="h-5 w-5" /> Cloud Messaging Setup</DialogTitle>
                     <DialogDescription>
-                        To register this device for true push notifications, please enter your **Web Push Certificate Key (VAPID)** from the Firebase Console.
+                        Enter your **Web Push Certificate Key (VAPID)** to link this device.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="py-4 space-y-4">
@@ -648,14 +658,20 @@ export default function ProfilePage() {
                             onChange={(e) => setVapidKey(e.target.value)}
                         />
                     </div>
-                    <p className="text-[10px] text-muted-foreground">
-                        Found at: Console &gt; Settings &gt; Cloud Messaging &gt; Web configuration &gt; Web Push certificates.
-                    </p>
+                    <div className="p-3 bg-muted rounded-md text-[11px] space-y-2">
+                        <p className="font-bold">Where to find this:</p>
+                        <ol className="list-decimal list-inside space-y-1 ml-1">
+                            <li>Go to **Firebase Console** &gt; Project Settings</li>
+                            <li>Open the **Cloud Messaging** tab</li>
+                            <li>Scroll to **Web configuration** at the bottom</li>
+                            <li>Generate or Copy the **Key pair** from the certificate section</li>
+                        </ol>
+                    </div>
                 </div>
                 <DialogFooter>
                     <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
                     <Button onClick={handleNotificationSubscription} disabled={!vapidKey.trim() || isSubscribing}>
-                        {isSubscribing ? 'Registering...' : 'Register Device'}
+                        {isSubscribing ? 'Linking...' : 'Register Device'}
                     </Button>
                 </DialogFooter>
             </DialogContent>
