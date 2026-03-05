@@ -24,6 +24,7 @@ import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
 import { sendNotification } from '@/app/notifications/actions';
+import { firebaseConfig } from '@/firebase/config';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -40,13 +41,14 @@ export default function ProfilePage() {
   const [phoneNumber, setPhoneNumber] = useState('');
   const [staffId, setStaffId] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
+  const [jobTitle, setJobTitle] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<UserGender | ''>('');
   const [isSaving, setIsSaving] = useState(false);
   const [isNotificationEnabled, setIsNotificationEnabled] = useState(false);
   const [isSubscribing, setIsSubscribing] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
-  const [vapidKey, setVapidKey] = useState('');
+  const [vapidKey, setVapidKey] = useState((firebaseConfig as any).vapidKey || '');
   const [showVapidDialog, setShowVapidDialog] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
@@ -191,7 +193,7 @@ export default function ProfilePage() {
       if (context) {
         const size = Math.min(video.videoWidth, video.videoHeight);
         const startX = (video.videoWidth - size) / 2;
-        const startY = (video.videoWidth - size) / 2;
+        const startY = (video.videoHeight - size) / 2;
         
         canvas.width = 512;
         canvas.height = 512;
@@ -339,7 +341,7 @@ export default function ProfilePage() {
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
-    toast({ title: 'Token Copied', description: 'Paste this into the Firebase Console to test.' });
+    toast({ title: 'Copied to Clipboard' });
   };
 
   const isLoading = isAuthLoading || isClientLoading;
@@ -547,6 +549,18 @@ export default function ProfilePage() {
                             )}
                         </div>
 
+                        {vapidKey && (
+                            <div className="space-y-2">
+                                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Active VAPID Public Key</Label>
+                                <div className="flex gap-2">
+                                    <Input value={vapidKey} readOnly className="h-8 text-[10px] font-mono bg-muted/30" />
+                                    <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => copyToClipboard(vapidKey)}>
+                                        <Copy className="h-3 w-3" />
+                                    </Button>
+                                </div>
+                            </div>
+                        )}
+
                         {profile.fcmToken && (
                             <div className="space-y-2">
                                 <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Device Token (FCM)</Label>
@@ -665,7 +679,7 @@ export default function ProfilePage() {
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2"><Key className="h-5 w-5" /> Cloud Messaging Setup</DialogTitle>
                     <DialogDescription>
-                        Enter your **Web Push Certificate Key (VAPID)** to link this device.
+                        Confirm your **VAPID Public Key** to link this device.
                     </DialogDescription>
                 </DialogHeader>
                 <div className="py-4 space-y-4">
@@ -673,7 +687,7 @@ export default function ProfilePage() {
                         <Label htmlFor="vapidKey">VAPID Public Key</Label>
                         <Input 
                             id="vapidKey" 
-                            placeholder="Enter the long key string from Firebase console..." 
+                            placeholder="VAPID Key from config..." 
                             value={vapidKey} 
                             onChange={(e) => setVapidKey(e.target.value)}
                         />
