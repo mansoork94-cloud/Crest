@@ -2,7 +2,7 @@
 
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Search, Columns, ArrowUp, ArrowDown } from 'lucide-react';
+import { PlusCircle, Search, Columns, ArrowUp, ArrowDown, FolderKanban, CheckCircle2 } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
@@ -16,6 +16,7 @@ import type { ProjectHandover, UserProfile, Project } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { useRouter } from 'next/navigation';
 import { format } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -324,8 +325,7 @@ export default function ProjectsPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
-                  <Columns className="mr-2 h-4 w-4" />
-                  Columns
+                  <Columns className="mr-2 h-4 w-4" /> Columns
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -360,9 +360,17 @@ export default function ProjectsPage() {
             </div>
           </div>
           <Tabs defaultValue="active">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="active">Active Projects</TabsTrigger>
-              <TabsTrigger value="accomplished">Accomplished Projects</TabsTrigger>
+            <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4">
+              <TabsTrigger value="active" className="flex items-center gap-2">
+                <FolderKanban className="h-4 w-4" />
+                Active
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5">{activeProjects.length}</Badge>
+              </TabsTrigger>
+              <TabsTrigger value="accomplished" className="flex items-center gap-2">
+                <CheckCircle2 className="h-4 w-4" />
+                Accomplished
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5">{accomplishedProjects.length}</Badge>
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="active">
               <div className="mt-4 rounded-md border">
