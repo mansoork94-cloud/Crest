@@ -239,7 +239,7 @@ export default function GeneralTasksPage() {
 
     return (
       <Table>
-        <TableHeader>
+        <TableHeader className="bg-primary/10">
           <TableRow>
             {canBatchManage && (
               <TableHead className="w-[50px] px-4">
@@ -250,14 +250,14 @@ export default function GeneralTasksPage() {
                 />
               </TableHead>
             )}
-            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-            {columnVisibility.client && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
-            {columnVisibility.project && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
-            {columnVisibility.members && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('members')}>Assign Members {getSortIndicator('members')}</Button></TableHead>}
-            {columnVisibility.dueDate && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>}
-            {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
-            {columnVisibility.priority && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
-            {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+            <TableHead className="font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+            {columnVisibility.client && <TableHead className="hidden lg:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+            {columnVisibility.project && <TableHead className="hidden lg:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
+            {columnVisibility.members && <TableHead className="hidden md:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('members')}>Assign Members {getSortIndicator('members')}</Button></TableHead>}
+            {columnVisibility.dueDate && <TableHead className="hidden md:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>}
+            {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
+            {columnVisibility.priority && <TableHead className="hidden md:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
+            {columnVisibility.status && <TableHead className="font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -271,7 +271,7 @@ export default function GeneralTasksPage() {
                 key={task.id} 
                 data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
                 onClick={() => canAccess && router.push(`/general-tasks/${task.id}/edit`)}
-                className={canAccess ? "cursor-pointer" : ""}
+                className={cn(canAccess ? "cursor-pointer hover:bg-primary/5 transition-colors" : "")}
               >
                 {canBatchManage && (
                   <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -391,23 +391,33 @@ export default function GeneralTasksPage() {
               </div>
 
               <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4">
-                  <TabsTrigger value="open" className="flex items-center gap-2">
+                <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4 bg-muted">
+                  <TabsTrigger 
+                    value="open" 
+                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                  >
                     <ClipboardList className="h-4 w-4" />
                     Open
-                    <Badge variant="secondary" className="ml-1 h-5 px-1.5">{openTasks.length}</Badge>
+                    <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{openTasks.length}</Badge>
                   </TabsTrigger>
-                  <TabsTrigger value="done" className="flex items-center gap-2">
+                  <TabsTrigger 
+                    value="done" 
+                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                  >
                     <CheckCircle2 className="h-4 w-4" />
                     Done
-                    <Badge variant="secondary" className="ml-1 h-5 px-1.5">{doneTasks.length}</Badge>
+                    <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{doneTasks.length}</Badge>
                   </TabsTrigger>
                 </TabsList>
                 <TabsContent value="open">
-                  {renderTaskTable(openTasks)}
+                  <div className="rounded-md border overflow-hidden">
+                    {renderTaskTable(openTasks)}
+                  </div>
                 </TabsContent>
                 <TabsContent value="done">
-                  {renderTaskTable(doneTasks)}
+                  <div className="rounded-md border overflow-hidden">
+                    {renderTaskTable(doneTasks)}
+                  </div>
                 </TabsContent>
               </Tabs>
             </>

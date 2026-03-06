@@ -130,7 +130,7 @@ export default function ProjectsPage() {
         }
       }
       
-      const handoverActive = allHandovers?.some(h => h.projectId === project.id && h.status !== 'declined');
+      const handoverActive = allHandovers?.some(h => h.projectId === project.id && (h.status === 'pending' || h.status === 'accepted' || h.status === 'acknowledged'));
 
       if (handoverActive) {
         handover.push(project);
@@ -174,18 +174,18 @@ export default function ProjectsPage() {
   const renderProjectTable = (projectList: Project[]) => {
     return (
     <Table>
-        <TableHeader>
+        <TableHeader className="bg-primary/10">
             <TableRow>
             <TableHead>
-                <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent">
+                <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent font-bold">
                     Name
                     {getSortIndicator('name')}
                 </Button>
             </TableHead>
-            {isManagerOrAdmin && columnVisibility.members && <TableHead className="hidden md:table-cell">Staff Members</TableHead>}
+            {isManagerOrAdmin && columnVisibility.members && <TableHead className="hidden md:table-cell font-bold">Staff Members</TableHead>}
             {columnVisibility.category && (
                 <TableHead className="hidden md:table-cell">
-                    <Button variant="ghost" onClick={() => requestSort('category')} className="-ml-4 hover:bg-transparent">
+                    <Button variant="ghost" onClick={() => requestSort('category')} className="-ml-4 hover:bg-transparent font-bold">
                         Category
                         {getSortIndicator('category')}
                     </Button>
@@ -193,31 +193,31 @@ export default function ProjectsPage() {
             )}
             {isManagerOrAdmin && columnVisibility.client && (
                 <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent">
+                    <Button variant="ghost" onClick={() => requestSort('clientName')} className="-ml-4 hover:bg-transparent font-bold">
                         Client
                         {getSortIndicator('clientName')}
                     </Button>
                 </TableHead>
             )}
             {columnVisibility.createdAt && (
-                <TableHead className="hidden md:table-cell">
-                    <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent">
+                <TableHead className="hidden md:table-cell font-bold">
+                    <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent font-bold">
                         Created At
                         {getSortIndicator('createdAt')}
                     </Button>
                 </TableHead>
             )}
             {columnVisibility.startDate && (
-                <TableHead className="hidden md:table-cell">
-                    <Button variant="ghost" onClick={() => requestSort('startDate')} className="-ml-4 hover:bg-transparent">
+                <TableHead className="hidden md:table-cell font-bold">
+                    <Button variant="ghost" onClick={() => requestSort('startDate')} className="-ml-4 hover:bg-transparent font-bold">
                         Start Date
                         {getSortIndicator('startDate')}
                     </Button>
                 </TableHead>
             )}
-            {columnVisibility.workScopes && <TableHead className="hidden lg:table-cell">Work Scopes</TableHead>}
-            {columnVisibility.tasks && <TableHead className="hidden lg:table-cell">Tasks</TableHead>}
-            <TableHead>Progress</TableHead>
+            {columnVisibility.workScopes && <TableHead className="hidden lg:table-cell font-bold">Work Scopes</TableHead>}
+            {columnVisibility.tasks && <TableHead className="hidden lg:table-cell font-bold">Tasks</TableHead>}
+            <TableHead className="font-bold">Progress</TableHead>
             </TableRow>
         </TableHeader>
         <TableBody>
@@ -236,7 +236,7 @@ export default function ProjectsPage() {
                     <TableRow 
                         key={project.id}
                         onClick={() => router.push(`/projects/${project.id}`)}
-                        className="cursor-pointer"
+                        className="cursor-pointer hover:bg-primary/5 transition-colors"
                     >
                         <TableCell className="font-medium">
                             {project.name}
@@ -299,7 +299,7 @@ export default function ProjectsPage() {
         <CardHeader>
           <div className="flex justify-between items-center">
             <div>
-              <CardTitle>Projects</CardTitle>
+              <CardTitle>Project Management</CardTitle>
               <CardDescription>View, search, and manage projects.</CardDescription>
             </div>
             <DropdownMenu>
@@ -367,17 +367,17 @@ export default function ProjectsPage() {
               </TabsTrigger>
             </TabsList>
             <TabsContent value="active">
-              <div className="mt-4 rounded-md border">
+              <div className="mt-4 rounded-md border overflow-hidden">
                 {renderProjectTable(activeProjects)}
               </div>
             </TabsContent>
             <TabsContent value="accomplished">
-              <div className="mt-4 rounded-md border">
+              <div className="mt-4 rounded-md border overflow-hidden">
                 {renderProjectTable(accomplishedProjects)}
               </div>
             </TabsContent>
             <TabsContent value="handover">
-              <div className="mt-4 rounded-md border">
+              <div className="mt-4 rounded-md border overflow-hidden">
                 {renderProjectTable(handoverProjects)}
               </div>
             </TabsContent>
