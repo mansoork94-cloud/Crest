@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -229,8 +228,8 @@ export default function ProjectsPage() {
                 });
                 const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
                 
-                const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                const totalProjectQuantity = allTasks.reduce((acc: number, task: any) => acc + (task.quantity || 0), 0);
+                const totalProjectQuantityDone = allTasks.reduce((acc: number, task: any) => acc + (task.quantityDone || 0), 0);
                 const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : (allTasks.length > 0 && allTasks.every(t => t.status === 'Done') ? 100 : 0);
 
                 return (
@@ -341,21 +340,30 @@ export default function ProjectsPage() {
             </div>
           </div>
           <Tabs defaultValue="active">
-            <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4">
-              <TabsTrigger value="active" className="flex items-center gap-2">
+            <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4 bg-muted">
+              <TabsTrigger 
+                value="active" 
+                className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              >
                 <FolderKanban className="h-4 w-4" />
                 Active
-                <Badge variant="secondary" className="ml-1 h-5 px-1.5">{activeProjects.length}</Badge>
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{activeProjects.length}</Badge>
               </TabsTrigger>
-              <TabsTrigger value="accomplished" className="flex items-center gap-2">
+              <TabsTrigger 
+                value="accomplished" 
+                className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              >
                 <CheckCircle2 className="h-4 w-4" />
                 Accomplished
-                <Badge variant="secondary" className="ml-1 h-5 px-1.5">{accomplishedProjects.length}</Badge>
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{accomplishedProjects.length}</Badge>
               </TabsTrigger>
-              <TabsTrigger value="handover" className="flex items-center gap-2">
+              <TabsTrigger 
+                value="handover" 
+                className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+              >
                 <FileCheck className="h-4 w-4" />
                 Handover
-                <Badge variant="secondary" className="ml-1 h-5 px-1.5">{handoverProjects.length}</Badge>
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{handoverProjects.length}</Badge>
               </TabsTrigger>
             </TabsList>
             <TabsContent value="active">
