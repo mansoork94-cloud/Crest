@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, Clock } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, Clock, CheckCircle2, X } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -452,20 +452,48 @@ export default function TroubleshootingPage() {
                       />
                   </div>
               </div>
+              
               <Tabs defaultValue="open">
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="open">Open</TabsTrigger>
-                  <TabsTrigger value="resolved">Resolved</TabsTrigger>
-                  <TabsTrigger value="cancelled">Cancelled</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4 bg-muted p-1">
+                  <TabsTrigger 
+                    value="open" 
+                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                  >
+                    <Clock className="h-4 w-4" />
+                    Open
+                    <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{openTroubleshootings.length}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="resolved" 
+                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Resolved
+                    <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{resolvedTroubleshootings.length}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger 
+                    value="cancelled" 
+                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                  >
+                    <X className="h-4 w-4" />
+                    Cancelled
+                    <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{cancelledTroubleshootings.length}</Badge>
+                  </TabsTrigger>
                 </TabsList>
                 <TabsContent value="open" className="mt-4">
-                  {renderTroubleshootingTable(openTroubleshootings)}
+                  <div className="rounded-md border overflow-hidden">
+                    {renderTroubleshootingTable(openTroubleshootings)}
+                  </div>
                 </TabsContent>
                 <TabsContent value="resolved" className="mt-4">
-                  {renderTroubleshootingTable(resolvedTroubleshootings)}
+                  <div className="rounded-md border overflow-hidden">
+                    {renderTroubleshootingTable(resolvedTroubleshootings)}
+                  </div>
                 </TabsContent>
                 <TabsContent value="cancelled" className="mt-4">
-                  {renderTroubleshootingTable(cancelledTroubleshootings)}
+                  <div className="rounded-md border overflow-hidden">
+                    {renderTroubleshootingTable(cancelledTroubleshootings)}
+                  </div>
                 </TabsContent>
               </Tabs>
             </>

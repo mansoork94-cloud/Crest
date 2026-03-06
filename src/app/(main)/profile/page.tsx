@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -704,7 +705,8 @@ export default function ProfilePage() {
                 <DialogFooter>
                     <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
                     <Button onClick={handleNotificationSubscription} disabled={!vapidKey.trim() || isSubscribing}>
-                        {isSubscribing ? 'Linking...' : 'Register Device'}
+                        {isSubscribing ? <RefreshCw className="h-3 w-3 animate-spin mr-2" /> : null}
+                        {isSubscribing ? 'Linking...' : (isNotificationEnabled && profile.fcmToken) ? 'Refresh Link' : 'Register Device'}
                     </Button>
                 </DialogFooter>
             </DialogContent>
