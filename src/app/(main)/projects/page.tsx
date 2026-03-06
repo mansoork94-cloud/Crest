@@ -174,7 +174,7 @@ export default function ProjectsPage() {
   const renderProjectTable = (projectList: Project[]) => {
     return (
     <Table>
-        <TableHeader className="bg-primary/10">
+        <TableHeader>
             <TableRow>
             <TableHead>
                 <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent font-bold">
@@ -236,7 +236,7 @@ export default function ProjectsPage() {
                     <TableRow 
                         key={project.id}
                         onClick={() => router.push(`/projects/${project.id}`)}
-                        className="cursor-pointer hover:bg-primary/5 transition-colors"
+                        className="cursor-pointer"
                     >
                         <TableCell className="font-medium">
                             {project.name}
