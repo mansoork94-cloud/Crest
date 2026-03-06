@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns } from "lucide-react";
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns, ClipboardList, CheckCircle2 } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -35,6 +35,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 const priorityStyles: Record<TaskPriority, string> = {
   High: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
@@ -56,6 +57,7 @@ export default function GeneralTasksPage() {
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('open');
   
   type SortableKey = keyof Omit<GeneralTask, 'members'> | 'members';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
@@ -155,6 +157,19 @@ export default function GeneralTasksPage() {
     return sortableItems;
   }, [filteredTasks, sortConfig]);
 
+  const { openTasks, doneTasks } = useMemo(() => {
+    const open: GeneralTask[] = [];
+    const done: GeneralTask[] = [];
+    sortedTasks.forEach(task => {
+      if (task.status === 'Done') {
+        done.push(task);
+      } else {
+        open.push(task);
+      }
+    });
+    return { openTasks: open, doneTasks: done };
+  }, [sortedTasks]);
+
   const requestSort = (key: SortableKey) => {
     let direction: 'ascending' | 'descending' = 'ascending';
     if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
@@ -201,11 +216,12 @@ export default function GeneralTasksPage() {
     setShowBatchDeleteConfirm(false);
   };
 
-  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+  const handleSelectAllInTab = (taskList: GeneralTask[]) => (checked: boolean | 'indeterminate') => {
+    const ids = taskList.map(t => t.id);
     if (checked === true) {
-      setSelectedTaskIds(sortedTasks?.map(t => t.id) || []);
+      setSelectedTaskIds(prev => [...new Set([...prev, ...ids])]);
     } else {
-      setSelectedTaskIds([]);
+      setSelectedTaskIds(prev => prev.filter(id => !ids.includes(id)));
     }
   };
 
@@ -215,12 +231,86 @@ export default function GeneralTasksPage() {
     );
   };
 
-  const numSelected = selectedTaskIds.length;
-  const allSelected = sortedTasks && sortedTasks.length > 0 && numSelected === sortedTasks.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (sortedTasks?.length || 0);
+  const renderTaskTable = (taskList: GeneralTask[]) => {
+    const allInTabSelected = taskList.length > 0 && taskList.every(t => selectedTaskIds.includes(t.id));
+    const isTabIndeterminate = taskList.some(t => selectedTaskIds.includes(t.id)) && !allInTabSelected;
+    const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
+    const colSpan = (canBatchManage ? 1 : 0) + 1 + visibleColumnsCount;
 
-  const visibleColumns = Object.keys(columnVisibility).filter(key => columnVisibility[key as keyof typeof columnVisibility]);
-  const colSpan = (canBatchManage ? 1 : 0) + 1 + visibleColumns.length;
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {canBatchManage && (
+              <TableHead className="w-[50px] px-4">
+                <Checkbox
+                  checked={allInTabSelected ? true : isTabIndeterminate ? 'indeterminate' : false}
+                  onCheckedChange={handleSelectAllInTab(taskList)}
+                  aria-label="Select all tasks in this tab"
+                />
+              </TableHead>
+            )}
+            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+            {columnVisibility.client && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
+            {columnVisibility.project && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
+            {columnVisibility.members && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('members')}>Assign Members {getSortIndicator('members')}</Button></TableHead>}
+            {columnVisibility.dueDate && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>}
+            {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
+            {columnVisibility.priority && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
+            {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {taskList.length > 0 ? (
+            taskList.map(task => {
+              const currentUserTaskRole = task.members?.find(m => m.uid === profile?.uid)?.role;
+              const isAssignedAssistant = task.assistanceUids?.includes(profile?.uid || '');
+              const canAccess = canManage || currentUserTaskRole || isAssignedAssistant;
+              return (
+              <TableRow 
+                key={task.id} 
+                data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
+                onClick={() => canAccess && router.push(`/general-tasks/${task.id}/edit`)}
+                className={canAccess ? "cursor-pointer" : ""}
+              >
+                {canBatchManage && (
+                  <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                      checked={selectedTaskIds.includes(task.id)}
+                      onCheckedChange={(checked) => handleSelect(task.id, !!checked)}
+                      aria-label={`Select task ${task.title}`}
+                    />
+                  </TableCell>
+                )}
+                <TableCell className="font-medium">{task.title}</TableCell>
+                {columnVisibility.client && <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>}
+                {columnVisibility.project && <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>}
+                {columnVisibility.members && <TableCell className="hidden md:table-cell">{task.members?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>}
+                {columnVisibility.dueDate && <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>}
+                {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell">{task.createdAt ? format(new Date(task.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                {columnVisibility.priority && 
+                  <TableCell className="hidden md:table-cell">
+                    <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
+                  </TableCell>
+                }
+                {columnVisibility.status && 
+                  <TableCell>
+                    <Badge variant="outline" className={cn(statusStyles[task.status])}>{task.status}</Badge>
+                  </TableCell>
+                }
+              </TableRow>
+            )})
+          ) : (
+            <TableRow>
+              <TableCell colSpan={colSpan} className="text-center h-24">
+                {searchTerm ? 'No results found.' : 'No tasks in this category.'}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    );
+  };
 
   return (
     <div>
@@ -236,9 +326,9 @@ export default function GeneralTasksPage() {
         )}
       </div>
 
-      {canBatchManage && numSelected > 0 && (
+      {canBatchManage && selectedTaskIds.length > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{numSelected} task{numSelected > 1 ? 's' : ''} selected</span>
+            <span className="text-sm font-medium pl-2">{selectedTaskIds.length} task{selectedTaskIds.length > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
                 <Trash2 className="mr-2 h-4 w-4" />
                 Delete Selected
@@ -299,77 +389,27 @@ export default function GeneralTasksPage() {
                       />
                   </div>
               </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {canBatchManage && (
-                      <TableHead className="w-[50px] px-4">
-                        <Checkbox
-                          checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                          onCheckedChange={handleSelectAll}
-                          aria-label="Select all tasks"
-                        />
-                      </TableHead>
-                    )}
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                    {columnVisibility.client && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
-                    {columnVisibility.project && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
-                    {columnVisibility.members && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('members')}>Assign Members {getSortIndicator('members')}</Button></TableHead>}
-                    {columnVisibility.dueDate && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>}
-                    {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
-                    {columnVisibility.priority && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
-                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sortedTasks && sortedTasks.length > 0 ? (
-                    sortedTasks.map(task => {
-                      const currentUserTaskRole = task.members?.find(m => m.uid === profile?.uid)?.role;
-                      const isAssignedAssistant = task.assistanceUids?.includes(profile?.uid || '');
-                      const canAccess = canManage || currentUserTaskRole || isAssignedAssistant;
-                      return (
-                      <TableRow 
-                        key={task.id} 
-                        data-state={selectedTaskIds.includes(task.id) ? "selected" : ""}
-                        onClick={() => canAccess && router.push(`/general-tasks/${task.id}/edit`)}
-                        className={canAccess ? "cursor-pointer" : ""}
-                      >
-                        {canBatchManage && (
-                          <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                              checked={selectedTaskIds.includes(task.id)}
-                              onCheckedChange={(checked) => handleSelect(task.id, !!checked)}
-                              aria-label={`Select task ${task.title}`}
-                            />
-                          </TableCell>
-                        )}
-                        <TableCell className="font-medium">{task.title}</TableCell>
-                        {columnVisibility.client && <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>}
-                        {columnVisibility.project && <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>}
-                        {columnVisibility.members && <TableCell className="hidden md:table-cell">{task.members?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>}
-                        {columnVisibility.dueDate && <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>}
-                        {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell">{task.createdAt ? format(new Date(task.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
-                        {columnVisibility.priority && 
-                          <TableCell className="hidden md:table-cell">
-                            <Badge variant="outline" className={cn(priorityStyles[task.priority])}>{task.priority}</Badge>
-                          </TableCell>
-                        }
-                        {columnVisibility.status && 
-                          <TableCell>
-                            <Badge variant="outline" className={cn(statusStyles[task.status])}>{task.status}</Badge>
-                          </TableCell>
-                        }
-                      </TableRow>
-                    )})
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={colSpan} className="text-center h-24">
-                        {searchTerm ? 'No results found.' : 'No general tasks found.'}
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+
+              <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4">
+                  <TabsTrigger value="open" className="flex items-center gap-2">
+                    <ClipboardList className="h-4 w-4" />
+                    Open
+                    <Badge variant="secondary" className="ml-1 h-5 px-1.5">{openTasks.length}</Badge>
+                  </TabsTrigger>
+                  <TabsTrigger value="done" className="flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4" />
+                    Done
+                    <Badge variant="secondary" className="ml-1 h-5 px-1.5">{doneTasks.length}</Badge>
+                  </TabsTrigger>
+                </TabsList>
+                <TabsContent value="open">
+                  {renderTaskTable(openTasks)}
+                </TabsContent>
+                <TabsContent value="done">
+                  {renderTaskTable(doneTasks)}
+                </TabsContent>
+              </Tabs>
             </>
           )}
         </CardContent>
@@ -380,7 +420,7 @@ export default function GeneralTasksPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the {numSelected} selected task(s). This action cannot be undone.
+              This will permanently delete the {selectedTaskIds.length} selected task(s). This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
