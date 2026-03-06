@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -441,10 +441,10 @@ export default function SiteDetailPage() {
                 <Tabs value={activeTab} onValueChange={setActiveTab}>
                     <CardHeader>
                         <div className="flex justify-between items-center">
-                            <TabsList>
-                                <TabsTrigger value="nvrs">NVRs</TabsTrigger>
-                                <TabsTrigger value="cameras">Cameras</TabsTrigger>
-                                <TabsTrigger value="other-devices">Other Devices</TabsTrigger>
+                            <TabsList className="bg-muted p-1">
+                                <TabsTrigger value="nvrs" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><HardDrive className="h-4 w-4" /> NVRs</TabsTrigger>
+                                <TabsTrigger value="cameras" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Video className="h-4 w-4" /> Cameras</TabsTrigger>
+                                <TabsTrigger value="other-devices" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Package className="h-4 w-4" /> Other Devices</TabsTrigger>
                             </TabsList>
                             <div className="flex items-center gap-2">
                                 {activeTab === 'nvrs' && ( siteDetail.siteType === 'CCTV' ? (<Button asChild><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add NVRs.</p></TooltipContent></Tooltip></TooltipProvider>))}

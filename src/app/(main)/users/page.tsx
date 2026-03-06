@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -11,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -234,7 +233,7 @@ export default function UsersPage() {
 
   const numSelected = selectedUserIds.length;
   const allSelected = usersForCurrentTab && usersForCurrentTab.length > 0 && numSelected === usersForCurrentTab.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (usersForCurrentTab?.length || 0);
+  const isIndeterminate = numSelected > 0 && numSelected < usersForCurrentTab?.length;
 
   if (isLoading || (userProfile && userProfile.role !== 'admin')) {
     return (
@@ -426,9 +425,9 @@ export default function UsersPage() {
                 </DropdownMenu>
             </div>
             <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
-                <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="company">Company Users</TabsTrigger>
-                    <TabsTrigger value="client">Client Users</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4 bg-muted p-1">
+                    <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Company Users <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
+                    <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Client Users <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
                 </TabsList>
                 <TabsContent value="company">
                     {renderUserTable(companyUsers)}

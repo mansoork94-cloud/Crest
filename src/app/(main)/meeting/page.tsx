@@ -3,7 +3,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, Columns, ExternalLink, MapPin, ArrowUp, ArrowDown } from "lucide-react";
+import { PlusCircle, Trash2, Search, Columns, ExternalLink, MapPin, ArrowUp, ArrowDown, Video, CheckCircle2, Clock } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -424,16 +424,19 @@ export default function MeetingPage() {
               <DropdownMenuContent align="end">
                 <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                {Object.keys(columnVisibility).map((key) => (
-                  <DropdownMenuCheckboxItem
-                    key={key}
-                    className="capitalize"
-                    checked={columnVisibility[key as keyof typeof columnVisibility]}
-                    onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
-                  >
-                    {key === 'createdAt' ? 'Created At' : key === 'locationLink' ? 'Location/Link' : key === 'meetingType' ? 'Type' : key.replace(/([A-Z])/g, ' $1')}
-                  </DropdownMenuCheckboxItem>
-                ))}
+                {Object.keys(columnVisibility).map((key) => {
+                  if (key === 'members' && !canManageGlobal) return null;
+                  return (
+                    <DropdownMenuCheckboxItem
+                      key={key}
+                      className="capitalize"
+                      checked={columnVisibility[key as keyof typeof columnVisibility]}
+                      onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
+                    >
+                      {key === 'createdAt' ? 'Created At' : key === 'locationLink' ? 'Location/Link' : key === 'meetingType' ? 'Type' : key.replace(/([A-Z])/g, ' $1')}
+                    </DropdownMenuCheckboxItem>
+                  );
+                })}
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -460,10 +463,10 @@ export default function MeetingPage() {
               </div>
               
               <Tabs defaultValue="unattended">
-                <TabsList className="grid w-full grid-cols-3">
-                  <TabsTrigger value="unattended">Unattended</TabsTrigger>
-                  <TabsTrigger value="attended">Attended</TabsTrigger>
-                  <TabsTrigger value="postponed">Postponed</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4 bg-muted p-1">
+                  <TabsTrigger value="unattended" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Clock className="h-4 w-4"/>Unattended <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{unattendedMeetings.length}</Badge></TabsTrigger>
+                  <TabsTrigger value="attended" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><CheckCircle2 className="h-4 w-4"/>Attended <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{attendedMeetings.length}</Badge></TabsTrigger>
+                  <TabsTrigger value="postponed" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Video className="h-4 w-4"/>Postponed <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{postponedMeetings.length}</Badge></TabsTrigger>
                 </TabsList>
                 <TabsContent value="unattended" className="mt-4">
                   {renderMeetingTable(unattendedMeetings)}

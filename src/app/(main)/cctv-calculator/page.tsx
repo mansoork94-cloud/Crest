@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal } from 'lucide-react';
+import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal, Calendar, HardDrive } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
@@ -14,6 +14,7 @@ import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { SiteDetail, Camera, NVR } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
+import { Badge } from '@/components/ui/badge';
 
 type CameraConfig = {
   id: string;
@@ -562,12 +563,12 @@ export default function CctvCalculatorPage() {
 
         <Tabs value={activeNvrId} onValueChange={setActiveNvrId} className="w-full">
             <div className="flex items-center border-b overflow-x-auto no-scrollbar">
-                <TabsList className="mb-[-1px] bg-transparent h-auto">
+                <TabsList className="mb-[-1px] bg-muted h-auto p-1">
                     {nvrs.map((nvr) => (
                         <TabsTrigger 
                           key={nvr.id} 
                           value={nvr.id} 
-                          className="relative group pr-8 flex items-center gap-2 data-[state=active]:bg-background"
+                          className="relative group pr-8 flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                           draggable
                           onDragStart={(e) => handleDragStart(e, nvr.id)}
                           onDragOver={(e) => handleDragOver(e, nvr.id)}
@@ -602,9 +603,9 @@ export default function CctvCalculatorPage() {
                 <TabsContent key={nvr.id} value={nvr.id} className="mt-4">
                      <Tabs defaultValue="days" className="w-full">
                         <div className="flex justify-center">
-                            <TabsList className="grid w-full max-w-md grid-cols-2 mb-4">
-                                <TabsTrigger value="days">Calculate Recording Days</TabsTrigger>
-                                <TabsTrigger value="storage">Calculate Storage</TabsTrigger>
+                            <TabsList className="grid w-full max-w-md grid-cols-2 mb-4 bg-muted p-1">
+                                <TabsTrigger value="days" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Calendar className="h-4 w-4" /> Calculate Recording Days</TabsTrigger>
+                                <TabsTrigger value="storage" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><HardDrive className="h-4 w-4" /> Calculate Storage</TabsTrigger>
                             </TabsList>
                         </div>
 
