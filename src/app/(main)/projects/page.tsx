@@ -1,8 +1,9 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Search, Columns, ArrowUp, ArrowDown, FolderKanban, CheckCircle2 } from 'lucide-react';
+import { PlusCircle, Search, Columns, ArrowUp, ArrowDown, FolderKanban, CheckCircle2, FileCheck } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
@@ -105,9 +106,10 @@ export default function ProjectsPage() {
     return sortableItems;
   }, [filteredProjects, sortConfig]);
 
-  const { activeProjects, accomplishedProjects } = useMemo(() => {
+  const { activeProjects, accomplishedProjects, handoverProjects } = useMemo(() => {
     const active: Project[] = [];
     const accomplished: Project[] = [];
+    const handover: Project[] = [];
 
     sortedProjects.forEach(project => {
       const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
@@ -129,16 +131,18 @@ export default function ProjectsPage() {
         }
       }
       
-      const handoverAccepted = allHandovers?.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
+      const handoverActive = allHandovers?.some(h => h.projectId === project.id && h.status !== 'declined');
 
-      if (isAccomplishedByProgress && handoverAccepted) {
+      if (handoverActive) {
+        handover.push(project);
+      } else if (isAccomplishedByProgress) {
         accomplished.push(project);
       } else {
         active.push(project);
       }
     });
 
-    return { activeProjects: active, accomplishedProjects: accomplished };
+    return { activeProjects: active, accomplishedProjects: accomplished, handoverProjects: handover };
   }, [sortedProjects, allHandovers]);
 
   const isLoading = isProjectsLoading || isAuthLoading || isHandoversLoading || isAllUsersLoading;
@@ -166,29 +170,6 @@ export default function ProjectsPage() {
         </Card>
       </div>
     )
-  }
-
-  if (projects.length === 0 && !searchTerm) {
-    return (
-      <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed shadow-sm m-6">
-        <div className="flex flex-col items-center gap-1 text-center p-4">
-          <h3 className="text-2xl font-bold tracking-tight font-headline">
-            No Projects Yet
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            {isClient ? 'You have not been assigned to any projects.' : 'Get started by creating your first project.'}
-          </p>
-          {profile?.role === 'admin' && (
-            <Button className="mt-4" asChild>
-                <Link href="/projects/new">
-                    <PlusCircle />
-                    Create Project
-                </Link>
-            </Button>
-          )}
-        </div>
-      </div>
-    );
   }
 
   const renderProjectTable = (projectList: Project[]) => {
@@ -360,7 +341,7 @@ export default function ProjectsPage() {
             </div>
           </div>
           <Tabs defaultValue="active">
-            <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4">
+            <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4">
               <TabsTrigger value="active" className="flex items-center gap-2">
                 <FolderKanban className="h-4 w-4" />
                 Active
@@ -371,6 +352,11 @@ export default function ProjectsPage() {
                 Accomplished
                 <Badge variant="secondary" className="ml-1 h-5 px-1.5">{accomplishedProjects.length}</Badge>
               </TabsTrigger>
+              <TabsTrigger value="handover" className="flex items-center gap-2">
+                <FileCheck className="h-4 w-4" />
+                Handover
+                <Badge variant="secondary" className="ml-1 h-5 px-1.5">{handoverProjects.length}</Badge>
+              </TabsTrigger>
             </TabsList>
             <TabsContent value="active">
               <div className="mt-4 rounded-md border">
@@ -380,6 +366,11 @@ export default function ProjectsPage() {
             <TabsContent value="accomplished">
               <div className="mt-4 rounded-md border">
                 {renderProjectTable(accomplishedProjects)}
+              </div>
+            </TabsContent>
+            <TabsContent value="handover">
+              <div className="mt-4 rounded-md border">
+                {renderProjectTable(handoverProjects)}
               </div>
             </TabsContent>
           </Tabs>

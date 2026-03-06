@@ -1,10 +1,7 @@
+
 {
   "name": "Crest",
   "short_name": "Crest",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#ffffff",
-  "theme_color": "#6AB475",
   "icons": [
     {
       "src": "/favicon.ico",
@@ -12,5 +9,9 @@
       "type": "image/x-icon"
     }
   ],
+  "start_url": "/dashboard",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6AB475",
   "gcm_sender_id": "103953800507"
 }
