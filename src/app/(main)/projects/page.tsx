@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { PlusCircle, Search, Columns, ArrowUp, ArrowDown, FolderKanban, CheckCircle2, FileCheck } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
@@ -9,10 +9,10 @@ import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useAuth, useCollection, useFirestore, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { collection } from 'firebase/firestore';
+import { collection, doc } from 'firebase/firestore';
 import type { ProjectHandover, UserProfile, Project } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { useRouter } from 'next/navigation';
@@ -49,6 +49,27 @@ export default function ProjectsPage() {
     workScopes: false,
     tasks: true,
   });
+
+  useEffect(() => {
+    if (profile?.dashboardSettings?.projectColumns) {
+      setColumnVisibility(profile.dashboardSettings.projectColumns);
+    }
+  }, [profile]);
+
+  const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
+    if (!profile || !firestore) return;
+
+    const newVisibility = {
+        ...columnVisibility,
+        [key]: value,
+    };
+    setColumnVisibility(newVisibility);
+
+    const userDocRef = doc(firestore, 'users', profile.uid);
+    updateDocumentNonBlocking(userDocRef, {
+        'dashboardSettings.projectColumns': newVisibility,
+    });
+  };
 
   const handoversCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -303,6 +324,19 @@ export default function ProjectsPage() {
               <CardTitle>Project Management</CardTitle>
               <CardDescription>View, search, and manage projects.</CardDescription>
             </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between py-4">
+            <div className="relative w-full max-w-sm">
+              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name, client, or category..."
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="pl-8"
+              />
+            </div>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
@@ -318,7 +352,7 @@ export default function ProjectsPage() {
                     className="capitalize"
                     checked={columnVisibility[key as keyof typeof columnVisibility]}
                     onCheckedChange={(value) =>
-                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                      handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
                     }
                   >
                     {key.replace(/([A-Z])/g, ' $1')}
@@ -326,19 +360,6 @@ export default function ProjectsPage() {
                 ))}
               </DropdownMenuContent>
             </DropdownMenu>
-          </div>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center py-4">
-            <div className="relative w-full max-w-sm">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search by name, client, or category..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                className="pl-8"
-              />
-            </div>
           </div>
           <Tabs defaultValue="active">
             <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4 bg-muted">

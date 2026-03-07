@@ -37,6 +37,15 @@ export type DashboardSettings = {
         totalQtyDone: boolean;
         users: boolean;
     };
+    projectColumns?: {
+        members: boolean;
+        category: boolean;
+        client: boolean;
+        createdAt: boolean;
+        startDate: boolean;
+        workScopes: boolean;
+        tasks: boolean;
+    };
     siteDetailsCameraColumns?: {
         level: boolean;
         drawingNumber: boolean;
