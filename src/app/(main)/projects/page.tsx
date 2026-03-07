@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -337,57 +336,59 @@ export default function ProjectsPage() {
                 className="pl-8"
               />
             </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <Columns className="mr-2 h-4 w-4" /> Columns
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {Object.keys(columnVisibility).map((key) => (
-                  <DropdownMenuCheckboxItem
-                    key={key}
-                    className="capitalize"
-                    checked={columnVisibility[key as keyof typeof columnVisibility]}
-                    onCheckedChange={(value) =>
-                      handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
-                    }
-                  >
-                    {key.replace(/([A-Z])/g, ' $1')}
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
           <Tabs defaultValue="active">
-            <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4 bg-muted">
-              <TabsTrigger 
-                value="active" 
-                className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-              >
-                <FolderKanban className="h-4 w-4" />
-                Active
-                <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{activeProjects.length}</Badge>
-              </TabsTrigger>
-              <TabsTrigger 
-                value="accomplished" 
-                className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                Accomplished
-                <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{accomplishedProjects.length}</Badge>
-              </TabsTrigger>
-              <TabsTrigger 
-                value="handover" 
-                className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-              >
-                <FileCheck className="h-4 w-4" />
-                Handover
-                <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{handoverProjects.length}</Badge>
-              </TabsTrigger>
-            </TabsList>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                <TabsList className="grid w-full grid-cols-3 max-w-[600px] bg-muted p-1">
+                    <TabsTrigger 
+                        value="active" 
+                        className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                    >
+                        <FolderKanban className="h-4 w-4" />
+                        Active
+                        <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{activeProjects.length}</Badge>
+                    </TabsTrigger>
+                    <TabsTrigger 
+                        value="accomplished" 
+                        className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                    >
+                        <CheckCircle2 className="h-4 w-4" />
+                        Accomplished
+                        <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{accomplishedProjects.length}</Badge>
+                    </TabsTrigger>
+                    <TabsTrigger 
+                        value="handover" 
+                        className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                    >
+                        <FileCheck className="h-4 w-4" />
+                        Handover
+                        <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{handoverProjects.length}</Badge>
+                    </TabsTrigger>
+                </TabsList>
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline">
+                            <Columns className="mr-2 h-4 w-4" /> Columns
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {Object.keys(columnVisibility).map((key) => (
+                            <DropdownMenuCheckboxItem
+                                key={key}
+                                className="capitalize"
+                                checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                onCheckedChange={(value) =>
+                                    handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
+                                }
+                            >
+                                {key.replace(/([A-Z])/g, ' $1')}
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                    </DropdownMenuContent>
+                </DropdownMenu>
+            </div>
             <TabsContent value="active">
               <div className="mt-4 rounded-md border overflow-hidden">
                 {renderProjectTable(activeProjects)}
