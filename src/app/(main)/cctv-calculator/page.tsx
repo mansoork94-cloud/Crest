@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal, Calendar, HardDrive } from 'lucide-react';
+import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal, Calendar, HardDrive, Check, ChevronsUpDown } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
@@ -15,6 +15,8 @@ import { collection } from 'firebase/firestore';
 import type { SiteDetail, Camera, NVR } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 
 type CameraConfig = {
   id: string;
@@ -84,6 +86,7 @@ export default function CctvCalculatorPage() {
   const firestore = useFirestore();
   const { toast } = useToast();
   const [selectedSiteId, setSelectedSiteId] = useState<string>('');
+  const [openSitePopover, setOpenSitePopover] = useState(false);
 
   useEffect(() => {
     try {
@@ -525,27 +528,57 @@ export default function CctvCalculatorPage() {
             <CardHeader>
                 <CardTitle>Import from Site</CardTitle>
                 <CardDescription>
-                    Select a site to automatically load its camera configurations into the calculator.
+                    Search and select a site to automatically load its configurations.
                 </CardDescription>
             </CardHeader>
             <CardContent>
                 <div className="flex items-end gap-4">
                     <div className="grid gap-2 flex-1">
-                        <Label htmlFor="site-select">Site</Label>
-                        <Select value={selectedSiteId} onValueChange={setSelectedSiteId} disabled={isSiteDetailsLoading}>
-                            <SelectTrigger id="site-select">
-                                <SelectValue placeholder="Select a site..." />
-                            </SelectTrigger>
-                            <SelectContent>
-                                {isSiteDetailsLoading ? (
-                                    <SelectItem value="loading" disabled>Loading sites...</SelectItem>
-                                ) : (
-                                    siteDetails?.map(site => (
-                                        <SelectItem key={site.id} value={site.id}>{site.name}</SelectItem>
-                                    ))
-                                )}
-                            </SelectContent>
-                        </Select>
+                        <Label htmlFor="site-combobox">Site</Label>
+                        <Popover open={openSitePopover} onOpenChange={setOpenSitePopover}>
+                            <PopoverTrigger asChild>
+                                <Button
+                                    variant="outline"
+                                    role="combobox"
+                                    aria-expanded={openSitePopover}
+                                    className={cn("w-full justify-between h-10", !selectedSiteId && "text-muted-foreground")}
+                                    disabled={isSiteDetailsLoading}
+                                >
+                                    {selectedSiteId
+                                        ? siteDetails?.find(site => site.id === selectedSiteId)?.name
+                                        : "Select a site..."}
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                <Command>
+                                    <CommandInput placeholder="Search site..." />
+                                    <CommandList>
+                                        <CommandEmpty>No site found.</CommandEmpty>
+                                        <CommandGroup>
+                                            {siteDetails?.map(site => (
+                                                <CommandItem
+                                                    key={site.id}
+                                                    value={site.name}
+                                                    onSelect={() => {
+                                                        setSelectedSiteId(site.id === selectedSiteId ? "" : site.id)
+                                                        setOpenSitePopover(false)
+                                                    }}
+                                                >
+                                                    <Check
+                                                        className={cn(
+                                                            "mr-2 h-4 w-4",
+                                                            site.id === selectedSiteId ? "opacity-100" : "opacity-0"
+                                                        )}
+                                                    />
+                                                    {site.name}
+                                                </CommandItem>
+                                            ))}
+                                        </CommandGroup>
+                                    </CommandList>
+                                </Command>
+                            </PopoverContent>
+                        </Popover>
                     </div>
                     <Button onClick={handleImportFromSite} disabled={!selectedSiteId || areCamerasLoading || areNvrsLoading}>
                         {areCamerasLoading || areNvrsLoading ? 'Loading Site Data...' : 'Import Data'}
