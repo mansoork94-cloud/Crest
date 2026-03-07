@@ -1,6 +1,12 @@
+
 {
   "name": "Crest",
   "short_name": "Crest",
+  "description": "Enterprise Project Management Solutions",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#6AB475",
   "icons": [
     {
       "src": "/favicon.ico",
@@ -8,9 +14,5 @@
       "type": "image/x-icon"
     }
   ],
-  "start_url": "/",
-  "display": "standalone",
-  "theme_color": "#6AB475",
-  "background_color": "#ffffff",
   "gcm_sender_id": "103953800507"
 }
