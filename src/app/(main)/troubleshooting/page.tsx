@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -406,30 +405,6 @@ export default function TroubleshootingPage() {
                 Manage all troubleshooting sessions.
               </CardDescription>
             </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <Columns className="mr-2 h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {Object.keys(columnVisibility).map((key) => {
-                  if (key === 'members' && !canManageGlobal) return null;
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={key}
-                      className="capitalize"
-                      checked={columnVisibility[key as keyof typeof columnVisibility]}
-                      onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
-                    >
-                      {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
-                    </DropdownMenuCheckboxItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
         </CardHeader>
         <CardContent>
@@ -454,32 +429,58 @@ export default function TroubleshootingPage() {
               </div>
               
               <Tabs defaultValue="open">
-                <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4 bg-muted p-1">
-                  <TabsTrigger 
-                    value="open" 
-                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                  >
-                    <Clock className="h-4 w-4" />
-                    Open
-                    <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{openTroubleshootings.length}</Badge>
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="resolved" 
-                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Resolved
-                    <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{resolvedTroubleshootings.length}</Badge>
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="cancelled" 
-                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                  >
-                    <X className="h-4 w-4" />
-                    Cancelled
-                    <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{cancelledTroubleshootings.length}</Badge>
-                  </TabsTrigger>
-                </TabsList>
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                    <TabsList className="grid w-full grid-cols-3 max-w-[600px] bg-muted p-1">
+                        <TabsTrigger 
+                            value="open" 
+                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        >
+                            <Clock className="h-4 w-4" />
+                            Open
+                            <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{openTroubleshootings.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="resolved" 
+                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        >
+                            <CheckCircle2 className="h-4 w-4" />
+                            Resolved
+                            <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{resolvedTroubleshootings.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="cancelled" 
+                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        >
+                            <X className="h-4 w-4" />
+                            Cancelled
+                            <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{cancelledTroubleshootings.length}</Badge>
+                        </TabsTrigger>
+                    </TabsList>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline">
+                                <Columns className="mr-2 h-4 w-4" /> Columns
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {Object.keys(columnVisibility).map((key) => {
+                                if (key === 'members' && !canManageGlobal) return null;
+                                return (
+                                    <DropdownMenuCheckboxItem
+                                        key={key}
+                                        className="capitalize"
+                                        checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                        onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
+                                    >
+                                        {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                                    </DropdownMenuCheckboxItem>
+                                );
+                            })}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
                 <TabsContent value="open" className="mt-4">
                   <div className="rounded-md border overflow-hidden">
                     {renderTroubleshootingTable(openTroubleshootings)}
