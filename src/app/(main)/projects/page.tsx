@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -43,7 +44,7 @@ export default function ProjectsPage() {
     members: true,
     category: true,
     client: true,
-    createdAt: false,
+    createdAt: true,
     startDate: true,
     workScopes: false,
     tasks: true,
