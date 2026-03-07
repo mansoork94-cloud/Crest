@@ -21,11 +21,11 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 type CameraConfig = {
   id: string;
   cameraType: string;
-  cameras: number;
+  cameras: number | string;
   videoStandard: string;
   compression: string;
-  bitrate: number;
-  frameRate: number;
+  bitrate: number | string;
+  frameRate: number | string;
   resolution: string;
 };
 
@@ -33,12 +33,12 @@ type NvrConfig = {
   id: string;
   name: string;
   cameraConfigs: CameraConfig[];
-  storageDays: number;
+  storageDays: number | string;
   totalStorageTB: number;
   usableStorageTB: number;
-  availableStorage: number;
+  availableStorage: number | string;
   calculatedDays: number;
-  recordingHours: number;
+  recordingHours: number | string;
 };
 
 const createDefaultCameraConfig = (): CameraConfig => ({
@@ -50,6 +50,17 @@ const createDefaultCameraConfig = (): CameraConfig => ({
   bitrate: 2048,
   frameRate: 25,
   resolution: '1920x1080',
+});
+
+const createBlankCameraConfig = (): CameraConfig => ({
+  id: `cam-${Date.now()}-${Math.random()}`,
+  cameraType: '',
+  cameras: '',
+  videoStandard: '',
+  compression: '',
+  bitrate: '',
+  frameRate: '',
+  resolution: '',
 });
 
 const createDefaultNvr = (index: number): NvrConfig => ({
@@ -64,19 +75,31 @@ const createDefaultNvr = (index: number): NvrConfig => ({
   recordingHours: 24,
 });
 
+const createBlankNvr = (index: number): NvrConfig => ({
+  id: `nvr-${Date.now()}-${index}`,
+  name: `NVR ${index}`,
+  cameraConfigs: [createBlankCameraConfig()],
+  storageDays: '',
+  totalStorageTB: 0,
+  usableStorageTB: 0,
+  availableStorage: '',
+  calculatedDays: 0,
+  recordingHours: '',
+});
+
 const LOCAL_STORAGE_KEY = 'cctvCalculatorState';
 
 export default function CctvCalculatorPage() {
   const [nvrs, setNvrs] = useState<NvrConfig[]>(() => {
     if (typeof window === 'undefined') {
-      return [createDefaultNvr(1)];
+      return [createBlankNvr(1)];
     }
     try {
       const savedState = window.localStorage.getItem(LOCAL_STORAGE_KEY);
-      return savedState ? JSON.parse(savedState) : [createDefaultNvr(1)];
+      return savedState ? JSON.parse(savedState) : [createBlankNvr(1)];
     } catch (error) {
       console.error('Error reading from localStorage', error);
-      return [createDefaultNvr(1)];
+      return [createBlankNvr(1)];
     }
   });
   
@@ -146,16 +169,7 @@ export default function CctvCalculatorPage() {
   const addCameraConfigRow = (nvrId: string) => {
     const nvr = nvrs.find(n => n.id === nvrId);
     if (!nvr) return;
-    const newCameraConfig = {
-      id: `cam-${Date.now()}-${Math.random()}`,
-      cameraType: 'Identification',
-      cameras: 1,
-      videoStandard: 'PAL',
-      compression: 'H.265',
-      bitrate: 2048,
-      frameRate: 25,
-      resolution: '1920x1080',
-    };
+    const newCameraConfig = createDefaultCameraConfig();
     updateNvrState(nvrId, { cameraConfigs: [...nvr.cameraConfigs, newCameraConfig] });
   };
 
@@ -187,24 +201,29 @@ export default function CctvCalculatorPage() {
     if (typeof window !== 'undefined') {
       window.localStorage.removeItem(LOCAL_STORAGE_KEY);
     }
-    const initialNvrs = [createDefaultNvr(1)];
+    const initialNvrs = [createBlankNvr(1)];
     setNvrs(initialNvrs);
     setActiveNvrId(initialNvrs[0].id);
     setSelectedSiteId('');
     toast({
       title: 'Calculator Reset',
-      description: 'The calculator has been reset to its default state.',
+      description: 'The calculator has been cleared and reset to a blank state.',
     });
   };
 
   const getCalculatedStorage = (nvr: NvrConfig): Partial<NvrConfig> => {
     const totalKbps = nvr.cameraConfigs.reduce((acc, config) => {
-      return acc + (Number(config.cameras) * Number(config.bitrate));
+      const cams = Number(config.cameras) || 0;
+      const bit = Number(config.bitrate) || 0;
+      return acc + (cams * bit);
     }, 0);
 
-    if (totalKbps > 0 && nvr.recordingHours > 0) {
-      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * nvr.recordingHours) / (1024 * 1024 * 1024);
-      const totalTb = kbpsToTbPerDay * nvr.storageDays;
+    const recordingHours = Number(nvr.recordingHours) || 0;
+    const storageDays = Number(nvr.storageDays) || 0;
+
+    if (totalKbps > 0 && recordingHours > 0) {
+      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * recordingHours) / (1024 * 1024 * 1024);
+      const totalTb = kbpsToTbPerDay * storageDays;
       const usableTb = totalTb / 0.9;
       return { totalStorageTB: totalTb, usableStorageTB: usableTb, calculatedDays: 0 };
     }
@@ -213,13 +232,18 @@ export default function CctvCalculatorPage() {
   
   const getCalculatedDays = (nvr: NvrConfig): Partial<NvrConfig> => {
     const totalKbps = nvr.cameraConfigs.reduce((acc, config) => {
-      return acc + (Number(config.cameras) * Number(config.bitrate));
+      const cams = Number(config.cameras) || 0;
+      const bit = Number(config.bitrate) || 0;
+      return acc + (cams * bit);
     }, 0);
 
-    if (totalKbps > 0 && nvr.recordingHours > 0 && nvr.availableStorage > 0) {
-      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * nvr.recordingHours) / (1024 * 1024 * 1024);
+    const recordingHours = Number(nvr.recordingHours) || 0;
+    const availableStorage = Number(nvr.availableStorage) || 0;
+
+    if (totalKbps > 0 && recordingHours > 0 && availableStorage > 0) {
+      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * recordingHours) / (1024 * 1024 * 1024);
       if (kbpsToTbPerDay > 0) {
-        const usableStorage = nvr.availableStorage * 0.9;
+        const usableStorage = availableStorage * 0.9;
         const days = usableStorage / kbpsToTbPerDay;
         return { calculatedDays: days, totalStorageTB: 0, usableStorageTB: 0 };
       }
@@ -331,14 +355,14 @@ export default function CctvCalculatorPage() {
         });
 
         const nvrData = siteNvrs?.find(nvr => nvr.nvrNumber === nvrName);
-        let availableStorage = 1; // default
+        let availableStorage: number | string = 1; // default
         if (nvrData && nvrData.hdds) {
-            availableStorage = nvrData.hdds.reduce((total, hdd) => {
+            const calculated = nvrData.hdds.reduce((total, hdd) => {
                 const sizeInTB = parseInt(hdd.size.replace(/tb/i, '').trim(), 10);
                 if (isNaN(sizeInTB)) return total;
                 return total + (sizeInTB * (hdd.count || 1));
             }, 0);
-            if (availableStorage === 0) availableStorage = 1; // prevent division by zero if hdds are present but have no size.
+            if (calculated > 0) availableStorage = calculated;
         }
 
         return {
@@ -428,7 +452,7 @@ export default function CctvCalculatorPage() {
               id={`cameras-${config.id}`}
               type="number"
               value={config.cameras}
-              onChange={(e) => handleConfigChange(nvr.id, config.id, 'cameras', Number(e.target.value))}
+              onChange={(e) => handleConfigChange(nvr.id, config.id, 'cameras', e.target.value === '' ? '' : Number(e.target.value))}
               min="1"
               className="w-full lg:w-24"
             />
@@ -463,7 +487,7 @@ export default function CctvCalculatorPage() {
               id={`bitrate-${config.id}`}
               type="number"
               value={config.bitrate}
-              onChange={(e) => handleConfigChange(nvr.id, config.id, 'bitrate', Number(e.target.value))}
+              onChange={(e) => handleConfigChange(nvr.id, config.id, 'bitrate', e.target.value === '' ? '' : Number(e.target.value))}
               min="1"
               step="128"
             />
@@ -474,7 +498,7 @@ export default function CctvCalculatorPage() {
               id={`frameRate-${config.id}`}
               type="number"
               value={config.frameRate}
-              onChange={(e) => handleConfigChange(nvr.id, config.id, 'frameRate', Number(e.target.value))}
+              onChange={(e) => handleConfigChange(nvr.id, config.id, 'frameRate', e.target.value === '' ? '' : Number(e.target.value))}
               min="1"
               className="w-full lg:w-24"
             />
@@ -518,7 +542,7 @@ export default function CctvCalculatorPage() {
   return (
     <div>
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-headline font-bold">CCTV Disk Calculator</h1>
+        <h1 className="text-3xl font-headline font-bold text-primary">CCTV Disk Calculator</h1>
         <Button onClick={handleResetCalculator} variant="outline">
           <RefreshCw className="mr-2 h-4 w-4" /> Reset Calculator
         </Button>
@@ -663,14 +687,14 @@ export default function CctvCalculatorPage() {
                                             id={`recordingHours2-${nvr.id}`}
                                             type="number"
                                             value={nvr.recordingHours}
-                                            onChange={(e) => updateNvrState(nvr.id, { recordingHours: Number(e.target.value) })}
+                                            onChange={(e) => updateNvrState(nvr.id, { recordingHours: e.target.value === '' ? '' : Number(e.target.value) })}
                                             max="24"
                                             min="1"
                                             />
                                         </div>
                                         <div className="grid gap-2">
                                             <Label htmlFor={`availableStorage-${nvr.id}`}>Available Storage (TB)</Label>
-                                            <Input id={`availableStorage-${nvr.id}`} type="number" value={nvr.availableStorage} onChange={(e) => updateNvrState(nvr.id, { availableStorage: Number(e.target.value) })} min="0.1" step="0.1"/>
+                                            <Input id={`availableStorage-${nvr.id}`} type="number" value={nvr.availableStorage} onChange={(e) => updateNvrState(nvr.id, { availableStorage: e.target.value === '' ? '' : Number(e.target.value) })} min="0.1" step="0.1"/>
                                         </div>
                                     </div>
                                     <div className="flex items-center gap-2">
@@ -685,7 +709,7 @@ export default function CctvCalculatorPage() {
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2">
                                         <div>
                                             <p className="text-sm text-muted-foreground">Total Cameras</p>
-                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0)}</p>
+                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + (Number(config.cameras) || 0), 0)}</p>
                                         </div>
                                         <div>
                                             <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
@@ -718,14 +742,14 @@ export default function CctvCalculatorPage() {
                                             id={`recordingHours-${nvr.id}`}
                                             type="number"
                                             value={nvr.recordingHours}
-                                            onChange={(e) => updateNvrState(nvr.id, { recordingHours: Number(e.target.value) })}
+                                            onChange={(e) => updateNvrState(nvr.id, { recordingHours: e.target.value === '' ? '' : Number(e.target.value) })}
                                             max="24"
                                             min="1"
                                             />
                                         </div>
                                         <div className="grid gap-2">
                                             <Label htmlFor={`storageDays-${nvr.id}`}>Days of Storage</Label>
-                                            <Input id={`storageDays-${nvr.id}`} type="number" value={nvr.storageDays} onChange={(e) => updateNvrState(nvr.id, { storageDays: Number(e.target.value) })} min="1"/>
+                                            <Input id={`storageDays-${nvr.id}`} type="number" value={nvr.storageDays} onChange={(e) => updateNvrState(nvr.id, { storageDays: e.target.value === '' ? '' : Number(e.target.value) })} min="1"/>
                                         </div>
                                     </div>
                                      <div className="flex items-center gap-2">
@@ -740,7 +764,7 @@ export default function CctvCalculatorPage() {
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg border p-4 w-full">
                                         <div>
                                             <p className="text-sm text-muted-foreground">Total Cameras</p>
-                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + Number(config.cameras), 0)}</p>
+                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + (Number(config.cameras) || 0), 0)}</p>
                                         </div>
                                         <div>
                                             <p className="text-sm text-muted-foreground">Required Net Storage</p>
