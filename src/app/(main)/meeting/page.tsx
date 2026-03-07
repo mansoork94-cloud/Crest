@@ -307,7 +307,7 @@ export default function MeetingPage() {
         <TableBody>
           {meetings && meetings.length > 0 ? (
             meetings.map(meeting => {
-              const currentUserMeetingRole = meeting.members?.find(m => m.uid === profile?.uid)?.role;
+              const currentUserMeetingRole = meeting.members.find(m => m.uid === profile?.uid)?.role;
               const canEditMeeting = canManageGlobal || currentUserMeetingRole === 'owner' || currentUserMeetingRole === 'editor';
               return (
               <TableRow 
@@ -408,38 +408,10 @@ export default function MeetingPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-center">
-            <div>
-              <CardTitle>Meeting Management</CardTitle>
-              <CardDescription>
-                Manage all meetings organized by your team.
-              </CardDescription>
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <Columns className="mr-2 h-4 w-4" />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {Object.keys(columnVisibility).map((key) => {
-                  if (key === 'members' && !canManageGlobal) return null;
-                  return (
-                    <DropdownMenuCheckboxItem
-                      key={key}
-                      className="capitalize"
-                      checked={columnVisibility[key as keyof typeof columnVisibility]}
-                      onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
-                    >
-                      {key === 'createdAt' ? 'Created At' : key === 'locationLink' ? 'Location/Link' : key === 'meetingType' ? 'Type' : key.replace(/([A-Z])/g, ' $1')}
-                    </DropdownMenuCheckboxItem>
-                  );
-                })}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          <CardTitle>Meeting Management</CardTitle>
+          <CardDescription>
+            Manage all meetings organized by your team.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -463,19 +435,51 @@ export default function MeetingPage() {
               </div>
               
               <Tabs defaultValue="unattended">
-                <TabsList className="grid w-full grid-cols-3 max-w-[600px] mb-4 bg-muted p-1">
-                  <TabsTrigger value="unattended" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Clock className="h-4 w-4"/>Unattended <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{unattendedMeetings.length}</Badge></TabsTrigger>
-                  <TabsTrigger value="attended" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><CheckCircle2 className="h-4 w-4"/>Attended <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{attendedMeetings.length}</Badge></TabsTrigger>
-                  <TabsTrigger value="postponed" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Video className="h-4 w-4"/>Postponed <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{postponedMeetings.length}</Badge></TabsTrigger>
-                </TabsList>
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                    <TabsList className="grid w-full grid-cols-3 max-w-[600px] bg-muted p-1">
+                        <TabsTrigger value="unattended" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Clock className="h-4 w-4"/>Unattended <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{unattendedMeetings.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="attended" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><CheckCircle2 className="h-4 w-4"/>Attended <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{attendedMeetings.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="postponed" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Video className="h-4 w-4"/>Postponed <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{postponedMeetings.length}</Badge></TabsTrigger>
+                    </TabsList>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline">
+                                <Columns className="mr-2 h-4 w-4" /> Columns
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {Object.keys(columnVisibility).map((key) => {
+                                if (key === 'members' && !canManageGlobal) return null;
+                                return (
+                                    <DropdownMenuCheckboxItem
+                                        key={key}
+                                        className="capitalize"
+                                        checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                        onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
+                                    >
+                                        {key === 'createdAt' ? 'Created At' : key === 'locationLink' ? 'Location/Link' : key === 'meetingType' ? 'Type' : key.replace(/([A-Z])/g, ' $1')}
+                                    </DropdownMenuCheckboxItem>
+                                );
+                            })}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
                 <TabsContent value="unattended" className="mt-4">
-                  {renderMeetingTable(unattendedMeetings)}
+                  <div className="rounded-md border overflow-hidden">
+                    {renderMeetingTable(unattendedMeetings)}
+                  </div>
                 </TabsContent>
                 <TabsContent value="attended" className="mt-4">
-                  {renderMeetingTable(attendedMeetings)}
+                  <div className="rounded-md border overflow-hidden">
+                    {renderMeetingTable(attendedMeetings)}
+                  </div>
                 </TabsContent>
                 <TabsContent value="postponed" className="mt-4">
-                  {renderMeetingTable(postponedMeetings)}
+                  <div className="rounded-md border overflow-hidden">
+                    {renderMeetingTable(postponedMeetings)}
+                  </div>
                 </TabsContent>
               </Tabs>
             </>

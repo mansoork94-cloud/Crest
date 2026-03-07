@@ -338,36 +338,10 @@ export default function GeneralTasksPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-center">
-            <div>
-              <CardTitle>Task Management</CardTitle>
-              <CardDescription>
-                Manage all general tasks not assigned to a project.
-              </CardDescription>
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <Columns className="mr-2 h-4 w-4" />
-                  Columns
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {Object.keys(columnVisibility).map((key) => (
-                  <DropdownMenuCheckboxItem
-                    key={key}
-                    className="capitalize"
-                    checked={columnVisibility[key as keyof typeof columnVisibility]}
-                    onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
-                  >
-                    {key === 'dueDate' ? 'Due Date' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          <CardTitle>Task Management</CardTitle>
+          <CardDescription>
+            Manage all general tasks not assigned to a project.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -391,30 +365,53 @@ export default function GeneralTasksPage() {
               </div>
 
               <Tabs value={activeTab} onValueChange={setActiveTab}>
-                <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4 bg-muted">
-                  <TabsTrigger 
-                    value="open" 
-                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                  >
-                    <ClipboardList className="h-4 w-4" />
-                    Open
-                    <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{openTasks.length}</Badge>
-                  </TabsTrigger>
-                  <TabsTrigger 
-                    value="done" 
-                    className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Done
-                    <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{doneTasks.length}</Badge>
-                  </TabsTrigger>
-                </TabsList>
-                <TabsContent value="open">
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                    <TabsList className="grid w-full grid-cols-2 max-w-[400px] bg-muted p-1">
+                        <TabsTrigger 
+                            value="open" 
+                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        >
+                            <ClipboardList className="h-4 w-4" />
+                            Open
+                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{openTasks.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="done" 
+                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        >
+                            <CheckCircle2 className="h-4 w-4" />
+                            Done
+                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{doneTasks.length}</Badge>
+                        </TabsTrigger>
+                    </TabsList>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline">
+                                <Columns className="mr-2 h-4 w-4" /> Columns
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            {Object.keys(columnVisibility).map((key) => (
+                                <DropdownMenuCheckboxItem
+                                    key={key}
+                                    className="capitalize"
+                                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                    onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
+                                >
+                                    {key === 'dueDate' ? 'Due Date' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                                </DropdownMenuCheckboxItem>
+                            ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+                <TabsContent value="open" className="mt-0">
                   <div className="rounded-md border overflow-hidden">
                     {renderTaskTable(openTasks)}
                   </div>
                 </TabsContent>
-                <TabsContent value="done">
+                <TabsContent value="done" className="mt-0">
                   <div className="rounded-md border overflow-hidden">
                     {renderTaskTable(doneTasks)}
                   </div>

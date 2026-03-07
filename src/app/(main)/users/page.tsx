@@ -388,52 +388,58 @@ export default function UsersPage() {
                         className="pl-8"
                     />
                 </div>
-                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button variant="outline" className="ml-auto">
-                            Columns <Columns className="ml-2 h-4 w-4" />
-                        </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                        <DropdownMenuSeparator />
-                        <DropdownMenuCheckboxItem
-                            checked={columnVisibility.phoneNumber}
-                            onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, phoneNumber: !!value}))}
-                        >
-                            Phone Number
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                            checked={columnVisibility.role}
-                            onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, role: !!value}))}
-                        >
-                            Role
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                            checked={columnVisibility.status}
-                            onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, status: !!value}))}
-                        >
-                            Status
-                        </DropdownMenuCheckboxItem>
-                        <DropdownMenuCheckboxItem
-                            checked={columnVisibility.lastLogin}
-                            onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, lastLogin: !!value}))}
-                        >
-                            Last Login
-                        </DropdownMenuCheckboxItem>
-                    </DropdownMenuContent>
-                </DropdownMenu>
             </div>
             <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
-                <TabsList className="grid w-full grid-cols-2 max-w-[400px] mb-4 bg-muted p-1">
-                    <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Company Users <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
-                    <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Client Users <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
-                </TabsList>
-                <TabsContent value="company">
-                    {renderUserTable(companyUsers)}
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                    <TabsList className="grid w-full grid-cols-2 max-w-[400px] bg-muted p-1">
+                        <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Company Users <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Client Users <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
+                    </TabsList>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline">
+                                <Columns className="mr-2 h-4 w-4" /> Columns
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                            <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuCheckboxItem
+                                checked={columnVisibility.phoneNumber}
+                                onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, phoneNumber: !!value}))}
+                            >
+                                Phone Number
+                            </DropdownMenuCheckboxItem>
+                            <DropdownMenuCheckboxItem
+                                checked={columnVisibility.role}
+                                onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, role: !!value}))}
+                            >
+                                Role
+                            </DropdownMenuCheckboxItem>
+                            <DropdownMenuCheckboxItem
+                                checked={columnVisibility.status}
+                                onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, status: !!value}))}
+                            >
+                                Status
+                            </DropdownMenuCheckboxItem>
+                            <DropdownMenuCheckboxItem
+                                checked={columnVisibility.lastLogin}
+                                onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, lastLogin: !!value}))}
+                            >
+                                Last Login
+                            </DropdownMenuCheckboxItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+                <TabsContent value="company" className="mt-0">
+                    <div className="rounded-md border overflow-hidden">
+                        {renderUserTable(companyUsers)}
+                    </div>
                 </TabsContent>
-                <TabsContent value="client">
-                    {renderUserTable(clientUsers)}
+                <TabsContent value="client" className="mt-0">
+                    <div className="rounded-md border overflow-hidden">
+                        {renderUserTable(clientUsers)}
+                    </div>
                 </TabsContent>
             </Tabs>
         </CardContent>
