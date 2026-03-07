@@ -102,7 +102,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     let newValue = value;
 
     if (field === 'quantityDone' || field === 'logStatus') {
-      const numericValue = field === 'quantityDone' ? Number(value) : (loggedTasks[taskIndex].quantityDone || 0);
+      // Ensure quantityDone is never less than 0
+      const numericValue = field === 'quantityDone' ? Math.max(0, Number(value)) : (loggedTasks[taskIndex].quantityDone || 0);
       const newStatus = field === 'logStatus' ? value : (loggedTasks[taskIndex].logStatus || 'Complete');
       const currentEntry = loggedTasks[taskIndex];
       const selectedTaskFromProject = allProjectTasks.find(t => t.id === currentEntry.taskId);
@@ -124,7 +125,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                   title: 'Quantity Exceeded',
                   description: `Total completed quantity for this task cannot exceed the total quantity.`,
               });
-              newValue = maxForThisInput < 0 ? 0 : maxForThisInput;
+              newValue = Math.max(0, maxForThisInput);
           } else {
               newValue = numericValue;
           }
@@ -428,6 +429,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 id={`quantity-${loggedTask.localId}`}
                                 type="number"
                                 placeholder="0"
+                                min="0"
                                 value={loggedTask.quantityDone ?? ''}
                                 onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value)}
                                 className="w-24"
