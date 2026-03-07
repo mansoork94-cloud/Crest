@@ -225,35 +225,8 @@ export default function AppointmentPage() {
 
       <Card>
         <CardHeader>
-          <div className="flex justify-between items-center">
-            <div>
-              <CardTitle>Appointment Management</CardTitle>
-              <CardDescription>Manage all appointments.</CardDescription>
-            </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <Columns className="mr-2 h-4 w-4" /> Columns
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {Object.keys(columnVisibility).map((key) => (
-                  <DropdownMenuCheckboxItem
-                    key={key}
-                    className="capitalize"
-                    checked={columnVisibility[key as keyof typeof columnVisibility]}
-                    onCheckedChange={(value) =>
-                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                    }
-                  >
-                    {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </div>
+          <CardTitle>Appointment Management</CardTitle>
+          <CardDescription>Manage all appointments.</CardDescription>
         </CardHeader>
         <CardContent>
           {isLoading ? (
@@ -264,7 +237,7 @@ export default function AppointmentPage() {
             </div>
           ) : (
             <>
-              <div className="flex items-center py-4">
+              <div className="flex items-center justify-between py-4">
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -274,6 +247,29 @@ export default function AppointmentPage() {
                           className="pl-8"
                       />
                   </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline">
+                        <Columns className="mr-2 h-4 w-4" /> Columns
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
+                          }
+                        >
+                          {key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               </div>
               <Table>
                 <TableHeader>
