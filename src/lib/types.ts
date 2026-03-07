@@ -120,6 +120,13 @@ export type DashboardSettings = {
         createdAt: boolean;
         verificationStatus: boolean;
     };
+    inspectionColumns?: {
+        siteName: boolean;
+        date: boolean;
+        inspectors: boolean;
+        status: boolean;
+        type: boolean;
+    };
 };
 
 export type TaskStatus = 'To-do' | 'In Progress' | 'Done';

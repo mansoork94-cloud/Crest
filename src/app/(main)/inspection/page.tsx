@@ -1,11 +1,12 @@
+
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, ArrowUp, ArrowDown } from "lucide-react";
+import { PlusCircle, Trash2, ArrowUp, ArrowDown, Search, Columns } from "lucide-react";
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
 import type { Inspection, InspectionStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -14,6 +15,7 @@ import { format } from 'date-fns';
 import { Badge } from "@/components/ui/badge";
 import { useRouter } from 'next/navigation';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,6 +26,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useToast } from '@/hooks/use-toast';
 
 const statusColors: Record<InspectionStatus, string> = {
@@ -40,12 +50,42 @@ export default function InspectionsPage() {
     const { toast } = useToast();
     const [selectedInspectionIds, setSelectedInspectionIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
 
     type SortableKey = keyof Inspection;
     const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
       key: 'date',
       direction: 'descending'
     });
+
+    const [columnVisibility, setColumnVisibility] = useState({
+        siteName: true,
+        date: true,
+        inspectors: true,
+        status: true,
+        type: true,
+    });
+
+    useEffect(() => {
+        if (profile?.dashboardSettings?.inspectionColumns) {
+            setColumnVisibility(profile.dashboardSettings.inspectionColumns);
+        }
+    }, [profile]);
+
+    const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
+        if (!profile || !firestore) return;
+
+        const newVisibility = {
+            ...columnVisibility,
+            [key]: value,
+        };
+        setColumnVisibility(newVisibility);
+
+        const userDocRef = doc(firestore, 'users', profile.uid);
+        updateDocumentNonBlocking(userDocRef, {
+            'dashboardSettings.inspectionColumns': newVisibility,
+        });
+    };
 
     const inspectionsCollection = useMemoFirebase(() => {
         if (!firestore || !profile) return null;
@@ -59,11 +99,21 @@ export default function InspectionsPage() {
     
     const isLoading = isAuthLoading || isInspectionsLoading;
 
-    const sortedInspections = useMemo(() => {
+    const filteredInspections = useMemo(() => {
         if (!inspections) return [];
-        let sortableItems = [...inspections];
+        let filtered = [...inspections];
+
+        if (searchTerm) {
+            const lower = searchTerm.toLowerCase();
+            filtered = filtered.filter(i => 
+                i.title?.toLowerCase().includes(lower) ||
+                i.siteName?.toLowerCase().includes(lower) ||
+                i.inspectors?.some(ins => ins.displayName?.toLowerCase().includes(lower))
+            );
+        }
+
         if (sortConfig !== null) {
-          sortableItems.sort((a, b) => {
+          filtered.sort((a, b) => {
             const aValue = a[sortConfig.key] || '';
             const bValue = b[sortConfig.key] || '';
             if (aValue < bValue) return sortConfig.direction === 'ascending' ? -1 : 1;
@@ -71,8 +121,8 @@ export default function InspectionsPage() {
             return 0;
           });
         }
-        return sortableItems;
-    }, [inspections, sortConfig]);
+        return filtered;
+    }, [inspections, sortConfig, searchTerm]);
     
     const requestSort = (key: SortableKey) => {
       let direction: 'ascending' | 'descending' = 'ascending';
@@ -117,7 +167,7 @@ export default function InspectionsPage() {
 
     const handleSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked === true) {
-            setSelectedInspectionIds(sortedInspections?.map(r => r.id) || []);
+            setSelectedInspectionIds(filteredInspections?.map(r => r.id) || []);
         } else {
             setSelectedInspectionIds([]);
         }
@@ -130,10 +180,11 @@ export default function InspectionsPage() {
     };
 
     const numSelected = selectedInspectionIds.length;
-    const allSelected = sortedInspections && sortedInspections.length > 0 && numSelected === sortedInspections.length;
-    const isIndeterminate = numSelected > 0 && numSelected < (sortedInspections?.length || 0);
+    const allSelected = filteredInspections && filteredInspections.length > 0 && numSelected === filteredInspections.length;
+    const isIndeterminate = numSelected > 0 && numSelected < (filteredInspections?.length || 0);
 
-    const colSpan = canManage ? 7 : 6;
+    const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
+    const colSpan = (canManage ? 1 : 0) + 1 + visibleColumnsCount;
 
     if (isLoading) {
         return <Skeleton className="h-screen w-full" />;
@@ -167,6 +218,40 @@ export default function InspectionsPage() {
                     <CardDescription>Review and manage all site inspections.</CardDescription>
                 </CardHeader>
                 <CardContent>
+                    <div className="flex items-center justify-between py-4">
+                        <div className="relative w-full max-w-sm">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search by title, site, or inspector..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-8"
+                            />
+                        </div>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                                <Button variant="outline">
+                                    <Columns className="mr-2 h-4 w-4" /> Columns
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                                <DropdownMenuSeparator />
+                                {Object.keys(columnVisibility).map((key) => (
+                                    <DropdownMenuCheckboxItem
+                                        key={key}
+                                        className="capitalize"
+                                        checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                        onCheckedChange={(value) =>
+                                            handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
+                                        }
+                                    >
+                                        {key === 'siteName' ? 'Site Name' : key.replace(/([A-Z])/g, ' $1')}
+                                    </DropdownMenuCheckboxItem>
+                                ))}
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </div>
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -179,17 +264,17 @@ export default function InspectionsPage() {
                                         />
                                     </TableHead>
                                 )}
-                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
-                                <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('siteName')}>Site {getSortIndicator('siteName')}</Button></TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>
-                                <TableHead className="hidden lg:table-cell">Inspectors</TableHead>
-                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>
-                                <TableHead className="hidden lg:table-cell">Type</TableHead>
+                                <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('title')}>Title {getSortIndicator('title')}</Button></TableHead>
+                                {columnVisibility.siteName && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('siteName')}>Site {getSortIndicator('siteName')}</Button></TableHead>}
+                                {columnVisibility.date && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('date')}>Date {getSortIndicator('date')}</Button></TableHead>}
+                                {columnVisibility.inspectors && <TableHead className="hidden lg:table-cell">Inspectors</TableHead>}
+                                {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent -ml-4" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+                                {columnVisibility.type && <TableHead className="hidden lg:table-cell">Type</TableHead>}
                             </TableRow>
                         </TableHeader>
                         <TableBody>
-                            {sortedInspections.length > 0 ? (
-                                sortedInspections.map(req => (
+                            {filteredInspections.length > 0 ? (
+                                filteredInspections.map(req => (
                                     <TableRow 
                                         key={req.id} 
                                         data-state={selectedInspectionIds.includes(req.id) ? "selected" : ""}
@@ -206,18 +291,22 @@ export default function InspectionsPage() {
                                             </TableCell>
                                         )}
                                         <TableCell className="font-medium">{req.title}</TableCell>
-                                        <TableCell className="hidden md:table-cell">{req.siteName}</TableCell>
-                                        <TableCell>{req.date ? format(new Date(req.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                                        <TableCell className="hidden lg:table-cell">{req.inspectors?.map(i => i.displayName).join(', ') || 'N/A'}</TableCell>
-                                        <TableCell>
-                                            <Badge className={statusColors[req.status]}>{req.status}</Badge>
-                                        </TableCell>
-                                        <TableCell className="hidden lg:table-cell">{req.inspectionType || 'N/A'}</TableCell>
+                                        {columnVisibility.siteName && <TableCell className="hidden md:table-cell">{req.siteName}</TableCell>}
+                                        {columnVisibility.date && <TableCell>{req.date ? format(new Date(req.date), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
+                                        {columnVisibility.inspectors && <TableCell className="hidden lg:table-cell">{req.inspectors?.map(i => i.displayName).join(', ') || 'N/A'}</TableCell>}
+                                        {columnVisibility.status && (
+                                            <TableCell>
+                                                <Badge className={statusColors[req.status]}>{req.status}</Badge>
+                                            </TableCell>
+                                        )}
+                                        {columnVisibility.type && <TableCell className="hidden lg:table-cell">{req.inspectionType || 'N/A'}</TableCell>}
                                     </TableRow>
                                 ))
                             ) : (
                                 <TableRow>
-                                    <TableCell colSpan={colSpan} className="text-center h-24">No inspections found.</TableCell>
+                                    <TableCell colSpan={colSpan} className="text-center h-24">
+                                        {searchTerm ? 'No search results.' : 'No inspections found.'}
+                                    </TableCell>
                                 </TableRow>
                             )}
                         </TableBody>
