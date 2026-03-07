@@ -46,6 +46,15 @@ export type DashboardSettings = {
         workScopes: boolean;
         tasks: boolean;
     };
+    amcColumns?: {
+        amcType: boolean;
+        siteType: boolean;
+        mccId: boolean;
+        ppmLevel: boolean;
+        status: boolean;
+        entityStatus: boolean;
+        createdAt: boolean;
+    };
     siteDetailsCameraColumns?: {
         level: boolean;
         drawingNumber: boolean;

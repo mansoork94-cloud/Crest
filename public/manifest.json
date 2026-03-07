@@ -1,6 +1,8 @@
+
 {
-  "name": "Crest",
+  "name": "Crest Project Management",
   "short_name": "Crest",
+  "description": "Enterprise Project Management Solutions",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

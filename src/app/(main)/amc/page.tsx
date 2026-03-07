@@ -1,12 +1,12 @@
 
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns } from "lucide-react";
 import Link from 'next/link';
-import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
 import type { AMC } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -60,6 +60,27 @@ export default function AmcPage() {
     entityStatus: false,
     createdAt: true,
   });
+
+  useEffect(() => {
+    if (profile?.dashboardSettings?.amcColumns) {
+      setColumnVisibility(profile.dashboardSettings.amcColumns);
+    }
+  }, [profile]);
+
+  const handleColumnVisibilityChange = (key: keyof typeof columnVisibility, value: boolean) => {
+    if (!profile || !firestore) return;
+
+    const newVisibility = {
+        ...columnVisibility,
+        [key]: value,
+    };
+    setColumnVisibility(newVisibility);
+
+    const userDocRef = doc(firestore, 'users', profile.uid);
+    updateDocumentNonBlocking(userDocRef, {
+        'dashboardSettings.amcColumns': newVisibility,
+    });
+  };
 
   const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
 
@@ -169,7 +190,7 @@ export default function AmcPage() {
 
   const handleSelect = (amcId: string, checked: boolean) => {
     setSelectedAmcIds(prev =>
-      checked ? [...prev, amcId] : prev.filter(id => id !== amcId)
+      checked ? [...prev, amcId] : prev.filter(id => id !== id)
     );
   };
 
@@ -209,29 +230,6 @@ export default function AmcPage() {
               <CardTitle>AMC Management</CardTitle>
               <CardDescription>Manage all Annual Maintenance Contracts.</CardDescription>
             </div>
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline">
-                  <Columns className="mr-2 h-4 w-4" /> Columns
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                {Object.keys(columnVisibility).map((key) => (
-                  <DropdownMenuCheckboxItem
-                    key={key}
-                    className="capitalize"
-                    checked={columnVisibility[key as keyof typeof columnVisibility]}
-                    onCheckedChange={(value) =>
-                      setColumnVisibility((prev) => ({ ...prev, [key]: !!value }))
-                    }
-                  >
-                    {key === 'mccId' ? 'Entity ID' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
-                  </DropdownMenuCheckboxItem>
-                ))}
-              </DropdownMenuContent>
-            </DropdownMenu>
           </div>
         </CardHeader>
         <CardContent>
@@ -243,7 +241,7 @@ export default function AmcPage() {
             </div>
           ) : (
             <>
-              <div className="flex items-center py-4">
+              <div className="flex items-center justify-between py-4">
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -253,6 +251,29 @@ export default function AmcPage() {
                           className="pl-8"
                       />
                   </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="outline">
+                        <Columns className="mr-2 h-4 w-4" /> Columns
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      {Object.keys(columnVisibility).map((key) => (
+                        <DropdownMenuCheckboxItem
+                          key={key}
+                          className="capitalize"
+                          checked={columnVisibility[key as keyof typeof columnVisibility]}
+                          onCheckedChange={(value) =>
+                            handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
+                          }
+                        >
+                          {key === 'mccId' ? 'Entity ID' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                        </DropdownMenuCheckboxItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
               </div>
               <Table>
                 <TableHeader>
