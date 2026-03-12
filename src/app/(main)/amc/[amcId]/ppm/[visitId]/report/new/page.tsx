@@ -14,7 +14,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -118,6 +118,7 @@ export default function NewPpmReportPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
 
   const amcRef = useMemoFirebase(() => (firestore ? doc(firestore, 'amcs', amcId) : null), [firestore, amcId]);
   const { data: amc, isLoading: isAmcLoading } = useDoc<AMC>(amcRef);
@@ -131,6 +132,17 @@ export default function NewPpmReportPage() {
       clientRepresentativeName: '',
     },
   });
+
+  useEffect(() => {
+    if (!isAuthLoading && profile?.role !== 'admin') {
+      toast({
+        variant: 'destructive',
+        title: 'Permission Denied',
+        description: 'Only administrators can issue PPM reports.',
+      });
+      router.push(`/amc/${amcId}`);
+    }
+  }, [profile, isAuthLoading, router, amcId, toast]);
 
   useEffect(() => {
     if (amc) {
@@ -173,7 +185,7 @@ export default function NewPpmReportPage() {
   });
 
   async function onSubmit(values: z.infer<typeof ppmReportSchema>) {
-    if (!firestore || !amc || !visit) return;
+    if (!firestore || !amc || !visit || profile?.role !== 'admin') return;
 
     try {
         const reportsCollectionRef = collection(firestore, 'ppm-reports');
@@ -248,7 +260,9 @@ export default function NewPpmReportPage() {
     });
   }, [groupedItems]);
 
-  if (isAmcLoading) {
+  const isLoading = isAmcLoading || isAuthLoading;
+
+  if (isLoading || profile?.role !== 'admin') {
     return <Skeleton className="h-screen w-full" />;
   }
 

@@ -137,6 +137,7 @@ export default function ClassicCertificatePage() {
             .no-print { display: none !important; }
             main { padding: 0 !important; }
             .cert-container { padding: 15mm !important; }
+            .company-stamp-classic { position: absolute; bottom: 20px; right: 20px; width: 120px; height: auto; opacity: 0.8; z-index: 20; }
         `}
       </style>
 
@@ -145,6 +146,11 @@ export default function ClassicCertificatePage() {
         <div className="absolute inset-0 flex items-center justify-center opacity-[0.03] pointer-events-none">
             <Award className="w-[500px] h-[500px]" />
         </div>
+
+        {/* Company Stamp for Classic */}
+        {companyProfile?.stampUrl && (
+          <img src={companyProfile.stampUrl} alt="Company Stamp" className="company-stamp-classic" />
+        )}
 
         {/* Header */}
         <div className="z-10 space-y-6">

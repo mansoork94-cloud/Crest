@@ -154,6 +154,7 @@ export default function ProjectCompletionReportPage() {
             .bg-muted\\/20 { background-color: #f9fafb !important; }
             .bg-muted\\/10 { background-color: #fcfcfc !important; }
             .signature-line { border-bottom: 1px dotted #ccc; width: 120px; display: inline-block; height: 10px; }
+            .company-stamp { position: absolute; bottom: -10px; right: -10px; width: 80px; height: auto; opacity: 0.7; pointer-events: none; }
         `}
       </style>
 
@@ -287,9 +288,9 @@ export default function ProjectCompletionReportPage() {
           </Card>
         </section>
 
-        <section className="pt-2 print:pt-1 mt-auto">
+        <section className="pt-2 print:pt-1 mt-auto relative">
           <div className="grid grid-cols-2 gap-4 px-2">
-            <div className="space-y-2">
+            <div className="space-y-2 relative">
               <p className="text-[7px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Technical Team</p>
               {signatories.map((sig) => (
                 <div key={sig.uid} className="flex items-center gap-3 pt-0.5">
@@ -299,7 +300,7 @@ export default function ProjectCompletionReportPage() {
                       {sig.projectRole === 'owner' ? 'Project Manager' : 'Project Editor'}
                     </p>
                   </div>
-                  <div className="h-10 min-w-[120px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-0.5">
+                  <div className="h-10 min-w-[120px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-0.5 relative overflow-hidden">
                     {sig.signatureURL ? (
                       <img src={sig.signatureURL} alt="Signature" className="max-h-8 object-contain" />
                     ) : (
@@ -308,6 +309,9 @@ export default function ProjectCompletionReportPage() {
                   </div>
                 </div>
               ))}
+              {companyProfile?.stampUrl && (
+                <img src={companyProfile.stampUrl} alt="Company Stamp" className="company-stamp" />
+              )}
             </div>
 
             <div className="space-y-1">

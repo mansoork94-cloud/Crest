@@ -141,6 +141,7 @@ export default function TechnicalCompletionReportPage() {
             section { break-inside: avoid; margin-bottom: 6px !important; }
             .signature-line { border-bottom: 1px dotted #ccc; width: 140px; display: inline-block; height: 12px; }
             .deliverable-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+            .company-stamp-technical { position: absolute; bottom: 0px; right: 0px; width: 100px; height: auto; opacity: 0.7; pointer-events: none; }
         `}
       </style>
 
@@ -225,7 +226,7 @@ export default function TechnicalCompletionReportPage() {
         {/* Footer / Signatures Section */}
         <section className="pt-4 mt-auto">
           <div className="grid grid-cols-2 gap-8">
-            <div className="space-y-4">
+            <div className="space-y-4 relative">
               <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-1">Internal Verification</p>
               {signatories.map((sig) => (
                 <div key={sig.uid} className="flex items-center gap-4 pt-1">
@@ -235,7 +236,7 @@ export default function TechnicalCompletionReportPage() {
                       {sig.projectRole === 'owner' ? 'Project Manager' : 'Project Editor'}
                     </p>
                   </div>
-                  <div className="h-12 min-w-[120px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1">
+                  <div className="h-12 min-w-[140px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1 relative">
                     {sig.signatureURL ? (
                       <img src={sig.signatureURL} alt="Signature" className="max-h-10 object-contain" />
                     ) : (
@@ -244,6 +245,9 @@ export default function TechnicalCompletionReportPage() {
                   </div>
                 </div>
               ))}
+              {companyProfile?.stampUrl && (
+                <img src={companyProfile.stampUrl} alt="Company Stamp" className="company-stamp-technical" />
+              )}
             </div>
 
             <div className="space-y-2">
@@ -253,7 +257,7 @@ export default function TechnicalCompletionReportPage() {
                   <p className="text-[10px] font-bold text-foreground leading-tight">{handoverInfo?.representativeName || 'Authorized Signatory'}</p>
                   <p className="text-[8px] text-muted-foreground uppercase font-medium">Stamp & Signature</p>
                 </div>
-                <div className="h-12 min-w-[120px] flex items-center justify-center border border-dashed rounded p-1">
+                <div className="h-12 min-w-[140px] flex items-center justify-center border border-dashed rounded p-1">
                   <div className="signature-line" />
                 </div>
               </div>

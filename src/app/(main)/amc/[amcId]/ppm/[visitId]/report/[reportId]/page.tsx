@@ -100,7 +100,7 @@ export default function PpmReportPage() {
 
   const canEdit = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
+    return profile.role === 'admin';
   }, [profile]);
 
   const isLoading = isReportLoading || isAmcLoading || isCompanyProfileLoading || isUsersLoading;
@@ -191,6 +191,7 @@ export default function PpmReportPage() {
             .bg-muted\\/5 { background-color: #fcfcfc !important; }
             .signature-line { border-bottom: 1px dotted #ccc; width: 150px; display: inline-block; height: 12px; }
             .checklist-grid { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 6px !important; }
+            .company-stamp-ppm { position: absolute; bottom: -5px; right: -10px; width: 100px; height: auto; opacity: 0.7; pointer-events: none; }
         `}
         </style>
 
@@ -294,9 +295,9 @@ export default function PpmReportPage() {
           </section>
         )}
 
-        <section className="pt-4 mt-auto break-inside-avoid">
+        <section className="pt-4 mt-auto break-inside-avoid relative">
             <div className="grid grid-cols-2 gap-8 px-2">
-                <div className="space-y-4">
+                <div className="space-y-4 relative">
                     <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-1">Technical Team</p>
                     {signatories.map((sig) => (
                         <div key={sig.uid} className="flex items-center gap-4 pt-1">
@@ -317,6 +318,9 @@ export default function PpmReportPage() {
                         <div className="h-12 min-w-[140px] flex items-center justify-center border border-dashed rounded p-1">
                             <div className="signature-line" />
                         </div>
+                    )}
+                    {companyProfile?.stampUrl && (
+                      <img src={companyProfile.stampUrl} alt="Company Stamp" className="company-stamp-ppm" />
                     )}
                 </div>
 
