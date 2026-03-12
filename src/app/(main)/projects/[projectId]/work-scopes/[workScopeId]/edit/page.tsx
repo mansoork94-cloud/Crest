@@ -40,12 +40,12 @@ const taskSchema = z.object({
   name: z.string().min(1, 'Task name is required.'),
   priority: z.enum(priorities),
   dueDate: z.string().min(1, 'Due date is required.'),
-  minutesPerQty: z.coerce.number().min(0, 'Must be a positive number.'),
-  quantity: z.coerce.number().optional(),
+  minutesPerQty: z.coerce.number().min(0, 'Must be a non-negative number.'),
+  quantity: z.coerce.number().min(0).optional(),
   notes: z.string().optional(),
   status: z.enum(statuses).optional(),
-  quantityDone: z.coerce.number().optional(),
-  loggedHours: z.coerce.number().optional(),
+  quantityDone: z.coerce.number().min(0).optional(),
+  loggedHours: z.coerce.number().min(0).optional(),
   updatedAt: z.string().optional(),
 });
 
@@ -327,10 +327,10 @@ export default function EditWorkScopePage() {
                                             <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
                                             <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>

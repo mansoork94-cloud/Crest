@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -24,7 +23,7 @@ const toolRowSchema = z.object({
   assetType: z.string().min(1, { message: 'Required' }),
   brand: z.string().optional(),
   modelNumber: z.string().optional(),
-  quantity: z.coerce.number().min(1, { message: 'Required' }),
+  quantity: z.coerce.number().min(1, { message: 'Minimum 1' }),
   description: z.string().optional(),
 });
 
@@ -103,7 +102,7 @@ export default function UserAssetsPage() {
             assetType: tool.assetType,
             brand: tool.brand || null,
             modelNumber: tool.modelNumber || null,
-            quantity: Number(tool.quantity) || 1,
+            quantity: Math.max(1, Number(tool.quantity) || 1),
             description: tool.description || null,
             toolType: 'personal' as const,
             assignedToUid: userId,
@@ -180,14 +179,14 @@ export default function UserAssetsPage() {
                                             <FormField control={form.control} name={`tools.${index}.modelNumber`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`tools.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} className="w-20" /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`tools.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="1" {...field} className="w-20" /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
                                             <FormField control={form.control} name={`tools.${index}.description`} render={({ field }) => (<FormItem><FormControl><Input {...field} placeholder="Notes..." /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
                                             <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
-                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </TableCell>
                                     </TableRow>

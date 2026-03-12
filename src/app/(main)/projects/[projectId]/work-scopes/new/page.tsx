@@ -40,8 +40,8 @@ const taskSchema = z.object({
   name: z.string().min(1, 'Task name is required.'),
   priority: z.enum(priorities),
   dueDate: z.string().min(1, 'Due date is required.'),
-  minutesPerQty: z.coerce.number().min(0, 'Must be a positive number.'),
-  quantity: z.coerce.number().optional(),
+  minutesPerQty: z.coerce.number().min(0, 'Must be a non-negative number.'),
+  quantity: z.coerce.number().min(0).optional(),
   notes: z.string().optional(),
 });
 
@@ -386,10 +386,10 @@ export default function NewWorkScopePage() {
                                             <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+                                            <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
                                         </TableCell>
                                         <TableCell>
                                             <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length <= 1}>
@@ -439,7 +439,7 @@ export default function NewWorkScopePage() {
                                   </div>
                                   <div className="grid gap-2">
                                     <Label>Default Minutes per Quantity</Label>
-                                    <Input type="number" value={newTaskTemplateMins} onChange={(e) => setNewTaskTemplateMins(Number(e.target.value))} placeholder="e.g. 30" />
+                                    <Input type="number" min="0" value={newTaskTemplateMins} onChange={(e) => setNewTaskTemplateMins(Number(e.target.value))} placeholder="e.g. 30" />
                                   </div>
                                 </div>
                                 <DialogFooter>

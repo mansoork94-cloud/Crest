@@ -70,7 +70,7 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { id, value } = e.target;
     const numericFields = ['minutesPerQty', 'quantity'];
-    setFormData(prev => ({ ...prev, [id]: numericFields.includes(id) ? (value === '' ? null : Number(value)) : value }));
+    setFormData(prev => ({ ...prev, [id]: numericFields.includes(id) ? (value === '' ? null : Math.max(0, Number(value))) : value }));
   };
 
   const handleSelectChange = (name: keyof Task, value: string) => {
@@ -79,7 +79,8 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
 
   const handleWorkLogChange = (index: number, field: keyof WorkLog, value: any) => {
     const newWorkLogs = [...(formData.workLogs || [])];
-    newWorkLogs[index] = { ...newWorkLogs[index], [field]: value };
+    const newValue = (field === 'hours' || field === 'quantityDone') ? Math.max(0, Number(value)) : value;
+    newWorkLogs[index] = { ...newWorkLogs[index], [field]: newValue };
     setFormData(prev => ({...prev, workLogs: newWorkLogs}));
   }
 
@@ -237,13 +238,14 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
             <div className="grid grid-cols-2 gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="minutesPerQty">Minutes/Qty</Label>
-                <Input id="minutesPerQty" type="number" value={formData.minutesPerQty ?? ''} onChange={handleInputChange} />
+                <Input id="minutesPerQty" type="number" min="0" value={formData.minutesPerQty ?? ''} onChange={handleInputChange} />
               </div>
               <div className="grid gap-2">
                 <Label htmlFor="quantity">Quantity</Label>
                 <Input 
                     id="quantity" 
                     type="number" 
+                    min="0"
                     value={formData.quantity ?? ''} 
                     placeholder="e.g. 1"
                     onChange={handleInputChange}
@@ -266,11 +268,11 @@ export default function EditTaskDialog({ open, onOpenChange, project, workScope,
                         </div>
                         <div className="grid gap-1">
                             <Label htmlFor={`log-hours-${index}`} className="text-xs">Hours</Label>
-                            <Input id={`log-hours-${index}`} type="number" value={log.hours} className="w-20" onChange={(e) => handleWorkLogChange(index, 'hours', e.target.value)} />
+                            <Input id={`log-hours-${index}`} type="number" min="0" value={log.hours} className="w-20" onChange={(e) => handleWorkLogChange(index, 'hours', e.target.value)} />
                         </div>
                         <div className="grid gap-1">
                             <Label htmlFor={`log-qty-${index}`} className="text-xs">Qty Done</Label>
-                            <Input id={`log-qty-${index}`} type="number" value={log.quantityDone ?? ''} className="w-20" onChange={(e) => handleWorkLogChange(index, 'quantityDone', e.target.value)} />
+                            <Input id={`log-qty-${index}`} type="number" min="0" value={log.quantityDone ?? ''} className="w-20" onChange={(e) => handleWorkLogChange(index, 'quantityDone', e.target.value)} />
                         </div>
                         <div className="grid gap-1">
                             <Label className="text-xs">Status</Label>

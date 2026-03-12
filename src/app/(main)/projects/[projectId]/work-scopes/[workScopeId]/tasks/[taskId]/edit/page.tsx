@@ -139,7 +139,7 @@ export default function EditTaskPage() {
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const { id, value } = e.target;
     const numericFields = ['minutesPerQty', 'quantity'];
-    setFormData(prev => ({ ...prev, [id]: numericFields.includes(id) ? (value === '' ? null : Number(value)) : value }));
+    setFormData(prev => ({ ...prev, [id]: numericFields.includes(id) ? (value === '' ? null : Math.max(0, Number(value))) : value }));
   };
 
   const handleSelectChange = (name: keyof Task, value: string) => {
@@ -229,14 +229,15 @@ export default function EditTaskPage() {
                 <div className="grid grid-cols-2 gap-4">
                     <div className="grid gap-2">
                         <Label htmlFor="minutesPerQty">Minutes/Qty</Label>
-                        <Input id="minutesPerQty" type="number" value={formData.minutesPerQty || ''} onChange={handleInputChange} />
+                        <Input id="minutesPerQty" type="number" min="0" value={formData.minutesPerQty || ''} onChange={handleInputChange} />
                     </div>
                     <div className="grid gap-2">
                         <Label htmlFor="quantity">Quantity</Label>
                         <Input 
                             id="quantity" 
                             type="number" 
-                            value={formData.quantity || ''} 
+                            min="0"
+                            value={formData.quantity ?? ''} 
                             placeholder="e.g. 1"
                             onChange={handleInputChange}
                         />

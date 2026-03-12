@@ -3,7 +3,15 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 
 const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
-  ({ className, type, value, ...props }, ref) => {
+  ({ className, type, value, onWheel, ...props }, ref) => {
+    const handleWheel = (e: React.WheelEvent<HTMLInputElement>) => {
+      // Prevent scroll wheel from changing numeric values
+      if (type === "number") {
+        (e.target as HTMLInputElement).blur();
+      }
+      onWheel?.(e);
+    };
+
     return (
       <input
         type={type}
@@ -13,6 +21,7 @@ const Input = React.forwardRef<HTMLInputElement, React.ComponentProps<"input">>(
         )}
         ref={ref}
         value={value ?? ""}
+        onWheel={handleWheel}
         {...props}
       />
     )

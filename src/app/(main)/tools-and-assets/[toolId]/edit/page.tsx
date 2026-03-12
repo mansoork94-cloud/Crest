@@ -222,7 +222,7 @@ export default function EditGeneralToolPage() {
                             <FormItem><FormLabel>Model Number</FormLabel><FormControl><Input {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="quantity" render={({ field }) => (
-                          <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                          <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" min="1" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <FormField control={form.control} name="description" render={({ field }) => (

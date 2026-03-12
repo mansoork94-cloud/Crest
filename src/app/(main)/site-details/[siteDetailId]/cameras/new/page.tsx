@@ -45,8 +45,8 @@ const cameraSchema = z.object({
   model: z.string().optional(),
   ipAddress: z.string().min(1, 'IP Address is required'),
   nvr: z.string().optional(),
-  frameRate: z.coerce.number().optional(),
-  bitrate: z.coerce.number().optional(),
+  frameRate: z.coerce.number().min(0).optional(),
+  bitrate: z.coerce.number().min(0).optional(),
   encoding: z.string().optional(),
   resolution: z.string().optional(),
   location: z.string().optional(),
@@ -487,10 +487,10 @@ export default function NewCameraPage() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-10 gap-4">
                         <FormField control={form.control} name="frameRate" render={({ field }) => (
-                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Frame Rate (fps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Frame Rate (fps)</FormLabel><FormControl><Input type="number" min="0" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="bitrate" render={({ field }) => (
-                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Bitrate (kbps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Bitrate (kbps)</FormLabel><FormControl><Input type="number" min="0" {...field} /></FormControl><FormMessage /></FormItem>
                         )} />
                          <FormField
                             control={form.control}

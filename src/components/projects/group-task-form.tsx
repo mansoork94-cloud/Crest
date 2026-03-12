@@ -140,12 +140,14 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       const newTasks = [...currentTasks];
       const tIndex = newTasks.findIndex(t => t.localId === localId);
       if (tIndex > -1) {
-          let updatedTaskInForm = { ...newTasks[tIndex], [field]: newValue };
+          let updatedTaskInForm = { ...newTasks[tIndex] };
           
           if (field === 'taskId') {
-             updatedTaskInForm = {...updatedTaskInForm, quantityDone: 0, logStatus: 'Complete'}
+             updatedTaskInForm = {...updatedTaskInForm, taskId: value, quantityDone: 0, logStatus: 'Complete'}
           } else if (field === 'workScopeId') {
-            updatedTaskInForm = {...updatedTaskInForm, taskId: '', quantityDone: 0, logStatus: 'Complete'}
+            updatedTaskInForm = {...updatedTaskInForm, workScopeId: value, taskId: '', quantityDone: 0, logStatus: 'Complete'}
+          } else {
+            updatedTaskInForm = {...updatedTaskInForm, [field]: newValue};
           }
           
           newTasks[tIndex] = updatedTaskInForm;

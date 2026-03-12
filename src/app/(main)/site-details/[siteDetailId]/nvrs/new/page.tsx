@@ -46,7 +46,7 @@ const hddSchema = z.object({
 
 const nvrSchema = z.object({
   nvrNumber: z.string().min(1, 'NVR Number is required'),
-  totalChannels: z.coerce.number().optional(),
+  totalChannels: z.coerce.number().min(0).optional(),
   brand: z.string().optional(),
   model: z.string().optional(),
   firmwareVersion: z.string().optional(),
@@ -277,7 +277,7 @@ export default function NewNvrPage() {
                             <FormItem>
                                 <FormLabel>Total Camera Number</FormLabel>
                                 <FormControl>
-                                    <Input type="number" {...field} readOnly className="bg-muted" />
+                                    <Input type="number" min="0" {...field} readOnly className="bg-muted" />
                                 </FormControl>
                                 <FormDescription>This field is automatically calculated based on the assigned cameras.</FormDescription>
                                 <FormMessage />
@@ -446,7 +446,7 @@ export default function NewNvrPage() {
                                                             control={form.control}
                                                             name={`hdds.${index}.count`}
                                                             render={({ field }) => (
-                                                                <FormItem><FormControl><Input type="number" {...field} className="w-24" /></FormControl><FormMessage /></FormItem>
+                                                                <FormItem><FormControl><Input type="number" min="1" {...field} className="w-24" /></FormControl><FormMessage /></FormItem>
                                                             )}
                                                         />
                                                     </TableCell>

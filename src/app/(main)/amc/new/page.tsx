@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -50,14 +49,14 @@ const amcSchema = z.object({
   amcType: z.enum(['ADMCC', 'non ADMCC'], { required_error: 'Please select an AMC type.' }),
   siteType: z.enum(['CCTV', 'Networking', 'Both']).optional(),
   mccId: z.string().optional(),
-  totalCamera: z.coerce.number().optional(),
-  totalNVR: z.coerce.number().optional(),
+  totalCamera: z.coerce.number().min(0).optional(),
+  totalNVR: z.coerce.number().min(0).optional(),
   startDate: z.string().min(1, { message: 'Please select a start date.' }),
   endDate: z.string().min(1, { message: 'Please select an end date.' }),
-  contractValue: z.coerce.number().min(0, { message: 'Contract value must be a positive number.' }),
+  contractValue: z.coerce.number().min(0, { message: 'Contract value must be non-negative.' }),
   details: z.string().optional(),
   entityStatus: z.enum(['comply', 'non comply']).optional(),
-  ppmFrequency: z.coerce.number().int().min(0, { message: 'PPM Frequency must be a positive number.' }),
+  ppmFrequency: z.coerce.number().int().min(0, { message: 'PPM Frequency must be non-negative.' }),
   status: z.enum(['active', 'expired', 'cancelled']),
 }).refine(data => {
     if (data.amcType === 'ADMCC') {
@@ -456,7 +455,7 @@ export default function NewAmcPage() {
                                 <FormItem>
                                     <FormLabel>Total Cameras</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                        <Input type="number" min="0" placeholder="0" {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -469,7 +468,7 @@ export default function NewAmcPage() {
                                 <FormItem>
                                     <FormLabel>Total NVRs</FormLabel>
                                     <FormControl>
-                                        <Input type="number" placeholder="0" {...field} value={field.value ?? ''} />
+                                        <Input type="number" min="0" placeholder="0" {...field} value={field.value ?? ''} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -541,7 +540,7 @@ export default function NewAmcPage() {
                             <FormItem>
                                 <FormLabel>Contract Value</FormLabel>
                                 <FormControl>
-                                    <Input type="number" placeholder="0.00" {...field} />
+                                    <Input type="number" min="0" placeholder="0.00" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -554,7 +553,7 @@ export default function NewAmcPage() {
                             <FormItem>
                                 <FormLabel>PPM Frequency (per year)</FormLabel>
                                 <FormControl>
-                                    <Input type="number" placeholder="e.g. 4" {...field} />
+                                    <Input type="number" min="0" placeholder="e.g. 4" {...field} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>

@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -60,8 +59,8 @@ const siteDetailSchema = z.object({
   contactPhone: z.string().optional(),
   notes: z.string().optional(),
   mccId: z.string().optional(),
-  totalCameras: z.coerce.number().optional(),
-  totalNvrs: z.coerce.number().optional(),
+  totalCameras: z.coerce.number().min(0).optional(),
+  totalNvrs: z.coerce.number().min(0).optional(),
 });
 
 const siteTypes: SiteDetailType[] = ['CCTV', 'Networking', 'Both'];
@@ -613,7 +612,7 @@ export default function NewSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total Cameras</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} readOnly className="bg-muted" />
+                                            <Input type="number" min="0" placeholder="0" {...field} value={field.value ?? ''} readOnly className="bg-muted" />
                                         </FormControl>
                                         <FormDescription>Calculated from camera inventory.</FormDescription>
                                         <FormMessage />
@@ -627,7 +626,7 @@ export default function NewSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total NVRs</FormLabel>
                                         <FormControl>
-                                            <Input type="number" placeholder="0" {...field} value={field.value ?? ''} onChange={field.onChange} />
+                                            <Input type="number" min="0" placeholder="0" {...field} value={field.value ?? ''} onChange={field.onChange} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
