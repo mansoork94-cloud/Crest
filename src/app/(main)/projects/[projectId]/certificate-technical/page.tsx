@@ -69,6 +69,13 @@ export default function TechnicalCompletionReportPage() {
     return allAvailableSignatories.filter(s => selectedSignatoryUids.includes(s.uid));
   }, [allAvailableSignatories, selectedSignatoryUids]);
 
+  const canPrint = useMemo(() => {
+    if (!profile) return false;
+    if (profile.role === 'admin') return true;
+    // Only show print button for others if handover is finalized
+    return !!handoverInfo;
+  }, [profile, handoverInfo]);
+
   const isLoading = isProjectLoading || isCompanyLoading || isHandoversLoading || isUsersLoading;
 
   if (isLoading) {
@@ -80,7 +87,7 @@ export default function TechnicalCompletionReportPage() {
       <div className="p-6">
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back
+          Back to Project
         </Button>
         <p>Project not found.</p>
       </div>
@@ -96,9 +103,11 @@ export default function TechnicalCompletionReportPage() {
           <ArrowLeft className="mr-2 h-4 w-4" />
           Back to Project
         </Button>
-        <Button onClick={() => window.print()} className="gap-2">
-          <Printer className="h-4 w-4" /> Print
-        </Button>
+        {canPrint && (
+          <Button onClick={() => window.print()} className="gap-2">
+            <Printer className="h-4 w-4" /> Print
+          </Button>
+        )}
       </div>
 
       {/* Signatory Selection - Hidden on Print */}

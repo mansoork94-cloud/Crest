@@ -73,6 +73,13 @@ export default function PpmReportPage() {
     return allAvailableSignatories.filter(s => selectedSignatoryUids.includes(s.uid));
   }, [allAvailableSignatories, selectedSignatoryUids]);
 
+  const canPrint = useMemo(() => {
+    if (!profile) return false;
+    if (profile.role === 'admin') return true;
+    // For others, only allow printing if the visit status is Completed
+    return visit?.status === 'Completed';
+  }, [profile, visit]);
+
   const groupedItems = useMemo(() => {
     if (!report?.items) return {};
     return report.items
@@ -143,9 +150,11 @@ export default function PpmReportPage() {
                 </Link>
               </Button>
             )}
-            <Button onClick={() => window.print()} className="gap-2">
-                <Printer className="mr-2 h-4 w-4" /> Print Report
-            </Button>
+            {canPrint && (
+              <Button onClick={() => window.print()} className="gap-2">
+                  <Printer className="mr-2 h-4 w-4" /> Print Report
+              </Button>
+            )}
         </div>
       </div>
 
@@ -305,7 +314,7 @@ export default function PpmReportPage() {
                                 <p className="text-[10px] font-bold text-foreground leading-tight">{sig.displayName || sig.email}</p>
                                 <p className="text-[8px] text-muted-foreground uppercase font-medium">Technician</p>
                             </div>
-                            <div className="h-12 min-w-[140px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1">
+                            <div className="h-12 min-w-[140px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1 relative">
                                 {sig.signatureURL ? (
                                     <img src={sig.signatureURL} alt="Signature" className="max-h-10 object-contain" />
                                 ) : (
