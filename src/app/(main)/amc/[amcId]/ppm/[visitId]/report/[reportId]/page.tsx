@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useMemo, useState, useEffect } from 'react';
@@ -58,8 +59,8 @@ export default function PpmReportPage() {
     if (!visit?.members || !allUsers) return [];
     return visit.members.map(m => {
       const user = allUsers.find(u => u.uid === m.uid);
-      return user ? { ...user } : null;
-    }).filter((u): u is UserProfile => !!u);
+      return user ? { ...user, visitRole: m.role } : null;
+    }).filter((u): u is (UserProfile & { visitRole: string }) => !!u);
   }, [visit, allUsers]);
 
   useEffect(() => {
@@ -107,7 +108,7 @@ export default function PpmReportPage() {
 
   const canEdit = useMemo(() => {
     if (!profile) return false;
-    return profile.role === 'admin';
+    return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
 
   const isLoading = isReportLoading || isAmcLoading || isCompanyProfileLoading || isUsersLoading;
@@ -180,7 +181,7 @@ export default function PpmReportPage() {
                   }}
                 />
                 <Label htmlFor={`sig-${sig.uid}`} className="text-xs cursor-pointer font-medium">
-                  {sig.displayName || sig.email}
+                  {sig.displayName || sig.email} ({sig.visitRole})
                 </Label>
               </div>
             ))}
@@ -312,7 +313,7 @@ export default function PpmReportPage() {
                         <div key={sig.uid} className="flex items-center gap-4 pt-1">
                             <div className="flex-1">
                                 <p className="text-[10px] font-bold text-foreground leading-tight">{sig.displayName || sig.email}</p>
-                                <p className="text-[8px] text-muted-foreground uppercase font-medium">Technician</p>
+                                <p className="text-[8px] text-muted-foreground uppercase font-medium">Technician ({sig.visitRole})</p>
                             </div>
                             <div className="h-12 min-w-[140px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1 relative">
                                 {sig.signatureURL ? (

@@ -4,7 +4,7 @@
 import { useMemo } from 'react';
 import { useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, WorkLogUser, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask, Inspection, Schedule } from '@/lib/types';
+import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, PPMVisitMember, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask, Inspection, Schedule } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -16,7 +16,7 @@ function getOrdinalSuffix(i: number) {
 
 const isStaff = (user?: UserProfile) => {
     if (!user) return false;
-    // Strictly filter to internal operational roles: Manager, Staff (Excluding Admin per user request)
+    // Strictly filter to internal operational roles: Manager, Staff
     return ['manager', 'staff'].includes(user.role);
 }
 
@@ -86,15 +86,15 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
                 const timeAtSite = scheduleForDate?.times?.ppmVisits?.[visit.id];
                 const note = scheduleForDate?.notes?.ppmVisits?.[visit.id];
                 
-                let membersToShow: WorkLogUser[] = [];
+                let membersToShow: PPMVisitMember[] = [];
                 if (assignedUids) {
                     membersToShow = assignedUids
                         .filter(uid => !offDayUids.includes(uid)) // Filter off-day users
                         .map(uid => {
                             const user = allUsers.find(u => u.uid === uid);
                             if (!isStaff(user)) return null;
-                            return { uid, displayName: user?.displayName || user?.email || '' };
-                        }).filter((m): m is WorkLogUser => !!m && !!m.displayName);
+                            return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' as const };
+                        }).filter((m): m is PPMVisitMember => !!m && !!m.displayName);
                 } else {
                     membersToShow = (visit.members || [])
                         .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users

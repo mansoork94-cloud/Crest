@@ -1,6 +1,7 @@
+
 'use client';
 import { useState, useEffect, useMemo } from 'react';
-import type { PPMVisit, PPMVisitStatus, UserProfile, WorkLogUser } from '@/lib/types';
+import type { PPMVisit, PPMVisitStatus, UserProfile, PPMVisitMember, PPMVisitRole } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -8,10 +9,16 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
 import { format } from 'date-fns';
 import Link from 'next/link';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Trash2, UserPlus, Check, ChevronsUpDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useToast } from '@/hooks/use-toast';
 
 interface EditPpmVisitFormProps {
   amcId: string;
@@ -21,43 +28,62 @@ interface EditPpmVisitFormProps {
 }
 
 const visitStatuses: PPMVisitStatus[] = ['Scheduled', 'Completed', 'Missed'];
+const ppmVisitRoles: PPMVisitRole[] = ['owner', 'editor', 'viewer'];
 
 export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: EditPpmVisitFormProps) {
   const [formData, setFormData] = useState<Omit<PPMVisit, 'members'>>(visit);
-  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
+  const [members, setMembers] = useState<PPMVisitMember[]>(visit.members || []);
+  const [newMemberId, setNewMemberId] = useState('');
+  const [newMemberRole, setNewMemberRole] = useState<PPMVisitRole>('viewer');
+  const [openUserPopover, setOpenUserPopover] = useState(false);
+  
   const firestore = useFirestore();
+  const { toast } = useToast();
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    return allUsers.filter(user => user.role === 'staff' || user.role === 'manager');
+    return allUsers.filter(user => user.status === 'active' && ['manager', 'staff'].includes(user.role));
   }, [allUsers]);
 
-  const staffOptions: OptionType[] = useMemo(() => {
-    return staffUsers.map(user => ({
-        value: user.uid,
-        label: user.displayName || user.email,
-    }));
-  }, [staffUsers]);
+  const potentialNewMembers = useMemo(() => {
+    return staffUsers.filter(user => !members.some(member => member.uid === user.uid));
+  }, [staffUsers, members]);
   
   useEffect(() => {
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { members, ...rest } = visit;
+    const { members: visitMembers, ...rest } = visit;
     setFormData(rest);
-    setSelectedMemberIds(visit.members?.map(t => t.uid) || []);
+    setMembers(visit.members || []);
   }, [visit]);
 
-  const handleSave = () => {
-    const members: WorkLogUser[] = selectedMemberIds.map(id => {
-        const user = staffUsers.find(u => u.uid === id);
-        return {
-            uid: id,
-            displayName: user?.displayName || user?.email || '',
-        };
-    }).filter(t => t.displayName);
+  const handleAddMember = () => {
+    if (!newMemberId) return;
+    const userToAdd = allUsers?.find(u => u.uid === newMemberId);
+    if (!userToAdd) return;
 
+    const newMember: PPMVisitMember = {
+      uid: userToAdd.uid,
+      displayName: userToAdd.displayName || userToAdd.email,
+      role: newMemberRole,
+    };
+    
+    setMembers([...members, newMember]);
+    setNewMemberId('');
+    setNewMemberRole('viewer');
+  };
+
+  const handleRemoveMember = (uid: string) => {
+    setMembers(members.filter(m => m.uid !== uid));
+  };
+
+  const handleRoleChange = (uid: string, role: PPMVisitRole) => {
+    setMembers(members.map(m => m.uid === uid ? { ...m, role } : m));
+  };
+
+  const handleSave = () => {
     onSave({ ...formData, members });
   };
   
@@ -67,7 +93,7 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
         <CardTitle>Edit PPM Visit</CardTitle>
         <CardDescription>Update details for the visit scheduled on {format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}.</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-4 py-4">
+      <CardContent className="grid gap-6 py-4">
         <div className="grid grid-cols-2 gap-4">
             <div className="grid gap-2">
                 <Label htmlFor="scheduledDate">Scheduled Date</Label>
@@ -101,42 +127,141 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
             />
         </div>
         )}
-        <div className="grid gap-2">
-            <Label htmlFor="members">Members</Label>
-            <div className="flex items-end gap-2">
-                <div className="flex-1">
-                    <MultiSelect
-                        options={staffOptions}
-                        selected={selectedMemberIds}
-                        onChange={setSelectedMemberIds}
-                        placeholder={isUsersLoading ? "Loading..." : "Select members..."}
-                        disabled={isUsersLoading}
-                    />
-                </div>
+
+        <div className="space-y-4">
+            <div className="flex items-center justify-between">
+                <Label>Team Assignment</Label>
                 {formData.reportId ? (
-                    <Button asChild variant="outline">
-                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/${formData.reportId}`}>View Report</Link>
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/${formData.reportId}`}>View Final Report</Link>
                     </Button>
                 ) : (
-                    <Button asChild variant="outline">
-                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>Create Report</Link>
+                    <Button asChild variant="outline" size="sm">
+                        <Link href={`/amc/${amcId}/ppm/${visit.id}/report/new`}>Create New Report</Link>
                     </Button>
                 )}
             </div>
+            
+            <div className="flex gap-2 p-4 border rounded-lg bg-muted/50">
+              <Popover open={openUserPopover} onOpenChange={setOpenUserPopover}>
+                <PopoverTrigger asChild>
+                    <Button
+                        variant="outline"
+                        role="combobox"
+                        className={cn("flex-1 justify-between h-9", !newMemberId && "text-muted-foreground")}
+                        disabled={isUsersLoading}
+                    >
+                        {newMemberId
+                            ? allUsers?.find((user) => user.uid === newMemberId)?.displayName || allUsers?.find((user) => user.uid === newMemberId)?.email
+                            : "Select a technician"}
+                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                    <Command>
+                        <CommandInput placeholder="Search technicians..." />
+                        <CommandList>
+                            <CommandEmpty>No one found.</CommandEmpty>
+                            <CommandGroup>
+                                {potentialNewMembers.map((user) => (
+                                    <CommandItem
+                                        key={user.uid}
+                                        value={user.displayName || user.email || ''}
+                                        onSelect={() => {
+                                            setNewMemberId(user.uid);
+                                            setOpenUserPopover(false);
+                                        }}
+                                    >
+                                        <Check
+                                            className={cn(
+                                                "mr-2 h-4 w-4",
+                                                newMemberId === user.uid ? "opacity-100" : "opacity-0"
+                                            )}
+                                        />
+                                        {user.displayName || user.email}
+                                    </CommandItem>
+                                ))}
+                            </CommandGroup>
+                        </CommandList>
+                    </Command>
+                </PopoverContent>
+              </Popover>
+              <Select value={newMemberRole} onValueChange={(value: PPMVisitRole) => setNewMemberRole(value)}>
+                <SelectTrigger className="w-[120px] h-9">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {ppmVisitRoles.map(role => (
+                    <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button onClick={handleAddMember} disabled={!newMemberId} size="sm">
+                <UserPlus className="h-4 w-4 mr-2" /> Add
+              </Button>
+            </div>
+
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Technician</TableHead>
+                        <TableHead>Role</TableHead>
+                        <TableHead className="text-right">Action</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {members.map(member => (
+                        <TableRow key={member.uid}>
+                            <TableCell>
+                                <div className="flex items-center gap-2">
+                                    <Avatar className="h-7 w-7">
+                                        <AvatarFallback className="text-[10px]">{member.displayName.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    <span className="font-medium text-sm">{member.displayName}</span>
+                                </div>
+                            </TableCell>
+                            <TableCell>
+                                <Select value={member.role} onValueChange={(val: PPMVisitRole) => handleRoleChange(member.uid, val)}>
+                                    <SelectTrigger className="h-8 w-28 text-xs capitalize">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {ppmVisitRoles.map(role => (
+                                            <SelectItem key={role} value={role} className="capitalize text-xs">{role}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </TableCell>
+                            <TableCell className="text-right">
+                                <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemoveMember(member.uid)}>
+                                    <Trash2 className="h-4 w-4" />
+                                </Button>
+                            </TableCell>
+                        </TableRow>
+                    ))}
+                    {members.length === 0 && (
+                        <TableRow>
+                            <TableCell colSpan={3} className="text-center py-4 text-muted-foreground text-xs">No technicians assigned.</TableCell>
+                        </TableRow>
+                    )}
+                </TableBody>
+            </Table>
         </div>
+
         <div className="grid gap-2">
-        <Label htmlFor="notes">Notes</Label>
+        <Label htmlFor="notes">Visit Instructions / Notes</Label>
         <Textarea
             id="notes"
+            placeholder="Enter instructions for the team or notes for this visit..."
             value={formData.notes || ''}
             onChange={(e) => setFormData(prev => ({...prev, notes: e.target.value}))}
         />
         </div>
       </CardContent>
-      <CardFooter className="flex justify-end items-center">
+      <CardFooter className="flex justify-end items-center border-t pt-6">
         <div className="flex gap-2">
           <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button onClick={handleSave}>Save Changes</Button>
+          <Button onClick={handleSave}>Save Visit Details</Button>
         </div>
       </CardFooter>
     </Card>

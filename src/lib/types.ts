@@ -293,13 +293,20 @@ export type AMCType = 'ADMCC' | 'non ADMCC';
 export type AMCEntityStatus = 'comply' | 'non comply';
 
 export type PPMVisitStatus = 'Scheduled' | 'Completed' | 'Missed';
+export type PPMVisitRole = 'owner' | 'editor' | 'viewer';
+
+export type PPMVisitMember = {
+  uid: string;
+  displayName: string;
+  role: PPMVisitRole;
+};
 
 export type PPMVisit = {
   id: string;
   scheduledDate: string;
   completionDate?: string;
   status: PPMVisitStatus;
-  members?: WorkLogUser[];
+  members?: PPMVisitMember[];
   reportId?: string;
   notes?: string;
 };
