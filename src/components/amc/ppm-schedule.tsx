@@ -66,7 +66,7 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                             <TableHead>Scheduled Date</TableHead>
                             <TableHead>Status</TableHead>
                             <TableHead>Completion Date</TableHead>
-                            <TableHead>Members</TableHead>
+                            <TableHead>Technicians</TableHead>
                             <TableHead>Report</TableHead>
                             <TableHead className="text-right">Actions</TableHead>
                         </TableRow>
@@ -78,7 +78,20 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                                 <TableCell>{format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}</TableCell>
                                 <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge></TableCell>
                                 <TableCell>{visit.completionDate ? format(new Date(visit.completionDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                                <TableCell>{visit.members?.map(t => t.displayName).join(', ') || 'N/A'}</TableCell>
+                                <TableCell>
+                                    {visit.members && visit.members.length > 0 ? (
+                                        <div className="flex flex-col gap-1">
+                                            {visit.members.map(m => (
+                                                <div key={m.uid} className="flex items-center gap-1.5">
+                                                    <span className="text-xs font-medium">{m.displayName}</span>
+                                                    <Badge variant="outline" className="text-[8px] h-3.5 px-1 uppercase leading-none opacity-70">{m.role}</Badge>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <span className="text-xs text-muted-foreground italic">Unassigned</span>
+                                    )}
+                                </TableCell>
                                 <TableCell>
                                     {visit.reportId ? (
                                         <Button asChild variant="outline" size="sm">
