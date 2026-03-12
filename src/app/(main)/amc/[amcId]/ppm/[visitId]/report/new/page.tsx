@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -134,17 +135,25 @@ export default function NewPpmReportPage() {
   });
 
   const canIssue = useMemo(() => {
+    // If loading, return null to indicate state is not yet determined
+    if (isAuthLoading || isAmcLoading) return null;
+    
+    // If data failed to load or visit is missing
     if (!profile || !visit) return false;
-    // System-wide roles
+    
+    // System-wide roles (Admins and Managers can always issue)
     if (profile.role === 'admin' || profile.role === 'manager') return true;
     
-    // Visit-specific roles
+    // Visit-specific roles (Owners and Editors can issue)
     const visitMember = visit.members?.find(m => m.uid === profile.uid);
-    return visitMember?.role === 'owner' || visitMember?.role === 'editor';
-  }, [profile, visit]);
+    if (!visitMember) return false;
+    
+    return visitMember.role === 'owner' || visitMember.role === 'editor';
+  }, [profile, visit, isAuthLoading, isAmcLoading]);
 
   useEffect(() => {
-    if (!isAuthLoading && !isAmcLoading && !canIssue) {
+    // Only redirect if we have definitively determined the user lacks permission
+    if (canIssue === false) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -152,7 +161,7 @@ export default function NewPpmReportPage() {
       });
       router.push(`/amc/${amcId}`);
     }
-  }, [canIssue, isAuthLoading, isAmcLoading, router, amcId, toast]);
+  }, [canIssue, router, amcId, toast]);
 
   useEffect(() => {
     if (amc) {
@@ -270,9 +279,9 @@ export default function NewPpmReportPage() {
     });
   }, [groupedItems]);
 
-  const isLoading = isAmcLoading || isAuthLoading;
+  const isActuallyLoading = isAmcLoading || isAuthLoading || canIssue === null;
 
-  if (isLoading || !canIssue) {
+  if (isActuallyLoading) {
     return <Skeleton className="h-screen w-full" />;
   }
 

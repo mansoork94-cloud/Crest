@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -61,7 +62,7 @@ export default function EditPpmReportPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
-  const { profile } = useAuth();
+  const { profile, isLoading: isAuthLoading } = useAuth();
 
   const reportRef = useMemoFirebase(() => (firestore ? doc(firestore, 'ppm-reports', reportId) : null), [firestore, reportId]);
   const { data: report, isLoading: isReportLoading } = useDoc<PPMReport>(reportRef);
@@ -96,17 +97,21 @@ export default function EditPpmReportPage() {
   });
 
   const canEdit = useMemo(() => {
+    if (isAuthLoading || isAmcLoading || isReportLoading) return null;
     if (!profile || !visit) return false;
+    
     // System-wide roles
     if (profile.role === 'admin' || profile.role === 'manager') return true;
     
     // Visit-specific roles
     const visitMember = visit.members?.find(m => m.uid === profile.uid);
-    return visitMember?.role === 'owner' || visitMember?.role === 'editor';
-  }, [profile, visit]);
+    if (!visitMember) return false;
+    
+    return visitMember.role === 'owner' || visitMember.role === 'editor';
+  }, [profile, visit, isAuthLoading, isAmcLoading, isReportLoading]);
   
   useEffect(() => {
-    if (!isAmcLoading && !isReportLoading && !canEdit) {
+    if (canEdit === false) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -114,7 +119,7 @@ export default function EditPpmReportPage() {
       });
       router.push(`/amc/${amcId}/ppm/${visitId}/report/${reportId}`);
     }
-  }, [canEdit, isAmcLoading, isReportLoading, amcId, visitId, reportId, router, toast]);
+  }, [canEdit, amcId, visitId, reportId, router, toast]);
 
   async function onSubmit(values: z.infer<typeof ppmReportSchema>) {
     if (!firestore || !report) return;
@@ -158,9 +163,9 @@ export default function EditPpmReportPage() {
       });
   }, [groupedItems])
 
-  const isLoading = isAmcLoading || isReportLoading;
+  const isActuallyLoading = isAmcLoading || isReportLoading || isAuthLoading || canEdit === null;
 
-  if (isLoading || !canEdit) {
+  if (isActuallyLoading) {
     return <Skeleton className="h-screen w-full" />;
   }
 
