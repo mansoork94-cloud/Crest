@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -9,10 +9,12 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, Edit } from 'lucide-react';
+import { ArrowLeft, Printer, Edit, UserCheck, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 import React from 'react';
 
@@ -35,6 +37,9 @@ export default function PpmReportPage() {
   const router = useRouter();
   const { profile } = useAuth();
 
+  const [selectedSignatoryUids, setSelectedSignatoryUids] = useState<string[]>([]);
+  const [initialized, setInitialized] = useState(false);
+
   const reportRef = useMemoFirebase(() => (firestore ? doc(firestore, 'ppm-reports', reportId) : null), [firestore, reportId]);
   const { data: report, isLoading: isReportLoading } = useDoc<PPMReport>(reportRef);
 
@@ -49,11 +54,24 @@ export default function PpmReportPage() {
 
   const visit = useMemo(() => amc?.ppmVisits?.find(v => v.id === visitId), [amc, visitId]);
 
-  const technicianSignature = useMemo(() => {
-    if (!visit?.members?.[0]?.uid || !allUsers) return null;
-    const leadTechnician = allUsers.find(u => u.uid === visit.members![0].uid);
-    return leadTechnician?.signatureURL;
+  const allAvailableSignatories = useMemo(() => {
+    if (!visit?.members || !allUsers) return [];
+    return visit.members.map(m => {
+      const user = allUsers.find(u => u.uid === m.uid);
+      return user ? { ...user } : null;
+    }).filter((u): u is UserProfile => !!u);
   }, [visit, allUsers]);
+
+  useEffect(() => {
+    if (allAvailableSignatories.length > 0 && !initialized) {
+      setSelectedSignatoryUids(allAvailableSignatories.map(s => s.uid));
+      setInitialized(true);
+    }
+  }, [allAvailableSignatories, initialized]);
+
+  const signatories = useMemo(() => {
+    return allAvailableSignatories.filter(s => selectedSignatoryUids.includes(s.uid));
+  }, [allAvailableSignatories, selectedSignatoryUids]);
 
   const groupedItems = useMemo(() => {
     if (!report?.items) return {};
@@ -125,16 +143,46 @@ export default function PpmReportPage() {
                 </Link>
               </Button>
             )}
-            <Button onClick={() => window.print()}>
+            <Button onClick={() => window.print()} className="gap-2">
                 <Printer className="mr-2 h-4 w-4" /> Print
             </Button>
         </div>
       </div>
+
+      {/* Signatory Selection - Hidden on Print */}
+      <Card className="mb-6 print:hidden border-primary/20 bg-primary/5">
+        <CardHeader className="py-3 px-4">
+          <CardTitle className="text-sm font-bold flex items-center gap-2">
+            <UserCheck className="h-4 w-4 text-primary" />
+            Technician Signature Selection
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-4 pb-4">
+          <div className="flex flex-wrap gap-4">
+            {allAvailableSignatories.map(sig => (
+              <div key={sig.uid} className="flex items-center space-x-2">
+                <Checkbox 
+                  id={`sig-${sig.uid}`} 
+                  checked={selectedSignatoryUids.includes(sig.uid)}
+                  onCheckedChange={(checked) => {
+                    setSelectedSignatoryUids(prev => 
+                      checked ? [...prev, sig.uid] : prev.filter(uid => uid !== sig.uid)
+                    );
+                  }}
+                />
+                <Label htmlFor={`sig-${sig.uid}`} className="text-xs cursor-pointer font-medium">
+                  {sig.displayName || sig.email}
+                </Label>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
       
        <style type="text/css" media="print">
         {`
             @page { size: auto; margin: 8mm; }
-            body { font-size: 8.5pt; -webkit-print-color-adjust: exact; line-height: 1.1; }
+            body { font-size: 8.5pt; -webkit-print-color-adjust: exact; line-height: 1.1; background: #fff !important; }
             .no-print { display: none !important; }
             main { overflow: visible !important; padding: 0 !important; }
             .card { border: 1px solid #eee !important; border-radius: 4px !important; }
@@ -151,26 +199,29 @@ export default function PpmReportPage() {
         <Card className="print:shadow-none print:border shadow-sm overflow-hidden">
           <CardContent className="p-4 print:p-2">
              <div className="flex justify-between items-start">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-4">
                     {companyProfile?.logoUrl && (
-                         <Avatar className="h-12 w-12 print:h-10 print:w-10 rounded-lg">
+                         <Avatar className="h-16 w-16 print:h-12 print:w-12 rounded-lg">
                             <AvatarImage src={companyProfile.logoUrl} alt={companyProfile.name} className="object-contain" />
                             <AvatarFallback>{companyProfile.name.charAt(0)}</AvatarFallback>
                         </Avatar>
                     )}
                     <div>
-                        <CardTitle className="font-headline text-base print:text-sm font-bold">{companyProfile?.name || 'Company Name'}</CardTitle>
-                        <p className="text-[9px] text-muted-foreground leading-tight">{companyProfile?.address}</p>
-                        <p className="text-[9px] text-muted-foreground">
+                        <CardTitle className="font-headline text-2xl print:text-lg font-bold leading-tight">{companyProfile?.name || 'Company Name'}</CardTitle>
+                        <p className="text-[9px] text-muted-foreground leading-none">{companyProfile?.address}</p>
+                        <p className="text-[9px] text-muted-foreground mt-1">
                             {companyProfile?.phone && <span>{companyProfile.phone} | </span>}
                             {companyProfile?.email && <span>{companyProfile.email}</span>}
                         </p>
                     </div>
                 </div>
                 <div className="text-right">
-                    <h2 className="text-xs font-black font-headline uppercase tracking-tighter text-primary">PPM Service Report</h2>
                     <p className="text-[9px] text-muted-foreground font-medium">Date: {format(new Date(report.createdAt), 'PPP')}</p>
                 </div>
+            </div>
+
+            <div className="text-center py-2 border-y my-3 border-dashed border-primary/20">
+                <h2 className="text-xl print:text-base font-black font-headline uppercase tracking-widest text-primary">PPM Service Report</h2>
             </div>
             
             <div className="grid grid-cols-2 gap-4 mt-2 border-t pt-2">
@@ -182,7 +233,7 @@ export default function PpmReportPage() {
                 <div className="text-right space-y-0.5">
                     <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest">Service Details</p>
                     <p className="text-[10px] font-medium leading-tight">Visit Date: {visit ? format(new Date(visit.scheduledDate), 'PPP') : 'N/A'}</p>
-                    <p className="text-[10px] font-medium leading-tight truncate">Technicians: {visit ? (visit.members?.map(m => m.displayName).join(', ') || 'N/A') : 'N/A'}</p>
+                    <p className="text-[10px] font-bold text-green-600">Status: COMPLETED</p>
                 </div>
             </div>
 
@@ -203,30 +254,30 @@ export default function PpmReportPage() {
                         <TableHeader className="bg-muted/10">
                             <TableRow className="hover:bg-transparent">
                                 <TableHead className="h-6 px-3 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground w-1/2">Service Checklist Item</TableHead>
-                                <TableHead className="h-6 px-3 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground text-center w-20">Status</TableHead>
-                                <TableHead className="h-6 px-3 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">Comment / Observations</TableHead>
+                                <TableHead className="h-6 px-3 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground text-center w-24">Status</TableHead>
+                                <TableHead className="h-6 px-3 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">Observations / Action Taken</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
                             {sortedCategories.map((category) => (
                                 <React.Fragment key={category}>
                                     <TableRow className="bg-muted/30 hover:bg-muted/30 border-y">
-                                        <TableCell colSpan={3} className="h-5 px-3 py-0.5">
-                                            <span className="text-[9px] font-black uppercase tracking-widest text-primary">{category}</span>
+                                        <TableCell colSpan={3} className="h-6 px-3 py-0.5">
+                                            <span className="text-[10px] font-black uppercase tracking-widest text-primary">{category}</span>
                                         </TableCell>
                                     </TableRow>
                                     {groupedItems[category].map(item => (
                                         <TableRow key={item.id} className="h-6 hover:bg-transparent">
                                             <TableCell className="px-3 py-0.5 text-[10px] font-medium text-foreground/90">{item.item}</TableCell>
                                             <TableCell className="px-3 py-0.5 text-center">
-                                                <span className={cn(
-                                                    "inline-block px-1.5 py-0 rounded-[2px] text-[8px] font-black uppercase tracking-tighter",
+                                                <Badge variant="outline" className={cn(
+                                                    "h-4 text-[8px] font-black uppercase tracking-tighter border-none",
                                                     item.status === 'OK' ? "bg-green-100 text-green-800" : 
                                                     item.status === 'Needs Repair' ? "bg-yellow-100 text-yellow-800" :
                                                     "bg-red-100 text-red-800"
                                                 )}>
                                                     {item.status}
-                                                </span>
+                                                </Badge>
                                             </TableCell>
                                             <TableCell className="px-3 py-0.5 text-[10px] text-muted-foreground italic leading-none">{item.comment || '-'}</TableCell>
                                         </TableRow>
@@ -246,46 +297,53 @@ export default function PpmReportPage() {
                     <span className="text-[8px] font-black uppercase tracking-wider text-muted-foreground">Summary & Recommendations</span>
                 </div>
                 <CardContent className="p-2 px-3">
-                    <p className="whitespace-pre-wrap text-[10px] leading-tight text-foreground/90">{report.summary}</p>
+                    <p className="whitespace-pre-wrap text-[10px] leading-tight text-foreground/90 italic">{report.summary}</p>
                 </CardContent>
             </Card>
           </section>
         )}
 
-        <section className="pt-2 print:pt-1">
-            <div className="grid grid-cols-2 gap-4 px-2">
-                <div className="space-y-1">
-                    <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Technical Team</p>
-                    <div className="flex items-center gap-3 pt-1">
-                        <div className="flex-1">
-                            <p className="text-[10px] font-bold text-foreground leading-none">{visit?.members?.[0]?.displayName || 'Lead Technician'}</p>
-                            <p className="text-[8px] text-muted-foreground uppercase font-medium mt-0.5">Digital Signature</p>
+        <section className="pt-4 mt-auto">
+            <div className="grid grid-cols-2 gap-8 px-2">
+                <div className="space-y-4">
+                    <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-1">Technical Team</p>
+                    {signatories.map((sig) => (
+                        <div key={sig.uid} className="flex items-center gap-4 pt-1">
+                            <div className="flex-1">
+                                <p className="text-[10px] font-bold text-foreground leading-tight">{sig.displayName || sig.email}</p>
+                                <p className="text-[8px] text-muted-foreground uppercase font-medium">Technician</p>
+                            </div>
+                            <div className="h-12 min-w-[140px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1">
+                                {sig.signatureURL ? (
+                                    <img src={sig.signatureURL} alt="Signature" className="max-h-10 object-contain" />
+                                ) : (
+                                    <div className="signature-line" />
+                                )}
+                            </div>
                         </div>
-                        <div className="h-10 min-w-[100px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1">
-                            {technicianSignature ? (
-                                <img src={technicianSignature} alt="Signature" className="max-h-8 object-contain" />
-                            ) : (
-                                <div className="signature-line" />
-                            )}
+                    ))}
+                    {signatories.length === 0 && (
+                        <div className="h-12 min-w-[140px] flex items-center justify-center border border-dashed rounded p-1">
+                            <div className="signature-line" />
                         </div>
-                    </div>
+                    )}
                 </div>
 
-                <div className="space-y-1">
-                    <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-0.5">Client Verification</p>
-                    <div className="flex items-center gap-3 pt-1">
+                <div className="space-y-2">
+                    <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-1">Client Verification</p>
+                    <div className="flex items-center gap-4 pt-1">
                         <div className="flex-1">
-                            <p className="text-[10px] font-bold text-foreground leading-none">{report.clientRepresentativeName || 'Authorized Signatory'}</p>
-                            <p className="text-[8px] text-muted-foreground uppercase font-medium mt-0.5">Customer Signature</p>
+                            <p className="text-[10px] font-bold text-foreground leading-tight">{report.clientRepresentativeName || 'Authorized Signatory'}</p>
+                            <p className="text-[8px] text-muted-foreground uppercase font-medium">Customer Signature</p>
                         </div>
-                        <div className="h-10 min-w-[100px] flex items-center justify-center border border-dashed rounded p-1">
+                        <div className="h-12 min-w-[140px] flex items-center justify-center border border-dashed rounded p-1">
                             <div className="signature-line" />
                         </div>
                     </div>
                 </div>
             </div>
-            <div className="text-center mt-2 opacity-50">
-                <p className="text-[7px] text-muted-foreground italic uppercase tracking-widest">End of Service Report</p>
+            <div className="text-center mt-6 pt-4 border-t border-muted opacity-40">
+                <p className="text-[7px] text-muted-foreground italic uppercase tracking-[0.2em]">Generated via Crest Project Solutions | End of Service Report</p>
             </div>
         </section>
       </div>
