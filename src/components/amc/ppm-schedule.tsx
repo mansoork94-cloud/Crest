@@ -97,46 +97,53 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {sortedVisits.map((visit) => (
-                            <TableRow key={visit.id}>
-                                <TableCell className="font-medium">{getVisitTitle(visit.id)}</TableCell>
-                                <TableCell>{format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}</TableCell>
-                                <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge></TableCell>
-                                <TableCell>{visit.completionDate ? format(new Date(visit.completionDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
-                                <TableCell>
-                                    {visit.members && visit.members.length > 0 ? (
-                                        <div className="flex flex-col gap-1">
-                                            {visit.members.map(m => (
-                                                <div key={m.uid} className="flex items-center gap-1.5">
-                                                    <span className="text-xs font-medium">{m.displayName}</span>
-                                                    <Badge variant="outline" className="text-[8px] h-3.5 px-1 uppercase leading-none opacity-70">{m.role}</Badge>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    ) : (
-                                        <span className="text-xs text-muted-foreground italic">Unassigned</span>
-                                    )}
-                                </TableCell>
-                                <TableCell>
-                                    {visit.reportId ? (
-                                        <Button asChild variant="outline" size="sm">
-                                            <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/${visit.reportId}`}>Open Report</Link>
-                                        </Button>
-                                    ) : (
-                                        canIssue && (
+                        {sortedVisits.map((visit) => {
+                            const currentUserVisitRole = visit.members?.find(m => m.uid === profile?.uid)?.role;
+                            const canEditThisVisit = canIssue || (currentUserVisitRole && currentUserVisitRole !== 'viewer');
+
+                            return (
+                                <TableRow key={visit.id}>
+                                    <TableCell className="font-medium">{getVisitTitle(visit.id)}</TableCell>
+                                    <TableCell>{format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}</TableCell>
+                                    <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge></TableCell>
+                                    <TableCell>{visit.completionDate ? format(new Date(visit.completionDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
+                                    <TableCell>
+                                        {visit.members && visit.members.length > 0 ? (
+                                            <div className="flex flex-col gap-1">
+                                                {visit.members.map(m => (
+                                                    <div key={m.uid} className="flex items-center gap-1.5">
+                                                        <span className="text-xs font-medium">{m.displayName}</span>
+                                                        <Badge variant="outline" className="text-[8px] h-3.5 px-1 uppercase leading-none opacity-70">{m.role}</Badge>
+                                                    </div>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <span className="text-xs text-muted-foreground italic">Unassigned</span>
+                                        )}
+                                    </TableCell>
+                                    <TableCell>
+                                        {visit.reportId ? (
                                             <Button asChild variant="outline" size="sm">
-                                                <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/new`}>Create Report</Link>
+                                                <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/${visit.reportId}`}>Open Report</Link>
                                             </Button>
-                                        )
-                                    )}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                    <Button variant="ghost" size="icon" onClick={() => onEditVisit(visit)}>
-                                        <Edit className="h-4 w-4" />
-                                    </Button>
-                                </TableCell>
-                            </TableRow>
-                        ))}
+                                        ) : (
+                                            canIssue && (
+                                                <Button asChild variant="outline" size="sm">
+                                                    <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/new`}>Create Report</Link>
+                                                </Button>
+                                            )
+                                        )}
+                                    </TableCell>
+                                    <TableCell className="text-right">
+                                        {canEditThisVisit && (
+                                            <Button variant="ghost" size="icon" onClick={() => onEditVisit(visit)}>
+                                                <Edit className="h-4 w-4" />
+                                            </Button>
+                                        )}
+                                    </TableCell>
+                                </TableRow>
+                            );
+                        })}
                     </TableBody>
                 </Table>
             </CardContent>
