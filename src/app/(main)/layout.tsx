@@ -10,14 +10,10 @@ import { ProjectsProvider } from '@/context/projects-context';
 import { SidebarProvider } from '@/components/ui/sidebar';
 import AppHeader from '@/components/layout/app-header';
 import { UnsavedChangesProvider } from '@/context/unsaved-changes-context';
-import { useNotificationListener } from '@/hooks/use-notification-listener';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
   const { user, isLoading } = useAuth();
   const router = useRouter();
-
-  // Initialize the persistent notification listener
-  useNotificationListener();
 
   useEffect(() => {
     // If loading is finished and there's no user, redirect to login
@@ -26,7 +22,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     }
   }, [user, isLoading, router]);
 
-  // This single `isLoading` check now covers auth state and profile fetching.
   if (isLoading) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
@@ -41,8 +36,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     );
   }
 
-  // If we are done loading and have a user, we can render the app.
-  // The `useAuth` hook ensures profile is loaded if user exists.
   if (user) {
     return (
       <ProjectsProvider>
@@ -61,7 +54,6 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     );
   }
 
-  // If not loading and no user, we are about to redirect. Show a simple loader.
   return (
     <div className="flex h-screen w-screen items-center justify-center">
       <p>Loading...</p>

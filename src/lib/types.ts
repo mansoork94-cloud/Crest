@@ -271,7 +271,6 @@ export type UserProfile = {
     status: UserStatus;
     clientId?: string | null;
     projectIds?: string[] | null;
-    fcmToken?: string | null;
     dashboardSettings?: DashboardSettings;
     lastClearedActivityTimestamp?: string;
     lastLoginAt?: string;
@@ -553,6 +552,7 @@ export type CompanyProfile = {
   name: string;
   logoUrl?: string | null;
   faviconUrl?: string | null;
+  stampUrl?: string | null;
   address?: string | null;
   phone?: string | null;
   email?: string | null;

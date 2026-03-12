@@ -1162,7 +1162,8 @@
         "id": { "type": "string", "description": "Unique identifier for the company profile." },
         "name": { "type": "string", "description": "The company's name." },
         "logoUrl": { "type": "string", "format": "uri", "description": "URL of the company logo." },
-        "faviconUrl": { "type": "string", "format": "uri", "description": "Data URI of the company favicon." },
+        "faviconUrl": { "type": "string", "format": "uri", "description": "URL of the company favicon." },
+        "stampUrl": { "type": "string", "format": "uri", "description": "URL of the company stamp image." },
         "address": { "type": "string", "description": "The company's physical address." },
         "phone": { "type": "string", "description": "The company's contact phone number." },
         "email": { "type": "string", "format": "email", "description": "The company's contact email." },
@@ -1282,24 +1283,6 @@
       },
       "required": ["uid", "displayName", "role"]
     },
-    "PushSubscription": {
-      "title": "Push Notification Subscription",
-      "description": "Represents a user's subscription to push notifications for a specific device.",
-      "type": "object",
-      "properties": {
-        "endpoint": { "type": "string", "format": "uri" },
-        "expirationTime": { "type": ["number", "null"] },
-        "keys": {
-          "type": "object",
-          "properties": {
-            "p256dh": { "type": "string" },
-            "auth": { "type": "string" }
-          },
-          "required": ["p256dh", "auth"]
-        }
-      },
-      "required": ["endpoint", "keys"]
-    },
     "GeneralTask": {
       "title": "General Task",
       "description": "Represents a standalone task not assigned to a specific project.",
@@ -1399,10 +1382,6 @@
     "/users/{userId}": {
         "schema": { "$ref": "#/backend/entities/UserProfile" },
         "description": "Collection of user profiles."
-    },
-    "/users/{userId}/pushSubscriptions/{subscriptionId}": {
-      "schema": { "$ref": "#/backend/entities/PushSubscription" },
-      "description": "Stores push notification subscriptions for a user. The document ID is a hash or part of the subscription endpoint."
     },
     "/users/{userId}/notifications/{notificationId}": {
       "schema": { "$ref": "#/backend/entities/AppNotification" },

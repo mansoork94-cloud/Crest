@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -10,20 +11,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Bell, Clock, Camera, FileImage, Trash2, Send, CheckCircle2, AlertCircle, Copy, Key, ShieldCheck, Info, ExternalLink, RefreshCw } from 'lucide-react';
+import { ArrowLeft, Clock, Camera, FileImage, Trash2 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
 import { UserGender, type Client } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { isSubscribed, subscribeToPushNotifications } from '@/lib/notification-utils';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
-import { cn } from '@/lib/utils';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter, DialogClose } from '@/components/ui/dialog';
-import { sendNotification } from '@/app/notifications/actions';
-import { firebaseConfig } from '@/firebase/config';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -38,17 +34,10 @@ export default function ProfilePage() {
   const [photoURL, setPhotoURL] = useState('');
   const [signatureURL, setSignatureURL] = useState('');
   const [phoneNumber, setPhoneNumber] = useState('');
-  const [staffId, setStaffId] = useState('');
   const [emiratesId, setEmiratesId] = useState('');
-  const [jobTitle, setJobTitle] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<UserGender | ''>('');
   const [isSaving, setIsSaving] = useState(false);
-  const [isNotificationEnabled, setIsNotificationEnabled] = useState(false);
-  const [isSubscribing, setIsSubscribing] = useState(false);
-  const [isSendingTest, setIsSendingTest] = useState(false);
-  const [vapidKey, setVapidKey] = useState((firebaseConfig as any).vapidKey || '');
-  const [showVapidDialog, setShowVapidDialog] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -86,17 +75,12 @@ export default function ProfilePage() {
   useLeavePrompt(isDirty);
 
   useEffect(() => {
-    isSubscribed().then(setIsNotificationEnabled);
-  }, []);
-
-  useEffect(() => {
     if (profile) {
       setFirstName(profile.firstName || '');
       setLastName(profile.lastName || '');
       setPhotoURL(profile.photoURL || '');
       setSignatureURL(profile.signatureURL || '');
       setPhoneNumber(profile.phoneNumber || '');
-      setStaffId(profile.staffId || '');
       setEmiratesId(profile.emiratesId || '');
       setDateOfBirth(profile.dateOfBirth || '');
       setGender(profile.gender || '');
@@ -296,53 +280,6 @@ export default function ProfilePage() {
     }
   };
 
-  const handleNotificationSubscription = async () => {
-    if (!firestore || !profile) return;
-    setIsSubscribing(true);
-    try {
-        await subscribeToPushNotifications(profile.uid, firestore, vapidKey);
-        setIsNotificationEnabled(true);
-        toast({
-            title: 'FCM Registered',
-            description: 'Cloud Messaging is now active for this device.',
-        });
-        setShowVapidDialog(false);
-    } catch (error: any) {
-        console.error("Linking error:", error);
-        toast({
-            variant: 'destructive',
-            title: 'Linking Failed',
-            description: error.message || 'Could not register device. Please check your VAPID key.',
-        });
-    } finally {
-        setIsSubscribing(false);
-    }
-  };
-
-  const handleSendTestNotification = async () => {
-    if (!profile) return;
-    setIsSendingTest(true);
-    
-    toast({ title: "Testing Notifications", description: "Request sent. Please wait up to 10 seconds." });
-    
-    const result = await sendNotification(profile.uid, {
-        title: "Crest Notification Test",
-        body: "Success! Your device is now correctly receiving system alerts.",
-        url: "/profile"
-    });
-    
-    if (!result.success) {
-        toast({ variant: "destructive", title: "Test Failed", description: result.error });
-    }
-    
-    setIsSendingTest(false);
-  };
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    toast({ title: 'Copied to Clipboard' });
-  };
-
   const isLoading = isAuthLoading || isClientLoading;
 
   if (isLoading) {
@@ -465,8 +402,8 @@ export default function ProfilePage() {
                                 </div>
                                 <div className="border rounded-lg p-4 bg-muted/30 flex flex-col items-center justify-center min-h-[120px]">
                                     {signatureURL ? (
-                                        <div className="bg-white dark:bg-white p-2 rounded border shadow-sm">
-                                            <img src={signatureURL} alt="Signature Preview" className="max-h-24 object-contain" />
+                                        <div className="bg-white dark:bg-white p-2 rounded border shadow-sm text-center">
+                                            <img src={signatureURL} alt="Signature Preview" className="max-h-24 object-contain mx-auto" />
                                         </div>
                                     ) : (
                                         <div className="text-center text-muted-foreground">
@@ -505,98 +442,6 @@ export default function ProfilePage() {
             </div>
 
             <div className="space-y-8">
-                {/* Dedicated Cloud Messaging Section */}
-                <Card className="border-primary/20 bg-primary/5">
-                    <CardHeader>
-                        <CardTitle className="text-lg flex items-center gap-2">
-                            <Bell className="h-5 w-5 text-primary" />
-                            Cloud Messaging (FCM)
-                        </CardTitle>
-                        <CardDescription>Register this device to receive real-time push notifications.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className={cn(
-                            "flex flex-col gap-3 p-3 rounded-lg border bg-background shadow-sm",
-                            (isNotificationEnabled && profile.fcmToken) ? "border-primary/20" : "border-muted"
-                        )}>
-                            <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    {(isNotificationEnabled && profile.fcmToken) ? (
-                                        <ShieldCheck className="h-4 w-4 text-primary" />
-                                    ) : (
-                                        <AlertCircle className="h-4 w-4 text-muted-foreground" />
-                                    )}
-                                    <span className="text-sm font-bold">
-                                        {(isNotificationEnabled && profile.fcmToken) ? 'Linked & Active' : 'Disconnected'}
-                                    </span>
-                                </div>
-                                <Button 
-                                    variant={(isNotificationEnabled && profile.fcmToken) ? "outline" : "default"} 
-                                    size="sm" 
-                                    onClick={() => setShowVapidDialog(true)} 
-                                    disabled={isSubscribing}
-                                >
-                                    {isSubscribing ? <RefreshCw className="h-3 w-3 animate-spin mr-2" /> : null}
-                                    {isSubscribing ? 'Registering...' : (isNotificationEnabled && profile.fcmToken) ? 'Refresh Link' : 'Register Device'}
-                                </Button>
-                            </div>
-                            
-                            {(isNotificationEnabled && profile.fcmToken) && (
-                                <Button variant="ghost" size="sm" onClick={handleSendTestNotification} disabled={isSendingTest} className="w-full text-xs h-8 border border-dashed border-primary/30">
-                                    <Send className="h-3 w-3 mr-2" /> Send Test Notification
-                                </Button>
-                            )}
-                        </div>
-
-                        {vapidKey && (
-                            <div className="space-y-2">
-                                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Active VAPID Public Key</Label>
-                                <div className="flex gap-2">
-                                    <Input value={vapidKey} readOnly className="h-8 text-[10px] font-mono bg-muted/30" />
-                                    <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => copyToClipboard(vapidKey)}>
-                                        <Copy className="h-3 w-3" />
-                                    </Button>
-                                </div>
-                            </div>
-                        )}
-
-                        {profile.fcmToken && (
-                            <div className="space-y-2">
-                                <Label className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Device Token (FCM)</Label>
-                                <div className="flex gap-2">
-                                    <Input value={profile.fcmToken} readOnly className="h-8 text-[10px] font-mono bg-muted/30" />
-                                    <Button size="icon" variant="outline" className="h-8 w-8" onClick={() => copyToClipboard(profile.fcmToken!)}>
-                                        <Copy className="h-3 w-3" />
-                                    </Button>
-                                </div>
-                                <div className="p-3 bg-muted rounded-md space-y-2">
-                                    <p className="text-[10px] font-bold flex items-center gap-1.5">
-                                        <Info className="h-3 w-3" /> HOW TO TEST:
-                                    </p>
-                                    <p className="text-[10px] text-muted-foreground leading-snug">
-                                        1. Copy the token above.<br/>
-                                        2. Go to <strong>Firebase Console</strong> &gt; <strong>Messaging</strong>.<br/>
-                                        3. Create a campaign, click <strong>"Send test message"</strong>.<br/>
-                                        4. Paste the token and click <strong>Test</strong>.
-                                    </p>
-                                    <Button variant="link" size="sm" className="h-auto p-0 text-[10px] font-bold h-4" asChild>
-                                        <a href="https://console.firebase.google.com/" target="_blank" rel="noopener noreferrer">
-                                            Open Firebase Console <ExternalLink className="ml-1 h-2 w-2" />
-                                        </a>
-                                    </Button>
-                                </div>
-                            </div>
-                        )}
-
-                        <div className="p-3 bg-blue-50 border border-blue-100 rounded-md">
-                            <p className="text-[11px] text-blue-800 leading-snug">
-                                <Info className="inline h-3 w-3 mr-1 mb-0.5" />
-                                <strong>Setup:</strong> You need your **Web Push Certificate Key** from Firebase Console &gt; Project Settings &gt; Cloud Messaging.
-                            </p>
-                        </div>
-                    </CardContent>
-                </Card>
-
                 <Card>
                     <CardHeader>
                         <CardTitle className="text-lg">Account Security</CardTitle>
@@ -669,44 +514,6 @@ export default function ProfilePage() {
                 <DialogFooter className="flex-row justify-center gap-2">
                     <Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button>
                     <Button onClick={capturePhoto}>Capture</Button>
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
-
-        <Dialog open={showVapidDialog} onOpenChange={setShowVapidDialog}>
-            <DialogContent>
-                <DialogHeader>
-                    <DialogTitle className="flex items-center gap-2"><Key className="h-5 w-5" /> Cloud Messaging Setup</DialogTitle>
-                    <DialogDescription>
-                        Confirm your **VAPID Public Key** to link this device.
-                    </DialogDescription>
-                </DialogHeader>
-                <div className="py-4 space-y-4">
-                    <div className="grid gap-2">
-                        <Label htmlFor="vapidKey">VAPID Public Key</Label>
-                        <Input 
-                            id="vapidKey" 
-                            placeholder="VAPID Key from config..." 
-                            value={vapidKey} 
-                            onChange={(e) => setVapidKey(e.target.value)}
-                        />
-                    </div>
-                    <div className="p-3 bg-muted rounded-md text-[11px] space-y-2">
-                        <p className="font-bold">Where to find this:</p>
-                        <ol className="list-decimal list-inside space-y-1 ml-1">
-                            <li>Go to **Firebase Console** &gt; Project Settings</li>
-                            <li>Open the **Cloud Messaging** tab</li>
-                            <li>Scroll to **Web configuration** at the bottom</li>
-                            <li>Generate or Copy the **Key pair** from the certificate section</li>
-                        </ol>
-                    </div>
-                </div>
-                <DialogFooter>
-                    <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-                    <Button onClick={handleNotificationSubscription} disabled={!vapidKey.trim() || isSubscribing}>
-                        {isSubscribing ? <RefreshCw className="h-3 w-3 animate-spin mr-2" /> : null}
-                        {isSubscribing ? 'Linking...' : (isNotificationEnabled && profile.fcmToken) ? 'Refresh Link' : 'Register Device'}
-                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

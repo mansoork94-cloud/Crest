@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -20,7 +21,7 @@ import type { CompanyProfile } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, FileImage } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -30,6 +31,7 @@ const companyProfileSchema = z.object({
   name: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
   logoUrl: z.string().optional().or(z.literal('')),
   faviconUrl: z.string().optional().or(z.literal('')),
+  stampUrl: z.string().optional().or(z.literal('')),
   address: z.string().optional().or(z.literal('')),
   phone: z.string().optional().or(z.literal('')),
   email: z.string().email({ message: 'Please enter a valid email address.' }).optional().or(z.literal('')),
@@ -60,6 +62,7 @@ export default function CompanyProfilePage() {
       name: '',
       logoUrl: '',
       faviconUrl: '',
+      stampUrl: '',
       address: '',
       phone: '',
       email: '',
@@ -71,6 +74,7 @@ export default function CompanyProfilePage() {
   
   const logoUrl = form.watch('logoUrl');
   const faviconUrl = form.watch('faviconUrl');
+  const stampUrl = form.watch('stampUrl');
 
   useEffect(() => {
     if (companyProfile) {
@@ -78,6 +82,7 @@ export default function CompanyProfilePage() {
         name: companyProfile.name || '',
         logoUrl: companyProfile.logoUrl || '',
         faviconUrl: companyProfile.faviconUrl || '',
+        stampUrl: companyProfile.stampUrl || '',
         address: companyProfile.address || '',
         phone: companyProfile.phone || '',
         email: companyProfile.email || '',
@@ -86,42 +91,21 @@ export default function CompanyProfilePage() {
     }
   }, [companyProfile, form]);
   
-  const handleLogoUpload = (e: ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = (e: ChangeEvent<HTMLInputElement>, fieldName: 'logoUrl' | 'faviconUrl' | 'stampUrl', maxSizeKB: number) => {
     const file = e.target.files?.[0];
     if (file) {
-      if (file.size > 250 * 1024) { // 250KB limit
+      if (file.size > maxSizeKB * 1024) {
         toast({
           variant: 'destructive',
           title: 'Image too large',
-          description: 'Please upload an image smaller than 250KB.',
+          description: `Please upload an image smaller than ${maxSizeKB}KB.`,
         });
         return;
       }
       const reader = new FileReader();
       reader.onloadend = () => {
         if (typeof reader.result === 'string') {
-          form.setValue('logoUrl', reader.result);
-        }
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleFaviconUpload = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      if (file.size > 50 * 1024) { // 50KB limit for favicons
-        toast({
-          variant: 'destructive',
-          title: 'Favicon too large',
-          description: 'Please upload an image smaller than 50KB.',
-        });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        if (typeof reader.result === 'string') {
-          form.setValue('faviconUrl', reader.result);
+          form.setValue(fieldName, reader.result, { shouldDirty: true });
         }
       };
       reader.readAsDataURL(file);
@@ -153,7 +137,7 @@ export default function CompanyProfilePage() {
 
   if (isLoading || !canManage) {
     return (
-      <div>
+      <div className="space-y-6">
         <Skeleton className="h-8 w-36 mb-6" />
         <Card>
           <CardHeader>
@@ -161,7 +145,11 @@ export default function CompanyProfilePage() {
             <Skeleton className="h-4 w-64 mt-2" />
           </CardHeader>
           <CardContent className="space-y-6 pt-6">
-            <Skeleton className="h-24 w-24 rounded-full mx-auto" />
+            <div className="grid grid-cols-3 gap-4">
+                <Skeleton className="h-24 w-24 rounded-full mx-auto" />
+                <Skeleton className="h-24 w-24 rounded-full mx-auto" />
+                <Skeleton className="h-24 w-24 rounded-full mx-auto" />
+            </div>
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
             <Skeleton className="h-10 w-full" />
@@ -185,68 +173,122 @@ export default function CompanyProfilePage() {
                     <CardHeader>
                         <CardTitle className="font-headline text-2xl">Company Profile</CardTitle>
                         <CardDescription>
-                            Update your company's profile information.
+                            Update your company's profile information and branding assets.
                         </CardDescription>
                     </CardHeader>
-                    <CardContent className="space-y-6">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                            <div className="flex flex-col items-center text-center gap-4">
-                                <Avatar className="h-24 w-24">
-                                    <AvatarImage src={logoUrl || undefined} alt={form.getValues('name')} />
+                    <CardContent className="space-y-8">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+                            <div className="flex flex-col items-center text-center gap-4 p-4 border rounded-lg bg-muted/10">
+                                <FormLabel className="font-bold uppercase text-[10px] tracking-widest text-muted-foreground">Company Logo</FormLabel>
+                                <Avatar className="h-24 w-24 border">
+                                    <AvatarImage src={logoUrl || undefined} alt={form.getValues('name')} className="object-contain" />
                                     <AvatarFallback>{form.getValues('name')?.charAt(0) || 'C'}</AvatarFallback>
                                 </Avatar>
-                                <Button variant="outline" type="button" onClick={() => document.getElementById('logo-upload')?.click()}>
+                                <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('logo-upload')?.click()}>
                                     Upload Logo
                                 </Button>
                                 <input 
                                     id="logo-upload"
                                     type="file"
-                                    accept="image/png, image/jpeg, image/gif"
+                                    accept="image/*"
                                     className="hidden"
-                                    onChange={handleLogoUpload}
+                                    onChange={(e) => handleImageUpload(e, 'logoUrl', 250)}
                                 />
-                                <p className="text-xs text-muted-foreground">Max file size: 250KB.</p>
+                                <p className="text-[10px] text-muted-foreground">Max: 250KB</p>
                             </div>
-                             <div className="flex flex-col items-center text-center gap-4">
-                                <Avatar className="h-24 w-24 p-2 bg-muted rounded-md">
+
+                             <div className="flex flex-col items-center text-center gap-4 p-4 border rounded-lg bg-muted/10">
+                                <FormLabel className="font-bold uppercase text-[10px] tracking-widest text-muted-foreground">App Favicon</FormLabel>
+                                <Avatar className="h-24 w-24 p-2 bg-white rounded-md border">
                                     <AvatarImage src={faviconUrl || undefined} alt="Favicon Preview" className="object-contain" />
                                     <AvatarFallback>ICO</AvatarFallback>
                                 </Avatar>
-                                <Button variant="outline" type="button" onClick={() => document.getElementById('favicon-upload')?.click()}>
+                                <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('favicon-upload')?.click()}>
                                     Upload Favicon
                                 </Button>
                                 <input 
                                     id="favicon-upload"
                                     type="file"
-                                    accept="image/png, image/jpeg, image/gif, image/x-icon, image/svg+xml"
+                                    accept="image/*"
                                     className="hidden"
-                                    onChange={handleFaviconUpload}
+                                    onChange={(e) => handleImageUpload(e, 'faviconUrl', 50)}
                                 />
-                                <p className="text-xs text-muted-foreground">Recommended: 32x32. Max: 50KB.</p>
+                                <p className="text-[10px] text-muted-foreground">Max: 50KB</p>
+                            </div>
+
+                            <div className="flex flex-col items-center text-center gap-4 p-4 border rounded-lg bg-muted/10">
+                                <FormLabel className="font-bold uppercase text-[10px] tracking-widest text-muted-foreground">Company Stamp</FormLabel>
+                                <div className="h-24 w-24 flex items-center justify-center border rounded-md bg-white overflow-hidden p-1">
+                                    {stampUrl ? (
+                                        <img src={stampUrl} alt="Company Stamp" className="max-h-full max-w-full object-contain" />
+                                    ) : (
+                                        <FileImage className="h-8 w-8 text-muted-foreground/30" />
+                                    )}
+                                </div>
+                                <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('stamp-upload')?.click()}>
+                                    Upload Stamp
+                                </Button>
+                                <input 
+                                    id="stamp-upload"
+                                    type="file"
+                                    accept="image/*"
+                                    className="hidden"
+                                    onChange={(e) => handleImageUpload(e, 'stampUrl', 250)}
+                                />
+                                <p className="text-[10px] text-muted-foreground">Max: 250KB</p>
                             </div>
                         </div>
-                        <FormField
-                            control={form.control}
-                            name="name"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Company Name</FormLabel>
-                                <FormControl>
-                                <Input placeholder="Your Company LLC" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                             <FormField
+
+                        <div className="space-y-6">
+                            <FormField
                                 control={form.control}
-                                name="email"
+                                name="name"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Contact Email</FormLabel>
+                                    <FormLabel>Company Name</FormLabel>
                                     <FormControl>
-                                    <Input placeholder="contact@example.com" {...field} value={field.value ?? ''}/>
+                                    <Input placeholder="Your Company LLC" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="email"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Contact Email</FormLabel>
+                                        <FormControl>
+                                        <Input placeholder="contact@example.com" {...field} value={field.value ?? ''}/>
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="phone"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Contact Phone</FormLabel>
+                                        <FormControl>
+                                        <Input placeholder="+1 234 567 890" {...field} value={field.value ?? ''}/>
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
+                            <FormField
+                                control={form.control}
+                                name="address"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Address</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="123 Main St, Anytown, USA" {...field} value={field.value ?? ''}/>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -254,46 +296,23 @@ export default function CompanyProfilePage() {
                             />
                             <FormField
                                 control={form.control}
-                                name="phone"
+                                name="website"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Contact Phone</FormLabel>
+                                    <FormLabel>Website</FormLabel>
                                     <FormControl>
-                                    <Input placeholder="+1 234 567 890" {...field} value={field.value ?? ''}/>
+                                    <Input placeholder="https://example.com" {...field} value={field.value ?? ''}/>
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
                         </div>
-                         <FormField
-                            control={form.control}
-                            name="address"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Address</FormLabel>
-                                <FormControl>
-                                <Input placeholder="123 Main St, Anytown, USA" {...field} value={field.value ?? ''}/>
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="website"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Website</FormLabel>
-                                <FormControl>
-                                <Input placeholder="https://example.com" {...field} value={field.value ?? ''}/>
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
                     </CardContent>
-                    <CardFooter>
+                    <CardFooter className="flex justify-end gap-2 border-t pt-6">
+                        <Button type="button" variant="outline" asChild>
+                            <Link href="/settings">Cancel</Link>
+                        </Button>
                         <Button type="submit" disabled={form.formState.isSubmitting}>
                             {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
                         </Button>
