@@ -40,10 +40,16 @@ export default function ClassicCertificatePage() {
     return handovers?.find(h => h.status === 'accepted' || h.status === 'acknowledged');
   }, [handovers]);
 
-  const leadTechnician = useMemo(() => {
-    if (!project || !allUsers) return null;
-    const owner = project.members.find(m => m.role === 'owner');
-    return allUsers.find(u => u.uid === owner?.uid);
+  const signatories = useMemo(() => {
+    if (!project || !allUsers) return [];
+    return project.members
+      .filter(m => m.role === 'owner' || m.role === 'editor')
+      .map(m => {
+        const user = allUsers.find(u => u.uid === m.uid);
+        return user ? { ...user, projectRole: m.role } : null;
+      })
+      .filter((u): u is (UserProfile & { projectRole: string }) => !!u)
+      .sort((a, b) => (a.projectRole === 'owner' ? -1 : 1)); // Owner first
   }, [project, allUsers]);
 
   const isLoading = isProjectLoading || isCompanyLoading || isHandoversLoading || isUsersLoading;
@@ -133,18 +139,25 @@ export default function ClassicCertificatePage() {
         </div>
 
         {/* Footer / Signatures */}
-        <div className="z-10 w-full grid grid-cols-2 gap-24 pt-8">
-            <div className="flex flex-col items-center gap-2">
-                <div className="h-16 flex items-center justify-center border-b border-slate-300 w-full relative">
-                    {leadTechnician?.signatureURL ? (
-                        <img src={leadTechnician.signatureURL} alt="Signature" className="max-h-12 object-contain absolute bottom-1" />
-                    ) : (
-                        <div className="w-full h-full border-b border-slate-300" />
-                    )}
-                </div>
-                <p className="text-sm font-bold uppercase tracking-widest text-slate-900 mt-2">{leadTechnician?.displayName || 'Project Manager'}</p>
-                <p className="text-[10px] uppercase font-medium text-muted-foreground">Authorized Signatory</p>
-            </div>
+        <div className={cn(
+          "z-10 w-full grid gap-12 pt-8",
+          signatories.length + 1 > 3 ? "grid-cols-3" : "grid-cols-2"
+        )}>
+            {signatories.map((sig) => (
+              <div key={sig.uid} className="flex flex-col items-center gap-2">
+                  <div className="h-16 flex items-center justify-center border-b border-slate-300 w-full relative">
+                      {sig.signatureURL ? (
+                          <img src={sig.signatureURL} alt="Signature" className="max-h-12 object-contain absolute bottom-1" />
+                      ) : (
+                          <div className="w-full h-full border-b border-slate-300" />
+                      )}
+                  </div>
+                  <p className="text-sm font-bold uppercase tracking-widest text-slate-900 mt-2">{sig.displayName || sig.email}</p>
+                  <p className="text-[10px] uppercase font-medium text-muted-foreground">
+                    {sig.projectRole === 'owner' ? 'Project Manager' : 'Project Editor'}
+                  </p>
+              </div>
+            ))}
 
             <div className="flex flex-col items-center gap-2">
                 <div className="h-16 flex items-center justify-center border-b border-slate-300 w-full relative">

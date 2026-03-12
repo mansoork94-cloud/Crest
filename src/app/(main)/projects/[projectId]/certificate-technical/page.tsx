@@ -41,10 +41,16 @@ export default function TechnicalCompletionReportPage() {
     return handovers?.find(h => h.status === 'accepted' || h.status === 'acknowledged');
   }, [handovers]);
 
-  const leadTechnician = useMemo(() => {
-    if (!project || !allUsers) return null;
-    const owner = project.members.find(m => m.role === 'owner');
-    return allUsers.find(u => u.uid === owner?.uid);
+  const signatories = useMemo(() => {
+    if (!project || !allUsers) return [];
+    return project.members
+      .filter(m => m.role === 'owner' || m.role === 'editor')
+      .map(m => {
+        const user = allUsers.find(u => u.uid === m.uid);
+        return user ? { ...user, projectRole: m.role } : null;
+      })
+      .filter((u): u is (UserProfile & { projectRole: string }) => !!u)
+      .sort((a, b) => (a.projectRole === 'owner' ? -1 : 1)); // Owner first
   }, [project, allUsers]);
 
   const isLoading = isProjectLoading || isCompanyLoading || isHandoversLoading || isUsersLoading;
@@ -173,21 +179,25 @@ export default function TechnicalCompletionReportPage() {
         {/* Footer / Signatures Section */}
         <section className="pt-4 mt-auto">
           <div className="grid grid-cols-2 gap-8">
-            <div className="space-y-2">
+            <div className="space-y-4">
               <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-1">Internal Verification</p>
-              <div className="flex items-center gap-4 pt-1">
-                <div className="flex-1">
-                  <p className="text-[10px] font-bold text-foreground leading-tight">{leadTechnician?.displayName || 'Project Manager'}</p>
-                  <p className="text-[8px] text-muted-foreground uppercase font-medium">Digital Signature</p>
+              {signatories.map((sig) => (
+                <div key={sig.uid} className="flex items-center gap-4 pt-1">
+                  <div className="flex-1">
+                    <p className="text-[10px] font-bold text-foreground leading-tight">{sig.displayName || sig.email}</p>
+                    <p className="text-[8px] text-muted-foreground uppercase font-medium">
+                      {sig.projectRole === 'owner' ? 'Project Manager' : 'Project Editor'}
+                    </p>
+                  </div>
+                  <div className="h-12 min-w-[120px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1">
+                    {sig.signatureURL ? (
+                      <img src={sig.signatureURL} alt="Signature" className="max-h-10 object-contain" />
+                    ) : (
+                      <div className="signature-line" />
+                    )}
+                  </div>
                 </div>
-                <div className="h-12 min-w-[120px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1">
-                  {leadTechnician?.signatureURL ? (
-                    <img src={leadTechnician.signatureURL} alt="PM Signature" className="max-h-10 object-contain" />
-                  ) : (
-                    <div className="signature-line" />
-                  )}
-                </div>
-              </div>
+              ))}
             </div>
 
             <div className="space-y-2">
