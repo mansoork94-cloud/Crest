@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useMemo } from 'react';
@@ -367,32 +366,37 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   }, [inspections, date, allUsers, filterUnassigned, scheduleForDate, offDayUids]);
 
   const activeProjects = useMemo(() => {
-    if (!projects || !allHandovers) return [];
+    if (!projects) return [];
     return projects.filter(project => {
         const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+        
+        // If project has an explicit assignment for THIS date in the schedule document,
+        // we MUST include it (primarily for the report view/historical data)
+        const hasAssignmentOnThisDate = !!scheduleForDate?.assignments?.projects?.[project.id];
+        if (hasAssignmentOnThisDate) return true;
+
+        // Otherwise, check if it's 100% complete based on tasks
+        if (allTasks.length === 0) return true;
+
+        const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
         let isAccomplishedByProgress = false;
         
-        if (allTasks.length > 0) {
-          const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-          
-          if (totalProjectQuantity > 0) {
-            const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-            const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
-            if (completionPercentage >= 100) {
-                isAccomplishedByProgress = true;
-            }
-          } else {
-            if (allTasks.every(t => t.status === 'Done')) {
-                isAccomplishedByProgress = true;
-            }
+        if (totalProjectQuantity > 0) {
+          const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+          const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
+          if (completionPercentage >= 100) {
+              isAccomplishedByProgress = true;
+          }
+        } else {
+          if (allTasks.every(t => t.status === 'Done')) {
+              isAccomplishedByProgress = true;
           }
         }
         
-        const handoverAccepted = allHandovers.some(h => h.projectId === project.id && (h.status === 'accepted' || h.status === 'acknowledged'));
-
-        return !(isAccomplishedByProgress && handoverAccepted);
+        // If it's complete, don't list it in the schedule (unless it was already assigned)
+        return !isAccomplishedByProgress;
     });
-  }, [projects, allHandovers]);
+  }, [projects, scheduleForDate]);
   
   const scheduledTasksByProject = useMemo(() => {
     if (!activeProjects || !allUsers) return {};
