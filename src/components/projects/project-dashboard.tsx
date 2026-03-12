@@ -37,11 +37,14 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
   }, [handovers]);
 
   const currentUserProjectRole = (Array.isArray(project.members) ? project.members : []).find(m => m.uid === profile?.uid)?.role;
+  
   const canManageWorkScopes = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor' || profile?.role === 'admin';
   const canManageProject = currentUserProjectRole === 'owner' || profile?.role === 'admin';
   const canLogDailyTasks = currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
   const canSeeMembers = profile?.role === 'admin' || profile?.role === 'manager' || currentUserProjectRole === 'owner';
-  const isAdmin = profile?.role === 'admin';
+  
+  // Issuance permission: Admin, Manager, or Project Editor/Owner
+  const canIssueHandover = profile?.role === 'admin' || profile?.role === 'manager' || currentUserProjectRole === 'owner' || currentUserProjectRole === 'editor';
   
   const completionPercentage = useMemo(() => {
     const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
@@ -107,7 +110,7 @@ export default function ProjectDashboard({ project }: ProjectDashboardProps) {
                  </Button>
                )}
 
-               {completionPercentage >= 100 && isAdmin && (
+               {completionPercentage >= 100 && canIssueHandover && (
                  <Button onClick={() => setShowHandoverDialog(true)} disabled={isHandoverAccepted}>Hand over</Button>
                )}
                {canLogDailyTasks && (

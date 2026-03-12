@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Edit } from 'lucide-react';
 import Link from 'next/link';
 import { useAuth } from '@/firebase';
+import { useMemo } from 'react';
 
 interface PpmScheduleProps {
     amc: AMC;
@@ -32,7 +33,11 @@ function getOrdinalSuffix(i: number) {
 
 export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
     const { profile } = useAuth();
-    const isAdmin = profile?.role === 'admin';
+    const canIssue = useMemo(() => {
+        if (!profile) return false;
+        return profile.role === 'admin' || profile.role === 'manager';
+    }, [profile]);
+
     const sortedVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
 
     if (!sortedVisits || sortedVisits.length === 0) {
@@ -80,7 +85,7 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                                             <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/${visit.reportId}`}>Open Report</Link>
                                         </Button>
                                     ) : (
-                                        isAdmin && (
+                                        canIssue && (
                                             <Button asChild variant="outline" size="sm">
                                                 <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/new`}>Create Report</Link>
                                             </Button>

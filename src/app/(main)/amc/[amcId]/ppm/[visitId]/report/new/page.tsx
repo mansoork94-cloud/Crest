@@ -133,16 +133,21 @@ export default function NewPpmReportPage() {
     },
   });
 
+  const canIssue = useMemo(() => {
+    if (!profile) return false;
+    return profile.role === 'admin' || profile.role === 'manager';
+  }, [profile]);
+
   useEffect(() => {
-    if (!isAuthLoading && profile?.role !== 'admin') {
+    if (!isAuthLoading && !canIssue) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
-        description: 'Only administrators can issue PPM reports.',
+        description: 'Only administrators or managers can issue PPM reports.',
       });
       router.push(`/amc/${amcId}`);
     }
-  }, [profile, isAuthLoading, router, amcId, toast]);
+  }, [canIssue, isAuthLoading, router, amcId, toast]);
 
   useEffect(() => {
     if (amc) {
@@ -185,7 +190,7 @@ export default function NewPpmReportPage() {
   });
 
   async function onSubmit(values: z.infer<typeof ppmReportSchema>) {
-    if (!firestore || !amc || !visit || profile?.role !== 'admin') return;
+    if (!firestore || !amc || !visit || !canIssue) return;
 
     try {
         const reportsCollectionRef = collection(firestore, 'ppm-reports');
@@ -262,7 +267,7 @@ export default function NewPpmReportPage() {
 
   const isLoading = isAmcLoading || isAuthLoading;
 
-  if (isLoading || profile?.role !== 'admin') {
+  if (isLoading || !canIssue) {
     return <Skeleton className="h-screen w-full" />;
   }
 
