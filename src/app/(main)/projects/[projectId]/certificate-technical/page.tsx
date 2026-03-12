@@ -1,16 +1,18 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
 import type { Project, ProjectHandover, CompanyProfile, UserProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer, CheckCircle2, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Printer, CheckCircle2, ClipboardList, UserCheck } from 'lucide-react';
 import { format } from 'date-fns';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import React from 'react';
@@ -21,6 +23,9 @@ export default function TechnicalCompletionReportPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { profile } = useAuth();
+
+  const [selectedSignatoryUids, setSelectedSignatoryUids] = useState<string[]>([]);
+  const [initialized, setInitialized] = useState(false);
 
   const projectRef = useMemoFirebase(() => (firestore ? doc(firestore, 'projects', projectId) : null), [firestore, projectId]);
   const { data: project, isLoading: isProjectLoading } = useDoc<Project>(projectRef);
@@ -41,7 +46,7 @@ export default function TechnicalCompletionReportPage() {
     return handovers?.find(h => h.status === 'accepted' || h.status === 'acknowledged');
   }, [handovers]);
 
-  const signatories = useMemo(() => {
+  const allAvailableSignatories = useMemo(() => {
     if (!project || !allUsers) return [];
     return project.members
       .filter(m => m.role === 'owner' || m.role === 'editor')
@@ -52,6 +57,17 @@ export default function TechnicalCompletionReportPage() {
       .filter((u): u is (UserProfile & { projectRole: string }) => !!u)
       .sort((a, b) => (a.projectRole === 'owner' ? -1 : 1)); // Owner first
   }, [project, allUsers]);
+
+  useEffect(() => {
+    if (allAvailableSignatories.length > 0 && !initialized) {
+      setSelectedSignatoryUids(allAvailableSignatories.map(s => s.uid));
+      setInitialized(true);
+    }
+  }, [allAvailableSignatories, initialized]);
+
+  const signatories = useMemo(() => {
+    return allAvailableSignatories.filter(s => selectedSignatoryUids.includes(s.uid));
+  }, [allAvailableSignatories, selectedSignatoryUids]);
 
   const isLoading = isProjectLoading || isCompanyLoading || isHandoversLoading || isUsersLoading;
 
@@ -84,6 +100,36 @@ export default function TechnicalCompletionReportPage() {
           <Printer className="h-4 w-4" /> Print
         </Button>
       </div>
+
+      {/* Signatory Selection - Hidden on Print */}
+      <Card className="mb-6 print:hidden border-primary/20 bg-primary/5">
+        <CardHeader className="py-3 px-4">
+          <CardTitle className="text-sm font-bold flex items-center gap-2">
+            <UserCheck className="h-4 w-4 text-primary" />
+            Signatory Selection
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-4 pb-4">
+          <div className="flex flex-wrap gap-4">
+            {allAvailableSignatories.map(sig => (
+              <div key={sig.uid} className="flex items-center space-x-2">
+                <Checkbox 
+                  id={`sig-${sig.uid}`} 
+                  checked={selectedSignatoryUids.includes(sig.uid)}
+                  onCheckedChange={(checked) => {
+                    setSelectedSignatoryUids(prev => 
+                      checked ? [...prev, sig.uid] : prev.filter(uid => uid !== sig.uid)
+                    );
+                  }}
+                />
+                <Label htmlFor={`sig-${sig.uid}`} className="text-xs cursor-pointer font-medium">
+                  {sig.displayName || sig.email} ({sig.projectRole === 'owner' ? 'PM' : 'Editor'})
+                </Label>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
 
       <style type="text/css" media="print">
         {`
