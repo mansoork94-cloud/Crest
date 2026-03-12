@@ -1,4 +1,3 @@
-
 'use client';
 import { useState, useEffect, useMemo } from 'react';
 import type { PPMVisit, PPMVisitStatus, UserProfile, PPMVisitMember, PPMVisitRole } from '@/lib/types';
@@ -7,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter, CardDescription } from '@/components/ui/card';
 import { format } from 'date-fns';
@@ -31,6 +30,7 @@ const visitStatuses: PPMVisitStatus[] = ['Scheduled', 'Completed', 'Missed'];
 const ppmVisitRoles: PPMVisitRole[] = ['owner', 'editor', 'viewer'];
 
 export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: EditPpmVisitFormProps) {
+  const { profile } = useAuth();
   const [formData, setFormData] = useState<Omit<PPMVisit, 'members'>>(visit);
   const [members, setMembers] = useState<PPMVisitMember[]>(visit.members || []);
   const [newMemberId, setNewMemberId] = useState('');
@@ -39,6 +39,9 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
   
   const firestore = useFirestore();
   const { toast } = useToast();
+
+  const isStaff = profile?.role === 'staff' || profile?.role === 'sales';
+  const isAdminOrManager = profile?.role === 'admin' || profile?.role === 'manager';
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
@@ -67,7 +70,7 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
     const newMember: PPMVisitMember = {
       uid: userToAdd.uid,
       displayName: userToAdd.displayName || userToAdd.email,
-      role: newMemberRole,
+      role: isStaff ? 'viewer' : newMemberRole,
     };
     
     setMembers([...members, newMember]);
@@ -186,16 +189,18 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
                     </Command>
                 </PopoverContent>
               </Popover>
-              <Select value={newMemberRole} onValueChange={(value: PPMVisitRole) => setNewMemberRole(value)}>
-                <SelectTrigger className="w-[120px] h-9">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {ppmVisitRoles.map(role => (
-                    <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              {!isStaff && (
+                <Select value={newMemberRole} onValueChange={(value: PPMVisitRole) => setNewMemberRole(value)}>
+                    <SelectTrigger className="w-[120px] h-9">
+                    <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                    {ppmVisitRoles.map(role => (
+                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                    ))}
+                    </SelectContent>
+                </Select>
+              )}
               <Button onClick={handleAddMember} disabled={!newMemberId} size="sm">
                 <UserPlus className="h-4 w-4 mr-2" /> Add
               </Button>
@@ -221,16 +226,22 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
                                 </div>
                             </TableCell>
                             <TableCell>
-                                <Select value={member.role} onValueChange={(val: PPMVisitRole) => handleRoleChange(member.uid, val)}>
-                                    <SelectTrigger className="h-8 w-28 text-xs capitalize">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {ppmVisitRoles.map(role => (
-                                            <SelectItem key={role} value={role} className="capitalize text-xs">{role}</SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                {isStaff ? (
+                                    <Badge variant="outline" className="capitalize text-[10px] h-5">
+                                        {member.role}
+                                    </Badge>
+                                ) : (
+                                    <Select value={member.role} onValueChange={(val: PPMVisitRole) => handleRoleChange(member.uid, val)}>
+                                        <SelectTrigger className="h-8 w-28 text-xs capitalize">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {ppmVisitRoles.map(role => (
+                                                <SelectItem key={role} value={role} className="capitalize text-xs">{role}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                )}
                             </TableCell>
                             <TableCell className="text-right">
                                 <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => handleRemoveMember(member.uid)}>
