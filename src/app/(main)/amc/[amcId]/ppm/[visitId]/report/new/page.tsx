@@ -279,9 +279,9 @@ export default function NewPpmReportPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {groupedItems[category].map((field) => (
                   <Card key={field.id} className="bg-muted/5 border shadow-sm">
-                    <CardContent className="p-4 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-bold truncate pr-2">{field.item}</span>
+                    <CardContent className="p-4 flex flex-col gap-3">
+                      <div className="flex items-center justify-between gap-4">
+                        <span className="text-sm font-bold truncate pr-2 flex-1">{field.item}</span>
                         <div className="w-32 flex-shrink-0">
                           <FormField
                             control={form.control}

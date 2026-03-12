@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { ArrowLeft, Printer, Edit, UserCheck, CheckCircle2, ClipboardList } from 'lucide-react';
+import { ArrowLeft, Printer, Edit, UserCheck, ClipboardList } from 'lucide-react';
 import { format } from 'date-fns';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -256,7 +256,7 @@ export default function PpmReportPage() {
                     {groupedItems[category].map(item => (
                         <div key={item.id} className="p-2 border rounded-sm bg-muted/5 flex flex-col gap-1">
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10px] font-bold text-foreground/90 leading-tight">{item.item}</span>
+                                <span className="text-[10px] font-bold text-foreground/90 leading-tight truncate pr-2">{item.item}</span>
                                 <Badge variant="outline" className={cn(
                                     "h-4 text-[8px] font-black uppercase tracking-tighter border-none flex-shrink-0",
                                     item.status === 'OK' ? "bg-green-100 text-green-800" : 
