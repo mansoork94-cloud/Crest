@@ -141,6 +141,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }).filter(m => m && m.displayName);
         } else {
             members = (appointment.members || [])
+                .filter(member => member.role !== 'owner') // Exclude owners by default
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
@@ -182,6 +183,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }).filter(m => m && m.displayName);
         } else {
             members = (meeting.members || [])
+                .filter(member => member.role !== 'owner') // Exclude owners by default
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
@@ -217,6 +219,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }).filter(m => m && m.displayName);
         } else {
             members = (visit.members || [])
+                .filter(member => member.role !== 'owner') // Exclude owners by default
                 .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
@@ -284,6 +287,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             }).filter(m => m && m.displayName);
         } else {
             members = (troubleshooting.members || [])
+                .filter(member => member.role !== 'owner') // Exclude owners by default
                 .filter(member => !offDayUids.includes(member.uid))
                 .filter(member => {
                     const userProfile = allUsers.find(u => u.uid === member.uid);
@@ -320,7 +324,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const timeAtSite = scheduleForDate?.times?.generalTasks?.[task.id];
         const note = scheduleForDate?.notes?.generalTasks?.[task.id];
         
-        const effectiveIds = (assignedUids || task.assignedToUids || []).filter(uid => !offDayUids.includes(uid));
+        const defaultUids = (task.members || [])
+            .filter(m => m.role !== 'owner')
+            .map(m => m.uid);
+
+        const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
 
         const assignedTo = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
@@ -348,7 +356,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         const timeAtSite = scheduleForDate?.times?.inspections?.[inspection.id];
         const note = scheduleForDate?.notes?.inspections?.[inspection.id];
         
-        const effectiveIds = (assignedUids || inspection.inspectorUids || []).filter(uid => !offDayUids.includes(uid));
+        const defaultUids = (inspection.inspectors || [])
+            .filter(m => m.role !== 'owner')
+            .map(m => m.uid);
+
+        const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
 
         const inspectors = effectiveIds.map(uid => {
             const user = allUsers.find(u => u.uid === uid);
@@ -408,7 +420,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
       
       let membersToShow: ProjectMember[] = [];
       
-      const effectiveIds = (assignedUids || project.memberUids || []).filter(uid => !offDayUids.includes(uid));
+      const defaultUids = (project.members || [])
+        .filter(m => m.role !== 'owner')
+        .map(m => m.uid);
+
+      const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
 
       membersToShow = effectiveIds.map(uid => {
           const user = allUsers.find(u => u.uid === uid);
