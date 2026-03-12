@@ -144,7 +144,7 @@ export default function PpmReportPage() {
               </Button>
             )}
             <Button onClick={() => window.print()} className="gap-2">
-                <Printer className="mr-2 h-4 w-4" /> Print
+                <Printer className="mr-2 h-4 w-4" /> Print Report
             </Button>
         </div>
       </div>
@@ -190,7 +190,7 @@ export default function PpmReportPage() {
             .bg-muted\\/20 { background-color: #f9fafb !important; }
             .bg-muted\\/5 { background-color: #fcfcfc !important; }
             .signature-line { border-bottom: 1px dotted #ccc; width: 150px; display: inline-block; height: 12px; }
-            .checklist-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+            .checklist-grid { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 6px !important; }
         `}
         </style>
 
@@ -220,7 +220,7 @@ export default function PpmReportPage() {
             </div>
 
             <div className="text-center py-2 border-y my-3 border-dashed border-primary/20">
-                <h2 className="text-xl print:text-base font-black font-headline uppercase tracking-widest text-primary">PPM Service Report</h2>
+                <h2 className="text-2xl print:text-base font-black font-headline uppercase tracking-widest text-foreground/80">PPM Service Report</h2>
             </div>
             
             <div className="grid grid-cols-2 gap-4 mt-2 border-t pt-2">
@@ -250,15 +250,15 @@ export default function PpmReportPage() {
             <section key={category} className="break-inside-avoid">
                 <div className="flex items-center gap-2 mb-2 border-b border-primary/20 pb-1">
                     <ClipboardList className="h-3 w-3 text-primary" />
-                    <h3 className="text-lg print:text-base font-black uppercase tracking-widest text-primary">{category}</h3>
+                    <h3 className="text-xl print:text-base font-black uppercase tracking-widest text-primary">{category}</h3>
                 </div>
-                <div className="checklist-grid">
+                <div className="checklist-grid grid grid-cols-1 md:grid-cols-2 gap-2">
                     {groupedItems[category].map(item => (
                         <div key={item.id} className="p-2 border rounded-sm bg-muted/5 flex flex-col gap-1">
                             <div className="flex items-center justify-between gap-2">
                                 <div className="min-w-0">
                                     <p className="text-[10px] font-bold text-foreground/90 leading-tight truncate pr-2">{item.item}</p>
-                                    <p className="text-[8px] text-muted-foreground uppercase font-medium mt-0.5">Status: {item.status}</p>
+                                    <p className="text-[8px] text-muted-foreground uppercase font-medium mt-0.5">Status Check</p>
                                 </div>
                                 <Badge variant="outline" className={cn(
                                     "h-4 text-[8px] font-black uppercase tracking-tighter border-none flex-shrink-0",
