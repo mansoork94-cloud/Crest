@@ -33,21 +33,46 @@ function getOrdinalSuffix(i: number) {
 
 export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
     const { profile } = useAuth();
+    
     const canIssue = useMemo(() => {
         if (!profile) return false;
         return profile.role === 'admin' || profile.role === 'manager';
     }, [profile]);
 
-    const sortedVisits = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+    const visibleVisits = useMemo(() => {
+        const visits = amc.ppmVisits || [];
+        if (!profile) return [];
+        
+        // Admins and Managers see everything
+        if (profile.role === 'admin' || profile.role === 'manager') {
+            return visits;
+        }
+        
+        // Others (Staff, Sales) only see visits where they are explicitly assigned
+        return visits.filter(visit => 
+            visit.members?.some(m => m.uid === profile.uid)
+        );
+    }, [amc.ppmVisits, profile]);
 
-    if (!sortedVisits || sortedVisits.length === 0) {
+    const sortedVisits = useMemo(() => 
+        [...visibleVisits].sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime())
+    , [visibleVisits]);
+
+    // Helper to keep visit titles consistent with the full contract schedule (e.g. "1st PPM")
+    const getVisitTitle = (visitId: string) => {
+        const fullList = (amc.ppmVisits || []).sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
+        const originalIndex = fullList.findIndex(v => v.id === visitId);
+        return originalIndex !== -1 ? `${originalIndex + 1}${getOrdinalSuffix(originalIndex + 1)} PPM` : 'PPM Visit';
+    };
+
+    if (sortedVisits.length === 0) {
         return (
             <Card>
                 <CardHeader>
                     <CardTitle>PPM Schedule</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <p className="text-muted-foreground text-center py-4">No PPM visits scheduled for this contract.</p>
+                    <p className="text-muted-foreground text-center py-4">No PPM visits assigned to you for this contract.</p>
                 </CardContent>
             </Card>
         )
@@ -72,9 +97,9 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {sortedVisits.map((visit, index) => (
+                        {sortedVisits.map((visit) => (
                             <TableRow key={visit.id}>
-                                <TableCell className="font-medium">{`${index + 1}${getOrdinalSuffix(index + 1)} PPM`}</TableCell>
+                                <TableCell className="font-medium">{getVisitTitle(visit.id)}</TableCell>
                                 <TableCell>{format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}</TableCell>
                                 <TableCell><Badge variant={visit.status === 'Completed' ? 'default' : 'secondary'} className="capitalize">{visit.status}</Badge></TableCell>
                                 <TableCell>{visit.completionDate ? format(new Date(visit.completionDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>
