@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -135,10 +134,10 @@ export default function NewPpmReportPage() {
   });
 
   const canIssue = useMemo(() => {
-    // If loading, return null to indicate state is not yet determined
+    // If any dependency is still loading, return null to signify "pending determination"
     if (isAuthLoading || isAmcLoading) return null;
     
-    // If data failed to load or visit is missing
+    // If loading is finished but data is missing
     if (!profile || !visit) return false;
     
     // System-wide roles (Admins and Managers can always issue)
@@ -152,8 +151,8 @@ export default function NewPpmReportPage() {
   }, [profile, visit, isAuthLoading, isAmcLoading]);
 
   useEffect(() => {
-    // Only redirect if we have definitively determined the user lacks permission
-    if (canIssue === false) {
+    // Only redirect if loading is definitely finished AND permission is definitively false
+    if (!isAuthLoading && !isAmcLoading && amc && canIssue === false) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -161,7 +160,7 @@ export default function NewPpmReportPage() {
       });
       router.push(`/amc/${amcId}`);
     }
-  }, [canIssue, router, amcId, toast]);
+  }, [canIssue, isAuthLoading, isAmcLoading, amc, router, amcId, toast]);
 
   useEffect(() => {
     if (amc) {

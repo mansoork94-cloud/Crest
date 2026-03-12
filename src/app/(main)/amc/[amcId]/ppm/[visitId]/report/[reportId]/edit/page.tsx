@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -97,7 +96,10 @@ export default function EditPpmReportPage() {
   });
 
   const canEdit = useMemo(() => {
+    // If any dependency is still loading, return null to signify "pending determination"
     if (isAuthLoading || isAmcLoading || isReportLoading) return null;
+    
+    // If loading is finished but data is missing
     if (!profile || !visit) return false;
     
     // System-wide roles
@@ -111,7 +113,8 @@ export default function EditPpmReportPage() {
   }, [profile, visit, isAuthLoading, isAmcLoading, isReportLoading]);
   
   useEffect(() => {
-    if (canEdit === false) {
+    // Only redirect if loading is definitely finished AND we have confirmed permission is false
+    if (!isAuthLoading && !isAmcLoading && !isReportLoading && amc && canEdit === false) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -119,7 +122,7 @@ export default function EditPpmReportPage() {
       });
       router.push(`/amc/${amcId}/ppm/${visitId}/report/${reportId}`);
     }
-  }, [canEdit, amcId, visitId, reportId, router, toast]);
+  }, [canEdit, isAuthLoading, isAmcLoading, isReportLoading, amc, amcId, visitId, reportId, router, toast]);
 
   async function onSubmit(values: z.infer<typeof ppmReportSchema>) {
     if (!firestore || !report) return;
