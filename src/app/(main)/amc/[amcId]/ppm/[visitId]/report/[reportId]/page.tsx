@@ -300,6 +300,7 @@ export default function PpmReportPage() {
                 <CardContent className="p-2 px-3">
                     <p className="whitespace-pre-wrap text-[10px] leading-tight text-foreground/90 italic">{report.summary}</p>
                 </CardContent>
+            </Card>
           </section>
         )}
 
