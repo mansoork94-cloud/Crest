@@ -275,13 +275,16 @@ export default function NewPpmReportPage() {
 
           {sortedCategories.map((category) => (
             <div key={category} className="space-y-4">
-              <h3 className="text-xl font-headline font-bold pl-1">{category}</h3>
+              <h3 className="text-xl font-headline font-bold pl-1 uppercase tracking-widest text-primary border-b pb-1">{category}</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {groupedItems[category].map((field) => (
-                  <Card key={field.id} className="bg-muted/5 border shadow-sm">
+                  <Card key={field.id} className="bg-muted/5 border shadow-sm group">
                     <CardContent className="p-4 flex flex-col gap-3">
                       <div className="flex items-center justify-between gap-4">
-                        <span className="text-sm font-bold truncate pr-2 flex-1">{field.item}</span>
+                        <div className="min-w-0 flex-1">
+                            <p className="text-sm font-bold truncate text-foreground/90">{field.item}</p>
+                            <p className="text-[10px] text-muted-foreground uppercase font-medium mt-0.5">Status Check</p>
+                        </div>
                         <div className="w-32 flex-shrink-0">
                           <FormField
                             control={form.control}
@@ -289,7 +292,7 @@ export default function NewPpmReportPage() {
                             render={({ field: selectField }) => (
                               <Select onValueChange={selectField.onChange} value={selectField.value}>
                                 <FormControl>
-                                  <SelectTrigger className="h-8 text-xs">
+                                  <SelectTrigger className="h-8 text-xs font-bold bg-background">
                                     <SelectValue />
                                   </SelectTrigger>
                                 </FormControl>
@@ -308,7 +311,7 @@ export default function NewPpmReportPage() {
                           <Input 
                             {...inputField} 
                             placeholder="Observations / Action Taken..." 
-                            className="text-xs h-8 bg-background" 
+                            className="text-xs h-8 bg-background border-dashed focus-visible:border-solid" 
                           />
                         )}
                       />

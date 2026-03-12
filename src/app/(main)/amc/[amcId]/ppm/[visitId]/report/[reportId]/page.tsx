@@ -256,12 +256,16 @@ export default function PpmReportPage() {
                     {groupedItems[category].map(item => (
                         <div key={item.id} className="p-2 border rounded-sm bg-muted/5 flex flex-col gap-1">
                             <div className="flex items-center justify-between gap-2">
-                                <span className="text-[10px] font-bold text-foreground/90 leading-tight truncate pr-2">{item.item}</span>
+                                <div className="min-w-0">
+                                    <p className="text-[10px] font-bold text-foreground/90 leading-tight truncate pr-2">{item.item}</p>
+                                    <p className="text-[8px] text-muted-foreground uppercase font-medium mt-0.5">Status: {item.status}</p>
+                                </div>
                                 <Badge variant="outline" className={cn(
                                     "h-4 text-[8px] font-black uppercase tracking-tighter border-none flex-shrink-0",
                                     item.status === 'OK' ? "bg-green-100 text-green-800" : 
                                     item.status === 'Needs Repair' ? "bg-yellow-100 text-yellow-800" :
-                                    "bg-red-100 text-red-800"
+                                    item.status === 'Needs Replacement' ? "bg-red-100 text-red-800" :
+                                    "bg-gray-100 text-gray-800"
                                 )}>
                                     {item.status}
                                 </Badge>
@@ -279,7 +283,7 @@ export default function PpmReportPage() {
 
         {report.summary && (
           <section className="break-inside-avoid">
-            <Card className="print:shadow-none print:border shadow-sm">
+            <Card className="print:shadow-none print:border shadow-sm overflow-hidden">
                 <div className="p-1 px-3 bg-muted/10 border-b">
                     <span className="text-[8px] font-black uppercase tracking-wider text-muted-foreground">Summary & Recommendations</span>
                 </div>
