@@ -10,9 +10,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
-import { ArrowLeft, Printer, Edit, UserCheck, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, Printer, Edit, UserCheck, CheckCircle2, ClipboardList } from 'lucide-react';
 import { format } from 'date-fns';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
@@ -187,12 +186,11 @@ export default function PpmReportPage() {
             .no-print { display: none !important; }
             main { overflow: visible !important; padding: 0 !important; }
             .card { border: 1px solid #eee !important; border-radius: 4px !important; }
-            section { break-inside: avoid; margin-bottom: 4px !important; }
-            table { width: 100%; border-collapse: collapse; }
-            th, td { padding: 2px 6px !important; border: 1px solid #eee !important; }
+            section { break-inside: avoid; margin-bottom: 6px !important; }
             .bg-muted\\/20 { background-color: #f9fafb !important; }
             .bg-muted\\/5 { background-color: #fcfcfc !important; }
             .signature-line { border-bottom: 1px dotted #ccc; width: 150px; display: inline-block; height: 12px; }
+            .checklist-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
         `}
         </style>
 
@@ -248,51 +246,39 @@ export default function PpmReportPage() {
           </CardContent>
         </Card>
 
-        <section>
-            <Card className="print:shadow-none print:border shadow-sm">
-                <CardContent className="p-0">
-                    <Table>
-                        <TableHeader className="bg-muted/10">
-                            <TableRow className="hover:bg-transparent">
-                                <TableHead className="h-6 px-3 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground w-1/2">Service Checklist Item</TableHead>
-                                <TableHead className="h-6 px-3 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground text-center w-24">Status</TableHead>
-                                <TableHead className="h-6 px-3 py-0.5 text-[9px] font-black uppercase tracking-wider text-muted-foreground">Observations / Action Taken</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {sortedCategories.map((category) => (
-                                <React.Fragment key={category}>
-                                    <TableRow className="bg-muted/30 hover:bg-muted/30 border-y">
-                                        <TableCell colSpan={3} className="h-6 px-3 py-0.5">
-                                            <span className="text-[10px] font-black uppercase tracking-widest text-primary">{category}</span>
-                                        </TableCell>
-                                    </TableRow>
-                                    {groupedItems[category].map(item => (
-                                        <TableRow key={item.id} className="h-6 hover:bg-transparent">
-                                            <TableCell className="px-3 py-0.5 text-[10px] font-medium text-foreground/90">{item.item}</TableCell>
-                                            <TableCell className="px-3 py-0.5 text-center">
-                                                <Badge variant="outline" className={cn(
-                                                    "h-4 text-[8px] font-black uppercase tracking-tighter border-none",
-                                                    item.status === 'OK' ? "bg-green-100 text-green-800" : 
-                                                    item.status === 'Needs Repair' ? "bg-yellow-100 text-yellow-800" :
-                                                    "bg-red-100 text-red-800"
-                                                )}>
-                                                    {item.status}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="px-3 py-0.5 text-[10px] text-muted-foreground italic leading-none">{item.comment || '-'}</TableCell>
-                                        </TableRow>
-                                    ))}
-                                </React.Fragment>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        </section>
+        {sortedCategories.map((category) => (
+            <section key={category} className="break-inside-avoid">
+                <div className="flex items-center gap-2 mb-2 border-b border-primary/20 pb-1">
+                    <ClipboardList className="h-3 w-3 text-primary" />
+                    <h3 className="text-lg print:text-base font-black uppercase tracking-widest text-primary">{category}</h3>
+                </div>
+                <div className="checklist-grid">
+                    {groupedItems[category].map(item => (
+                        <div key={item.id} className="p-2 border rounded-sm bg-muted/5 flex flex-col gap-1">
+                            <div className="flex items-center justify-between gap-2">
+                                <span className="text-[10px] font-bold text-foreground/90 leading-tight">{item.item}</span>
+                                <Badge variant="outline" className={cn(
+                                    "h-4 text-[8px] font-black uppercase tracking-tighter border-none flex-shrink-0",
+                                    item.status === 'OK' ? "bg-green-100 text-green-800" : 
+                                    item.status === 'Needs Repair' ? "bg-yellow-100 text-yellow-800" :
+                                    "bg-red-100 text-red-800"
+                                )}>
+                                    {item.status}
+                                </Badge>
+                            </div>
+                            {item.comment && (
+                                <p className="text-[9px] text-muted-foreground italic leading-tight border-t border-muted-foreground/10 pt-1">
+                                    {item.comment}
+                                </p>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            </section>
+        ))}
 
         {report.summary && (
-          <section>
+          <section className="break-inside-avoid">
             <Card className="print:shadow-none print:border shadow-sm">
                 <div className="p-1 px-3 bg-muted/10 border-b">
                     <span className="text-[8px] font-black uppercase tracking-wider text-muted-foreground">Summary & Recommendations</span>
@@ -304,7 +290,7 @@ export default function PpmReportPage() {
           </section>
         )}
 
-        <section className="pt-4 mt-auto">
+        <section className="pt-4 mt-auto break-inside-avoid">
             <div className="grid grid-cols-2 gap-8 px-2">
                 <div className="space-y-4">
                     <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-1">Technical Team</p>

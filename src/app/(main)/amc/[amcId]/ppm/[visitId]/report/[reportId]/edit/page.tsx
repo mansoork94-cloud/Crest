@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -27,6 +26,7 @@ import type { AMC, PPMReport, InspectionItemStatus } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
+import React from 'react';
 
 const categoryOrder = [
   'Cameras', 
@@ -186,36 +186,40 @@ export default function EditPpmReportPage() {
                 <Table>
                   <TableBody>
                     {groupedItems[category].map((field) => (
-                      <TableRow key={field.id}>
-                        <TableCell className="font-medium w-1/3">{field.item}</TableCell>
-                        <TableCell>
-                           <FormField
-                            control={form.control}
-                            name={`items.${field.originalIndex}.status`}
-                            render={({ field: selectField }) => (
-                                <Select onValueChange={selectField.onChange} value={selectField.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                    </SelectContent>
-                                </Select>
-                            )}
-                            />
-                        </TableCell>
-                        <TableCell>
-                           <FormField
-                            control={form.control}
-                            name={`items.${field.originalIndex}.comment`}
-                            render={({ field: inputField }) => (
-                                <Input {...inputField} value={inputField.value ?? ''} placeholder="Add a comment..."/>
-                            )}
-                           />
-                        </TableCell>
-                      </TableRow>
+                      <React.Fragment key={field.id}>
+                        <TableRow className="border-t hover:bg-transparent">
+                            <TableCell className="font-medium text-sm py-2">{field.item}</TableCell>
+                            <TableCell className="w-48 py-2">
+                                <FormField
+                                    control={form.control}
+                                    name={`items.${field.originalIndex}.status`}
+                                    render={({ field: selectField }) => (
+                                        <Select onValueChange={selectField.onChange} value={selectField.value}>
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                    )}
+                                />
+                            </TableCell>
+                        </TableRow>
+                        <TableRow className="hover:bg-transparent border-b">
+                            <TableCell colSpan={2} className="pb-3 pt-0">
+                                <FormField
+                                    control={form.control}
+                                    name={`items.${field.originalIndex}.comment`}
+                                    render={({ field: inputField }) => (
+                                        <Input {...inputField} value={inputField.value ?? ''} placeholder="Observations / Action Taken..." className="text-xs h-8" />
+                                    )}
+                                />
+                            </TableCell>
+                        </TableRow>
+                      </React.Fragment>
                     ))}
                   </TableBody>
                 </Table>
