@@ -24,7 +24,6 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { AMC, InspectionItemStatus } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import React from 'react';
 
@@ -275,53 +274,49 @@ export default function NewPpmReportPage() {
           </Card>
 
           {sortedCategories.map((category) => (
-            <Card key={category}>
-              <CardHeader>
-                <CardTitle>{category}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Table>
-                  <TableBody>
-                    {groupedItems[category].map((field) => (
-                      <React.Fragment key={field.id}>
-                        <TableRow className="border-t hover:bg-transparent">
-                            <TableCell className="font-medium text-sm py-2">{field.item}</TableCell>
-                            <TableCell className="w-48 py-2">
-                                <FormField
-                                    control={form.control}
-                                    name={`items.${field.originalIndex}.status`}
-                                    render={({ field: selectField }) => (
-                                        <Select onValueChange={selectField.onChange} value={selectField.value}>
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                            </SelectContent>
-                                        </Select>
-                                    )}
-                                />
-                            </TableCell>
-                        </TableRow>
-                        <TableRow className="hover:bg-transparent border-b">
-                            <TableCell colSpan={2} className="pb-3 pt-0">
-                                <FormField
-                                    control={form.control}
-                                    name={`items.${field.originalIndex}.comment`}
-                                    render={({ field: inputField }) => (
-                                        <Input {...inputField} placeholder="Observations / Action Taken..." className="text-xs h-8" />
-                                    )}
-                                />
-                            </TableCell>
-                        </TableRow>
-                      </React.Fragment>
-                    ))}
-                  </TableBody>
-                </Table>
-              </CardContent>
-            </Card>
+            <div key={category} className="space-y-4">
+              <h3 className="text-xl font-headline font-bold pl-1">{category}</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {groupedItems[category].map((field) => (
+                  <Card key={field.id} className="bg-muted/5 border shadow-sm">
+                    <CardContent className="p-4 space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-bold truncate pr-2">{field.item}</span>
+                        <div className="w-32 flex-shrink-0">
+                          <FormField
+                            control={form.control}
+                            name={`items.${field.originalIndex}.status`}
+                            render={({ field: selectField }) => (
+                              <Select onValueChange={selectField.onChange} value={selectField.value}>
+                                <FormControl>
+                                  <SelectTrigger className="h-8 text-xs">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {statuses.map(s => <SelectItem key={s} value={s} className="text-xs">{s}</SelectItem>)}
+                                </SelectContent>
+                              </Select>
+                            )}
+                          />
+                        </div>
+                      </div>
+                      <FormField
+                        control={form.control}
+                        name={`items.${field.originalIndex}.comment`}
+                        render={({ field: inputField }) => (
+                          <Input 
+                            {...inputField} 
+                            placeholder="Observations / Action Taken..." 
+                            className="text-xs h-8 bg-background" 
+                          />
+                        )}
+                      />
+                    </CardContent>
+                  </Card>
+                ))}
+              </div>
+            </div>
           ))}
           
            <Card>

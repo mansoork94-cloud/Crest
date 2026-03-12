@@ -87,8 +87,8 @@ export default function PpmReportPage() {
   }, [report]);
 
   const sortedCategories = useMemo(() => {
-      if(!groupedItems) return [];
-      return Object.keys(groupedItems).sort((a, b) => {
+      const cats = Object.keys(groupedItems);
+      return cats.sort((a, b) => {
           const indexA = categoryOrder.indexOf(a);
           const indexB = categoryOrder.indexOf(b);
           if (indexA === -1 && indexB === -1) return a.localeCompare(b);
