@@ -34,7 +34,7 @@ function getOrdinalSuffix(i: number) {
 export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
     const { profile } = useAuth();
     
-    const canIssue = useMemo(() => {
+    const isSystemManager = useMemo(() => {
         if (!profile) return false;
         return profile.role === 'admin' || profile.role === 'manager';
     }, [profile]);
@@ -99,7 +99,10 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                     <TableBody>
                         {sortedVisits.map((visit) => {
                             const currentUserVisitRole = visit.members?.find(m => m.uid === profile?.uid)?.role;
-                            const canEditThisVisit = canIssue || (currentUserVisitRole && currentUserVisitRole !== 'viewer');
+                            const canEditThisVisit = isSystemManager || (currentUserVisitRole && currentUserVisitRole !== 'viewer');
+                            
+                            // Permission to issue report: System Admin/Manager OR Visit Owner/Editor
+                            const canIssueReport = isSystemManager || (currentUserVisitRole === 'owner' || currentUserVisitRole === 'editor');
 
                             return (
                                 <TableRow key={visit.id}>
@@ -127,7 +130,7 @@ export default function PpmSchedule({ amc, onEditVisit }: PpmScheduleProps) {
                                                 <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/${visit.reportId}`}>Open Report</Link>
                                             </Button>
                                         ) : (
-                                            canIssue && (
+                                            canIssueReport && (
                                                 <Button asChild variant="outline" size="sm">
                                                     <Link href={`/amc/${amc.id}/ppm/${visit.id}/report/new`}>Create Report</Link>
                                                 </Button>

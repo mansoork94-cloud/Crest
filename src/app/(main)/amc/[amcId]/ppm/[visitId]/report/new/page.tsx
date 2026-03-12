@@ -134,20 +134,25 @@ export default function NewPpmReportPage() {
   });
 
   const canIssue = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
+    if (!profile || !visit) return false;
+    // System-wide roles
+    if (profile.role === 'admin' || profile.role === 'manager') return true;
+    
+    // Visit-specific roles
+    const visitMember = visit.members?.find(m => m.uid === profile.uid);
+    return visitMember?.role === 'owner' || visitMember?.role === 'editor';
+  }, [profile, visit]);
 
   useEffect(() => {
-    if (!isAuthLoading && !canIssue) {
+    if (!isAuthLoading && !isAmcLoading && !canIssue) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
-        description: 'Only administrators or managers can issue PPM reports.',
+        description: 'You do not have permission to issue this PPM report.',
       });
       router.push(`/amc/${amcId}`);
     }
-  }, [canIssue, isAuthLoading, router, amcId, toast]);
+  }, [canIssue, isAuthLoading, isAmcLoading, router, amcId, toast]);
 
   useEffect(() => {
     if (amc) {

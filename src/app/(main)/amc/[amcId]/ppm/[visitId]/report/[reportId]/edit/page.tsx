@@ -96,12 +96,17 @@ export default function EditPpmReportPage() {
   });
 
   const canEdit = useMemo(() => {
-    if (!profile) return false;
-    return profile.role === 'admin' || profile.role === 'manager';
-  }, [profile]);
+    if (!profile || !visit) return false;
+    // System-wide roles
+    if (profile.role === 'admin' || profile.role === 'manager') return true;
+    
+    // Visit-specific roles
+    const visitMember = visit.members?.find(m => m.uid === profile.uid);
+    return visitMember?.role === 'owner' || visitMember?.role === 'editor';
+  }, [profile, visit]);
   
   useEffect(() => {
-    if (!isAmcLoading && !canEdit) {
+    if (!isAmcLoading && !isReportLoading && !canEdit) {
       toast({
         variant: 'destructive',
         title: 'Permission Denied',
@@ -109,7 +114,7 @@ export default function EditPpmReportPage() {
       });
       router.push(`/amc/${amcId}/ppm/${visitId}/report/${reportId}`);
     }
-  }, [canEdit, isAmcLoading, amcId, visitId, reportId, router, toast]);
+  }, [canEdit, isAmcLoading, isReportLoading, amcId, visitId, reportId, router, toast]);
 
   async function onSubmit(values: z.infer<typeof ppmReportSchema>) {
     if (!firestore || !report) return;
