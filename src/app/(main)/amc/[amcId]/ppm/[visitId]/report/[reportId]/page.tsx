@@ -8,6 +8,7 @@ import type { PPMReport, AMC, CompanyProfile, UserProfile } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
 import Link from 'next/link';
 import { ArrowLeft, Printer, Edit, UserCheck, CheckCircle2 } from 'lucide-react';
 import { format } from 'date-fns';
@@ -299,7 +300,6 @@ export default function PpmReportPage() {
                 <CardContent className="p-2 px-3">
                     <p className="whitespace-pre-wrap text-[10px] leading-tight text-foreground/90 italic">{report.summary}</p>
                 </CardContent>
-            </Card>
           </section>
         )}
 
