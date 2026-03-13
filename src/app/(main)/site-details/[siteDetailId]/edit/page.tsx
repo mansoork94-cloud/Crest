@@ -254,6 +254,7 @@ export default function EditSiteDetailPage() {
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                       {/* Row 1: Site Name & Client */}
                        <FormField
                             control={form.control}
                             name="name"
@@ -261,7 +262,7 @@ export default function EditSiteDetailPage() {
                             <FormItem>
                                 <FormLabel>Site Name</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="e.g. Downtown Office" {...field} />
+                                    <Input placeholder="e.g. Downtown Office" {...field} className="h-10" />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -279,7 +280,7 @@ export default function EditSiteDetailPage() {
                                             <Button
                                                 variant="outline"
                                                 role="combobox"
-                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                             >
                                                 {field.value
                                                     ? clients?.find(client => client.id === field.value)?.name
@@ -323,65 +324,8 @@ export default function EditSiteDetailPage() {
                             </FormItem>
                             )}
                         />
-                         {clientProjects.length > 0 &&
-                            <FormField
-                                control={form.control}
-                                name="projectId"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Project (Optional)</FormLabel>
-                                    <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={!selectedClientId || clientProjects.length === 0}
-                                                >
-                                                    {field.value
-                                                        ? clientProjects.find(project => project.id === field.value)?.name
-                                                        : !selectedClientId ? "Select a client first" : "Select a project"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search projects..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No projects for this client.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {clientProjects.map(project => (
-                                                            <CommandItem
-                                                                value={project.name}
-                                                                key={project.id}
-                                                                onSelect={() => {
-                                                                    form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                    setOpenProjectPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        project.id === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
-                                                                {project.name}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        }
+
+                        {/* Row 2: Site Type & Project */}
                         <FormField
                             control={form.control}
                             name="siteType"
@@ -436,27 +380,89 @@ export default function EditSiteDetailPage() {
                             </FormItem>
                             )}
                         />
-                         <FormField
+                        <FormField
                             control={form.control}
-                            name="address"
+                            name="projectId"
                             render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Address (Optional)</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="123 Main St, Dubai, UAE" {...field} />
-                                </FormControl>
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Project (Optional)</FormLabel>
+                                <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
+                                    <PopoverTrigger asChild>
+                                        <FormControl>
+                                            <Button
+                                                variant="outline"
+                                                role="combobox"
+                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                disabled={!selectedClientId || clientProjects.length === 0}
+                                            >
+                                                {field.value
+                                                    ? clientProjects.find(project => project.id === field.value)?.name
+                                                    : !selectedClientId ? "Select a client first" : "Select a project"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button>
+                                        </FormControl>
+                                    </PopoverTrigger>
+                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <Command>
+                                            <CommandInput placeholder="Search projects..." />
+                                            <CommandList>
+                                                <CommandEmpty>No projects for this client.</CommandEmpty>
+                                                <CommandGroup>
+                                                    {clientProjects.map(project => (
+                                                        <CommandItem
+                                                            value={project.name}
+                                                            key={project.id}
+                                                            onSelect={() => {
+                                                                form.setValue("projectId", project.id === field.value ? "" : project.id)
+                                                                setOpenProjectPopover(false)
+                                                            }}
+                                                        >
+                                                            <Check
+                                                                className={cn(
+                                                                    "mr-2 h-4 w-4",
+                                                                    project.id === field.value
+                                                                        ? "opacity-100"
+                                                                        : "opacity-0"
+                                                                )}
+                                                            />
+                                                            {project.name}
+                                                        </CommandItem>
+                                                    ))}
+                                                </CommandGroup>
+                                            </CommandList>
+                                        </Command>
+                                    </PopoverContent>
+                                </Popover>
                                 <FormMessage />
                             </FormItem>
                             )}
                         />
-                         <FormField
+
+                        {/* Row 3: Address (Full Width) */}
+                        <div className="md:col-span-2">
+                            <FormField
+                                control={form.control}
+                                name="address"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Address (Optional)</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="123 Main St, Dubai, UAE" {...field} className="h-10" />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        <FormField
                             control={form.control}
                             name="contactPerson"
                             render={({ field }) => (
                             <FormItem>
                                 <FormLabel>On-site Contact (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="John Doe" {...field} />
+                                    <Input placeholder="John Doe" {...field} className="h-10" />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -469,7 +475,7 @@ export default function EditSiteDetailPage() {
                             <FormItem>
                                 <FormLabel>Contact Phone (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="+971 50 123 4567" {...field} />
+                                    <Input placeholder="+971 50 123 4567" {...field} className="h-10" />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -477,8 +483,8 @@ export default function EditSiteDetailPage() {
                         />
                         <div className="grid gap-2">
                             <FormLabel>Location (Optional)</FormLabel>
-                            <div className="flex items-center gap-4">
-                                <Button variant="outline" type="button" onClick={handlePinLocation}>
+                            <div className="flex items-center gap-4 h-10">
+                                <Button variant="outline" type="button" onClick={handlePinLocation} className="h-10">
                                     <MapPin className="mr-2 h-4 w-4" />
                                     Pin Current Location
                                 </Button>
@@ -541,7 +547,7 @@ export default function EditSiteDetailPage() {
                                                 placeholder="Enter Entity ID" 
                                                 {...field} 
                                                 readOnly={amcType === 'ADMCC'}
-                                                className={cn(amcType === 'ADMCC' && "bg-muted")}
+                                                className={cn("h-10", amcType === 'ADMCC' && "bg-muted")}
                                             />
                                         </FormControl>
                                         <FormMessage />
@@ -560,7 +566,7 @@ export default function EditSiteDetailPage() {
                                                 {...field} 
                                                 value={field.value ?? ''} 
                                                 readOnly 
-                                                className="bg-muted capitalize" 
+                                                className="h-10 bg-muted capitalize" 
                                             />
                                         </FormControl>
                                         <FormMessage />
@@ -576,7 +582,7 @@ export default function EditSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total Cameras</FormLabel>
                                         <FormControl>
-                                            <Input type="number" min="0" placeholder="0" value={field.value ?? ''} readOnly className="bg-muted" />
+                                            <Input type="number" min="0" placeholder="0" value={field.value ?? ''} readOnly className="h-10 bg-muted" />
                                         </FormControl>
                                         <FormDescription>Automatically calculated from camera inventory.</FormDescription>
                                         <FormMessage />
@@ -590,7 +596,7 @@ export default function EditSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total NVRs</FormLabel>
                                         <FormControl>
-                                            <Input type="number" min="0" placeholder="0" value={field.value ?? ''} onChange={field.onChange} />
+                                            <Input type="number" min="0" placeholder="0" value={field.value ?? ''} onChange={field.onChange} className="h-10" />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
