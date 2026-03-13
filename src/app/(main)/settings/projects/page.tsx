@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, ArrowRight, MoreHorizontal, Trash2, ArrowLeft } from 'lucide-react';
+import { PlusCircle, ArrowRight, MoreHorizontal, Trash2, ArrowLeft, Loader2 } from 'lucide-react';
 import { useProjects } from '@/context/projects-context';
 import Link from 'next/link';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '@/components/ui/card';
@@ -26,10 +26,15 @@ export default function ManageProjectsPage() {
   const { projects, isLoading, deleteProject } = useProjects();
   const { profile } = useAuth();
   const [projectToDelete, setProjectToDelete] = useState<Project | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (projectToDelete) {
+        setIsDeleting(true);
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
         deleteProject(projectToDelete.id);
+        setIsDeleting(false);
         setProjectToDelete(null);
     }
   };
@@ -139,7 +144,7 @@ export default function ManageProjectsPage() {
         </CardContent>
       </Card>
 
-      <AlertDialog open={!!projectToDelete} onOpenChange={() => setProjectToDelete(null)}>
+      <AlertDialog open={!!projectToDelete} onOpenChange={() => !isDeleting && setProjectToDelete(null)}>
         <AlertDialogContent>
             <AlertDialogHeader>
                 <AlertDialogTitle>Are you sure?</AlertDialogTitle>
@@ -148,9 +153,10 @@ export default function ManageProjectsPage() {
                 </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleDelete}>
-                    Delete
+                <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete} disabled={isDeleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+                    {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                    {isDeleting ? 'Deleting...' : 'Delete'}
                 </AlertDialogAction>
             </AlertDialogFooter>
         </AlertDialogContent>

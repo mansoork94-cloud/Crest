@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -16,12 +15,12 @@ import {
 } from '@/components/ui/form';
 import { useFirestore, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { doc, setDoc } from 'firebase/firestore';
-import { useEffect, type ChangeEvent } from 'react';
+import { useEffect, type ChangeEvent, useState } from 'react';
 import type { CompanyProfile } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, FileImage } from 'lucide-react';
+import { ArrowLeft, FileImage, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
@@ -116,6 +115,8 @@ export default function CompanyProfilePage() {
     if (!firestore || !companyProfileRef) return;
     
     try {
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
         await setDoc(companyProfileRef, values, { merge: true });
         toast({
           title: 'Company Profile Updated',
@@ -314,7 +315,8 @@ export default function CompanyProfilePage() {
                             <Link href="/settings">Cancel</Link>
                         </Button>
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                         </Button>
                     </CardFooter>
                 </form>

@@ -20,7 +20,7 @@ import {
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth } from '@/firebase';
 import { collection } from 'firebase/firestore';
-import { PlusCircle, Check, ChevronsUpDown, ArrowLeft } from 'lucide-react';
+import { PlusCircle, Check, ChevronsUpDown, ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -76,7 +76,7 @@ export default function NewProjectPage() {
     }
   }, [profile, isAuthLoading, router, toast]);
 
-  function onSubmit(values: z.infer<typeof projectSchema>) {
+  async function onSubmit(values: z.infer<typeof projectSchema>) {
     const selectedClient = clients?.find((c) => c.id === values.clientId);
     if (!selectedClient) {
       toast({
@@ -86,6 +86,9 @@ export default function NewProjectPage() {
       });
       return;
     }
+
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
 
     addProject({
       ...values,
@@ -103,15 +106,15 @@ export default function NewProjectPage() {
   if (isAuthLoading || profile?.role !== 'admin') {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-10 w-48" />
+        <SkeletonLoader className="h-10 w-48" />
         <Card>
           <CardHeader>
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="h-4 w-64 mt-2" />
+            <SkeletonLoader className="h-7 w-48" />
+            <SkeletonLoader className="h-4 w-64 mt-2" />
           </CardHeader>
           <CardContent className="space-y-6 pt-6">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-32 w-full" />
+            <SkeletonLoader className="h-10 w-full" />
+            <SkeletonLoader className="h-32 w-full" />
           </CardContent>
         </Card>
       </div>
@@ -180,6 +183,7 @@ export default function NewProjectPage() {
                               <Button
                                 variant="outline"
                                 role="combobox"
+                                aria-expanded={openClientPopover}
                                 className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                               >
                                 {field.value
@@ -263,7 +267,8 @@ export default function NewProjectPage() {
 
               <div className="flex justify-end pt-4">
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? 'Creating...' : 'Create Project'}
+                  {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Project'}
                 </Button>
               </div>
             </form>
@@ -274,6 +279,6 @@ export default function NewProjectPage() {
   );
 }
 
-function Skeleton({ className }: { className?: string }) {
+function SkeletonLoader({ className }: { className?: string }) {
   return <div className={cn("animate-pulse rounded-md bg-muted", className)} />;
 }

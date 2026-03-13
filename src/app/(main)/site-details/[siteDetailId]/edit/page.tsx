@@ -22,7 +22,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Lock } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Lock, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteDetail, SiteDetailType, AMCType, AMC } from '@/lib/types';
@@ -172,7 +172,7 @@ export default function EditSiteDetailPage() {
   const latitude = form.watch('latitude');
   const longitude = form.watch('longitude');
 
-  function onSubmit(values: z.infer<typeof siteDetailSchema>) {
+  async function onSubmit(values: z.infer<typeof siteDetailSchema>) {
     if (!firestore || !siteDetail || isLocked) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
@@ -198,6 +198,8 @@ export default function EditSiteDetailPage() {
       }
     });
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(siteDetailDocRef, updatedData);
     
     toast({
@@ -639,7 +641,8 @@ export default function EditSiteDetailPage() {
                     {!isLocked && (
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                             </Button>
                         </div>
                     )}

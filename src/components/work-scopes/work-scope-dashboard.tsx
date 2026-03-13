@@ -148,7 +148,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
   };
   
   const onSubmit = async (values: z.infer<typeof workScopeSchema>) => {
-    // Artificial delay to show progress state
+    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     const deletedTaskIds = workScope.tasks

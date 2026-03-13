@@ -21,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, AppointmentStatus, UserProfile, AppointmentMember } from '@/lib/types';
@@ -150,7 +150,7 @@ export default function NewAppointmentPage() {
     label: status.charAt(0).toUpperCase() + status.slice(1)
   }));
 
-  function onSubmit(values: z.infer<typeof appointmentSchema>) {
+  async function onSubmit(values: z.infer<typeof appointmentSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
@@ -192,6 +192,8 @@ export default function NewAppointmentPage() {
       rescheduledTime: values.status === 'postponed' ? values.rescheduledTime : '',
     };
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     addDocumentNonBlocking(appointmentsCollectionRef, newAppointmentData);
     
     toast({
@@ -273,7 +275,7 @@ export default function NewAppointmentPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
                                                             ? clients?.find(client => client.id === field.value)?.name
@@ -314,7 +316,7 @@ export default function NewAppointmentPage() {
                                             </PopoverContent>
                                         </Popover>
                                         {isManagerOrAdmin && (
-                                            <Button variant="outline" size="icon" asChild type="button">
+                                            <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
                                                 <Link href="/clients/new">
                                                     <PlusCircle className="h-4 w-4" />
                                                 </Link>
@@ -338,7 +340,7 @@ export default function NewAppointmentPage() {
                                                     <Button
                                                         variant="outline"
                                                         role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
                                                             ? clientProjects.find(project => project.id === field.value)?.name
@@ -421,7 +423,7 @@ export default function NewAppointmentPage() {
                                                 <Button
                                                     variant="outline"
                                                     role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                 >
                                                     {field.value
                                                         ? appointmentStatusOptions.find(option => option.value === field.value)?.label
@@ -437,8 +439,7 @@ export default function NewAppointmentPage() {
                                                     <CommandGroup>
                                                         {appointmentStatusOptions.map(option => (
                                                             <CommandItem
-                                                                value={option.label}
-                                                                key={option.value}
+                                                                key={option.label}
                                                                 onSelect={() => {
                                                                     form.setValue("status", option.value)
                                                                     setOpenStatusPopover(false)
@@ -537,7 +538,8 @@ export default function NewAppointmentPage() {
                         </div>
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Creating...' : 'Create Appointment'}
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Appointment'}
                             </Button>
                         </div>
                     </form>

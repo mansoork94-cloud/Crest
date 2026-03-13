@@ -21,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Trash2, UserPlus, Calendar } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Trash2, UserPlus, Calendar, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteVisitStatus, UserProfile, SiteVisitMember, SiteVisitRole } from '@/lib/types';
@@ -179,7 +179,7 @@ export default function NewSiteVisitPage() {
             form.setValue('longitude', longitude);
             toast({
                 title: 'Location Pinned',
-                description: 'Your current location has been attached to the site visit.',
+                description: 'Your current location has been attached to the meeting.',
             });
         },
         (error) => {
@@ -209,7 +209,7 @@ export default function NewSiteVisitPage() {
   const latitude = form.watch('latitude');
   const longitude = form.watch('longitude');
 
-  function onSubmit(values: z.infer<typeof siteVisitSchema>) {
+  async function onSubmit(values: z.infer<typeof siteVisitSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
@@ -219,6 +219,9 @@ export default function NewSiteVisitPage() {
     
     const [date, time] = values.dateTime.split('T');
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
+
     const newSiteVisitData = {
       title: values.title,
       clientId: values.clientId || '',
@@ -663,7 +666,8 @@ export default function NewSiteVisitPage() {
                     </CardContent>
                     <CardFooter className="justify-end border-t pt-6">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Creating...' : 'Create Site Visit'}
+                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Site Visit'}
                         </Button>
                     </CardFooter>
                 </Card>

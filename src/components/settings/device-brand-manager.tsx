@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { CameraBrand, NVRBrand, OtherDeviceBrand } from '@/lib/types';
 import { Accordion, AccordionContent, AccordionItem } from '@/components/ui/accordion';
 import * as AccordionPrimitive from "@radix-ui/react-accordion"
-import { ChevronDown } from "lucide-react"
+import { ChevronDown, Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -61,6 +61,9 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
     const [modelToEdit, setModelToEdit] = useState<{ brand: Brand, oldName: string } | null>(null);
     const [editedModelName, setEditedModelName] = useState('');
 
+    const [isSaving, setIsSaving] = useState(false);
+    const [isDeleting, setIsDeleting] = useState(false);
+
     const handleAddBrand = async () => {
         if (!firestore || !newBrandName.trim()) return;
         
@@ -78,12 +81,17 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
             brandData.deviceType = newDeviceType;
         }
 
+        setIsSaving(true);
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
+
         try {
             await addDoc(collection(firestore, collectionName), brandData);
             toast({ title: 'Brand added successfully' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error adding brand', description: error.message });
         }
+        setIsSaving(false);
         setShowAddBrandDialog(false);
         setNewBrandName('');
         setNewDeviceType('');
@@ -91,30 +99,41 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
     
     const handleUpdateBrand = async () => {
         if (!firestore || !brandToEdit || !editedBrandName.trim()) return;
+        setIsSaving(true);
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
         try {
             await updateDoc(doc(firestore, collectionName, brandToEdit.id), { name: editedBrandName.trim() });
             toast({ title: 'Brand updated successfully' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error updating brand', description: error.message });
         }
+        setIsSaving(false);
         setBrandToEdit(null);
         setEditedBrandName('');
     };
 
     const handleDeleteBrand = async () => {
         if (!firestore || !brandToDelete) return;
+        setIsDeleting(true);
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
         try {
             await deleteDoc(doc(firestore, collectionName, brandToDelete.id));
             toast({ title: 'Brand deleted successfully' });
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error deleting brand', description: error.message });
         }
+        setIsDeleting(false);
         setBrandToDelete(null);
     };
 
     const handleAddModel = async () => {
         if (!firestore || !modelToAction || !modelToAction.brand || !newModelName.trim()) return;
         const brand = modelToAction.brand;
+        setIsSaving(true);
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
         try {
             const updatedModels = [...(brand.models || []), newModelName.trim()];
             await updateDoc(doc(firestore, collectionName, brand.id), { models: updatedModels });
@@ -122,6 +141,7 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error adding model', description: error.message });
         }
+        setIsSaving(false);
         setShowAddModelDialog(false);
         setNewModelName('');
     };
@@ -140,6 +160,9 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
     const handleUpdateModel = async () => {
         if (!firestore || !modelToEdit || !editedModelName.trim()) return;
         const { brand, oldName } = modelToEdit;
+        setIsSaving(true);
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
         try {
             const updatedModels = brand.models.map(m => m === oldName ? editedModelName.trim() : m);
             await updateDoc(doc(firestore, collectionName, brand.id), { models: updatedModels });
@@ -147,6 +170,7 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
         } catch (error: any) {
             toast({ variant: 'destructive', title: 'Error updating model', description: error.message });
         }
+        setIsSaving(false);
         setModelToEdit(null);
         setEditedModelName('');
     };
@@ -223,7 +247,7 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                     </DialogHeaderComponent>
                     <div className="space-y-4 py-2">
                          {collectionName === 'otherDeviceBrands' && (
-                            <Select value={newDeviceType} onValueChange={setNewDeviceType}>
+                            <Select value={newDeviceType} onValueChange={setNewDeviceType} disabled={isSaving}>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select a device type" />
                                 </SelectTrigger>
@@ -234,31 +258,37 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                                 </SelectContent>
                             </Select>
                         )}
-                        <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name"/>
+                        <Input value={newBrandName} onChange={(e) => setNewBrandName(e.target.value)} placeholder="Brand Name" disabled={isSaving}/>
                     </div>
                     <DialogFooterComponent>
-                        <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
-                        <Button onClick={handleAddBrand}>Add</Button>
+                        <DialogClose asChild><Button variant="outline" type="button" disabled={isSaving}>Cancel</Button></DialogClose>
+                        <Button onClick={handleAddBrand} disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : 'Add'}
+                        </Button>
                     </DialogFooterComponent>
                 </DialogContentComponent>
             </Dialog>
 
              {/* Edit Brand Dialog */}
-            <Dialog open={!!brandToEdit} onOpenChange={() => setBrandToEdit(null)}>
+            <Dialog open={!!brandToEdit} onOpenChange={() => !isSaving && setBrandToEdit(null)}>
                 <DialogContentComponent>
                     <DialogHeaderComponent>
                         <DialogTitleComponent>Edit Brand</DialogTitleComponent>
                     </DialogHeaderComponent>
-                    <Input value={editedBrandName} onChange={(e) => setEditedBrandName(e.target.value)} placeholder="Brand Name"/>
+                    <Input value={editedBrandName} onChange={(e) => setEditedBrandName(e.target.value)} placeholder="Brand Name" disabled={isSaving}/>
                     <DialogFooterComponent>
-                        <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
-                        <Button onClick={handleUpdateBrand}>Save</Button>
+                        <DialogClose asChild><Button variant="outline" type="button" disabled={isSaving}>Cancel</Button></DialogClose>
+                        <Button onClick={handleUpdateBrand} disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : 'Save'}
+                        </Button>
                     </DialogFooterComponent>
                 </DialogContentComponent>
             </Dialog>
 
             {/* Delete Brand Alert */}
-            <AlertDialog open={!!brandToDelete} onOpenChange={() => setBrandToDelete(null)}>
+            <AlertDialog open={!!brandToDelete} onOpenChange={() => !isDeleting && setBrandToDelete(null)}>
                 <AlertDialogContent>
                     <AlertDialogHeader>
                         <AlertDialogTitle>Are you sure?</AlertDialogTitle>
@@ -267,8 +297,11 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
-                        <AlertDialogCancel>Cancel</AlertDialogCancel>
-                        <AlertDialogAction onClick={handleDeleteBrand} className={buttonVariants({variant: "destructive"})}>Delete</AlertDialogAction>
+                        <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleDeleteBrand} disabled={isDeleting} className={buttonVariants({variant: "destructive"})}>
+                            {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isDeleting ? 'Deleting...' : 'Delete'}
+                        </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
@@ -279,16 +312,19 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                     <DialogHeaderComponent>
                         <DialogTitleComponent>Add New Model to {modelToAction?.brand?.name}</DialogTitleComponent>
                     </DialogHeaderComponent>
-                    <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Name"/>
+                    <Input value={newModelName} onChange={(e) => setNewModelName(e.target.value)} placeholder="Model Name" disabled={isSaving}/>
                     <DialogFooterComponent>
-                        <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
-                        <Button onClick={handleAddModel}>Add</Button>
+                        <DialogClose asChild><Button variant="outline" type="button" disabled={isSaving}>Cancel</Button></DialogClose>
+                        <Button onClick={handleAddModel} disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : 'Add'}
+                        </Button>
                     </DialogFooterComponent>
                 </DialogContentComponent>
             </Dialog>
 
             {/* Edit Model Dialog */}
-            <Dialog open={!!modelToEdit} onOpenChange={() => setModelToEdit(null)}>
+            <Dialog open={!!modelToEdit} onOpenChange={() => !isSaving && setModelToEdit(null)}>
                 <DialogContentComponent>
                     <DialogHeaderComponent>
                         <DialogTitleComponent>Edit Model</DialogTitleComponent>
@@ -296,10 +332,13 @@ export default function DeviceBrandManager({ title, collectionName, brands }: De
                             Rename the model for {modelToEdit?.brand?.name}.
                         </DialogDescriptionComponent>
                     </DialogHeaderComponent>
-                    <Input value={editedModelName} onChange={(e) => setEditedModelName(e.target.value)} placeholder="Model Name"/>
+                    <Input value={editedModelName} onChange={(e) => setEditedModelName(e.target.value)} placeholder="Model Name" disabled={isSaving}/>
                     <DialogFooterComponent>
-                        <DialogClose asChild><Button variant="outline" type="button">Cancel</Button></DialogClose>
-                        <Button onClick={handleUpdateModel}>Save</Button>
+                        <DialogClose asChild><Button variant="outline" type="button" disabled={isSaving}>Cancel</Button></DialogClose>
+                        <Button onClick={handleUpdateModel} disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : 'Save'}
+                        </Button>
                     </DialogFooterComponent>
                 </DialogContentComponent>
             </Dialog>

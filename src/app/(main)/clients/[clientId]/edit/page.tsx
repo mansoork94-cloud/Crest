@@ -21,7 +21,7 @@ import type { Client } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Edit } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Edit, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -186,7 +186,7 @@ export default function EditClientPage() {
     }
   };
   
-  const proceedWithSubmit = (values: z.infer<typeof clientSchema>) => {
+  const proceedWithSubmit = async (values: z.infer<typeof clientSchema>) => {
     if (!firestore || !client) return;
     const clientDocRef = doc(firestore, 'clients', client.id);
     
@@ -195,7 +195,10 @@ export default function EditClientPage() {
         dataToSave.mccId = '';
     }
 
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(clientDocRef, dataToSave);
+    
     toast({
       title: 'Client Updated',
       description: 'The client details have been saved.',
@@ -204,7 +207,7 @@ export default function EditClientPage() {
     router.push('/clients');
   };
 
-  function onSubmit(values: z.infer<typeof clientSchema>) {
+  async function onSubmit(values: z.infer<typeof clientSchema>) {
     // Check for Entity ID duplication (excluding current client)
     if (values.amcType === 'ADMCC' && values.mccId?.trim()) {
         const trimmedId = values.mccId.trim().toLowerCase();
@@ -235,7 +238,7 @@ export default function EditClientPage() {
         setPendingData(values);
         setShowWarning(true);
     } else {
-        proceedWithSubmit(values);
+        await proceedWithSubmit(values);
     }
   }
   
@@ -553,7 +556,8 @@ export default function EditClientPage() {
 
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                             </Button>
                         </div>
                     </form>
@@ -571,9 +575,9 @@ export default function EditClientPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => {
+                <AlertDialogAction onClick={async () => {
                     if (pendingData) {
-                        proceedWithSubmit(pendingData);
+                        await proceedWithSubmit(pendingData);
                     }
                 }}>
                     Continue

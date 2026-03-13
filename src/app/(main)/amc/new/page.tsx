@@ -20,7 +20,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, AMCType, AMCEntityStatus, SiteDetailType, AMCStatus } from '@/lib/types';
@@ -126,7 +126,7 @@ export default function NewAmcPage() {
     }
   }, [selectedClientId, clients, form]);
   
-  const proceedWithSubmit = (values: z.infer<typeof amcSchema>) => {
+  const proceedWithSubmit = async (values: z.infer<typeof amcSchema>) => {
     if (!firestore) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
@@ -162,6 +162,8 @@ export default function NewAmcPage() {
       }
     });
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     addDocumentNonBlocking(amcCollectionRef, newAmcData);
     
     toast({
@@ -172,7 +174,7 @@ export default function NewAmcPage() {
     router.push('/amc');
   };
 
-  function onSubmit(values: z.infer<typeof amcSchema>) {
+  async function onSubmit(values: z.infer<typeof amcSchema>) {
     const optionalFields: (keyof z.infer<typeof amcSchema>)[] = ['mccId', 'totalCamera', 'totalNVR', 'details', 'entityStatus'];
     
     const hasEmptyFields = optionalFields.some(field => {
@@ -187,7 +189,7 @@ export default function NewAmcPage() {
       setPendingData(values);
       setShowWarning(true);
     } else {
-      proceedWithSubmit(values);
+      await proceedWithSubmit(values);
     }
   }
 
@@ -598,7 +600,8 @@ export default function NewAmcPage() {
                     />
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Adding...' : 'Add AMC'}
+                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Add AMC'}
                         </Button>
                     </div>
                 </form>
@@ -615,9 +618,9 @@ export default function NewAmcPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => {
+                <AlertDialogAction onClick={async () => {
                     if (pendingData) {
-                        proceedWithSubmit(pendingData);
+                        await proceedWithSubmit(pendingData);
                     }
                 }}>
                     Continue

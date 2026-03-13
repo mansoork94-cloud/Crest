@@ -281,6 +281,8 @@ function ScheduleReportContent() {
                     .print-compact-p { padding: var(--p-gap) !important; }
                     .print\:shadow-none { box-shadow: none !important; }
                     .print\:border-none { border: none !important; }
+                    .text-primary { color: hsl(var(--primary)) !important; }
+                    .text-destructive { color: hsl(var(--destructive)) !important; }
                 `}
                 </style>
 
@@ -360,7 +362,7 @@ function ScheduleReportContent() {
                                                 <div className="flex-1">
                                                     <h3 className="text-lg print:text-[9pt] font-bold leading-tight text-primary">
                                                         {group.members.map((m, idx) => (
-                                                            <span key={idx} className="mx-0.5">{m.userName}{idx < group.members.length - 1 ? ', ' : ''}</span>
+                                                            <span key={idx} className="mx-0.5 text-primary">{m.userName}{idx < group.members.length - 1 ? ', ' : ''}</span>
                                                         ))}
                                                     </h3>
                                                     <p className="text-xs print:text-[6pt] text-muted-foreground uppercase tracking-tight">Assigned Schedule</p>
@@ -417,7 +419,7 @@ function ScheduleReportContent() {
                                                         <div className="space-y-1">
                                                             <p className="font-medium text-base print:text-[8pt] text-primary">
                                                                 {item.staff.length > 0 ? item.staff.map((s: string, i: number) => (
-                                                                    <span key={i} className="mx-0.5">{s}{i < item.staff.length - 1 ? ',' : ''}</span>
+                                                                    <span key={i} className="mx-0.5 text-primary">{s}{i < item.staff.length - 1 ? ',' : ''}</span>
                                                                 )) : <span className="italic text-muted-foreground">N/A</span>}
                                                             </p>
                                                             {item.note && <p className="text-sm print:text-[7pt] text-destructive italic border-t border-muted-foreground/10 pt-1">Note: {item.note}</p>}

@@ -7,7 +7,7 @@ import type { LeaveRequest, LeaveRequestStatus, UserProfile, LeaveRequestComment
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Send } from 'lucide-react';
+import { ArrowLeft, Send, Loader2 } from 'lucide-react';
 import { format, formatDistanceToNow, differenceInDays } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
@@ -93,7 +93,7 @@ export default function LeaveRequestDetailsPage() {
         }
     }, [request]);
     
-    const handleSaveChanges = () => {
+    const handleSaveChanges = async () => {
         if (!firestore || !request) return;
         if (new Date(endDate) < new Date(startDate)) {
             toast({
@@ -105,6 +105,9 @@ export default function LeaveRequestDetailsPage() {
         }
 
         setIsSaving(true);
+        // Artificial delay for Saving Progress visibility
+        await new Promise(resolve => setTimeout(resolve, 800));
+
         const requestRef = doc(firestore, 'leave-requests', request.id);
         
         const updates: any = {
@@ -129,6 +132,7 @@ export default function LeaveRequestDetailsPage() {
             });
         }
         
+        setIsSaving(false);
         router.push(canManageRequest ? '/attendance/manage-leaves' : '/attendance');
     };
 
@@ -329,7 +333,8 @@ export default function LeaveRequestDetailsPage() {
                 {canEditRequest && (
                     <CardFooter className="flex justify-end gap-2 border-t pt-6 mt-6">
                         <Button onClick={handleSaveChanges} disabled={isSaving}>
-                            {isSaving ? 'Saving...' : 'Save Changes'}
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : 'Save Changes'}
                         </Button>
                     </CardFooter>
                 )}

@@ -22,7 +22,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar, FileText } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar, FileText, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType } from '@/lib/types';
@@ -263,7 +263,7 @@ export default function EditTroubleshootingPage() {
   }, [selectedClientId, clientProjects, form]);
 
 
-  function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
+  async function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
     if (!firestore || !troubleshooting || !canEditDetails) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
@@ -290,6 +290,8 @@ export default function EditTroubleshootingPage() {
         clientRepresentativeName: values.clientRepresentativeName || '',
     };
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(troubleshootingDocRef, updatedTroubleshootingData);
     
     toast({
@@ -794,7 +796,8 @@ export default function EditTroubleshootingPage() {
                 {!isReadOnly && (
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                         </Button>
                     </div>
                 )}

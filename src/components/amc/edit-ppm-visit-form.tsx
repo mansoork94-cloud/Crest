@@ -15,7 +15,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Trash2, UserPlus, Check, ChevronsUpDown } from 'lucide-react';
+import { Trash2, UserPlus, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
@@ -37,6 +37,7 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<PPMVisitRole>('viewer');
   const [openUserPopover, setOpenUserPopover] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -87,8 +88,12 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
     setMembers(members.map(m => m.uid === uid ? { ...m, role } : m));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    setIsSaving(true);
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     onSave({ ...formData, members });
+    setIsSaving(false);
   };
   
   return (
@@ -272,8 +277,11 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
       </CardContent>
       <CardFooter className="flex justify-end items-center border-t pt-6">
         <div className="flex gap-2">
-          <Button variant="outline" onClick={onCancel}>Cancel</Button>
-          <Button onClick={handleSave}>Save Visit Details</Button>
+          <Button variant="outline" onClick={onCancel} disabled={isSaving}>Cancel</Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isSaving ? 'Saving Progress...' : 'Save Visit Details'}
+          </Button>
         </div>
       </CardFooter>
     </Card>

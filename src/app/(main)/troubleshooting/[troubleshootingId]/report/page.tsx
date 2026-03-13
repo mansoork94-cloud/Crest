@@ -129,7 +129,7 @@ export default function TroubleshootingReportPage() {
                   }}
                 />
                 <Label htmlFor={`sig-${sig.uid}`} className="text-xs cursor-pointer font-medium">
-                  {sig.displayName || sig.email} ({sig.roleInSession})
+                  <span className="text-primary font-bold">{sig.displayName || sig.email}</span> ({sig.roleInSession})
                 </Label>
               </div>
             ))}
@@ -147,6 +147,8 @@ export default function TroubleshootingReportPage() {
             section { break-inside: avoid; margin-bottom: 10px !important; }
             .signature-line { border-bottom: 1px dotted #ccc; width: 150px; display: inline-block; height: 12px; }
             .company-stamp-trouble { position: absolute; bottom: -5px; right: -10px; width: 100px; height: auto; opacity: 0.7; pointer-events: none; }
+            .text-primary { color: hsl(var(--primary)) !important; }
+            .text-destructive { color: hsl(var(--destructive)) !important; }
         `}
         </style>
 
@@ -189,8 +191,8 @@ export default function TroubleshootingReportPage() {
                 </div>
                 <div className="text-right space-y-1">
                     <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest">Labor Details</p>
-                    <p className="text-[10px] font-medium leading-tight">Time In: {session.timeIn ? format(new Date(session.timeIn), 'p') : 'N/A'}</p>
-                    <p className="text-[10px] font-medium leading-tight">Time Out: {session.timeOut ? format(new Date(session.timeOut), 'p') : 'N/A'}</p>
+                    <p className="text-[10px] font-medium leading-tight">Time In: <span className="text-destructive font-bold">{session.timeIn ? format(new Date(session.timeIn), 'p') : 'N/A'}</span></p>
+                    <p className="text-[10px] font-medium leading-tight">Time Out: <span className="text-destructive font-bold">{session.timeOut ? format(new Date(session.timeOut), 'p') : 'N/A'}</span></p>
                     <div className="flex justify-end items-center gap-2 mt-1">
                         <Clock className="h-3 w-3 text-primary" />
                         <span className="text-[10px] font-bold text-primary">Duration: {duration}</span>
@@ -237,7 +239,7 @@ export default function TroubleshootingReportPage() {
                     {signatories.map((sig) => (
                         <div key={sig.uid} className="flex items-center gap-4 pt-1">
                             <div className="flex-1">
-                                <p className="text-[10px] font-bold text-foreground leading-tight">{sig.displayName || sig.email}</p>
+                                <p className="text-[10px] font-bold text-primary leading-tight">{sig.displayName || sig.email}</p>
                                 <p className="text-[8px] text-muted-foreground uppercase font-medium">({sig.roleInSession})</p>
                             </div>
                             <div className="h-14 min-w-[160px] flex items-center justify-center bg-muted/5 border border-dashed rounded p-1 relative">

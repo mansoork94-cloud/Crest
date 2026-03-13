@@ -10,7 +10,7 @@ import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import { useToast } from '@/hooks/use-toast';
-import { PlusCircle, ArrowLeft, Check, ChevronsUpDown } from 'lucide-react';
+import { PlusCircle, ArrowLeft, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import AddClientDialog from '@/components/clients/add-client-dialog';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { useParams, useRouter } from 'next/navigation';
@@ -35,6 +35,7 @@ export default function EditProjectPage() {
   const [selectedClientId, setSelectedClientId] = useState('');
   const [showAddClientDialog, setShowAddClientDialog] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   
   const projectRef = useMemoFirebase(() => {
       if (!firestore || !projectId) return null;
@@ -60,10 +61,14 @@ export default function EditProjectPage() {
     }
   }, [project]);
 
-  const handleSaveChanges = () => {
+  const handleSaveChanges = async () => {
     if (name && selectedClientId && category && project) {
       const selectedClient = clients?.find(c => c.id === selectedClientId);
       if (!selectedClient) return;
+
+      setIsSaving(true);
+      // Artificial delay for Saving Progress visibility
+      await new Promise(resolve => setTimeout(resolve, 800));
 
       updateProject({ 
         ...project, 
@@ -79,6 +84,7 @@ export default function EditProjectPage() {
         title: 'Project Updated',
         description: 'The project details have been saved.',
       });
+      setIsSaving(false);
       router.push('/settings/projects');
     }
   };
@@ -179,7 +185,10 @@ export default function EditProjectPage() {
               </div>
           </div>
           <div className="flex justify-end pt-4">
-            <Button onClick={handleSaveChanges} disabled={!name || !selectedClientId || !category}>Save Changes</Button>
+            <Button onClick={handleSaveChanges} disabled={!name || !selectedClientId || !category || isSaving}>
+                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isSaving ? 'Saving Progress...' : 'Save Changes'}
+            </Button>
           </div>
         </CardContent>
       </Card>

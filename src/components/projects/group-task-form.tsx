@@ -78,23 +78,15 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   
   const allProjectTasks = useMemo(() => project.workScopes.flatMap(ws => ws.tasks.map(t => ({...t, workScopeId: ws.id}))), [project.workScopes]);
 
-  const calculateHours = (start: string, end: string) => {
-    if (!start || !end) return 0;
-    
-    const [startH, startM] = start.split(':').map(Number);
-    const [endH, endM] = end.split(':').map(Number);
-    
+  const hours = useMemo(() => {
+    if (!timeIn || !timeOut) return 0;
+    const [startH, startM] = timeIn.split(':').map(Number);
+    const [endH, endM] = timeOut.split(':').map(Number);
     let startMinutes = startH * 60 + startM;
     let endMinutes = endH * 60 + endM;
-    
-    if (endMinutes <= startMinutes) {
-      endMinutes += 24 * 60;
-    }
-    
-    const diffHours = (endMinutes - startMinutes) / 60;
-    return parseFloat(diffHours.toFixed(2));
-  };
-  const hours = calculateHours(timeIn, timeOut);
+    if (endMinutes <= startMinutes) endMinutes += 24 * 60;
+    return parseFloat(((endMinutes - startMinutes) / 60).toFixed(2));
+  }, [timeIn, timeOut]);
 
   const handleLoggedTaskChange = (localId: string, field: keyof LoggedTaskEntry, value: any) => {
     const taskIndex = loggedTasks.findIndex(t => t.localId === localId);
@@ -141,7 +133,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       const tIndex = newTasks.findIndex(t => t.localId === localId);
       if (tIndex > -1) {
           let updatedTaskInForm = { ...newTasks[tIndex] };
-          
           if (field === 'taskId') {
              updatedTaskInForm = {...updatedTaskInForm, taskId: value, quantityDone: 0, logStatus: 'Complete'}
           } else if (field === 'workScopeId') {
@@ -149,7 +140,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
           } else {
             updatedTaskInForm = {...updatedTaskInForm, [field]: newValue};
           }
-          
           newTasks[tIndex] = updatedTaskInForm;
       }
       return newTasks;
@@ -182,7 +172,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     }
 
     setIsSaving(true);
-    // Intentional delay for better UX transition
+    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ 

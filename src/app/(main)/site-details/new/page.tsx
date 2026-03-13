@@ -22,7 +22,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteDetailType, AMCType, AMC } from '@/lib/types';
@@ -184,7 +184,7 @@ export default function NewSiteDetailPage() {
   const latitude = form.watch('latitude');
   const longitude = form.watch('longitude');
 
-  const proceedWithSubmit = (values: z.infer<typeof siteDetailSchema>) => {
+  const proceedWithSubmit = async (values: z.infer<typeof siteDetailSchema>) => {
     if (!firestore) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
@@ -211,6 +211,8 @@ export default function NewSiteDetailPage() {
       }
     });
 
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     addDocumentNonBlocking(siteDetailsCollectionRef, newSiteDetailData);
     
     toast({
@@ -221,7 +223,7 @@ export default function NewSiteDetailPage() {
     router.push('/site-details');
   };
 
-  function onSubmit(values: z.infer<typeof siteDetailSchema>) {
+  async function onSubmit(values: z.infer<typeof siteDetailSchema>) {
     const optionalFields: (keyof z.infer<typeof siteDetailSchema>)[] = ['address', 'contactPerson', 'contactPhone', 'notes', 'mccId', 'totalCameras', 'totalNvrs', 'siteType', 'amcType', 'entityStatus'];
     
     const hasEmptyFields = optionalFields.some(field => {
@@ -233,7 +235,7 @@ export default function NewSiteDetailPage() {
       setPendingData(values);
       setShowWarning(true);
     } else {
-      proceedWithSubmit(values);
+      await proceedWithSubmit(values);
     }
   }
 
@@ -690,7 +692,8 @@ export default function NewSiteDetailPage() {
                     />
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Creating...' : 'Create Site Detail'}
+                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Site Detail'}
                         </Button>
                     </div>
                 </form>
@@ -707,9 +710,9 @@ export default function NewSiteDetailPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => {
+                <AlertDialogAction onClick={async () => {
                     if (pendingData) {
-                        proceedWithSubmit(pendingData);
+                        await proceedWithSubmit(pendingData);
                     }
                 }}>
                     Continue

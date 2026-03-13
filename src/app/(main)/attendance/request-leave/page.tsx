@@ -19,7 +19,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useEffect } from 'react';
@@ -57,12 +57,15 @@ export default function RequestLeavePage() {
 
   useLeavePrompt(form.formState.isDirty);
 
-  function onSubmit(values: z.infer<typeof leaveRequestSchema>) {
+  async function onSubmit(values: z.infer<typeof leaveRequestSchema>) {
     if (!firestore || !profile) {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to submit a request.' });
       return;
     }
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
+
     const leaveRequestsCollectionRef = collection(firestore, 'leave-requests');
     const now = new Date().toISOString();
     
@@ -152,7 +155,8 @@ export default function RequestLeavePage() {
                       />
                       <div className="flex justify-end pt-4">
                           <Button type="submit" disabled={form.formState.isSubmitting}>
-                              {form.formState.isSubmitting ? 'Submitting...' : 'Submit Request'}
+                              {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                              {form.formState.isSubmitting ? 'Saving Progress...' : 'Submit Request'}
                           </Button>
                       </div>
                   </form>

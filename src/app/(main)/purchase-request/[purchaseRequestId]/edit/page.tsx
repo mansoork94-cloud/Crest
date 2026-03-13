@@ -20,7 +20,7 @@ import { doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { PurchaseRequest } from '@/lib/types';
@@ -89,7 +89,7 @@ export default function EditPurchaseRequestPage() {
     }
   }, [isRequestLoading, request, canEditRequest, router, toast, purchaseRequestId]);
 
-  function onSubmit(values: z.infer<typeof purchaseRequestSchema>) {
+  async function onSubmit(values: z.infer<typeof purchaseRequestSchema>) {
     if (!firestore || !requestRef) return;
 
     const selectedProject = projects.find(p => p.id === values.projectId);
@@ -100,6 +100,8 @@ export default function EditPurchaseRequestPage() {
       updatedAt: new Date().toISOString(),
     };
 
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(requestRef, updatedRequestData);
 
     toast({
@@ -208,7 +210,8 @@ export default function EditPurchaseRequestPage() {
               />
               <div className="flex justify-end pt-4">
                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                  {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                  {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                  {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                 </Button>
               </div>
             </form>

@@ -21,7 +21,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Appointment, AppointmentStatus } from '@/lib/types';
@@ -170,7 +170,7 @@ export default function EditAppointmentPage() {
   }, [selectedClientId, clientProjects, form]);
 
 
-  function onSubmit(values: z.infer<typeof appointmentSchema>) {
+  async function onSubmit(values: z.infer<typeof appointmentSchema>) {
     if (!firestore || !appointment || !canEditDetails) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
@@ -192,6 +192,8 @@ export default function EditAppointmentPage() {
         rescheduledTime: values.status === 'postponed' ? values.rescheduledTime : '',
     };
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(appointmentDocRef, updatedAppointmentData);
     
     toast({
@@ -319,7 +321,7 @@ export default function EditAppointmentPage() {
                                                 </PopoverContent>
                                             </Popover>
                                             {isManagerOrAdmin && (
-                                                <Button variant="outline" size="icon" asChild type="button">
+                                                <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
                                                     <Link href="/clients/new">
                                                         <PlusCircle className="h-4 w-4" />
                                                     </Link>
@@ -515,7 +517,8 @@ export default function EditAppointmentPage() {
                             />
                             <div className="flex justify-end pt-4">
                                 <Button type="submit" disabled={form.formState.isSubmitting}>
-                                    {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                                    {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                                 </Button>
                             </div>
                         </form>

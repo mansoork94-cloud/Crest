@@ -21,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, TicketPriority } from '@/lib/types';
@@ -74,7 +74,7 @@ export default function NewTicketPage() {
     return [];
   }, [projects, profile]);
 
-  function onSubmit(values: z.infer<typeof ticketSchema>) {
+  async function onSubmit(values: z.infer<typeof ticketSchema>) {
     if (!firestore || !profile || profile.role !== 'client' || !profile.clientId) {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be a client to submit a ticket.' });
       return;
@@ -88,8 +88,10 @@ export default function NewTicketPage() {
     }
 
     const ticketsCollectionRef = collection(firestore, 'tickets');
-    
     const now = new Date().toISOString();
+
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
 
     const newTicketData = {
       ...values,
@@ -250,7 +252,8 @@ export default function NewTicketPage() {
 
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Submitting...' : 'Submit Ticket'}
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {form.formState.isSubmitting ? 'Saving Progress...' : 'Submit Ticket'}
                             </Button>
                         </div>
                     </form>

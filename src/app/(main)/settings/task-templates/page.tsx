@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect } from 'react';
@@ -7,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { PlusCircle, Trash2, Edit, ArrowLeft } from 'lucide-react';
+import { PlusCircle, Trash2, Edit, ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc, addDoc, updateDoc, deleteDoc } from 'firebase/firestore';
@@ -50,6 +49,7 @@ export default function ManageTaskTemplatesPage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [templateToEdit, setTemplateToEdit] = useState<TaskTemplate | null>(null);
   const [templateToDelete, setTemplateToDelete] = useState<TaskTemplate | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const taskTemplatesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'taskTemplates') : null), [firestore]);
   const { data: templates, isLoading: isTemplatesLoading } = useCollection<TaskTemplate>(taskTemplatesCollection);
@@ -78,6 +78,9 @@ export default function ManageTaskTemplatesPage() {
   const handleFormSubmit = async (values: z.infer<typeof taskTemplateSchema>) => {
     if (!firestore) return;
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
+
     if (templateToEdit) {
       // Editing
       try {
@@ -106,6 +109,9 @@ export default function ManageTaskTemplatesPage() {
   
   const handleDeleteTemplate = async () => {
     if (!firestore || !templateToDelete) return;
+    setIsDeleting(true);
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     try {
       const templateRef = doc(firestore, 'taskTemplates', templateToDelete.id);
       await deleteDoc(templateRef);
@@ -113,6 +119,7 @@ export default function ManageTaskTemplatesPage() {
     } catch (e: any) {
       toast({ variant: 'destructive', title: 'Error', description: e.message });
     }
+    setIsDeleting(false);
     setTemplateToDelete(null);
   };
 
@@ -242,8 +249,11 @@ export default function ManageTaskTemplatesPage() {
           </DialogHeaderComponent>
           {renderFormContent()}
           <DialogFooterComponent>
-            <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-            <Button onClick={form.handleSubmit(handleFormSubmit)}>Add Template</Button>
+            <DialogClose asChild><Button variant="outline" disabled={form.formState.isSubmitting}>Cancel</Button></DialogClose>
+            <Button onClick={form.handleSubmit(handleFormSubmit)} disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {form.formState.isSubmitting ? 'Saving Progress...' : 'Add Template'}
+            </Button>
           </DialogFooterComponent>
         </DialogContentComponent>
       </Dialog>
@@ -255,13 +265,16 @@ export default function ManageTaskTemplatesPage() {
           </DialogHeaderComponent>
           {renderFormContent()}
           <DialogFooterComponent>
-            <DialogClose asChild><Button variant="outline">Cancel</Button></DialogClose>
-            <Button onClick={form.handleSubmit(handleFormSubmit)}>Save Changes</Button>
+            <DialogClose asChild><Button variant="outline" disabled={form.formState.isSubmitting}>Cancel</Button></DialogClose>
+            <Button onClick={form.handleSubmit(handleFormSubmit)} disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
+            </Button>
           </DialogFooterComponent>
         </DialogContentComponent>
       </Dialog>
       
-      <AlertDialog open={!!templateToDelete} onOpenChange={() => setTemplateToDelete(null)}>
+      <AlertDialog open={!!templateToDelete} onOpenChange={() => !isDeleting && setTemplateToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
@@ -270,9 +283,10 @@ export default function ManageTaskTemplatesPage() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDeleteTemplate} className={buttonVariants({ variant: "destructive" })}>
-              Delete
+            <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteTemplate} disabled={isDeleting} className={buttonVariants({ variant: "destructive" })}>
+                {isDeleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {isDeleting ? 'Deleting...' : 'Delete'}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

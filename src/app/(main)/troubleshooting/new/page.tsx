@@ -21,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Trash2, UserPlus, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, TroubleshootingStatus, UserProfile, TroubleshootingMember, TroubleshootingSupportType, TroubleshootingRole } from '@/lib/types';
@@ -260,7 +260,7 @@ export default function NewTroubleshootingPage() {
     label: status.charAt(0).toUpperCase() + status.slice(1)
   }));
 
-  function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
+  async function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
@@ -289,6 +289,8 @@ export default function NewTroubleshootingPage() {
       memberUids: values.members.map(m => m.uid),
     };
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     addDocumentNonBlocking(troubleshootingCollectionRef, newTroubleshootingData);
     
     toast({
@@ -854,7 +856,8 @@ export default function NewTroubleshootingPage() {
 
                 <div className="flex justify-end pt-4">
                     <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Creating...' : 'Create Session'}
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Session'}
                     </Button>
                 </div>
             </form>

@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -271,6 +271,9 @@ export default function EditUserPage() {
     if (!userDocRef || !userToEdit) return;
     setIsSaving(true);
     try {
+      // Artificial delay for Saving Progress visibility
+      await new Promise(resolve => setTimeout(resolve, 800));
+
       const displayName = `${firstName} ${lastName}`.trim();
       const dataToUpdate = {
         firstName,
@@ -694,7 +697,8 @@ export default function EditUserPage() {
                     </CardContent>
                     <CardFooter className="flex justify-end border-t pt-6">
                         <Button onClick={handleSaveChanges} disabled={isSaving}>
-                            {isSaving ? 'Saving...' : 'Save All Changes'}
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : 'Save All Changes'}
                         </Button>
                     </CardFooter>
                 </Card>

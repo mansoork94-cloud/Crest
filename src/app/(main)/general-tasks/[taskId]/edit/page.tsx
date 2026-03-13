@@ -18,7 +18,7 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { doc, collection } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, Calendar, Clock } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Calendar, Clock, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { GeneralTask, TaskPriority, TaskStatus, UserProfile, Client } from '@/lib/types';
@@ -190,7 +190,7 @@ export default function EditGeneralTaskPage() {
   }, [selectedClientId, task, form]);
 
 
-  function onSubmit(values: z.infer<typeof generalTaskSchema>) {
+  async function onSubmit(values: z.infer<typeof generalTaskSchema>) {
     if (!firestore || !taskRef || isReadOnly) return;
 
     const assistanceUsers = staffAndUsers.filter(u => (values.assistanceUids || []).includes(u.uid));
@@ -215,6 +215,8 @@ export default function EditGeneralTaskPage() {
         updatedAt: new Date().toISOString()
     };
 
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(taskRef, dataToUpdate);
     
     toast({
@@ -571,7 +573,8 @@ export default function EditGeneralTaskPage() {
                 {!isReadOnly && (
                     <div className="flex justify-end pt-4">
                         <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                         </Button>
                     </div>
                 )}

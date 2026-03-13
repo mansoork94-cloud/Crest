@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -21,7 +20,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useMemo } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Check, ChevronsUpDown, PlusCircle, ArrowLeft, Edit } from 'lucide-react';
+import { Check, ChevronsUpDown, PlusCircle, ArrowLeft, Edit, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { Client } from '@/lib/types';
 import {
@@ -109,7 +108,7 @@ export default function NewClientPage() {
 
   const amcType = form.watch('amcType');
 
-  const proceedWithSubmit = (values: z.infer<typeof clientSchema>) => {
+  const proceedWithSubmit = async (values: z.infer<typeof clientSchema>) => {
     if (!firestore) return;
     const clientsCollectionRef = collection(firestore, 'clients');
     
@@ -121,6 +120,8 @@ export default function NewClientPage() {
         delete (dataToSave as any).mccId;
     }
 
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     addDocumentNonBlocking(clientsCollectionRef, dataToSave);
     
     toast({
@@ -131,7 +132,7 @@ export default function NewClientPage() {
     router.push('/clients');
   };
   
-  function onSubmit(values: z.infer<typeof clientSchema>) {
+  async function onSubmit(values: z.infer<typeof clientSchema>) {
     // Check for Entity ID duplication
     if (values.amcType === 'ADMCC' && values.mccId?.trim()) {
         const trimmedId = values.mccId.trim().toLowerCase();
@@ -161,7 +162,7 @@ export default function NewClientPage() {
         setPendingData(values);
         setShowWarning(true);
     } else {
-        proceedWithSubmit(values);
+        await proceedWithSubmit(values);
     }
   }
 
@@ -496,7 +497,8 @@ export default function NewClientPage() {
 
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
-                                {form.formState.isSubmitting ? 'Adding...' : 'Add Client'}
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {form.formState.isSubmitting ? 'Saving Progress...' : 'Add Client'}
                             </Button>
                         </div>
                     </form>
@@ -514,9 +516,9 @@ export default function NewClientPage() {
             </AlertDialogHeader>
             <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={() => {
+                <AlertDialogAction onClick={async () => {
                     if (pendingData) {
-                        proceedWithSubmit(pendingData);
+                        await proceedWithSubmit(pendingData);
                     }
                 }}>
                     Continue

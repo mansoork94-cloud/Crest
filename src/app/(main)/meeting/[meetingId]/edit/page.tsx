@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo } from 'react';
@@ -22,7 +21,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Meeting, MeetingStatus, MeetingType, UserProfile, MeetingMember } from '@/lib/types';
@@ -221,7 +220,7 @@ export default function EditMeetingPage() {
     );
   };
 
-  function onSubmit(values: z.infer<typeof meetingSchema>) {
+  async function onSubmit(values: z.infer<typeof meetingSchema>) {
     if (!firestore || !meeting || !canEditDetails) return;
 
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
@@ -254,6 +253,8 @@ export default function EditMeetingPage() {
         rescheduledTime,
     };
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     updateDocumentNonBlocking(meetingDocRef, updatedMeetingData);
     
     toast({
@@ -654,7 +655,8 @@ export default function EditMeetingPage() {
                 <div className="flex justify-end gap-4 pt-4">
                     <Button type="button" variant="outline" onClick={() => router.push('/meeting')}>Cancel</Button>
                     <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
                     </Button>
                 </div>
             </form>

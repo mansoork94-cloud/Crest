@@ -19,7 +19,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2, UserPlus } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2, UserPlus, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile, TaskPriority, TaskStatus, Client, GeneralTaskRole } from '@/lib/types';
@@ -200,7 +200,7 @@ export default function NewGeneralTaskPage() {
     setNewMemberRole('viewer');
   };
 
-  function onSubmit(values: z.infer<typeof generalTaskSchema>) {
+  async function onSubmit(values: z.infer<typeof generalTaskSchema>) {
     if (!firestore || !profile) {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be logged in to create a task.' });
       return;
@@ -234,6 +234,8 @@ export default function NewGeneralTaskPage() {
       updatedAt: now,
     };
     
+    // Artificial delay for Saving Progress visibility
+    await new Promise(resolve => setTimeout(resolve, 800));
     addDocumentNonBlocking(generalTasksCollectionRef, newGeneralTaskData);
     
     toast({
@@ -696,7 +698,8 @@ export default function NewGeneralTaskPage() {
 
                 <div className="flex justify-end pt-4">
                     <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Creating...' : 'Create Task'}
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Task'}
                     </Button>
                 </div>
             </form>
