@@ -335,13 +335,13 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         <div className="space-y-4">
             <Label>Tasks</Label>
             
-            {/* Table Header - Only shown once */}
-            <div className="hidden lg:flex items-center gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b mb-[-8px]">
+            {/* Table Header - Only shown once - Color set to primary (green) */}
+            <div className="hidden lg:flex items-center gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-primary border-b mb-[-8px]">
                 <div className="flex-1">Scope</div>
                 <div className="flex-1">Task</div>
-                <div className="w-24 px-2">Total</div>
-                <div className="w-24 px-2">Remain</div>
-                <div className="w-24 px-2">Qty Done</div>
+                <div className="w-24 px-2 text-center">Total</div>
+                <div className="w-24 px-2 text-center">Remain</div>
+                <div className="w-24 px-2 text-center">Qty Done</div>
                 <div className="w-32 px-2">Log Status</div>
                 <div className="w-10"></div>
             </div>
