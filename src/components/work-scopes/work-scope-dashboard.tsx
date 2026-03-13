@@ -15,7 +15,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -147,7 +147,10 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
       }
   };
   
-  const onSubmit = (values: z.infer<typeof workScopeSchema>) => {
+  const onSubmit = async (values: z.infer<typeof workScopeSchema>) => {
+    // Artificial delay to show progress state
+    await new Promise(resolve => setTimeout(resolve, 800));
+
     const deletedTaskIds = workScope.tasks
       .filter(oldTask => !values.tasks.some(newTask => newTask.id === oldTask.id))
       .map(t => t.id);
@@ -216,7 +219,7 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
             </Button>
             <div className="flex flex-col sm:flex-row gap-4 justify-between items-start">
                 <div>
-                    <h1 className="text-3xl font-headline font-bold text-foreground">{workScope.name}</h1>
+                    <h1 className="text-3xl font-headline text-2xl font-bold text-foreground">{workScope.name}</h1>
                     <p className="mt-1 text-muted-foreground max-w-2xl">{workScope.description}</p>
                 </div>
             </div>
@@ -380,7 +383,10 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
                     </Card>
                      {canManage && (
                       <div className="flex justify-end mt-6">
-                        <Button type="submit" disabled={!form.formState.isDirty}>Save Changes</Button>
+                        <Button type="submit" disabled={!form.formState.isDirty || form.formState.isSubmitting}>
+                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
+                        </Button>
                       </div>
                     )}
                 </div>
