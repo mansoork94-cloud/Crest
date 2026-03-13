@@ -14,6 +14,7 @@ import {
   FormItem,
   FormLabel,
   FormMessage,
+  FormDescription,
 } from '@/components/ui/form';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking, useAuth } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
@@ -359,7 +360,7 @@ export default function EditTroubleshootingPage() {
                             <div>
                                 <div className="flex items-center gap-3">
                                     <CardTitle className="font-headline text-2xl">
-                                        {isReadOnly ? 'View Troubleshooting Session' : 'Edit Troubleshooting Details'}
+                                        {isReadOnly ? 'View General Task' : 'Edit Troubleshooting Details'}
                                     </CardTitle>
                                     <Badge variant="outline" className={cn("capitalize", statusStyles[status])}>
                                         {status}
