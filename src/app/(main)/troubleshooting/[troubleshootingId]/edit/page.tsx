@@ -19,9 +19,9 @@ import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNon
 import { useProjects } from '@/context/projects-context';
 import { collection, doc } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType } from '@/lib/types';
@@ -48,6 +48,7 @@ const troubleshootingSchema = z.object({
   issueNotes: z.string().optional(),
   resolvedSummary: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
+  clientRepresentativeName: z.string().optional(),
 }).refine(data => {
     if (data.status === 'In Progress' || data.status === 'Resolved') {
         return !!data.timeIn && data.timeIn.length > 0;
@@ -191,6 +192,7 @@ export default function EditTroubleshootingPage() {
       assistanceUids: [],
       supportType: undefined,
       status: 'Pending',
+      clientRepresentativeName: '',
     },
   });
   
@@ -243,6 +245,7 @@ export default function EditTroubleshootingPage() {
         assistanceUids: troubleshooting.assistanceUids || [],
         supportType: troubleshooting.supportType,
         status: troubleshooting.status || 'Pending',
+        clientRepresentativeName: troubleshooting.clientRepresentativeName || '',
       });
     }
   }, [troubleshooting, form]);
@@ -283,6 +286,7 @@ export default function EditTroubleshootingPage() {
         assistanceUids: values.assistanceUids || [],
         supportType: values.supportType || null,
         status: values.status,
+        clientRepresentativeName: values.clientRepresentativeName || '',
     };
     
     updateDocumentNonBlocking(troubleshootingDocRef, updatedTroubleshootingData);
@@ -330,12 +334,22 @@ export default function EditTroubleshootingPage() {
 
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/troubleshooting">
-                <ArrowLeft />
-                Back to Troubleshooting
-            </Link>
-        </Button>
+        <div className="flex justify-between items-center mb-6">
+            <Button variant="ghost" asChild>
+                <Link href="/troubleshooting">
+                    <ArrowLeft className="mr-2 h-4 w-4" />
+                    Back to Troubleshooting
+                </Link>
+            </Button>
+            {troubleshooting.status === 'Resolved' && (
+                <Button asChild variant="outline" className="gap-2">
+                    <Link href={`/troubleshooting/${troubleshooting.id}/report`}>
+                        <FileText className="h-4 w-4" />
+                        View Service Report
+                    </Link>
+                </Button>
+            )}
+        </div>
         
         <Form {...form}>
             <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
@@ -461,7 +475,7 @@ export default function EditTroubleshootingPage() {
                                     name="concernPerson"
                                     render={({ field }) => (
                                     <FormItem>
-                                        <FormLabel>Concern Person (Optional)</FormLabel>
+                                        <FormLabel>Met Person (Optional)</FormLabel>
                                         <FormControl>
                                         <Input placeholder="e.g. John Doe" {...field} value={field.value ?? ''} disabled={isReadOnly} />
                                         </FormControl>
@@ -753,6 +767,23 @@ export default function EditTroubleshootingPage() {
                                     )}
                                 />
                             </div>
+                            
+                            {status === 'Resolved' && (
+                                <FormField
+                                    control={form.control}
+                                    name="clientRepresentativeName"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Client Representative (Acknowledged By)</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="Name of person acknowledging the service" {...field} value={field.value ?? ''} disabled={isReadOnly} />
+                                        </FormControl>
+                                        <FormDescription>Required for the final Service Report.</FormDescription>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
                         </div>
                     </CardContent>
                 </Card>
