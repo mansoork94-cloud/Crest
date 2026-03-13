@@ -81,6 +81,11 @@ export default function CreateSchedulePage() {
     return allUsers.filter(user => user.status === 'active' && ['manager', 'staff'].includes(user.role));
   }, [allUsers]);
 
+  // Identify staff members who are globally on vacation from their profile
+  const vacationUids = useMemo(() => {
+    return new Set(staffUsers.filter(u => u.dutyStatus === 'on-vacation').map(u => u.uid));
+  }, [staffUsers]);
+
   const staffUserOptions: OptionType[] = useMemo(() => {
     return staffUsers.map(user => ({
             value: user.uid,
@@ -88,23 +93,21 @@ export default function CreateSchedulePage() {
         }));
   }, [staffUsers]);
 
-  // Options filtered to exclude members on Off-Day, Day in Lieu or Rest Day Swap
+  // Options filtered to exclude members on Off-Day, Day in Lieu, Rest Day Swap, OR on global Vacation
   const availableStaffOptions = useMemo(() => {
-    return staffUserOptions.filter(opt => !inactiveUids.has(opt.value));
-  }, [staffUserOptions, inactiveUids]);
+    return staffUserOptions.filter(opt => !inactiveUids.has(opt.value) && !vacationUids.has(opt.value));
+  }, [staffUserOptions, inactiveUids, vacationUids]);
 
   // Calculate monthly off-day counts for selected users using robust string comparison
   const monthlyOffDayCounts = useMemo(() => {
     if (!existingSchedules || !date) return {};
     
-    // Use string comparison for month to avoid timezone shifts at boundaries (e.g. "2023-10-27" -> "2023-10")
     const currentMonthPrefix = date.substring(0, 7); 
     
     const counts: Record<string, number> = {};
     
     existingSchedules.forEach(s => {
       if (s.date.startsWith(currentMonthPrefix)) {
-        // Collect all unique users who have any type of off-day status on this specific day
         const uidsForDay = new Set([
             ...(s.offDayUids || []),
             ...(s.dayInLieuUids || []),
@@ -124,19 +127,31 @@ export default function CreateSchedulePage() {
   const staffingSummary = useMemo(() => {
     if (!staffUsers || !activitiesByMember) return { assigned: [], offDuty: [], available: [] };
 
+    // Assigned are those who have activities and are not part of the manual schedule-specific off days
     const assigned = activitiesByMember.filter(m => !inactiveUids.has(m.userId));
     const assignedUids = new Set(assigned.map(m => m.userId));
 
-    const offDuty = staffUsers.filter(u => inactiveUids.has(u.uid)).map(u => ({
-        userId: u.uid,
-        userName: u.displayName || u.email || 'Unknown',
-        photoURL: u.photoURL,
-        status: offDayUids.includes(u.uid) ? 'Off Day' : dayInLieuUids.includes(u.uid) ? 'Day in Lieu' : 'Rest Swap'
-    }));
+    // Combine manual schedule off-days and global vacation status for the Off-Duty list
+    const allOffDutyUids = new Set([...Array.from(inactiveUids), ...Array.from(vacationUids)]);
+
+    const offDuty = staffUsers.filter(u => allOffDutyUids.has(u.uid)).map(u => {
+        let status = 'Unknown';
+        if (u.dutyStatus === 'on-vacation') status = 'Vacation';
+        else if (offDayUids.includes(u.uid)) status = 'Off Day';
+        else if (dayInLieuUids.includes(u.uid)) status = 'Day in Lieu';
+        else if (restDaySwapUids.includes(u.uid)) status = 'Rest Swap';
+        
+        return {
+            userId: u.uid,
+            userName: u.displayName || u.email || 'Unknown',
+            photoURL: u.photoURL,
+            status
+        };
+    });
 
     const available = staffUsers
         .filter(u => u.role !== 'manager') // Managers are hidden from the available technician pool
-        .filter(u => !assignedUids.has(u.uid) && !inactiveUids.has(u.uid))
+        .filter(u => !assignedUids.has(u.uid) && !allOffDutyUids.has(u.uid))
         .map(u => ({
             userId: u.uid,
             userName: u.displayName || u.email || 'Unknown',
@@ -144,7 +159,7 @@ export default function CreateSchedulePage() {
         }));
 
     return { assigned, offDuty, available };
-  }, [staffUsers, activitiesByMember, inactiveUids, offDayUids, dayInLieuUids]);
+  }, [staffUsers, activitiesByMember, inactiveUids, vacationUids, offDayUids, dayInLieuUids, restDaySwapUids]);
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
@@ -379,7 +394,7 @@ export default function CreateSchedulePage() {
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
     if (!firestore) return;
-    const taskRef = doc(firestore, 'generalTasks', taskId);
+    const taskRef = doc(firestore, 'generalTasks', task.id);
     updateDocumentNonBlocking(taskRef, { dueDate: newDate, updatedAt: new Date().toISOString() });
     toast({
         title: "Task Rescheduled",
