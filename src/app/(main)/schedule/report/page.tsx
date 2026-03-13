@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -206,6 +205,7 @@ function ScheduleReportContent() {
         return cats;
     }, [date, scheduleForDate, allUsers, scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, scheduledTasksByProject, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
+    // Check density to decide column count
     const isMemberHighDensity = memberGroups.length > 2;
     const isCategoryHighDensity = activitiesByCategory.length > 2;
 
