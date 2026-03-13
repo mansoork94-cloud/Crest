@@ -437,23 +437,7 @@ export default function EditSiteDetailPage() {
                             )}
                         />
 
-                        {/* Row 3: Address (Full Width) */}
-                        <div className="md:col-span-2">
-                            <FormField
-                                control={form.control}
-                                name="address"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Address (Optional)</FormLabel>
-                                    <FormControl>
-                                        <Input placeholder="123 Main St, Dubai, UAE" {...field} className="h-10" />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-
+                        {/* Row 3: Contact Details */}
                         <FormField
                             control={form.control}
                             name="contactPerson"
@@ -480,10 +464,25 @@ export default function EditSiteDetailPage() {
                             </FormItem>
                             )}
                         />
+
+                        {/* Row 4: Address & Location */}
+                        <FormField
+                            control={form.control}
+                            name="address"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col">
+                                <FormLabel>Address (Optional)</FormLabel>
+                                <FormControl>
+                                    <Input placeholder="123 Main St, Dubai, UAE" {...field} className="h-10" />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <div className="grid gap-2">
                             <FormLabel>Location (Optional)</FormLabel>
                             <div className="flex items-center gap-4 h-10">
-                                <Button variant="outline" type="button" onClick={handlePinLocation} className="h-10">
+                                <Button variant="outline" type="button" onClick={handlePinLocation} className="h-10 flex-1">
                                     <MapPin className="mr-2 h-4 w-4" />
                                     Pin Current Location
                                 </Button>
