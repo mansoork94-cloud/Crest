@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -359,7 +358,7 @@ function ScheduleReportContent() {
                                                     ))}
                                                 </div>
                                                 <div className="flex-1">
-                                                    <h3 className="text-lg print:text-[9pt] font-bold leading-tight">
+                                                    <h3 className="text-lg print:text-[9pt] font-bold leading-tight text-foreground">
                                                         {group.members.map((m, idx) => (
                                                             <span key={idx} className="mx-0.5">{m.userName}{idx < group.members.length - 1 ? ', ' : ''}</span>
                                                         ))}
@@ -403,7 +402,7 @@ function ScheduleReportContent() {
                                 {activitiesByCategory.map(catData => (
                                     <section key={catData.type} className={cn("break-inside-avoid print:mb-1", catData.type === 'Off Day' ? "p-4 print:p-2 border rounded-md bg-muted/30 border-muted-foreground/10 shadow-sm print:shadow-none" : "mb-6")}>
                                         <h2 className={cn(
-                                            "flex items-center gap-3 uppercase tracking-wider",
+                                            "flex items-center gap-3 uppercase tracking-wider text-foreground",
                                             catData.type === 'Off Day' 
                                                 ? "text-xs print:text-[7pt] font-black mb-2 print:mb-1" 
                                                 : "text-xl print:text-[10pt] font-black mb-4 print:mb-1 border-b pb-2 print:pb-0.5"
