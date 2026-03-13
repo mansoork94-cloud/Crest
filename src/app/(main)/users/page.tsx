@@ -5,12 +5,12 @@ import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useCollection, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { UserProfile, UserDutyStatus } from '@/lib/types';
+import type { UserProfile, UserDutyStatus, UserStatus } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane, ChevronDown } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -31,12 +31,16 @@ import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { format } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
+import { Separator } from '@/components/ui/separator';
+import { Label } from '@/components/ui/label';
 
 const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
@@ -47,7 +51,7 @@ const roleIcons = {
 };
 
 export default function UsersPage() {
-  const { profile: userProfile, isLoading: isAuthLoading } = useAuth();
+  const { profile: currentUserProfile, isLoading: isAuthLoading } = useAuth();
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
@@ -118,10 +122,10 @@ export default function UsersPage() {
   const isLoading = isAuthLoading || isUsersLoading;
 
   useEffect(() => {
-    if (!isAuthLoading && userProfile?.role !== 'admin') {
+    if (!isAuthLoading && currentUserProfile?.role !== 'admin') {
       router.push('/dashboard');
     }
-  }, [userProfile, isAuthLoading, router]);
+  }, [currentUserProfile, isAuthLoading, router]);
 
   const handleToggleDutyStatus = (uid: string, currentStatus: UserDutyStatus | undefined) => {
     if (!firestore) return;
@@ -134,12 +138,37 @@ export default function UsersPage() {
     });
   };
 
-  const handleBatchStatusUpdate = async (status: 'active' | 'disabled') => {
-      if (!firestore || !userProfile) return;
+  const handleBatchDutyUpdate = async (newDutyStatus: UserDutyStatus) => {
+      if (!firestore || selectedUserIds.length === 0) return;
       
       const batch = writeBatch(firestore);
-      const usersToUpdate = selectedUserIds.filter(id => id !== userProfile.uid);
-      const selfUpdateAttempt = selectedUserIds.some(id => id === userProfile.uid);
+      selectedUserIds.forEach(userId => {
+          const userDocRef = doc(firestore, 'users', userId);
+          batch.update(userDocRef, { dutyStatus: newDutyStatus });
+      });
+
+      try {
+          await batch.commit();
+          toast({
+              title: 'Batch Update Successful',
+              description: `${selectedUserIds.length} user(s) are now ${newDutyStatus.replace('-', ' ')}.`
+          });
+          setSelectedUserIds([]);
+      } catch (error: any) {
+          toast({
+              variant: 'destructive',
+              title: 'Batch Update Failed',
+              description: error.message,
+          });
+      }
+  };
+
+  const handleBatchStatusUpdate = async (status: 'active' | 'disabled') => {
+      if (!firestore || !currentUserProfile) return;
+      
+      const batch = writeBatch(firestore);
+      const usersToUpdate = selectedUserIds.filter(id => id !== currentUserProfile.uid);
+      const selfUpdateAttempt = selectedUserIds.some(id => id === currentUserProfile.uid);
 
       if (selfUpdateAttempt && usersToUpdate.length < selectedUserIds.length) {
           toast({
@@ -176,11 +205,11 @@ export default function UsersPage() {
   }
 
   const handleBatchDelete = async () => {
-      if (!firestore || !userProfile) return;
+      if (!firestore || !currentUserProfile) return;
       
       const batch = writeBatch(firestore);
-      const usersToDelete = selectedUserIds.filter(id => id !== userProfile.uid);
-      const selfDeleteAttempt = selectedUserIds.some(id => id === userProfile.uid);
+      const usersToDelete = selectedUserIds.filter(id => id !== currentUserProfile.uid);
+      const selfDeleteAttempt = selectedUserIds.some(id => id === currentUserProfile.uid);
 
       if (selfDeleteAttempt && usersToDelete.length < selectedUserIds.length) {
           toast({
@@ -238,7 +267,7 @@ export default function UsersPage() {
   const allSelected = usersForCurrentTab && usersForCurrentTab.length > 0 && numSelected === usersForCurrentTab.length;
   const isIndeterminate = numSelected > 0 && numSelected < usersForCurrentTab?.length;
 
-  if (isLoading || (userProfile && userProfile.role !== 'admin')) {
+  if (isLoading || (currentUserProfile && currentUserProfile.role !== 'admin')) {
     return (
       <div className="space-y-4">
         <Skeleton className="h-8 w-48" />
@@ -370,23 +399,52 @@ export default function UsersPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">User Management</h1>
+        {/* Your Status Toggle - Always visible on top right for admin convenience */}
+        <div className="flex items-center gap-3 bg-muted/50 px-3 py-2 rounded-lg border shadow-sm">
+            <div className="flex flex-col items-end">
+                <span className="text-[10px] uppercase font-black text-muted-foreground leading-none">Your Duty Status</span>
+                <span className={cn("text-xs font-bold capitalize", currentUserProfile?.dutyStatus === 'on-vacation' ? "text-amber-600" : "text-green-600")}>
+                    {currentUserProfile?.dutyStatus?.replace('-', ' ') || 'On Duty'}
+                </span>
+            </div>
+            <Switch 
+                checked={currentUserProfile?.dutyStatus !== 'on-vacation'} 
+                onCheckedChange={() => handleToggleDutyStatus(currentUserProfile!.uid, currentUserProfile?.dutyStatus)}
+            />
+        </div>
       </div>
       
       {numSelected > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
             <span className="text-sm font-medium pl-2">{numSelected} user{numSelected > 1 ? 's' : ''} selected</span>
-            <div className="space-x-2">
+            <div className="flex items-center gap-2">
+                <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                        <Button variant="outline" size="sm" className="gap-2">
+                            Update Duty <ChevronDown className="h-4 w-4" />
+                        </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => handleBatchDutyUpdate('on-duty')}>
+                            <Briefcase className="mr-2 h-4 w-4 text-green-600" /> Set On Duty
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleBatchDutyUpdate('on-vacation')}>
+                            <Plane className="mr-2 h-4 w-4 text-amber-600" /> Set On Vacation
+                        </DropdownMenuItem>
+                    </DropdownMenuContent>
+                </DropdownMenu>
+                <Separator orientation="vertical" className="h-6 mx-1" />
                 <Button variant="outline" size="sm" onClick={() => handleBatchStatusUpdate('active')}>
                     <Check className="mr-2 h-4 w-4" />
-                    Enable Selected
+                    Enable
                 </Button>
                 <Button variant="outline" size="sm" onClick={() => handleBatchStatusUpdate('disabled')}>
                     <X className="mr-2 h-4 w-4" />
-                    Disable Selected
+                    Disable
                 </Button>
                  <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
                     <Trash2 className="mr-2 h-4 w-4" />
-                    Delete Selected
+                    Delete
                 </Button>
             </div>
         </div>
@@ -412,9 +470,9 @@ export default function UsersPage() {
             <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
                     <TabsList className="grid w-full grid-cols-3 max-w-[600px] bg-muted p-1">
-                        <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Staff <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
-                        <TabsTrigger value="vacation" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Plane className="h-4 w-4" /> Vacation <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{vacationUsers.length}</Badge></TabsTrigger>
-                        <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Clients <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Staff <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="vacation" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Plane className="h-4 w-4" /> Vacation <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{vacationUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Clients <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
                     </TabsList>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>

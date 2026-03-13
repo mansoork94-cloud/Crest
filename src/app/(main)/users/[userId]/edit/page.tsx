@@ -371,10 +371,33 @@ export default function EditUserPage() {
             <div className="xl:col-span-2 space-y-8">
                 <Card>
                     <CardHeader>
-                        <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
-                        <CardDescription>
-                            Update details for {userToEdit.email}.
-                        </CardDescription>
+                        <div className="flex justify-between items-center">
+                            <div>
+                                <CardTitle className="font-headline text-2xl">Edit User</CardTitle>
+                                <CardDescription>
+                                    Update details for {userToEdit.email}.
+                                </CardDescription>
+                            </div>
+                            {/* Top Right Duty Status Toggle */}
+                            {role !== 'client' && (
+                                <div className="flex items-center gap-3 p-2 bg-muted/30 rounded-lg border border-dashed">
+                                    <div className="flex flex-col items-end">
+                                        <Label htmlFor="header-duty-switch" className="text-[10px] uppercase font-black text-muted-foreground leading-none">Duty Status</Label>
+                                        <Badge variant="outline" className={cn(
+                                            "capitalize h-5 px-1.5 font-bold text-[10px] mt-1 border-none bg-transparent",
+                                            dutyStatus === 'on-vacation' ? "text-amber-600" : "text-green-600"
+                                        )}>
+                                            {dutyStatus.replace('-', ' ')}
+                                        </Badge>
+                                    </div>
+                                    <Switch 
+                                        id="header-duty-switch" 
+                                        checked={dutyStatus === 'on-duty'} 
+                                        onCheckedChange={(checked) => setDutyStatus(checked ? 'on-duty' : 'on-vacation')} 
+                                    />
+                                </div>
+                            )}
+                        </div>
                     </CardHeader>
                     <CardContent className="pt-6">
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
@@ -479,20 +502,6 @@ export default function EditUserPage() {
                                         <Label htmlFor="status-switch" className="capitalize">{status}</Label>
                                     </div>
                                 </div>
-                                {role !== 'client' && (
-                                    <div className="grid gap-2">
-                                        <Label>Duty Status</Label>
-                                        <div className="flex items-center space-x-2 pt-2">
-                                            <Switch id="duty-status-switch" checked={dutyStatus === 'on-duty'} onCheckedChange={(checked) => setDutyStatus(checked ? 'on-duty' : 'on-vacation')} />
-                                            <Badge variant="outline" className={cn(
-                                                "capitalize h-6 px-2 font-bold",
-                                                dutyStatus === 'on-vacation' ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-green-100 text-green-800 border-green-200"
-                                            )}>
-                                                {dutyStatus.replace('-', ' ')}
-                                            </Badge>
-                                        </div>
-                                    </div>
-                                )}
                             </div>
                         </div>
 
