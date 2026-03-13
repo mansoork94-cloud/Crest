@@ -134,11 +134,14 @@ export default function CreateSchedulePage() {
         status: offDayUids.includes(u.uid) ? 'Off Day' : dayInLieuUids.includes(u.uid) ? 'Day in Lieu' : 'Rest Swap'
     }));
 
-    const available = staffUsers.filter(u => !assignedUids.has(u.uid) && !inactiveUids.has(u.uid)).map(u => ({
-        userId: u.uid,
-        userName: u.displayName || u.email || 'Unknown',
-        photoURL: u.photoURL,
-    }));
+    const available = staffUsers
+        .filter(u => u.role !== 'manager') // Managers are hidden from the available technician pool
+        .filter(u => !assignedUids.has(u.uid) && !inactiveUids.has(u.uid))
+        .map(u => ({
+            userId: u.uid,
+            userName: u.displayName || u.email || 'Unknown',
+            photoURL: u.photoURL,
+        }));
 
     return { assigned, offDuty, available };
   }, [staffUsers, activitiesByMember, inactiveUids, offDayUids, dayInLieuUids]);
@@ -429,7 +432,7 @@ export default function CreateSchedulePage() {
         <CardHeader className="pb-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-2xl font-headline font-bold">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
+              <CardTitle className="text-2xl font-headline text-2xl font-bold">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
               <CardDescription>
                 {isEditing ? `Managing operational plan for ${date}.` : 'Select a date to begin planning assignments.'}
               </CardDescription>
