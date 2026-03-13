@@ -19,6 +19,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
+import { formatDurationHHMM } from '@/lib/utils';
 
 interface GroupTaskFormProps {
   project: Project;
@@ -288,7 +289,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
           </div>
           <div className="grid gap-2">
             <Label>Total Hours</Label>
-            <Input value={hours} disabled className="font-bold" />
+            <Input value={formatDurationHHMM(hours)} disabled className="font-bold" />
           </div>
         </div>
 

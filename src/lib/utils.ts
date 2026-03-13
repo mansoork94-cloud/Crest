@@ -26,3 +26,16 @@ export function formatTime12h(timeStr?: string) {
   
   return `${hours}:${minutes} ${ampm}`;
 }
+
+/**
+ * Formats decimal hours into an HH:mm string.
+ * @param decimalHours The duration in decimal hours (e.g., 1.5)
+ * @returns A string in HH:mm format (e.g., "01:30")
+ */
+export function formatDurationHHMM(decimalHours: number) {
+  if (isNaN(decimalHours) || decimalHours < 0) return '00:00';
+  const totalMinutes = Math.round(decimalHours * 60);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+}
