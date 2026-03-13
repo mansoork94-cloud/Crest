@@ -401,7 +401,7 @@ export default function CreateSchedulePage() {
         <CardHeader className="pb-4 border-b">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-2xl font-headline font-bold">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
+              <CardTitle className="text-2xl font-headline font-bold text-primary">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
               <CardDescription>
                 {isEditing ? `Managing operational plan for ${date}.` : 'Select a date to begin planning assignments.'}
               </CardDescription>
@@ -426,7 +426,7 @@ export default function CreateSchedulePage() {
             <Accordion type="multiple" defaultValue={defaultOpen} className="w-full space-y-4">
               {/* Off Day Section */}
               <AccordionItem value="off-day" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                   <div className="flex items-center gap-3">
                     <Moon className="h-4 w-4 text-primary"/>
                     <span>Absence & Day Swaps</span>
@@ -519,7 +519,7 @@ export default function CreateSchedulePage() {
 
               {/* Category: PPM Visits */}
               <AccordionItem value="ppm-visits" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                   <div className="flex items-center gap-3">
                     <Wrench className="h-4 w-4 text-primary"/>
                     <span>PPM Visits</span>
@@ -570,7 +570,7 @@ export default function CreateSchedulePage() {
 
               {/* Category: Meetings & Appointments */}
               <AccordionItem value="meetings" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                   <div className="flex items-center gap-3">
                     <Video className="h-4 w-4 text-primary"/>
                     <span>Meetings & Appointments</span>
@@ -625,7 +625,7 @@ export default function CreateSchedulePage() {
 
               {/* Category: Site Visits */}
               <AccordionItem value="site-visits" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                    <div className="flex items-center gap-3">
                     <MapPin className="h-4 w-4 text-primary"/>
                     <span>Site Visits</span>
@@ -680,7 +680,7 @@ export default function CreateSchedulePage() {
               
               {/* Category: Projects */}
               <AccordionItem value="projects" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                    <div className="flex items-center gap-3">
                     <FolderKanban className="h-4 w-4 text-primary"/>
                     <span>Project Work</span>
@@ -729,7 +729,7 @@ export default function CreateSchedulePage() {
 
               {/* Category: Tickets */}
               <AccordionItem value="tickets" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                    <div className="flex items-center gap-3">
                     <LifeBuoy className="h-4 w-4 text-primary"/>
                     <span>Tickets</span>
@@ -782,7 +782,7 @@ export default function CreateSchedulePage() {
 
               {/* Category: Troubleshooting */}
               <AccordionItem value="troubleshooting" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                   <div className="flex items-center gap-3">
                     <ShieldQuestion className="h-4 w-4 text-primary" />
                     <span>Troubleshooting</span>
@@ -837,7 +837,7 @@ export default function CreateSchedulePage() {
 
               {/* Category: General Tasks */}
               <AccordionItem value="general-tasks" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                    <div className="flex items-center gap-3">
                     <ClipboardList className="h-4 w-4 text-primary"/>
                     <span>General Tasks</span>
@@ -891,7 +891,7 @@ export default function CreateSchedulePage() {
 
               {/* Category: Inspections */}
               <AccordionItem value="inspections" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30">
+                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
                    <div className="flex items-center gap-3">
                     <ClipboardCheck className="h-4 w-4 text-primary"/>
                     <span>Inspections</span>
@@ -997,7 +997,7 @@ export default function CreateSchedulePage() {
                                             <AvatarImage src={staff.photoURL || undefined} className="object-cover" />
                                             <AvatarFallback>{staff.userName.charAt(0)}</AvatarFallback>
                                         </Avatar>
-                                        <span className="font-bold text-sm">{staff.userName}</span>
+                                        <span className="font-bold text-sm bg-primary/10 text-primary px-2 py-0.5 rounded">{staff.userName}</span>
                                     </div>
                                     <div className="grid gap-1.5 pl-11">
                                         {Object.entries(staff.groupedActivities).map(([type, items]) => (
@@ -1066,7 +1066,7 @@ export default function CreateSchedulePage() {
                                         <AvatarImage src={staff.photoURL || undefined} />
                                         <AvatarFallback className="text-[9px]">{staff.userName.charAt(0)}</AvatarFallback>
                                     </Avatar>
-                                    <span className="text-[11px] font-medium truncate">{staff.userName}</span>
+                                    <span className="text-[11px] font-medium truncate bg-primary/10 text-primary px-1 rounded">{staff.userName}</span>
                                 </div>
                             ))}
                             {staffingSummary.available.length === 0 && <p className="col-span-2 text-xs text-muted-foreground text-center py-4 italic border rounded-lg border-dashed">All staff fully utilized.</p>}
