@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
