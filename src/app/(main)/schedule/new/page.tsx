@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { Schedule, UserProfile, WorkLogUser, ProjectMember } from '@/lib/types';
+import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, PPMVisitRole, MeetingRole, SiteVisitRole, TroubleshootingRole, InspectionRole } from '@/lib/types';
 import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
@@ -388,6 +388,8 @@ export default function CreateSchedulePage() {
     router.push('/schedule');
   };
 
+  const assignmentBadgeStyles = "bg-primary/20 text-primary border-primary/30 hover:bg-primary/30 font-bold";
+
   return (
     <div className="max-w-5xl mx-auto space-y-6 pb-12 relative">
       <Button variant="ghost" asChild className="mb-2">
@@ -445,6 +447,7 @@ export default function CreateSchedulePage() {
                         placeholder="Select off-staff..."
                         className="w-full"
                         disabled={isUsersLoading}
+                        badgeClassName="bg-destructive/10 text-destructive border-destructive/20"
                         />
                     </div>
                     <div className="space-y-1.5">
@@ -458,6 +461,7 @@ export default function CreateSchedulePage() {
                         placeholder="Select staff on lieu..."
                         className="w-full"
                         disabled={isUsersLoading}
+                        badgeClassName="bg-amber-100 text-amber-800 border-amber-200"
                         />
                     </div>
                     <div className="space-y-1.5">
@@ -471,6 +475,7 @@ export default function CreateSchedulePage() {
                         placeholder="Select staff on swap..."
                         className="w-full"
                         disabled={isUsersLoading}
+                        badgeClassName="bg-sky-100 text-sky-800 border-sky-200"
                         />
                     </div>
                   </div>
@@ -553,6 +558,7 @@ export default function CreateSchedulePage() {
                                         onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
                                         placeholder="Select staff..."
                                         disabled={isUsersLoading}
+                                        badgeClassName={assignmentBadgeStyles}
                                     />
                                 </div>
                                 <div className="space-y-1">
@@ -608,6 +614,7 @@ export default function CreateSchedulePage() {
                                         onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
                                         placeholder="Select staff..."
                                         disabled={isUsersLoading}
+                                        badgeClassName={assignmentBadgeStyles}
                                     />
                                 </div>
                                 <div className="space-y-1">
@@ -663,6 +670,7 @@ export default function CreateSchedulePage() {
                                         onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
                                         placeholder="Select staff..."
                                         disabled={isUsersLoading}
+                                        badgeClassName={assignmentBadgeStyles}
                                     />
                                 </div>
                                 <div className="space-y-1">
@@ -711,6 +719,7 @@ export default function CreateSchedulePage() {
                                         onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
                                         placeholder="Select staff..."
                                         disabled={isUsersLoading}
+                                        badgeClassName={assignmentBadgeStyles}
                                     />
                                 </div>
                                 <div className="space-y-1">
@@ -765,6 +774,7 @@ export default function CreateSchedulePage() {
                                         onChange={(newIds) => handleTicketAssignmentChange(ticket.id, newIds)}
                                         placeholder="Select staff..."
                                         disabled={isUsersLoading}
+                                        badgeClassName={assignmentBadgeStyles}
                                     />
                                 </div>
                                 <div className="space-y-1">
@@ -820,6 +830,7 @@ export default function CreateSchedulePage() {
                                     onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
                                     placeholder="Select members..."
                                     disabled={isUsersLoading}
+                                    badgeClassName={assignmentBadgeStyles}
                                 />
                             </div>
                             <div className="space-y-1">
@@ -874,6 +885,7 @@ export default function CreateSchedulePage() {
                                         onChange={(newIds) => handleGeneralTaskAssignmentChange(task.id, newIds)}
                                         placeholder="Select staff..."
                                         disabled={isUsersLoading}
+                                        badgeClassName={assignmentBadgeStyles}
                                     />
                                 </div>
                                 <div className="space-y-1">
@@ -925,6 +937,7 @@ export default function CreateSchedulePage() {
                                       onChange={(newUids) => handleInspectionAssignmentChange(inspection.id, newUids)}
                                       placeholder="Select inspectors..."
                                       disabled={isUsersLoading}
+                                      badgeClassName={assignmentBadgeStyles}
                                     />
                                 </div>
                                 <div className="space-y-1">

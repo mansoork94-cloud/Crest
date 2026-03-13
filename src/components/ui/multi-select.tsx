@@ -31,6 +31,7 @@ interface MultiSelectProps {
   className?: string;
   placeholder?: string;
   disabled?: boolean;
+  badgeClassName?: string;
 }
 
 function MultiSelect({
@@ -40,6 +41,7 @@ function MultiSelect({
   className,
   placeholder,
   disabled = false,
+  badgeClassName,
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false);
 
@@ -67,7 +69,7 @@ function MultiSelect({
                   <Badge
                     variant="secondary"
                     key={val}
-                    className="mr-1"
+                    className={cn("mr-1", badgeClassName)}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleUnselect(val);
