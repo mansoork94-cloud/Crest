@@ -1,4 +1,3 @@
-
 {
   "entities": {
     "TaskTemplate": {
@@ -333,6 +332,11 @@
           "type": "string",
           "description": "The user's account status.",
           "enum": ["active", "disabled"]
+        },
+        "dutyStatus": {
+          "type": "string",
+          "description": "The current work status of the user.",
+          "enum": ["on-duty", "on-vacation"]
         },
         "clientId": { "type": "string", "description": "The ID of the client this user is associated with, if their role is 'client'." },
         "projectIds": {

@@ -3,14 +3,14 @@
 import { useEffect, useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { UserProfile } from '@/lib/types';
+import type { UserProfile, UserDutyStatus } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -36,6 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { format } from 'date-fns';
+import { Switch } from '@/components/ui/switch';
 
 const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
@@ -43,7 +44,6 @@ const roleIcons = {
   staff: <Briefcase className="h-4 w-4 text-green-500" />,
   sales: <UserIcon className="h-4 w-4 text-gray-500" />,
   client: <Building className="h-4 w-4 text-purple-500" />,
-  unassigned: <UserIcon className="h-4 w-4 text-gray-500" />,
 };
 
 export default function UsersPage() {
@@ -60,6 +60,7 @@ export default function UsersPage() {
   const [columnVisibility, setColumnVisibility] = useState({
     phoneNumber: true,
     role: true,
+    dutyStatus: true,
     status: true,
     lastLogin: true,
   });
@@ -70,19 +71,23 @@ export default function UsersPage() {
   }, [firestore]);
   const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const { companyUsers, clientUsers } = useMemo(() => {
+  const { companyUsers, clientUsers, vacationUsers } = useMemo(() => {
     if (!users) {
-      return { companyUsers: [], clientUsers: [] };
+      return { companyUsers: [], clientUsers: [], vacationUsers: [] };
     }
 
     const company: UserProfile[] = [];
     const client: UserProfile[] = [];
+    const vacation: UserProfile[] = [];
 
     users.forEach(user => {
       if (user.role === 'client') {
         client.push(user);
       } else {
         company.push(user);
+        if (user.dutyStatus === 'on-vacation') {
+            vacation.push(user);
+        }
       }
     });
 
@@ -106,6 +111,7 @@ export default function UsersPage() {
     return {
       companyUsers: filterUsers(company),
       clientUsers: filterUsers(client),
+      vacationUsers: filterUsers(vacation),
     };
   }, [users, searchTerm]);
 
@@ -116,6 +122,17 @@ export default function UsersPage() {
       router.push('/dashboard');
     }
   }, [userProfile, isAuthLoading, router]);
+
+  const handleToggleDutyStatus = (uid: string, currentStatus: UserDutyStatus | undefined) => {
+    if (!firestore) return;
+    const newStatus: UserDutyStatus = currentStatus === 'on-vacation' ? 'on-duty' : 'on-vacation';
+    const userRef = doc(firestore, 'users', uid);
+    updateDocumentNonBlocking(userRef, { dutyStatus: newStatus });
+    toast({
+        title: 'Status Updated',
+        description: `User is now ${newStatus.replace('-', ' ')}.`,
+    });
+  };
 
   const handleBatchStatusUpdate = async (status: 'active' | 'disabled') => {
       if (!firestore || !userProfile) return;
@@ -134,13 +151,6 @@ export default function UsersPage() {
 
       if (usersToUpdate.length === 0) {
         setSelectedUserIds([]);
-        if (!selfUpdateAttempt) {
-            toast({
-              variant: 'destructive',
-              title: 'No users to update',
-              description: 'No users were selected for the batch update.',
-            });
-        }
         return;
       }
 
@@ -183,13 +193,6 @@ export default function UsersPage() {
       if (usersToDelete.length === 0) {
         setSelectedUserIds([]);
         setShowBatchDeleteConfirm(false);
-        if (!selfDeleteAttempt) {
-            toast({
-              variant: 'destructive',
-              title: 'No users to delete',
-              description: 'No users were selected for deletion.',
-            });
-        }
         return;
       }
 
@@ -215,7 +218,7 @@ export default function UsersPage() {
       setShowBatchDeleteConfirm(false);
   }
 
-  const usersForCurrentTab = activeTab === 'company' ? companyUsers : clientUsers;
+  const usersForCurrentTab = activeTab === 'company' ? companyUsers : activeTab === 'client' ? clientUsers : vacationUsers;
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -256,7 +259,7 @@ export default function UsersPage() {
   }
 
   const renderUserTable = (usersToRender: UserProfile[]) => {
-    const colSpan = 2 + (columnVisibility.phoneNumber ? 1 : 0) + (columnVisibility.role ? 1 : 0) + (columnVisibility.status ? 1 : 0) + (columnVisibility.lastLogin ? 1 : 0);
+    const colSpan = 2 + (columnVisibility.phoneNumber ? 1 : 0) + (columnVisibility.role ? 1 : 0) + (columnVisibility.dutyStatus ? 1 : 0) + (columnVisibility.status ? 1 : 0) + (columnVisibility.lastLogin ? 1 : 0);
     return (
     <Table>
       <TableHeader>
@@ -271,7 +274,8 @@ export default function UsersPage() {
           <TableHead>User</TableHead>
           {columnVisibility.phoneNumber && <TableHead className="hidden md:table-cell">Phone Number</TableHead>}
           {columnVisibility.role && <TableHead className="hidden md:table-cell">Role</TableHead>}
-          {columnVisibility.status && <TableHead>Status</TableHead>}
+          {columnVisibility.dutyStatus && activeTab !== 'client' && <TableHead>Duty Status</TableHead>}
+          {columnVisibility.status && <TableHead>Account</TableHead>}
           {columnVisibility.lastLogin && <TableHead className="hidden sm:table-cell">Last Login</TableHead>}
         </TableRow>
       </TableHeader>
@@ -309,14 +313,30 @@ export default function UsersPage() {
               {columnVisibility.role && 
                 <TableCell className="hidden md:table-cell">
                   <div className="flex items-center gap-2 capitalize">
-                    {roleIcons[user.role || 'unassigned']}
+                    {roleIcons[user.role as keyof typeof roleIcons] || <UserIcon className="h-4 w-4 text-gray-500" />}
                     {user.role || 'Unassigned'}
                   </div>
                 </TableCell>
               }
+              {columnVisibility.dutyStatus && activeTab !== 'client' && (
+                <TableCell onClick={(e) => e.stopPropagation()}>
+                    <div className="flex items-center gap-2">
+                        <Switch 
+                            checked={user.dutyStatus !== 'on-vacation'} 
+                            onCheckedChange={() => handleToggleDutyStatus(user.uid, user.dutyStatus)}
+                        />
+                        <Badge variant="outline" className={cn(
+                            "text-[10px] h-5 uppercase font-bold px-1.5",
+                            user.dutyStatus === 'on-vacation' ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-green-100 text-green-800 border-green-200"
+                        )}>
+                            {user.dutyStatus === 'on-vacation' ? 'Vacation' : 'Duty'}
+                        </Badge>
+                    </div>
+                </TableCell>
+              )}
               {columnVisibility.status &&
                 <TableCell>
-                  <Badge variant={user.status === 'active' ? 'default' : 'destructive'} className="capitalize">
+                  <Badge variant={user.status === 'active' ? 'default' : 'destructive'} className="capitalize text-[10px] h-5">
                     {user.status}
                   </Badge>
                 </TableCell>
@@ -391,9 +411,10 @@ export default function UsersPage() {
             </div>
             <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-                    <TabsList className="grid w-full grid-cols-2 max-w-[400px] bg-muted p-1">
-                        <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Company Users <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
-                        <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Client Users <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
+                    <TabsList className="grid w-full grid-cols-3 max-w-[600px] bg-muted p-1">
+                        <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Staff <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="vacation" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Plane className="h-4 w-4" /> Vacation <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{vacationUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Clients <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
                     </TabsList>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -404,36 +425,27 @@ export default function UsersPage() {
                         <DropdownMenuContent align="end">
                             <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
                             <DropdownMenuSeparator />
-                            <DropdownMenuCheckboxItem
-                                checked={columnVisibility.phoneNumber}
-                                onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, phoneNumber: !!value}))}
-                            >
-                                Phone Number
-                            </DropdownMenuCheckboxItem>
-                            <DropdownMenuCheckboxItem
-                                checked={columnVisibility.role}
-                                onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, role: !!value}))}
-                            >
-                                Role
-                            </DropdownMenuCheckboxItem>
-                            <DropdownMenuCheckboxItem
-                                checked={columnVisibility.status}
-                                onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, status: !!value}))}
-                            >
-                                Status
-                            </DropdownMenuCheckboxItem>
-                            <DropdownMenuCheckboxItem
-                                checked={columnVisibility.lastLogin}
-                                onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, lastLogin: !!value}))}
-                            >
-                                Last Login
-                            </DropdownMenuCheckboxItem>
+                            {Object.keys(columnVisibility).map((key) => (
+                                <DropdownMenuCheckboxItem
+                                    key={key}
+                                    className="capitalize"
+                                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                    onCheckedChange={(value) => setColumnVisibility(prev => ({...prev, [key]: !!value}))}
+                                >
+                                    {key.replace(/([A-Z])/g, ' $1')}
+                                </DropdownMenuCheckboxItem>
+                            ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
                 <TabsContent value="company" className="mt-0">
                     <div className="rounded-md border overflow-hidden">
                         {renderUserTable(companyUsers)}
+                    </div>
+                </TabsContent>
+                <TabsContent value="vacation" className="mt-0">
+                    <div className="rounded-md border overflow-hidden">
+                        {renderUserTable(vacationUsers)}
                     </div>
                 </TabsContent>
                 <TabsContent value="client" className="mt-0">

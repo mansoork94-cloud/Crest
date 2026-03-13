@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo } from 'react';
@@ -6,7 +5,7 @@ import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, updateDoc, collection } from 'firebase/firestore';
-import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember } from '@/lib/types';
+import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember, UserDutyStatus } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -70,6 +69,7 @@ export default function EditUserPage() {
   const [joinDate, setJoinDate] = useState('');
   const [role, setRole] = useState<UserRole>('sales');
   const [status, setStatus] = useState<UserStatus>('active');
+  const [dutyStatus, setDutyStatus] = useState<UserDutyStatus>('on-duty');
   const [clientId, setClientId] = useState('');
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
@@ -96,10 +96,11 @@ export default function EditUserPage() {
       joinDate !== (userToEdit.joinDate || '') ||
       role !== userToEdit.role ||
       status !== userToEdit.status ||
+      dutyStatus !== (userToEdit.dutyStatus || 'on-duty') ||
       clientId !== (userToEdit.clientId || '') ||
       projectIdsChanged
     );
-  }, [firstName, lastName, photoURL, signatureURL, phoneNumber, staffId, emiratesId, jobTitle, dateOfBirth, gender, jobType, joinDate, role, status, clientId, projectIds, userToEdit]);
+  }, [firstName, lastName, photoURL, signatureURL, phoneNumber, staffId, emiratesId, jobTitle, dateOfBirth, gender, jobType, joinDate, role, status, dutyStatus, clientId, projectIds, userToEdit]);
 
   useLeavePrompt(isDirty);
 
@@ -119,6 +120,7 @@ export default function EditUserPage() {
       setJoinDate(userToEdit.joinDate || '');
       setRole(userToEdit.role);
       setStatus(userToEdit.status);
+      setDutyStatus(userToEdit.dutyStatus || 'on-duty');
       setClientId(userToEdit.clientId || '');
       setProjectIds(userToEdit.projectIds || []);
     }
@@ -219,6 +221,7 @@ export default function EditUserPage() {
         joinDate,
         role,
         status,
+        dutyStatus,
         clientId: role === 'client' ? clientId : '',
         projectIds: role === 'client' && clientId ? projectIds : [],
         updatedAt: new Date().toISOString(),
@@ -469,12 +472,26 @@ export default function EditUserPage() {
                                     </Select>
                                 </div>
                                 <div className="grid gap-2">
-                                    <Label>Status</Label>
+                                    <Label>Account Status</Label>
                                     <div className="flex items-center space-x-2 pt-2">
                                         <Switch id="status-switch" checked={status === 'active'} onCheckedChange={(checked) => setStatus(checked ? 'active' : 'disabled')} />
                                         <Label htmlFor="status-switch" className="capitalize">{status}</Label>
                                     </div>
                                 </div>
+                                {role !== 'client' && (
+                                    <div className="grid gap-2">
+                                        <Label>Duty Status</Label>
+                                        <div className="flex items-center space-x-2 pt-2">
+                                            <Switch id="duty-status-switch" checked={dutyStatus === 'on-duty'} onCheckedChange={(checked) => setDutyStatus(checked ? 'on-duty' : 'on-vacation')} />
+                                            <Badge variant="outline" className={cn(
+                                                "capitalize h-6 px-2 font-bold",
+                                                dutyStatus === 'on-vacation' ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-green-100 text-green-800 border-green-200"
+                                            )}>
+                                                {dutyStatus.replace('-', ' ')}
+                                            </Badge>
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 

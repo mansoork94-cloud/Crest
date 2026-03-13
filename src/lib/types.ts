@@ -132,6 +132,7 @@ export type TaskStatus = 'To-do' | 'In Progress' | 'Done';
 export type TaskPriority = 'Low' | 'Medium' | 'High';
 export type UserRole = 'admin' | 'manager' | 'staff' | 'sales' | 'client';
 export type UserStatus = 'active' | 'disabled';
+export type UserDutyStatus = 'on-duty' | 'on-vacation';
 export type ProjectRole = 'owner' | 'editor' | 'viewer';
 export type UserGender = 'Male' | 'Female' | 'Other' | 'Prefer not to say';
 export type UserJobType = 'Full-time' | 'Part-time' | 'Contract';
@@ -268,6 +269,7 @@ export type UserProfile = {
     joinDate?: string | null;
     role: UserRole;
     status: UserStatus;
+    dutyStatus?: UserDutyStatus;
     clientId?: string | null;
     projectIds?: string[] | null;
     dashboardSettings?: DashboardSettings;
