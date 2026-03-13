@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useAuth, useCollection } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
@@ -12,6 +12,8 @@ import { Badge } from '@/components/ui/badge';
 import { ArrowLeft, Printer, ShieldQuestion, Clock, UserCheck } from 'lucide-react';
 import { format, differenceInMinutes } from 'date-fns';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Label } from '@/components/ui/label';
 import { cn } from '@/lib/utils';
 
 export default function TroubleshootingReportPage() {
@@ -20,6 +22,9 @@ export default function TroubleshootingReportPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { profile } = useAuth();
+
+  const [selectedSignatoryUids, setSelectedSignatoryUids] = useState<string[]>([]);
+  const [initialized, setInitialized] = useState(false);
 
   const sessionRef = useMemoFirebase(() => (firestore ? doc(firestore, 'troubleshooting', troubleshootingId) : null), [firestore, troubleshootingId]);
   const { data: session, isLoading: isSessionLoading } = useDoc<Troubleshooting>(sessionRef);
@@ -45,7 +50,7 @@ export default function TroubleshootingReportPage() {
     }
   }, [session]);
 
-  const technicians = useMemo(() => {
+  const allAvailableTechnicians = useMemo(() => {
     if (!session || !allUsers) return [];
     
     // Combine primary members and assistants
@@ -60,6 +65,17 @@ export default function TroubleshootingReportPage() {
         return user ? { ...user, roleInSession: memberRole } : null;
     }).filter((u): u is (UserProfile & { roleInSession: string }) => !!u);
   }, [session, allUsers]);
+
+  useEffect(() => {
+    if (allAvailableTechnicians.length > 0 && !initialized) {
+      setSelectedSignatoryUids(allAvailableTechnicians.map(t => t.uid));
+      setInitialized(true);
+    }
+  }, [allAvailableTechnicians, initialized]);
+
+  const signatories = useMemo(() => {
+    return allAvailableTechnicians.filter(t => selectedSignatoryUids.includes(t.uid));
+  }, [allAvailableTechnicians, selectedSignatoryUids]);
 
   const isLoading = isSessionLoading || isCompanyLoading || isUsersLoading;
 
@@ -90,6 +106,36 @@ export default function TroubleshootingReportPage() {
             <Printer className="mr-2 h-4 w-4" /> Print Report
         </Button>
       </div>
+
+      {/* Signatory Selection - Hidden on Print */}
+      <Card className="mb-6 print:hidden border-primary/20 bg-primary/5">
+        <CardHeader className="py-3 px-4">
+          <CardTitle className="text-sm font-bold flex items-center gap-2">
+            <UserCheck className="h-4 w-4 text-primary" />
+            Technician Signature Selection
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="px-4 pb-4">
+          <div className="flex flex-wrap gap-4">
+            {allAvailableTechnicians.map(sig => (
+              <div key={sig.uid} className="flex items-center space-x-2">
+                <Checkbox 
+                  id={`sig-${sig.uid}`} 
+                  checked={selectedSignatoryUids.includes(sig.uid)}
+                  onCheckedChange={(checked) => {
+                    setSelectedSignatoryUids(prev => 
+                      checked ? [...prev, sig.uid] : prev.filter(uid => uid !== sig.uid)
+                    );
+                  }}
+                />
+                <Label htmlFor={`sig-${sig.uid}`} className="text-xs cursor-pointer font-medium">
+                  {sig.displayName || sig.email} ({sig.roleInSession})
+                </Label>
+              </div>
+            ))}
+          </div>
+        </CardContent>
+      </Card>
       
        <style type="text/css" media="print">
         {`
@@ -131,7 +177,7 @@ export default function TroubleshootingReportPage() {
             </div>
 
             <div className="text-center py-3 border-y my-4 border-dashed border-primary/20">
-                <h2 className="text-xl print:text-sm font-black font-headline uppercase tracking-widest text-foreground/80">Troubleshooting Service Report</h2>
+                <h2 className="text-base print:text-sm font-black font-headline uppercase tracking-widest text-foreground/80">Troubleshooting Service Report</h2>
             </div>
             
             <div className="grid grid-cols-2 gap-8 mt-2">
@@ -188,7 +234,7 @@ export default function TroubleshootingReportPage() {
             <div className="grid grid-cols-2 gap-12 px-2">
                 <div className="space-y-6 relative">
                     <p className="text-[8px] font-black uppercase text-muted-foreground tracking-widest border-b pb-1">Technical Personnel</p>
-                    {technicians.map((sig) => (
+                    {signatories.map((sig) => (
                         <div key={sig.uid} className="flex items-center gap-4 pt-1">
                             <div className="flex-1">
                                 <p className="text-[10px] font-bold text-foreground leading-tight">{sig.displayName || sig.email}</p>
@@ -203,6 +249,11 @@ export default function TroubleshootingReportPage() {
                             </div>
                         </div>
                     ))}
+                    {signatories.length === 0 && (
+                        <div className="h-14 min-w-[160px] flex items-center justify-center border border-dashed rounded p-1">
+                            <div className="signature-line" />
+                        </div>
+                    )}
                     {companyProfile?.stampUrl && (
                       <img src={companyProfile.stampUrl} alt="Company Stamp" className="company-stamp-trouble" />
                     )}
