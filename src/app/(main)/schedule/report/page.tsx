@@ -324,7 +324,7 @@ function ScheduleReportContent() {
                                             <Moon className="h-4 w-4 text-foreground print:h-3 print:w-3" />
                                             <span className="text-xs print:text-[7pt] font-black uppercase tracking-wider">Off-Day Staff</span>
                                         </div>
-                                        <p className="text-base print:text-[8pt] font-medium">
+                                        <p className="text-base print:text-[8pt] font-medium text-primary">
                                             {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 ? scheduleForDate.offDayUids.map((uid, index) => {
                                                 const user = allUsers?.find(u => u.uid === uid);
                                                 if (!user) return null;
@@ -334,7 +334,7 @@ function ScheduleReportContent() {
                                                         {index < (scheduleForDate.offDayUids?.length || 0) - 1 ? ', ' : ''}
                                                     </span>
                                                 );
-                                            }) : <span className="italic">N/A</span>}
+                                            }) : <span className="italic text-muted-foreground">N/A</span>}
                                         </p>
                                         {scheduleForDate?.offDayNote && (
                                             <p className="text-sm print:text-[7pt] text-destructive italic mt-1 font-medium border-t border-muted-foreground/10 pt-1">
@@ -358,7 +358,7 @@ function ScheduleReportContent() {
                                                     ))}
                                                 </div>
                                                 <div className="flex-1">
-                                                    <h3 className="text-lg print:text-[9pt] font-bold leading-tight text-foreground">
+                                                    <h3 className="text-lg print:text-[9pt] font-bold leading-tight text-primary">
                                                         {group.members.map((m, idx) => (
                                                             <span key={idx} className="mx-0.5">{m.userName}{idx < group.members.length - 1 ? ', ' : ''}</span>
                                                         ))}
@@ -415,10 +415,10 @@ function ScheduleReportContent() {
                                                 <div key={idx} className="text-base print:text-[8pt]">
                                                     {catData.type === 'Off Day' ? (
                                                         <div className="space-y-1">
-                                                            <p className="font-medium text-base print:text-[8pt]">
+                                                            <p className="font-medium text-base print:text-[8pt] text-primary">
                                                                 {item.staff.length > 0 ? item.staff.map((s: string, i: number) => (
                                                                     <span key={i} className="mx-0.5">{s}{i < item.staff.length - 1 ? ',' : ''}</span>
-                                                                )) : <span className="italic">N/A</span>}
+                                                                )) : <span className="italic text-muted-foreground">N/A</span>}
                                                             </p>
                                                             {item.note && <p className="text-sm print:text-[7pt] text-destructive italic border-t border-muted-foreground/10 pt-1">Note: {item.note}</p>}
                                                         </div>
@@ -431,7 +431,7 @@ function ScheduleReportContent() {
                                                                 <span className="font-medium text-foreground/70 print:text-[7pt]">Staff:</span>
                                                                 {item.staff.length > 0 ? (
                                                                     item.staff.map((s: string, i: number) => (
-                                                                        <span key={i} className="text-[8px] print:text-[6.5pt]">
+                                                                        <span key={i} className="text-[8px] print:text-[6.5pt] text-primary font-bold">
                                                                             {s}{i < item.staff.length - 1 ? ',' : ''}
                                                                         </span>
                                                                     ))
