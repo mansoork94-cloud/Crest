@@ -310,7 +310,9 @@ export default function UsersPage() {
       </TableHeader>
       <TableBody>
         {usersToRender && usersToRender.length > 0 ? (
-          usersToRender.map(user => (
+          usersToRender.map(user => {
+            const isInactive = user.jobType === 'Resigned' || user.jobType === 'Terminated';
+            return (
             <TableRow 
               key={user.uid} 
               data-state={selectedUserIds.includes(user.uid) ? "selected" : ""}
@@ -353,12 +355,14 @@ export default function UsersPage() {
                         <Switch 
                             checked={user.dutyStatus !== 'on-vacation'} 
                             onCheckedChange={() => handleToggleDutyStatus(user.uid, user.dutyStatus)}
+                            disabled={isInactive}
                         />
                         <Badge variant="outline" className={cn(
                             "text-[10px] h-5 uppercase font-bold px-1.5",
+                            isInactive ? "bg-muted text-muted-foreground border-muted" :
                             user.dutyStatus === 'on-vacation' ? "bg-amber-100 text-amber-800 border-amber-200" : "bg-green-100 text-green-800 border-green-200"
                         )}>
-                            {user.dutyStatus === 'on-vacation' ? 'Vacation' : 'Duty'}
+                            {isInactive ? 'N/A' : (user.dutyStatus === 'on-vacation' ? 'Vacation' : 'Duty')}
                         </Badge>
                     </div>
                 </TableCell>
@@ -383,7 +387,7 @@ export default function UsersPage() {
                 </TableCell>
               )}
             </TableRow>
-          ))
+          )})
         ) : (
           <TableRow>
             <TableCell colSpan={colSpan} className="text-center h-24">

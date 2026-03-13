@@ -361,6 +361,8 @@ export default function EditUserPage() {
     }
   };
 
+  const isInactive = jobType === 'Resigned' || jobType === 'Terminated';
+
   return (
     <div>
         <Button variant="ghost" onClick={() => router.back()} className="mb-6">
@@ -385,15 +387,17 @@ export default function EditUserPage() {
                                         <Label htmlFor="header-duty-switch" className="text-[10px] uppercase font-black text-muted-foreground leading-none">Duty Status</Label>
                                         <Badge variant="outline" className={cn(
                                             "capitalize h-5 px-1.5 font-bold text-[10px] mt-1 border-none bg-transparent",
+                                            isInactive ? "text-muted-foreground opacity-50" :
                                             dutyStatus === 'on-vacation' ? "text-amber-600" : "text-green-600"
                                         )}>
-                                            {dutyStatus.replace('-', ' ')}
+                                            {isInactive ? 'N/A' : dutyStatus.replace('-', ' ')}
                                         </Badge>
                                     </div>
                                     <Switch 
                                         id="header-duty-switch" 
                                         checked={dutyStatus === 'on-duty'} 
                                         onCheckedChange={(checked) => setDutyStatus(checked ? 'on-duty' : 'on-vacation')} 
+                                        disabled={isInactive}
                                     />
                                 </div>
                             )}
@@ -684,6 +688,29 @@ export default function EditUserPage() {
                 </Card>
             </div>
         </div>
+
+        <Dialog open={showCamera} onOpenChange={(open) => { if(!open) stopCamera(); setShowCamera(open); }}>
+            <DialogContent className="sm:max-w-md">
+                <DialogHeader>
+                    <DialogTitle>Take Profile Photo</DialogTitle>
+                    <DialogDescription>Position yourself in the center of the frame.</DialogDescription>
+                </DialogHeader>
+                <div className="relative aspect-square overflow-hidden rounded-lg bg-muted border">
+                    <video 
+                        ref={videoRef} 
+                        className="h-full w-full object-cover -scale-x-100" 
+                        autoPlay 
+                        muted 
+                        playsInline
+                    />
+                    <canvas ref={canvasRef} className="hidden" width={512} height={512} />
+                </div>
+                <DialogFooter className="flex-row justify-center gap-2">
+                    <Button variant="outline" onClick={() => { stopCamera(); setShowCamera(false); }}>Cancel</Button>
+                    <Button onClick={capturePhoto}>Capture</Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     </div>
   );
 }
