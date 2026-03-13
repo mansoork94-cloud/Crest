@@ -20,6 +20,14 @@ import { UserGender, type Client } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { format } from 'date-fns';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
