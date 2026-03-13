@@ -131,7 +131,7 @@ export default function TroubleshootingReportPage() {
             </div>
 
             <div className="text-center py-3 border-y my-4 border-dashed border-primary/20">
-                <h2 className="text-2xl print:text-base font-black font-headline uppercase tracking-widest text-foreground/80">Troubleshooting Service Report</h2>
+                <h2 className="text-xl print:text-sm font-black font-headline uppercase tracking-widest text-foreground/80">Troubleshooting Service Report</h2>
             </div>
             
             <div className="grid grid-cols-2 gap-8 mt-2">
