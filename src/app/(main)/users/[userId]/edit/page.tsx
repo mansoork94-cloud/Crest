@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, ChangeEvent, useMemo } from 'react';
+import { useEffect, useState, ChangeEvent, useMemo, useRef } from 'react';
 import { useRouter, useParams } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
@@ -13,7 +13,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -28,6 +28,14 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -76,6 +84,11 @@ export default function EditUserPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [openClientPopover, setOpenClientPopover] = useState(false);
+
+  // Camera states
+  const [showCamera, setShowCamera] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
@@ -185,6 +198,59 @@ export default function EditUserPage() {
         }
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const startCamera = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ 
+        video: { 
+          facingMode: 'user', 
+          width: { ideal: 1024 }, 
+          height: { ideal: 1024 } 
+        } 
+      });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    } catch (err) {
+      console.error("Error accessing camera:", err);
+      toast({
+        variant: 'destructive',
+        title: 'Camera Access Denied',
+        description: 'Please enable camera permissions in your browser settings.',
+      });
+      setShowCamera(false);
+    }
+  };
+
+  const stopCamera = () => {
+    if (videoRef.current && videoRef.current.srcObject) {
+      const stream = videoRef.current.srcObject as MediaStream;
+      stream.getTracks().forEach(track => track.stop());
+      videoRef.current.srcObject = null;
+    }
+  };
+
+  const capturePhoto = () => {
+    if (videoRef.current && canvasRef.current) {
+      const video = videoRef.current;
+      const canvas = canvasRef.current;
+      const context = canvas.getContext('2d');
+      if (context) {
+        const size = Math.min(video.videoWidth, video.videoHeight);
+        const startX = (video.videoWidth - size) / 2;
+        const startY = (video.videoHeight - size) / 2;
+        
+        canvas.width = 512;
+        canvas.height = 512;
+        context.drawImage(video, startX, startY, size, size, 0, 0, 512, 512);
+        
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        setPhotoURL(dataUrl);
+        setShowCamera(false);
+        stopCamera();
+      }
     }
   };
   
@@ -413,6 +479,10 @@ export default function EditUserPage() {
                                 <div className="flex flex-wrap gap-2 justify-center">
                                     <Button variant="outline" size="sm" type="button" onClick={() => document.getElementById('photo-upload')?.click()}>
                                         Upload
+                                    </Button>
+                                    <Button variant="outline" size="sm" type="button" onClick={() => { setShowCamera(true); startCamera(); }}>
+                                        <Camera className="mr-2 h-4 w-4" />
+                                        Take Photo
                                     </Button>
                                 </div>
                                 <input 
