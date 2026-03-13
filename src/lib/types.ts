@@ -135,7 +135,7 @@ export type UserStatus = 'active' | 'disabled';
 export type UserDutyStatus = 'on-duty' | 'on-vacation';
 export type ProjectRole = 'owner' | 'editor' | 'viewer';
 export type UserGender = 'Male' | 'Female' | 'Other' | 'Prefer not to say';
-export type UserJobType = 'Full-time' | 'Part-time' | 'Contract';
+export type UserJobType = 'Full-time' | 'Part-time' | 'Contract' | 'Resigned' | 'Terminated';
 export type UserJobTitle = 'Project Manager' | 'Engineer' | 'Designer' | 'Technician' | 'Accountant' | 'Supervisor';
 
 export type WorkLogUser = {

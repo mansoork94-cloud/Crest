@@ -32,7 +32,7 @@ import { Badge } from '@/components/ui/badge';
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
-const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract'];
+const jobTypes: UserJobType[] = ['Full-time', 'Part-time', 'Contract', 'Resigned', 'Terminated'];
 const jobTitles: UserJobTitle[] = ['Project Manager', 'Engineer', 'Designer', 'Technician', 'Accountant', 'Supervisor'];
 
 export default function EditUserPage() {

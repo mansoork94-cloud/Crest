@@ -320,7 +320,7 @@
         "jobType": {
             "type": "string",
             "description": "The user's job type.",
-            "enum": ["Full-time", "Part-time", "Contract"]
+            "enum": ["Full-time", "Part-time", "Contract", "Resigned", "Terminated"]
         },
         "joinDate": { "type": "string", "format": "date", "description": "The date the user joined." },
         "role": {
