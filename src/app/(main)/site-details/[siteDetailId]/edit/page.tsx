@@ -16,7 +16,7 @@ import {
   FormMessage,
   FormDescription,
 } from '@/components/ui/form';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking, useAuth } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
 import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
@@ -62,6 +62,7 @@ export default function EditSiteDetailPage() {
   const params = useParams<{ siteDetailId: string }>();
   const siteDetailId = params.siteDetailId;
   const { toast } = useToast();
+  const { profile, isLoading: isAuthLoading } = useAuth();
   const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openSiteTypePopover, setOpenSiteTypePopover] = useState(false);
@@ -203,6 +204,7 @@ export default function EditSiteDetailPage() {
   }
 
   const isLoading = isSiteDetailLoading || isClientsLoading || isProjectsLoading || isAmcsLoading;
+  const canVerify = profile?.role === 'admin' || profile?.role === 'manager';
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
@@ -229,23 +231,25 @@ export default function EditSiteDetailPage() {
                             Update details for {siteDetail.name}.
                         </CardDescription>
                     </div>
-                    <FormField
-                        control={form.control}
-                        name="verificationStatus"
-                        render={({ field }) => (
-                        <FormItem className="flex flex-col items-end space-y-2">
-                            <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
-                                {field.value}
-                            </FormLabel>
-                            <FormControl>
-                                <Switch
-                                    checked={field.value === 'Verified'}
-                                    onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
-                                />
-                            </FormControl>
-                        </FormItem>
-                        )}
-                    />
+                    {canVerify && (
+                        <FormField
+                            control={form.control}
+                            name="verificationStatus"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col items-end space-y-2">
+                                <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
+                                    {field.value}
+                                </FormLabel>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value === 'Verified'}
+                                        onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                            )}
+                        />
+                    )}
                 </div>
             </CardHeader>
             <CardContent>

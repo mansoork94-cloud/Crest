@@ -16,7 +16,7 @@ import {
   FormMessage,
   FormDescription,
 } from '@/components/ui/form';
-import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, useAuth } from '@/firebase';
+import { useFirestore, useCollection, useDoc, useMemoFirebase, addDocumentNonBlocking, useAuth } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
@@ -164,9 +164,8 @@ export default function NewSiteDetailPage() {
     }
     navigator.geolocation.getCurrentPosition(
         (position) => {
-            const { latitude, longitude } = position.coords;
-            form.setValue('latitude', latitude);
-            form.setValue('longitude', longitude);
+            form.setValue('latitude', position.coords.latitude);
+            form.setValue('longitude', position.coords.longitude);
             toast({
                 title: 'Location Pinned',
                 description: 'Your current location has been attached to the site detail.',
@@ -240,6 +239,7 @@ export default function NewSiteDetailPage() {
 
   const isLoading = isClientsLoading || isProjectsLoading || isAuthLoading || isAmcsLoading;
   const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
+  const canVerify = profile?.role === 'admin' || profile?.role === 'manager';
 
   useEffect(() => {
     if (!isAuthLoading && !canManage) {
@@ -290,23 +290,25 @@ export default function NewSiteDetailPage() {
                             Fill in the details to create a new site detail.
                         </CardDescription>
                     </div>
-                    <FormField
-                        control={form.control}
-                        name="verificationStatus"
-                        render={({ field }) => (
-                        <FormItem className="flex flex-col items-end space-y-2">
-                            <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
-                                {field.value}
-                            </FormLabel>
-                            <FormControl>
-                                <Switch
-                                    checked={field.value === 'Verified'}
-                                    onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
-                                />
-                            </FormControl>
-                        </FormItem>
-                        )}
-                    />
+                    {canVerify && (
+                        <FormField
+                            control={form.control}
+                            name="verificationStatus"
+                            render={({ field }) => (
+                            <FormItem className="flex flex-col items-end space-y-2">
+                                <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
+                                    {field.value}
+                                </FormLabel>
+                                <FormControl>
+                                    <Switch
+                                        checked={field.value === 'Verified'}
+                                        onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
+                                    />
+                                </FormControl>
+                            </FormItem>
+                            )}
+                        />
+                    )}
                 </div>
             </CardHeader>
             <CardContent>
@@ -473,7 +475,7 @@ export default function NewSiteDetailPage() {
                                         <Command>
                                             <CommandInput placeholder="Search projects..." />
                                             <CommandList>
-                                                <CommandEmpty>No projects for this client.</CommandEmpty>
+                                                <CommandEmpty>No projects found for this client.</CommandEmpty>
                                                 <CommandGroup>
                                                     {clientProjects.map(project => (
                                                         <CommandItem
@@ -647,9 +649,9 @@ export default function NewSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total Cameras</FormLabel>
                                         <FormControl>
-                                            <Input type="number" min="0" placeholder="0" {...field} value={field.value ?? ''} readOnly className="h-10 bg-muted" />
+                                            <Input type="number" min="0" placeholder="0" value={field.value ?? ''} readOnly className="h-10 bg-muted" />
                                         </FormControl>
-                                        <FormDescription>Calculated from camera inventory.</FormDescription>
+                                        <FormDescription>Automatically calculated from camera inventory.</FormDescription>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -661,7 +663,7 @@ export default function NewSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total NVRs</FormLabel>
                                         <FormControl>
-                                            <Input type="number" min="0" placeholder="0" {...field} value={field.value ?? ''} onChange={field.onChange} className="h-10" />
+                                            <Input type="number" min="0" placeholder="0" value={field.value ?? ''} onChange={field.onChange} className="h-10" />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
