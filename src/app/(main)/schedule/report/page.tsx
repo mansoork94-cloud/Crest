@@ -275,15 +275,13 @@ function ScheduleReportContent() {
                     .print-scale-tight { --base-pt: 7.5pt; --header-pt: 9pt; --p-gap: 2px; --m-gap: 2px; }
 
                     .report-wrapper { font-size: var(--base-pt) !important; }
-                    .font-headline { font-size: var(--header-pt) !important; color: hsl(var(--primary)) !important; }
+                    .font-headline { font-size: var(--header-pt) !important; color: #000 !important; }
                     .card { border: 1px solid #eee !important; border-radius: 4px !important; padding: var(--p-gap) !important; margin-bottom: var(--m-gap) !important; }
                     .print-group-header { border-bottom: 1px solid #eee !important; padding-bottom: 2px !important; margin-bottom: var(--p-gap) !important; }
                     
                     .print-compact-p { padding: var(--p-gap) !important; }
                     .print\:shadow-none { box-shadow: none !important; }
                     .print\:border-none { border: none !important; }
-                    
-                    .user-highlight { background-color: rgba(106, 180, 117, 0.1) !important; color: #2d5a35 !important; padding: 0 4px; border-radius: 2px; font-weight: bold; }
                 `}
                 </style>
 
@@ -298,7 +296,7 @@ function ScheduleReportContent() {
                                     </Avatar>
                                 )}
                                 <div>
-                                    <h1 className="font-headline text-xl font-bold text-primary">{companyProfile?.name || 'Company Name'}</h1>
+                                    <h1 className="font-headline text-xl font-bold">{companyProfile?.name || 'Company Name'}</h1>
                                     <p className="text-sm print:text-[7pt] text-muted-foreground">{companyProfile?.address}</p>
                                     <p className="text-sm print:text-[7pt] text-muted-foreground">
                                         {companyProfile?.phone && <span>Phone: {companyProfile.phone} | </span>}
@@ -307,7 +305,7 @@ function ScheduleReportContent() {
                                 </div>
                             </div>
                             <div className="text-right">
-                                <h2 className="text-lg font-bold font-headline text-primary">Daily Schedule Report</h2>
+                                <h2 className="text-lg font-bold font-headline">Daily Schedule Report</h2>
                                 <p className="text-base print:text-[9pt] text-muted-foreground">{reportDate}</p>
                             </div>
                         </div>
@@ -322,17 +320,17 @@ function ScheduleReportContent() {
                             <div className="space-y-6 print:space-y-1">
                                 {/* Off Day Section */}
                                 {((scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0) || scheduleForDate?.offDayNote) && (
-                                    <div className="mb-6 print:mb-1 p-4 print:p-2 border rounded-md bg-primary/5 border-primary/20 break-inside-avoid">
+                                    <div className="mb-6 print:mb-1 p-4 print:p-2 border rounded-md bg-muted/30 border-muted-foreground/10 break-inside-avoid">
                                         <div className="flex items-center gap-2 mb-1">
-                                            <Moon className="h-4 w-4 text-primary print:h-3 print:w-3" />
-                                            <span className="text-xs print:text-[7pt] font-black uppercase tracking-wider text-primary">Off-Day Staff</span>
+                                            <Moon className="h-4 w-4 text-foreground print:h-3 print:w-3" />
+                                            <span className="text-xs print:text-[7pt] font-black uppercase tracking-wider">Off-Day Staff</span>
                                         </div>
-                                        <p className="text-base print:text-[8pt] font-medium text-primary">
+                                        <p className="text-base print:text-[8pt] font-medium">
                                             {scheduleForDate?.offDayUids && scheduleForDate.offDayUids.length > 0 ? scheduleForDate.offDayUids.map((uid, index) => {
                                                 const user = allUsers?.find(u => u.uid === uid);
                                                 if (!user) return null;
                                                 return (
-                                                    <span key={uid} className="user-highlight mx-0.5">
+                                                    <span key={uid} className="mx-0.5">
                                                         {user.displayName || user.email}
                                                         {index < (scheduleForDate.offDayUids?.length || 0) - 1 ? ', ' : ''}
                                                     </span>
@@ -340,7 +338,7 @@ function ScheduleReportContent() {
                                             }) : <span className="italic">N/A</span>}
                                         </p>
                                         {scheduleForDate?.offDayNote && (
-                                            <p className="text-sm print:text-[7pt] text-destructive italic mt-1 font-medium border-t border-primary/10 pt-1">
+                                            <p className="text-sm print:text-[7pt] text-destructive italic mt-1 font-medium border-t border-muted-foreground/10 pt-1">
                                                 Note: {scheduleForDate.offDayNote}
                                             </p>
                                         )}
@@ -356,14 +354,14 @@ function ScheduleReportContent() {
                                                     {group.members.slice(0, 5).map((m, i) => (
                                                         <Avatar key={i} className="h-12 w-12 print:h-6 print:w-6 border-2 border-background shadow-sm">
                                                             <AvatarImage src={m.photoURL || undefined} alt={m.userName} className="object-cover" />
-                                                            <AvatarFallback className="bg-primary/10 text-primary text-[10px]">{m.userName.charAt(0)}</AvatarFallback>
+                                                            <AvatarFallback className="text-[10px]">{m.userName.charAt(0)}</AvatarFallback>
                                                         </Avatar>
                                                     ))}
                                                 </div>
                                                 <div className="flex-1">
-                                                    <h3 className="text-lg print:text-[9pt] font-bold text-primary leading-tight">
+                                                    <h3 className="text-lg print:text-[9pt] font-bold leading-tight">
                                                         {group.members.map((m, idx) => (
-                                                            <span key={idx} className="user-highlight mx-0.5">{m.userName}</span>
+                                                            <span key={idx} className="mx-0.5">{m.userName}{idx < group.members.length - 1 ? ', ' : ''}</span>
                                                         ))}
                                                     </h3>
                                                     <p className="text-xs print:text-[6pt] text-muted-foreground uppercase tracking-tight">Assigned Schedule</p>
@@ -376,11 +374,11 @@ function ScheduleReportContent() {
                                                         <ul className="space-y-2 print:space-y-0.5">
                                                             {items.map((item, index) => (
                                                                 <li key={index} className="text-base print:text-[8pt] flex gap-3 print:gap-1 items-start">
-                                                                    <span className="text-primary mt-1.5 print:mt-1">•</span>
+                                                                    <span className="mt-1.5 print:mt-1">•</span>
                                                                     <div className="flex flex-col">
                                                                         <span className="text-foreground/90 font-semibold">{item.title}</span>
                                                                         {item.timeAtSite && (
-                                                                            <span className="text-primary text-xs print:text-[7pt] font-bold">
+                                                                            <span className="text-muted-foreground text-xs print:text-[7pt] font-bold">
                                                                                 Time: {formatTime12h(item.timeAtSite)}
                                                                             </span>
                                                                         )}
@@ -403,12 +401,12 @@ function ScheduleReportContent() {
                         ) : (
                             <div className="space-y-8 print:space-y-1">
                                 {activitiesByCategory.map(catData => (
-                                    <section key={catData.type} className={cn("break-inside-avoid print:mb-1", catData.type === 'Off Day' ? "p-4 print:p-2 border rounded-md bg-primary/5 border-primary/20 shadow-sm print:shadow-none" : "mb-6")}>
+                                    <section key={catData.type} className={cn("break-inside-avoid print:mb-1", catData.type === 'Off Day' ? "p-4 print:p-2 border rounded-md bg-muted/30 border-muted-foreground/10 shadow-sm print:shadow-none" : "mb-6")}>
                                         <h2 className={cn(
                                             "flex items-center gap-3 uppercase tracking-wider",
                                             catData.type === 'Off Day' 
-                                                ? "text-xs print:text-[7pt] font-black text-primary mb-2 print:mb-1" 
-                                                : "text-xl print:text-[10pt] font-black text-primary mb-4 print:mb-1 border-b pb-2 print:pb-0.5"
+                                                ? "text-xs print:text-[7pt] font-black mb-2 print:mb-1" 
+                                                : "text-xl print:text-[10pt] font-black mb-4 print:mb-1 border-b pb-2 print:pb-0.5"
                                         )}>
                                             {React.cloneElement(catData.icon as React.ReactElement, { className: "h-4 w-4 print:h-3 print:w-3" })}
                                             {catData.type}
@@ -418,23 +416,23 @@ function ScheduleReportContent() {
                                                 <div key={idx} className="text-base print:text-[8pt]">
                                                     {catData.type === 'Off Day' ? (
                                                         <div className="space-y-1">
-                                                            <p className="font-medium text-primary text-base print:text-[8pt]">
+                                                            <p className="font-medium text-base print:text-[8pt]">
                                                                 {item.staff.length > 0 ? item.staff.map((s: string, i: number) => (
-                                                                    <span key={i} className="user-highlight mx-0.5">{s}{i < item.staff.length - 1 ? ',' : ''}</span>
+                                                                    <span key={i} className="mx-0.5">{s}{i < item.staff.length - 1 ? ',' : ''}</span>
                                                                 )) : <span className="italic">N/A</span>}
                                                             </p>
-                                                            {item.note && <p className="text-sm print:text-[7pt] text-destructive italic border-t border-primary/10 pt-1">Note: {item.note}</p>}
+                                                            {item.note && <p className="text-sm print:text-[7pt] text-destructive italic border-t border-muted-foreground/10 pt-1">Note: {item.note}</p>}
                                                         </div>
                                                     ) : (
                                                         <>
                                                             <p className="font-bold text-lg print:text-[9pt]">{item.title}</p>
-                                                            {item.timeAtSite && <p className="text-primary text-xs print:text-[7pt] font-bold">Time: {formatTime12h(item.timeAtSite)}</p>}
+                                                            {item.timeAtSite && <p className="text-muted-foreground text-xs print:text-[7pt] font-bold">Time: {formatTime12h(item.timeAtSite)}</p>}
                                                             {item.note && <p className="text-sm print:text-[7pt] text-destructive italic bg-destructive/5 p-1 rounded font-medium border border-destructive/10">Note: {item.note}</p>}
                                                             <div className="text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 mt-1">
                                                                 <span className="font-medium text-foreground/70 print:text-[7pt]">Staff:</span>
                                                                 {item.staff.length > 0 ? (
                                                                     item.staff.map((s: string, i: number) => (
-                                                                        <span key={i} className="user-highlight text-[8px] print:text-[6.5pt]">
+                                                                        <span key={i} className="text-[8px] print:text-[6.5pt]">
                                                                             {s}{i < item.staff.length - 1 ? ',' : ''}
                                                                         </span>
                                                                     ))

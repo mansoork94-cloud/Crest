@@ -401,7 +401,7 @@ export default function CreateSchedulePage() {
         <CardHeader className="pb-4 border-b">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-2xl font-headline font-bold text-primary">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
+              <CardTitle className="text-2xl font-headline font-bold text-foreground">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
               <CardDescription>
                 {isEditing ? `Managing operational plan for ${date}.` : 'Select a date to begin planning assignments.'}
               </CardDescription>
