@@ -19,7 +19,7 @@ import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover
 import { Checkbox } from '@/components/ui/checkbox';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command';
-import { formatDurationHHMM } from '@/lib/utils';
+import { formatDurationHHMM, cn } from '@/lib/utils';
 
 interface GroupTaskFormProps {
   project: Project;
@@ -103,7 +103,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     let newValue = value;
 
     if (field === 'quantityDone' || field === 'logStatus') {
-      // Ensure quantityDone is never less than 0
       const numericValue = field === 'quantityDone' ? Math.max(0, Number(value)) : (loggedTasks[taskIndex].quantityDone || 0);
       const newStatus = field === 'logStatus' ? value : (loggedTasks[taskIndex].logStatus || 'Complete');
       const currentEntry = loggedTasks[taskIndex];
@@ -192,7 +191,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     const updatedProject = { ...project };
     const groupLogId = groupWorkLog?.id || `gwl-${Date.now()}`;
 
-    // Revert old log if editing by removing all associated individual work logs
     if (groupWorkLog) {
       updatedProject.workScopes.forEach(ws => {
         ws.tasks.forEach(task => {
@@ -201,7 +199,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       });
     }
 
-    // Apply new quantities and create new work logs
     finalLoggedTasks.forEach(loggedTask => {
         const workScope = updatedProject.workScopes.find(ws => ws.id === loggedTask.workScopeId);
         const task = workScope?.tasks.find(t => t.id === loggedTask.taskId);
@@ -223,15 +220,11 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             if (!task.workLogs) task.workLogs = [];
             task.workLogs.push(newWorkLog);
             
-            // Recalculate totals for the task
             task.loggedHours = task.workLogs.reduce((acc, log) => acc + (Number(log.hours) || 0), 0);
-            
-            // Quantity Done ONLY counts "Complete" work logs
             task.quantityDone = task.workLogs
                 .filter(log => log.logStatus === 'Complete')
                 .reduce((acc, log) => acc + (Number(log.quantityDone) || 0), 0);
 
-            // Update task status
             if (!task.startDate && task.workLogs.length > 0) {
                 task.startDate = date;
             }
@@ -240,7 +233,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             } else if (task.quantityDone > 0 && task.status === 'To-do') {
                 task.status = 'In Progress';
             } else if (task.workLogs.length > 0 && task.status === 'To-do') {
-                // If there are logs (even incomplete ones), it's in progress
                 task.status = 'In Progress';
             }
         }
@@ -270,7 +262,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         toast({ title: 'Success', description: `Work logged for ${project.name}`});
     }
   };
-
 
   const formFields = (
     <div className="space-y-6">
@@ -343,10 +334,20 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
 
         <div className="space-y-4">
             <Label>Tasks</Label>
+            
+            {/* Table Header - Only shown once */}
+            <div className="hidden lg:flex items-center gap-2 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-muted-foreground border-b mb-[-8px]">
+                <div className="flex-1">Scope</div>
+                <div className="flex-1">Task</div>
+                <div className="w-24 px-2">Total</div>
+                <div className="w-24 px-2">Remain</div>
+                <div className="w-24 px-2">Qty Done</div>
+                <div className="w-32 px-2">Log Status</div>
+                <div className="w-10"></div>
+            </div>
+
             {loggedTasks.map((loggedTask) => {
                 const selectedTask = allProjectTasks.find(t => t.id === loggedTask.taskId);
-                
-                // Calculate remaining quantity reactive to other rows in the same form
                 const otherEntriesInFormTotal = loggedTasks
                     .filter(t => t.localId !== loggedTask.localId && t.taskId === loggedTask.taskId && t.logStatus === 'Complete')
                     .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
@@ -355,7 +356,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                     ? selectedTask.quantity - selectedTask.quantityDone - otherEntriesInFormTotal
                     : (selectedTask?.quantity || 0) - otherEntriesInFormTotal;
 
-                // Tasks already selected in other rows
                 const otherSelectedTaskIds = new Set(
                     loggedTasks
                         .filter(lt => lt.localId !== loggedTask.localId)
@@ -367,15 +367,15 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                     .filter(task => !otherSelectedTaskIds.has(task.id) && task.status !== 'Done');
 
                 return (
-                    <div key={loggedTask.localId} className="flex items-end gap-2 p-4 border rounded-lg bg-muted/50">
-                        <div className="grid gap-2 flex-1">
-                            <Label htmlFor={`scope-select-${loggedTask.localId}`}>Scope</Label>
+                    <div key={loggedTask.localId} className="flex flex-col lg:flex-row lg:items-center gap-2 p-4 lg:p-2 border rounded-lg bg-muted/50">
+                        <div className="grid gap-1.5 flex-1">
+                            <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground">Scope</Label>
                             <Select
                                 value={loggedTask.workScopeId}
                                 onValueChange={value => handleLoggedTaskChange(loggedTask.localId, 'workScopeId', value)}
                             >
-                                <SelectTrigger id={`scope-select-${loggedTask.localId}`}>
-                                    <SelectValue placeholder="Select a scope" />
+                                <SelectTrigger className="h-9">
+                                    <SelectValue placeholder="Scope" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {project.workScopes.map(ws => (
@@ -384,22 +384,21 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="grid gap-2 flex-1">
-                            <Label htmlFor={`task-select-${loggedTask.localId}`}>Task</Label>
+                        <div className="grid gap-1.5 flex-1">
+                            <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground">Task</Label>
                             <Select
                                 value={loggedTask.taskId}
                                 onValueChange={value => handleLoggedTaskChange(loggedTask.localId, 'taskId', value)}
                                 disabled={!loggedTask.workScopeId}
                             >
-                                <SelectTrigger id={`task-select-${loggedTask.localId}`}>
-                                    <SelectValue placeholder="Select a task" />
+                                <SelectTrigger className="h-9">
+                                    <SelectValue placeholder="Task" />
                                 </SelectTrigger>
                                 <SelectContent>
                                     {availableTasksForScope.map(task => (
                                       <SelectItem key={task.id} value={task.id}>{task.name}</SelectItem>
                                     ))}
                                     {loggedTask.taskId && !availableTasksForScope.find(t => t.id === loggedTask.taskId) && (
-                                        // Include the currently selected task if it was filtered out by availableTasksForScope
                                         <SelectItem key={loggedTask.taskId} value={loggedTask.taskId}>
                                             {allProjectTasks.find(t => t.id === loggedTask.taskId)?.name || 'Selected Task'}
                                         </SelectItem>
@@ -408,46 +407,39 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                             </Select>
                         </div>
                         
-                        <div className="grid gap-2">
-                            <Label>Total Qty</Label>
-                            <Input
-                                value={selectedTask?.quantity ?? ''}
-                                disabled
-                                className="w-24"
-                            />
-                        </div>
+                        <div className="grid grid-cols-3 lg:contents gap-2">
+                            <div className="grid gap-1.5">
+                                <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground text-center">Total</Label>
+                                <Input value={selectedTask?.quantity ?? ''} disabled className="w-full lg:w-24 text-center h-9 bg-muted/30" />
+                            </div>
 
-                         <div className="grid gap-2">
-                            <Label>Qty Remain</Label>
-                            <Input
-                                value={remainingQty < 0 ? 0 : remainingQty}
-                                disabled
-                                className="w-24 font-semibold text-primary"
-                            />
-                        </div>
+                            <div className="grid gap-1.5">
+                                <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground text-center">Remain</Label>
+                                <Input value={remainingQty < 0 ? 0 : remainingQty} disabled className="w-full lg:w-24 text-center h-9 font-bold text-primary bg-primary/5" />
+                            </div>
 
-                        <div className="grid gap-2">
-                            <Label htmlFor={`quantity-${loggedTask.localId}`}>Qty Done</Label>
-                            <Input
-                                id={`quantity-${loggedTask.localId}`}
-                                type="number"
-                                placeholder="0"
-                                min="0"
-                                value={loggedTask.quantityDone ?? ''}
-                                onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value)}
-                                className="w-24"
-                                disabled={!loggedTask.taskId}
-                            />
+                            <div className="grid gap-1.5">
+                                <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground text-center">Qty Done</Label>
+                                <Input
+                                    type="number"
+                                    placeholder="0"
+                                    min="0"
+                                    value={loggedTask.quantityDone ?? ''}
+                                    onChange={e => handleLoggedTaskChange(loggedTask.localId, 'quantityDone', e.target.value)}
+                                    className="w-full lg:w-24 text-center h-9"
+                                    disabled={!loggedTask.taskId}
+                                />
+                            </div>
                         </div>
                         
-                         <div className="grid gap-2">
-                            <Label>Status</Label>
+                        <div className="grid gap-1.5">
+                            <Label className="lg:hidden text-[10px] uppercase font-bold text-muted-foreground">Log Status</Label>
                              <Popover open={openComboboxId === loggedTask.localId} onOpenChange={(open) => setOpenComboboxId(open ? loggedTask.localId : null)}>
                                 <PopoverTrigger asChild>
                                     <Button
                                         variant="outline"
                                         role="combobox"
-                                        className="w-32 justify-between"
+                                        className="w-full lg:w-32 justify-between h-9 text-xs"
                                         disabled={!loggedTask.taskId}
                                     >
                                         {loggedTask.logStatus || 'Select...'}
@@ -476,15 +468,17 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                             </Popover>
                         </div>
 
-                        <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1}>
-                            <Trash2 className="text-destructive" />
-                        </Button>
+                        <div className="flex justify-end lg:w-10">
+                            <Button variant="ghost" size="icon" onClick={() => handleRemoveLoggedTask(loggedTask.localId)} disabled={loggedTasks.length <= 1} className="h-9 w-9 text-destructive hover:bg-destructive/10">
+                                <Trash2 className="h-4 w-4" />
+                            </Button>
+                        </div>
                     </div>
                 );
             })}
-             <Button variant="outline" onClick={handleAddLoggedTask} className="w-full">
-                <PlusCircle />
-                Add Another Task
+             <Button variant="outline" onClick={handleAddLoggedTask} className="w-full h-10 border-dashed hover:border-primary hover:text-primary">
+                <PlusCircle className="mr-2 h-4 w-4" />
+                Add Another Task Row
             </Button>
         </div>
       </div>
@@ -495,7 +489,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             <div className="space-y-6">
                 {formFields}
                 <div className="flex justify-end">
-                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Save'}</Button>
+                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Save Daily Log'}</Button>
                 </div>
             </div>
         );
@@ -507,20 +501,22 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 <Button variant="ghost" asChild className="mb-6">
                     <Link href={`/projects/${project.id}`}>
                         <ArrowLeft />
-                        Back to {project.name}
+                        Back to Project Overview
                     </Link>
                 </Button>
             )}
-            <Card>
+            <Card className="shadow-md">
                 <CardHeader>
-                <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Edit Daily Task Log' : 'Log Daily Task'}</CardTitle>
-                <CardDescription>Log daily work for multiple tasks and users.</CardDescription>
+                <CardTitle className="font-headline text-2xl">{groupWorkLog ? 'Edit Daily Task Log' : 'Daily Task Logging'}</CardTitle>
+                <CardDescription>Consolidated work log for project members and task progress.</CardDescription>
                 </CardHeader>
                 <CardContent>
                 {formFields}
                 </CardContent>
-                <CardFooter className="justify-end pt-6">
-                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Save'}</Button>
+                <CardFooter className="justify-end border-t pt-6 bg-muted/10">
+                    <Button onClick={handleSubmit} size="lg" className="min-w-[120px]">
+                        {groupWorkLog ? 'Update Log' : 'Create Log'}
+                    </Button>
                 </CardFooter>
             </Card>
         </div>
