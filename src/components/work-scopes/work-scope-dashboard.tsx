@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import type { Project, WorkScope, Task, TaskPriority, TaskStatus, TaskTemplate, WorkScopeTemplate } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
-import { useAuth, useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useAuth, useCollection, useMemoFirebase, useFirestore } from '@/firebase';
 import { collection, doc, addDoc } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { useToast } from '@/hooks/use-toast';
@@ -201,8 +201,11 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
       description: `Tasks for "${workScope.name}" have been updated.`,
     });
     
-    // Reset form with new values to clear isDirty state and keep user on page
+    // Clear dirty state before navigating
     form.reset(values);
+    
+    // Navigate back to project page
+    router.push(`/projects/${project.id}`);
   };
 
   if (!project || !workScope) {
