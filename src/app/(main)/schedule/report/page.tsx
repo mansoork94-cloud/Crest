@@ -206,6 +206,9 @@ function ScheduleReportContent() {
         return cats;
     }, [date, scheduleForDate, allUsers, scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, scheduledTasksByProject, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
+    const isMemberHighDensity = memberGroups.length > 2;
+    const isCategoryHighDensity = activitiesByCategory.length > 2;
+
     if (isLoading) {
         return <Skeleton className="h-[500px] w-full" />;
     }
@@ -246,13 +249,14 @@ function ScheduleReportContent() {
             <div className="bg-background text-foreground max-w-4xl mx-auto print:p-0">
                 <style type="text/css" media="print">
                 {`
-                    @page { size: portrait; margin: 5mm; }
+                    @page { size: portrait; margin: 6mm; }
                     body { -webkit-print-color-adjust: exact; font-size: 8.5pt; line-height: 1.1; background: #fff !important; }
                     main { overflow: visible !important; padding: 0 !important; }
                     .no-print { display: none !important; }
-                    section { break-inside: avoid; margin-bottom: 6px !important; }
-                    .card { border: 1px solid #eee !important; margin-bottom: 4px !important; border-radius: 4px !important; }
+                    section { break-inside: avoid; margin-bottom: 4px !important; }
+                    .card { border: 1px solid #eee !important; margin-bottom: 2px !important; border-radius: 4px !important; }
                     .print-compact-p { padding: 4px 8px !important; }
+                    .print-grid-2 { display: grid !important; grid-template-columns: repeat(2, 1fr) !important; gap: 6px !important; }
                     .print\:p-0 { padding: 0 !important; }
                     .print\:p-1 { padding: 2px !important; }
                     .print\:p-2 { padding: 4px !important; }
@@ -328,54 +332,56 @@ function ScheduleReportContent() {
                                     </div>
                                 )}
 
-                                {/* Grouped Members */}
-                                {memberGroups.map((group, groupIdx) => (
-                                    <section key={groupIdx} className="break-inside-avoid p-6 print:p-3 border rounded-lg bg-card shadow-sm print:shadow-none print:border print:mb-1">
-                                        <div className="flex items-center gap-4 mb-4 print:mb-2 print-group-header">
-                                            <div className="flex -space-x-3 print:-space-x-2">
-                                                {group.members.slice(0, 5).map((m, i) => (
-                                                    <Avatar key={i} className="h-12 w-12 print:h-6 print:w-6 border-2 border-background shadow-sm">
-                                                        <AvatarImage src={m.photoURL || undefined} alt={m.userName} className="object-cover" />
-                                                        <AvatarFallback className="bg-primary/10 text-primary text-[10px]">{m.userName.charAt(0)}</AvatarFallback>
-                                                    </Avatar>
+                                {/* Grouped Members - Dynamic Column Sizing */}
+                                <div className={cn("grid gap-6 print:gap-2", isMemberHighDensity && "print-grid-2")}>
+                                    {memberGroups.map((group, groupIdx) => (
+                                        <section key={groupIdx} className="p-6 print:p-3 border rounded-lg bg-card shadow-sm print:shadow-none print:border print:mb-0">
+                                            <div className="flex items-center gap-4 mb-4 print:mb-2 print-group-header">
+                                                <div className="flex -space-x-3 print:-space-x-2">
+                                                    {group.members.slice(0, 5).map((m, i) => (
+                                                        <Avatar key={i} className="h-12 w-12 print:h-6 print:w-6 border-2 border-background shadow-sm">
+                                                            <AvatarImage src={m.photoURL || undefined} alt={m.userName} className="object-cover" />
+                                                            <AvatarFallback className="bg-primary/10 text-primary text-[10px]">{m.userName.charAt(0)}</AvatarFallback>
+                                                        </Avatar>
+                                                    ))}
+                                                </div>
+                                                <div className="flex-1">
+                                                    <h3 className="text-lg print:text-[9pt] font-bold text-primary leading-tight">
+                                                        {group.members.map(m => m.userName).join(', ')}
+                                                    </h3>
+                                                    <p className="text-xs print:text-[6pt] text-muted-foreground uppercase tracking-tight">Assigned Schedule</p>
+                                                </div>
+                                            </div>
+                                            <div className="grid gap-4 print:gap-1.5">
+                                                {Object.entries(group.groupedActivities).map(([type, items]) => (
+                                                    <div key={type} className="space-y-1 print:space-y-0.5">
+                                                        <p className="font-black text-[10px] print:text-[6pt] uppercase tracking-[0.1em] text-muted-foreground/80">{type}</p>
+                                                        <ul className="space-y-2 print:space-y-0.5">
+                                                            {items.map((item, index) => (
+                                                                <li key={index} className="text-base print:text-[8pt] flex gap-3 print:gap-1.5 items-start">
+                                                                    <span className="text-primary mt-1.5 print:mt-1">•</span>
+                                                                    <div className="flex flex-col">
+                                                                        <span className="text-foreground/90 font-semibold">{item.title}</span>
+                                                                        {item.timeAtSite && (
+                                                                            <span className="text-primary text-xs print:text-[7pt] font-bold">
+                                                                                Time at Site: {formatTime12h(item.timeAtSite)}
+                                                                            </span>
+                                                                        )}
+                                                                        {item.note && (
+                                                                            <span className="text-destructive text-xs print:text-[7pt] italic font-medium leading-tight">
+                                                                                Note: {item.note}
+                                                                            </span>
+                                                                        )}
+                                                                    </div>
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    </div>
                                                 ))}
                                             </div>
-                                            <div className="flex-1">
-                                                <h3 className="text-lg print:text-[9pt] font-bold text-primary leading-tight">
-                                                    {group.members.map(m => m.userName).join(', ')}
-                                                </h3>
-                                                <p className="text-xs print:text-[6pt] text-muted-foreground uppercase tracking-tight">Assigned Schedule</p>
-                                            </div>
-                                        </div>
-                                        <div className="grid gap-4 print:gap-1.5">
-                                            {Object.entries(group.groupedActivities).map(([type, items]) => (
-                                                <div key={type} className="space-y-1 print:space-y-0.5">
-                                                    <p className="font-black text-[10px] print:text-[6pt] uppercase tracking-[0.1em] text-muted-foreground/80">{type}</p>
-                                                    <ul className="space-y-2 print:space-y-0.5">
-                                                        {items.map((item, index) => (
-                                                            <li key={index} className="text-base print:text-[8pt] flex gap-3 print:gap-1.5 items-start">
-                                                                <span className="text-primary mt-1.5 print:mt-1">•</span>
-                                                                <div className="flex flex-col">
-                                                                    <span className="text-foreground/90 font-semibold">{item.title}</span>
-                                                                    {item.timeAtSite && (
-                                                                        <span className="text-primary text-xs print:text-[7pt] font-bold">
-                                                                            Time at Site: {formatTime12h(item.timeAtSite)}
-                                                                        </span>
-                                                                    )}
-                                                                    {item.note && (
-                                                                        <span className="text-destructive text-xs print:text-[7pt] italic font-medium leading-tight">
-                                                                            Note: {item.note}
-                                                                        </span>
-                                                                    )}
-                                                                </div>
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </section>
-                                ))}
+                                        </section>
+                                    ))}
+                                </div>
                             </div>
                         ) : (
                             <div className="space-y-8 print:space-y-2">
