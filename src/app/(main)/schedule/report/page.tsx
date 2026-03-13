@@ -9,7 +9,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { format } from 'date-fns';
 import { cn, formatTime12h } from '@/lib/utils';
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Badge } from '@/components/ui/badge';
 
@@ -377,7 +377,7 @@ function ScheduleReportContent() {
                                                                     <div className="flex flex-col">
                                                                         <span className="text-foreground/90 font-semibold">{item.title}</span>
                                                                         {item.timeAtSite && (
-                                                                            <span className="text-muted-foreground text-xs print:text-[7pt] font-bold">
+                                                                            <span className="text-destructive text-xs print:text-[7pt] font-bold">
                                                                                 Time: {formatTime12h(item.timeAtSite)}
                                                                             </span>
                                                                         )}
@@ -425,7 +425,7 @@ function ScheduleReportContent() {
                                                     ) : (
                                                         <>
                                                             <p className="font-bold text-lg print:text-[9pt]">{item.title}</p>
-                                                            {item.timeAtSite && <p className="text-muted-foreground text-xs print:text-[7pt] font-bold">Time: {formatTime12h(item.timeAtSite)}</p>}
+                                                            {item.timeAtSite && <p className="text-destructive text-xs print:text-[7pt] font-bold">Time: {formatTime12h(item.timeAtSite)}</p>}
                                                             {item.note && <p className="text-sm print:text-[7pt] text-destructive italic bg-destructive/5 p-1 rounded font-medium border border-destructive/10">Note: {item.note}</p>}
                                                             <div className="text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 mt-1">
                                                                 <span className="font-medium text-foreground/70 print:text-[7pt]">Staff:</span>
