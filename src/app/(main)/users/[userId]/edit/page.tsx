@@ -27,6 +27,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -610,7 +611,7 @@ export default function EditUserPage() {
                     </CardContent>
                     <CardFooter className="flex justify-end border-t pt-6">
                         <Button onClick={handleSaveChanges} disabled={isSaving}>
-                            {isSaving ? 'Saving...' : 'Save Changes'}
+                            {isSaving ? 'Saving...' : 'Save All Changes'}
                         </Button>
                     </CardFooter>
                 </Card>
