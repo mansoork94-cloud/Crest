@@ -207,34 +207,40 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
   const scheduledSiteVisitsForDate = useMemo(() => {
     if (!siteVisits || !date || !allUsers) return [];
-    let visitsForDate = siteVisits.filter(visit => visit.date === date).map(visit => {
-        const assignedUids = scheduleForDate?.assignments?.siteVisits?.[visit.id];
-        const timeAtSite = scheduleForDate?.times?.siteVisits?.[visit.id];
-        const note = scheduleForDate?.notes?.siteVisits?.[visit.id];
-        
-        let members: any[] = [];
-        let memberUids: string[] = [];
-        if (assignedUids) {
-            memberUids = assignedUids.filter(uid => !offDayUids.includes(uid)); // Filter off-day users
-            members = memberUids.map(uid => {
-                const user = allUsers.find(u => u.uid === uid);
-                if (!isStaff(user)) return null;
-                return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
-            }).filter(m => m && m.displayName);
-        } else {
-            members = (visit.members || [])
-                .filter(member => member.role !== 'owner') // Exclude owners by default
-                .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
-                .filter(member => {
-                    const userProfile = allUsers.find(u => u.uid === member.uid);
-                    // Exclude managers from default
-                    return isStaff(userProfile) && userProfile?.role !== 'manager';
-                });
-            memberUids = members.map(m => m.uid);
-        }
+    let visitsForDate = siteVisits
+        .filter(visit => {
+            const isOngoing = visit.status === 'planned';
+            const isAfterStartDate = date >= visit.date;
+            return visit.date === date || (isOngoing && isAfterStartDate);
+        })
+        .map(visit => {
+            const assignedUids = scheduleForDate?.assignments?.siteVisits?.[visit.id];
+            const timeAtSite = scheduleForDate?.times?.siteVisits?.[visit.id];
+            const note = scheduleForDate?.notes?.siteVisits?.[visit.id];
+            
+            let members: any[] = [];
+            let memberUids: string[] = [];
+            if (assignedUids) {
+                memberUids = assignedUids.filter(uid => !offDayUids.includes(uid)); // Filter off-day users
+                members = memberUids.map(uid => {
+                    const user = allUsers.find(u => u.uid === uid);
+                    if (!isStaff(user)) return null;
+                    return { uid, displayName: user?.displayName || user?.email || '', role: 'viewer' };
+                }).filter(m => m && m.displayName);
+            } else {
+                members = (visit.members || [])
+                    .filter(member => member.role !== 'owner') // Exclude owners by default
+                    .filter(member => !offDayUids.includes(member.uid)) // Filter off-day users
+                    .filter(member => {
+                        const userProfile = allUsers.find(u => u.uid === member.uid);
+                        // Exclude managers from default
+                        return isStaff(userProfile) && userProfile?.role !== 'manager';
+                    });
+                memberUids = members.map(m => m.uid);
+            }
 
-        return { ...visit, members, memberUids, timeAtSite: timeAtSite || '', note: note || '' };
-    });
+            return { ...visit, members, memberUids, timeAtSite: timeAtSite || '', note: note || '' };
+        });
 
     if (filterUnassigned) {
         return visitsForDate.filter(visit => visit.members.length > 0);
@@ -364,34 +370,37 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   
   const scheduledInspectionsForDate = useMemo(() => {
     if (!inspections || !date || !allUsers) return [];
-    let inspectionsForDate = inspections.filter(inspection => {
-        const isOnDate = inspection.date === date;
-        const isOngoing = inspection.status === 'Scheduled' || inspection.status === 'In Progress';
-        return isOnDate && isOngoing;
-    }).map(inspection => {
-        const assignedUids = scheduleForDate?.assignments?.inspections?.[inspection.id];
-        const timeAtSite = scheduleForDate?.times?.inspections?.[inspection.id];
-        const note = scheduleForDate?.notes?.inspections?.[inspection.id];
-        
-        const defaultUids = (inspection.inspectors || [])
-            .filter(m => m.role !== 'owner')
-            .filter(m => {
-                const user = allUsers.find(u => u.uid === m.uid);
-                // Exclude managers from default
-                return user?.role !== 'manager';
-            })
-            .map(m => m.uid);
+    let inspectionsForDate = inspections
+        .filter(inspection => {
+            const isOnDate = inspection.date === date;
+            const isOngoing = inspection.status === 'Scheduled' || inspection.status === 'In Progress';
+            const isAfterStartDate = date >= inspection.date;
+            return (isOnDate && isOngoing) || (isOngoing && isAfterStartDate);
+        })
+        .map(inspection => {
+            const assignedUids = scheduleForDate?.assignments?.inspections?.[inspection.id];
+            const timeAtSite = scheduleForDate?.times?.inspections?.[inspection.id];
+            const note = scheduleForDate?.notes?.inspections?.[inspection.id];
+            
+            const defaultUids = (inspection.inspectors || [])
+                .filter(m => m.role !== 'owner')
+                .filter(m => {
+                    const user = allUsers.find(u => u.uid === uid);
+                    // Exclude managers from default
+                    return user?.role !== 'manager';
+                })
+                .map(m => m.uid);
 
-        const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
+            const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
 
-        const inspectors = effectiveIds.map(uid => {
-            const user = allUsers.find(u => u.uid === uid);
-            if (!isStaff(user)) return null;
-            return { uid, displayName: user?.displayName || user?.email || '' };
-        }).filter((m): m is {uid: string, displayName: string} => !!m && !!m.displayName);
+            const inspectors = effectiveIds.map(uid => {
+                const user = allUsers.find(u => u.uid === uid);
+                if (!isStaff(user)) return null;
+                return { uid, displayName: user?.displayName || user?.email || '' };
+            }).filter((m): m is {uid: string, displayName: string} => !!m && !!m.displayName);
 
-        return { ...inspection, inspectors, inspectorUids: inspectors.map(m => m.uid), timeAtSite: timeAtSite || '', note: note || '' };
-    });
+            return { ...inspection, inspectors, inspectorUids: inspectors.map(m => m.uid), timeAtSite: timeAtSite || '', note: note || '' };
+        });
 
     if (filterUnassigned) {
         return inspectionsForDate.filter(i => i.inspectorUids && i.inspectorUids.length > 0);
