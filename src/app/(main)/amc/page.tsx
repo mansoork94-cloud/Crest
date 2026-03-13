@@ -142,7 +142,10 @@ export default function AmcPage() {
     const active: AMC[] = [];
     const historical: AMC[] = [];
     sortedAmcs.forEach(amc => {
-      if (amc.status === 'active') {
+      // Logic: AMC is active only if status is active AND it has at least one visit with status 'Scheduled'
+      const hasScheduledVisits = (amc.ppmVisits || []).some(visit => visit.status === 'Scheduled');
+      
+      if (amc.status === 'active' && hasScheduledVisits) {
         active.push(amc);
       } else {
         historical.push(amc);
