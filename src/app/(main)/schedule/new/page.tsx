@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -19,8 +19,12 @@ import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion';
 import { Badge } from '@/components/ui/badge';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { format, startOfMonth, endOfMonth, isWithinInterval } from 'date-fns';
+import { format } from 'date-fns';
 import { cn, formatTime12h } from '@/lib/utils';
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescription } from '@/components/ui/sheet';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Separator } from '@/components/ui/separator';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -59,6 +63,7 @@ export default function CreateSchedulePage() {
     inspections,
     scheduleForDate,
     scheduledTasksByProject,
+    activitiesByMember,
   } = useScheduleReportData(date);
 
   const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
@@ -68,6 +73,7 @@ export default function CreateSchedulePage() {
   const offDayUids = useMemo(() => scheduleForDate?.offDayUids || [], [scheduleForDate]);
   const dayInLieuUids = useMemo(() => scheduleForDate?.dayInLieuUids || [], [scheduleForDate]);
   const restDaySwapUids = useMemo(() => scheduleForDate?.restDaySwapUids || [], [scheduleForDate]);
+  const inactiveUids = useMemo(() => new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids]), [offDayUids, dayInLieuUids, restDaySwapUids]);
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
@@ -84,9 +90,8 @@ export default function CreateSchedulePage() {
 
   // Options filtered to exclude members on Off-Day, Day in Lieu or Rest Day Swap
   const availableStaffOptions = useMemo(() => {
-    const inactiveUids = new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids]);
     return staffUserOptions.filter(opt => !inactiveUids.has(opt.value));
-  }, [staffUserOptions, offDayUids, dayInLieuUids, restDaySwapUids]);
+  }, [staffUserOptions, inactiveUids]);
 
   // Calculate monthly off-day counts for selected users using robust string comparison
   const monthlyOffDayCounts = useMemo(() => {
@@ -100,7 +105,6 @@ export default function CreateSchedulePage() {
     existingSchedules.forEach(s => {
       if (s.date.startsWith(currentMonthPrefix)) {
         // Collect all unique users who have any type of off-day status on this specific day
-        // Using a Set handles cases where a user might accidentally be in multiple categories on one day
         const uidsForDay = new Set([
             ...(s.offDayUids || []),
             ...(s.dayInLieuUids || []),
@@ -115,6 +119,29 @@ export default function CreateSchedulePage() {
     
     return counts;
   }, [existingSchedules, date]);
+
+  // Comprehensive Staffing Summary Logic
+  const staffingSummary = useMemo(() => {
+    if (!staffUsers || !activitiesByMember) return { assigned: [], offDuty: [], available: [] };
+
+    const assigned = activitiesByMember.filter(m => !inactiveUids.has(m.userId));
+    const assignedUids = new Set(assigned.map(m => m.userId));
+
+    const offDuty = staffUsers.filter(u => inactiveUids.has(u.uid)).map(u => ({
+        userId: u.uid,
+        userName: u.displayName || u.email || 'Unknown',
+        photoURL: u.photoURL,
+        status: offDayUids.includes(u.uid) ? 'Off Day' : dayInLieuUids.includes(u.uid) ? 'Day in Lieu' : 'Rest Swap'
+    }));
+
+    const available = staffUsers.filter(u => !assignedUids.has(u.uid) && !inactiveUids.has(u.uid)).map(u => ({
+        userId: u.uid,
+        userName: u.displayName || u.email || 'Unknown',
+        photoURL: u.photoURL,
+    }));
+
+    return { assigned, offDuty, available };
+  }, [staffUsers, activitiesByMember, inactiveUids, offDayUids, dayInLieuUids]);
 
   const defaultOpen = useMemo(() => [
     (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
@@ -391,7 +418,7 @@ export default function CreateSchedulePage() {
   };
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 pb-12">
+    <div className="max-w-5xl mx-auto space-y-6 pb-12 relative">
       <Button variant="ghost" asChild className="mb-2">
         <Link href="/schedule">
           <ArrowLeft />
@@ -939,6 +966,134 @@ export default function CreateSchedulePage() {
           </Button>
         </CardFooter>
       </Card>
+
+      {/* Floating Staffing Summary Bubble */}
+      <Sheet>
+        <SheetTrigger asChild>
+            <Button 
+                size="lg" 
+                className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-2xl z-50 p-0 group"
+                variant="default"
+            >
+                <div className="relative">
+                    <Users className="h-6 w-6" />
+                    {staffingSummary.assigned.length > 0 && (
+                        <Badge className="absolute -top-3 -right-3 h-5 min-w-[1.25rem] flex items-center justify-center p-0 text-[10px] bg-white text-primary border-primary">
+                            {staffingSummary.assigned.length}
+                        </Badge>
+                    )}
+                </div>
+                <span className="sr-only">Staffing Summary</span>
+            </Button>
+        </SheetTrigger>
+        <SheetContent side="right" className="w-full sm:max-w-md p-0 overflow-hidden flex flex-col">
+            <SheetHeader className="p-6 border-b bg-primary/5">
+                <div className="flex items-center gap-3">
+                    <Users className="h-6 w-6 text-primary" />
+                    <div>
+                        <SheetTitle className="text-xl">Staffing Summary</SheetTitle>
+                        <SheetDescription>Operational overview for {format(new Date(date), 'MMM dd, yyyy')}</SheetDescription>
+                    </div>
+                </div>
+            </SheetHeader>
+            
+            <ScrollArea className="flex-1">
+                <div className="p-6 space-y-8">
+                    {/* 1. Assigned Staff */}
+                    <section className="space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                                <UserCheck className="h-4 w-4" /> Assigned
+                            </h3>
+                            <Badge variant="secondary" className="h-5">{staffingSummary.assigned.length}</Badge>
+                        </div>
+                        <div className="space-y-3">
+                            {staffingSummary.assigned.map(staff => (
+                                <div key={staff.userId} className="p-3 border rounded-lg bg-card shadow-sm space-y-2">
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="h-8 w-8">
+                                            <AvatarImage src={staff.photoURL || undefined} className="object-cover" />
+                                            <AvatarFallback>{staff.userName.charAt(0)}</AvatarFallback>
+                                        </Avatar>
+                                        <span className="font-bold text-sm">{staff.userName}</span>
+                                    </div>
+                                    <div className="grid gap-1.5 pl-11">
+                                        {Object.entries(staff.groupedActivities).map(([type, items]) => (
+                                            <div key={type} className="space-y-1">
+                                                <p className="text-[9px] font-black uppercase text-muted-foreground/70 tracking-tighter">{type}</p>
+                                                <ul className="space-y-1">
+                                                    {items.map((item, i) => (
+                                                        <li key={i} className="text-[11px] leading-tight flex flex-col">
+                                                            <span className="font-medium text-foreground/90">• {item.title}</span>
+                                                            {item.timeAtSite && <span className="text-[9px] text-primary font-bold ml-2">@{formatTime12h(item.timeAtSite)}</span>}
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                            {staffingSummary.assigned.length === 0 && <p className="text-xs text-muted-foreground text-center py-4 italic border rounded-lg border-dashed">No staff assigned yet.</p>}
+                        </div>
+                    </section>
+
+                    <Separator />
+
+                    {/* 2. Off Duty Staff */}
+                    <section className="space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-black uppercase tracking-widest text-destructive flex items-center gap-2">
+                                <Moon className="h-4 w-4" /> Off-Duty
+                            </h3>
+                            <Badge variant="outline" className="h-5 border-destructive text-destructive">{staffingSummary.offDuty.length}</Badge>
+                        </div>
+                        <div className="grid grid-cols-1 gap-2">
+                            {staffingSummary.offDuty.map(staff => (
+                                <div key={staff.userId} className="flex items-center justify-between p-2.5 border rounded-md bg-destructive/5 border-destructive/10">
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="h-7 w-7 border-destructive/20 border">
+                                            <AvatarImage src={staff.photoURL || undefined} />
+                                            <AvatarFallback className="text-[10px]">{staff.userName.charAt(0)}</AvatarFallback>
+                                        </Avatar>
+                                        <span className="text-xs font-semibold">{staff.userName}</span>
+                                    </div>
+                                    <Badge variant="outline" className="text-[9px] h-4 uppercase font-black bg-white text-destructive border-destructive/30">
+                                        {staff.status}
+                                    </Badge>
+                                </div>
+                            ))}
+                            {staffingSummary.offDuty.length === 0 && <p className="text-xs text-muted-foreground text-center py-2 opacity-50 italic">Full team available.</p>}
+                        </div>
+                    </section>
+
+                    <Separator />
+
+                    {/* 3. Available Staff */}
+                    <section className="space-y-4">
+                        <div className="flex items-center justify-between">
+                            <h3 className="text-sm font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                                <UserMinus className="h-4 w-4" /> Available
+                            </h3>
+                            <Badge variant="secondary" className="h-5">{staffingSummary.available.length}</Badge>
+                        </div>
+                        <div className="grid grid-cols-2 gap-3">
+                            {staffingSummary.available.map(staff => (
+                                <div key={staff.userId} className="flex items-center gap-2 p-2 border rounded-md bg-muted/30">
+                                    <Avatar className="h-6 w-6">
+                                        <AvatarImage src={staff.photoURL || undefined} />
+                                        <AvatarFallback className="text-[9px]">{staff.userName.charAt(0)}</AvatarFallback>
+                                    </Avatar>
+                                    <span className="text-[11px] font-medium truncate">{staff.userName}</span>
+                                </div>
+                            ))}
+                            {staffingSummary.available.length === 0 && <p className="col-span-2 text-xs text-muted-foreground text-center py-4 italic border rounded-lg border-dashed">All staff fully utilized.</p>}
+                        </div>
+                    </section>
+                </div>
+            </ScrollArea>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
