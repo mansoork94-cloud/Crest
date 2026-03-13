@@ -200,6 +200,8 @@ export default function WorkScopeDashboard({ project, workScope }: WorkScopeDash
       title: 'Tasks Updated',
       description: `Tasks for "${workScope.name}" have been updated.`,
     });
+    
+    // Reset form with new values to clear isDirty state and keep user on page
     form.reset(values);
   };
 
