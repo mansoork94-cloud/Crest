@@ -10,7 +10,7 @@ import Link from 'next/link';
 import type { Schedule } from '@/lib/types';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { PlusCircle, Trash2, Printer, Columns, ArrowUp, ArrowDown } from 'lucide-react';
+import { PlusCircle, Trash2, Printer, Columns, ArrowUp, ArrowDown, Search } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -34,6 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Input } from '@/components/ui/input';
 
 export default function SchedulePage() {
     const firestore = useFirestore();
@@ -42,6 +43,7 @@ export default function SchedulePage() {
     const { profile } = useAuth();
     const [selectedScheduleIds, setSelectedScheduleIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
+    const [searchTerm, setSearchTerm] = useState('');
 
     type SortableKey = 'date' | 'createdBy' | 'createdAt';
     const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({ key: 'date', direction: 'descending' });
@@ -57,9 +59,19 @@ export default function SchedulePage() {
 
     const { data: schedules, isLoading } = useCollection<Schedule>(schedulesCollection);
 
-    const sortedSchedules = useMemo(() => {
+    const filteredSchedules = useMemo(() => {
         if (!schedules) return [];
-        let sortableItems = [...schedules];
+        if (!searchTerm) return schedules;
+        
+        const lower = searchTerm.toLowerCase();
+        return schedules.filter(s => 
+            s.date.toLowerCase().includes(lower) || 
+            s.createdBy.displayName.toLowerCase().includes(lower)
+        );
+    }, [schedules, searchTerm]);
+
+    const sortedSchedules = useMemo(() => {
+        let sortableItems = [...filteredSchedules];
         if (sortConfig !== null) {
           sortableItems.sort((a, b) => {
             let aValue, bValue;
@@ -81,7 +93,7 @@ export default function SchedulePage() {
           });
         }
         return sortableItems;
-    }, [schedules, sortConfig]);
+    }, [filteredSchedules, sortConfig]);
 
     const requestSort = (key: SortableKey) => {
       let direction: 'ascending' | 'descending' = 'ascending';
@@ -242,7 +254,7 @@ export default function SchedulePage() {
                      <DropdownMenu>
                         <DropdownMenuTrigger asChild>
                           <Button variant="outline">
-                            Columns <Columns className="ml-2 h-4 w-4" />
+                            <Columns className="mr-2 h-4 w-4" /> Columns
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
@@ -265,6 +277,17 @@ export default function SchedulePage() {
                   </div>
                 </CardHeader>
                 <CardContent>
+                    <div className="flex items-center py-4">
+                        <div className="relative w-full max-w-sm">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search by date or creator..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-8"
+                            />
+                        </div>
+                    </div>
                     <Table>
                         <TableHeader>
                             <TableRow>
@@ -328,7 +351,7 @@ export default function SchedulePage() {
                             ) : (
                                 <TableRow>
                                     <TableCell colSpan={colSpan} className="text-center text-muted-foreground h-24">
-                                        No schedules have been saved yet.
+                                        {searchTerm ? 'No results found.' : 'No schedules have been saved yet.'}
                                     </TableCell>
                                 </TableRow>
                             )}

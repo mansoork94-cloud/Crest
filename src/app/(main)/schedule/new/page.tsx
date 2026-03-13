@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -35,6 +36,7 @@ export default function CreateSchedulePage() {
   const firestore = useFirestore();
   const { profile } = useAuth();
   const { projects } = useProjects();
+  const [searchTerm, setSearchTerm] = useState('');
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
   const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
@@ -66,6 +68,54 @@ export default function CreateSchedulePage() {
     activitiesByMember,
   } = useScheduleReportData(date);
 
+  // Filtering Logic
+  const filteredVisits = useMemo(() => 
+    scheduledVisitsForDate.filter(v => 
+      v.clientName.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      v.title.toLowerCase().includes(searchTerm.toLowerCase())
+    ), [scheduledVisitsForDate, searchTerm]);
+
+  const filteredMeetings = useMemo(() => 
+    [...scheduledMeetingsForDate, ...(scheduledAppointmentsForDate || [])].filter(m => 
+      (m.clientName || 'Internal').toLowerCase().includes(searchTerm.toLowerCase()) || 
+      m.title.toLowerCase().includes(searchTerm.toLowerCase())
+    ), [scheduledMeetingsForDate, scheduledAppointmentsForDate, searchTerm]);
+
+  const filteredSiteVisits = useMemo(() => 
+    scheduledSiteVisitsForDate.filter(v => 
+      (v.clientName || 'Internal').toLowerCase().includes(searchTerm.toLowerCase()) || 
+      v.title.toLowerCase().includes(searchTerm.toLowerCase())
+    ), [scheduledSiteVisitsForDate, searchTerm]);
+
+  const filteredProjects = useMemo(() => 
+    activeProjects.filter(p => 
+      p.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      p.clientName.toLowerCase().includes(searchTerm.toLowerCase())
+    ), [activeProjects, searchTerm]);
+
+  const filteredTickets = useMemo(() => 
+    scheduledTicketsForDate.filter(t => 
+      t.clientName.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      t.title.toLowerCase().includes(searchTerm.toLowerCase())
+    ), [scheduledTicketsForDate, searchTerm]);
+
+  const filteredTroubleshootings = useMemo(() => 
+    scheduledTroubleshootingsForDate.filter(s => 
+      (s.clientName || 'Internal').toLowerCase().includes(searchTerm.toLowerCase()) || 
+      s.title.toLowerCase().includes(searchTerm.toLowerCase())
+    ), [scheduledTroubleshootingsForDate, searchTerm]);
+
+  const filteredGeneralTasks = useMemo(() => 
+    scheduledGeneralTasksForDate.filter(t => 
+      t.title.toLowerCase().includes(searchTerm.toLowerCase())
+    ), [scheduledGeneralTasksForDate, searchTerm]);
+
+  const filteredInspections = useMemo(() => 
+    scheduledInspectionsForDate.filter(i => 
+      i.siteName.toLowerCase().includes(searchTerm.toLowerCase()) || 
+      i.title.toLowerCase().includes(searchTerm.toLowerCase())
+    ), [scheduledInspectionsForDate, searchTerm]);
+
   const isLoading = isSchedulesLoading || isUsersLoading || isDataLoading;
 
   const isEditing = !!scheduleForDate;
@@ -77,11 +127,9 @@ export default function CreateSchedulePage() {
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
-    // Strictly filter to internal operational roles: Manager, Staff
     return allUsers.filter(user => user.status === 'active' && ['manager', 'staff'].includes(user.role));
   }, [allUsers]);
 
-  // Identify staff members who are globally on vacation from their profile
   const vacationUids = useMemo(() => {
     return new Set(staffUsers.filter(u => u.dutyStatus === 'on-vacation').map(u => u.uid));
   }, [staffUsers]);
@@ -93,19 +141,14 @@ export default function CreateSchedulePage() {
         }));
   }, [staffUsers]);
 
-  // Options filtered to exclude members on Off-Day, Day in Lieu, Rest Day Swap, OR on global Vacation
   const availableStaffOptions = useMemo(() => {
     return staffUserOptions.filter(opt => !inactiveUids.has(opt.value) && !vacationUids.has(opt.value));
   }, [staffUserOptions, inactiveUids, vacationUids]);
 
-  // Calculate monthly off-day counts for selected users using robust string comparison
   const monthlyOffDayCounts = useMemo(() => {
     if (!existingSchedules || !date) return {};
-    
     const currentMonthPrefix = date.substring(0, 7); 
-    
     const counts: Record<string, number> = {};
-    
     existingSchedules.forEach(s => {
       if (s.date.startsWith(currentMonthPrefix)) {
         const uidsForDay = new Set([
@@ -113,65 +156,45 @@ export default function CreateSchedulePage() {
             ...(s.dayInLieuUids || []),
             ...(s.restDaySwapUids || [])
         ]);
-        
         uidsForDay.forEach(uid => {
             counts[uid] = (counts[uid] || 0) + 1;
         });
       }
     });
-    
     return counts;
   }, [existingSchedules, date]);
 
-  // Comprehensive Staffing Summary Logic
   const staffingSummary = useMemo(() => {
     if (!staffUsers || !activitiesByMember) return { assigned: [], offDuty: [], available: [] };
-
-    // Assigned are those who have activities and are not part of the manual schedule-specific off days
     const assigned = activitiesByMember.filter(m => !inactiveUids.has(m.userId));
     const assignedUids = new Set(assigned.map(m => m.userId));
-
-    // Combine manual schedule off-days and global vacation status for the Off-Duty list
     const allOffDutyUids = new Set([...Array.from(inactiveUids), ...Array.from(vacationUids)]);
-
     const offDuty = staffUsers.filter(u => allOffDutyUids.has(u.uid)).map(u => {
         let status = 'Unknown';
         if (u.dutyStatus === 'on-vacation') status = 'Vacation';
         else if (offDayUids.includes(u.uid)) status = 'Off Day';
         else if (dayInLieuUids.includes(u.uid)) status = 'Day in Lieu';
         else if (restDaySwapUids.includes(u.uid)) status = 'Rest Swap';
-        
-        return {
-            userId: u.uid,
-            userName: u.displayName || u.email || 'Unknown',
-            photoURL: u.photoURL,
-            status
-        };
+        return { userId: u.uid, userName: u.displayName || u.email || 'Unknown', photoURL: u.photoURL, status };
     });
-
     const available = staffUsers
-        .filter(u => u.role !== 'manager') // Managers are hidden from the available technician pool
+        .filter(u => u.role !== 'manager')
         .filter(u => !assignedUids.has(u.uid) && !allOffDutyUids.has(u.uid))
-        .map(u => ({
-            userId: u.uid,
-            userName: u.displayName || u.email || 'Unknown',
-            photoURL: u.photoURL,
-        }));
-
+        .map(u => ({ userId: u.uid, userName: u.displayName || u.email || 'Unknown', photoURL: u.photoURL }));
     return { assigned, offDuty, available };
   }, [staffUsers, activitiesByMember, inactiveUids, vacationUids, offDayUids, dayInLieuUids, restDaySwapUids]);
 
   const defaultOpen = useMemo(() => [
-    (scheduledVisitsForDate.length > 0 ? 'ppm-visits' : undefined),
-    (scheduledMeetingsForDate.length > 0 || (scheduledAppointmentsForDate?.length || 0) > 0 ? 'meetings' : undefined),
-    (scheduledSiteVisitsForDate.length > 0 ? 'site-visits' : undefined),
-    (activeProjects.length > 0 ? 'projects' : undefined),
-    (scheduledTicketsForDate.length > 0 ? 'tickets' : undefined),
-    (scheduledTroubleshootingsForDate.length > 0 ? 'troubleshooting' : undefined),
-    (scheduledGeneralTasksForDate.length > 0 ? 'general-tasks' : undefined),
-    (scheduledInspectionsForDate.length > 0 ? 'inspections' : undefined),
+    (filteredVisits.length > 0 ? 'ppm-visits' : undefined),
+    (filteredMeetings.length > 0 ? 'meetings' : undefined),
+    (filteredSiteVisits.length > 0 ? 'site-visits' : undefined),
+    (filteredProjects.length > 0 ? 'projects' : undefined),
+    (filteredTickets.length > 0 ? 'tickets' : undefined),
+    (filteredTroubleshootings.length > 0 ? 'troubleshooting' : undefined),
+    (filteredGeneralTasks.length > 0 ? 'general-tasks' : undefined),
+    (filteredInspections.length > 0 ? 'inspections' : undefined),
     (scheduleForDate?.offDayUids?.length || scheduleForDate?.dayInLieuUids?.length || scheduleForDate?.restDaySwapUids?.length || scheduleForDate?.offDayNote ? 'off-day' : undefined),
-  ].filter(Boolean) as string[], [scheduledVisitsForDate, scheduledMeetingsForDate, scheduledAppointmentsForDate, scheduledSiteVisitsForDate, activeProjects, scheduledTicketsForDate, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, scheduleForDate]);
+  ].filter(Boolean) as string[], [filteredVisits, filteredMeetings, filteredSiteVisits, filteredProjects, filteredTickets, filteredTroubleshootings, filteredGeneralTasks, filteredInspections, scheduleForDate]);
 
   const isDirty = useMemo(() => {
     const isDateChanged = date !== initialDate;
@@ -199,19 +222,13 @@ export default function CreateSchedulePage() {
 
   const updateScheduleAssignment = (category: string, entityId: string, memberIds: string[]) => {
     if (!firestore || !profile || !date) return;
-
     const scheduleId = date;
     const scheduleRef = doc(firestore, 'schedules', scheduleId);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-
     setDocumentNonBlocking(scheduleRef, {
         ...baseData,
-        assignments: {
-            [category]: {
-                [entityId]: memberIds
-            }
-        }
+        assignments: { [category]: { [entityId]: memberIds } }
     }, { merge: true });
   };
 
@@ -221,11 +238,7 @@ export default function CreateSchedulePage() {
     const scheduleRef = doc(firestore, 'schedules', scheduleId);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-
-    setDocumentNonBlocking(scheduleRef, {
-        ...baseData,
-        offDayUids: uids
-    }, { merge: true });
+    setDocumentNonBlocking(scheduleRef, { ...baseData, offDayUids: uids }, { merge: true });
   };
 
   const updateDayInLieuUids = (uids: string[]) => {
@@ -234,11 +247,7 @@ export default function CreateSchedulePage() {
     const scheduleRef = doc(firestore, 'schedules', scheduleId);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-
-    setDocumentNonBlocking(scheduleRef, {
-        ...baseData,
-        dayInLieuUids: uids
-    }, { merge: true });
+    setDocumentNonBlocking(scheduleRef, { ...baseData, dayInLieuUids: uids }, { merge: true });
   };
 
   const updateRestDaySwapUids = (uids: string[]) => {
@@ -247,11 +256,7 @@ export default function CreateSchedulePage() {
     const scheduleRef = doc(firestore, 'schedules', scheduleId);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-
-    setDocumentNonBlocking(scheduleRef, {
-        ...baseData,
-        restDaySwapUids: uids
-    }, { merge: true });
+    setDocumentNonBlocking(scheduleRef, { ...baseData, restDaySwapUids: uids }, { merge: true });
   };
 
   const updateOffDayNote = (note: string) => {
@@ -260,65 +265,36 @@ export default function CreateSchedulePage() {
     const scheduleRef = doc(firestore, 'schedules', scheduleId);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-
-    setDocumentNonBlocking(scheduleRef, {
-        ...baseData,
-        offDayNote: note
-    }, { merge: true });
+    setDocumentNonBlocking(scheduleRef, { ...baseData, offDayNote: note }, { merge: true });
   };
 
   const updateScheduleTime = (category: string, entityId: string, timeAtSite: string) => {
     if (!firestore || !profile || !date) return;
-
     const scheduleId = date;
     const scheduleRef = doc(firestore, 'schedules', scheduleId);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-
-    setDocumentNonBlocking(scheduleRef, {
-        ...baseData,
-        times: {
-            [category]: {
-                [entityId]: timeAtSite
-            }
-        }
-    }, { merge: true });
+    setDocumentNonBlocking(scheduleRef, { ...baseData, times: { [category]: { [entityId]: timeAtSite } } }, { merge: true });
   };
 
   const updateScheduleNote = (category: string, entityId: string, note: string) => {
     if (!firestore || !profile || !date) return;
-
     const scheduleId = date;
     const scheduleRef = doc(firestore, 'schedules', scheduleId);
     const baseData = getBaseScheduleData();
     if (!baseData) return;
-
-    setDocumentNonBlocking(scheduleRef, {
-        ...baseData,
-        notes: {
-            [category]: {
-                [entityId]: note
-            }
-        }
-    }, { merge: true });
+    setDocumentNonBlocking(scheduleRef, { ...baseData, notes: { [category]: { [entityId]: note } } }, { merge: true });
   };
 
   const handlePpmVisitDateChange = (amcId: string, visitId: string, newDate: string) => {
     if (!firestore || !amcs) return;
     const amc = amcs.find(a => a.id === amcId);
     if (!amc) return;
-
-    const updatedVisits = amc.ppmVisits?.map(v => 
-        v.id === visitId ? { ...v, scheduledDate: newDate } : v
-    );
-
+    const updatedVisits = amc.ppmVisits?.map(v => v.id === visitId ? { ...v, scheduledDate: newDate } : v);
     if (updatedVisits) {
         const amcRef = doc(firestore, 'amcs', amcId);
         updateDocumentNonBlocking(amcRef, { ppmVisits: updatedVisits });
-        toast({
-            title: "PPM Visit Rescheduled",
-            description: `The visit has been moved to ${newDate}.`,
-        });
+        toast({ title: "PPM Visit Rescheduled", description: `Moved to ${newDate}.` });
     }
   };
   
@@ -331,10 +307,7 @@ export default function CreateSchedulePage() {
     if (!firestore) return;
     const meetingRef = doc(firestore, 'meetings', meetingId);
     updateDocumentNonBlocking(meetingRef, { date: newDate });
-    toast({
-        title: "Meeting Rescheduled",
-        description: `The meeting has been moved to ${newDate}.`,
-    });
+    toast({ title: "Meeting Rescheduled", description: `Moved to ${newDate}.` });
   };
 
   const handleMeetingMembersChange = (meetingId: string, newMemberIds: string[]) => {
@@ -346,10 +319,7 @@ export default function CreateSchedulePage() {
       if (!firestore) return;
       const siteVisitRef = doc(firestore, 'site-visits', visitId);
       updateDocumentNonBlocking(siteVisitRef, { date: newDate });
-      toast({
-          title: "Site Visit Rescheduled",
-          description: `The site visit has been moved to ${newDate}.`,
-      });
+      toast({ title: "Site Visit Rescheduled", description: `Moved to ${newDate}.` });
   };
 
   const handleSiteVisitMembersChange = (visitId: string, newMemberIds: string[]) => {
@@ -361,10 +331,7 @@ export default function CreateSchedulePage() {
     if (!firestore) return;
     const ticketRef = doc(firestore, 'tickets', ticketId);
     updateDocumentNonBlocking(ticketRef, { scheduledDate: newDate, updatedAt: new Date().toISOString() });
-    toast({
-        title: "Ticket Rescheduled",
-        description: `The ticket has been moved to ${newDate}.`,
-    });
+    toast({ title: "Ticket Rescheduled", description: `Moved to ${newDate}.` });
   };
 
   const handleTicketAssignmentChange = (ticketId: string, newAssigneeIds: string[]) => {
@@ -376,10 +343,7 @@ export default function CreateSchedulePage() {
     if (!firestore) return;
     const troubleshootingRef = doc(firestore, 'troubleshooting', troubleshootingId);
     updateDocumentNonBlocking(troubleshootingRef, { date: newDate });
-    toast({
-        title: "Troubleshooting Session Rescheduled",
-        description: `The session has been moved to ${newDate}.`,
-    });
+    toast({ title: "Troubleshooting Session Rescheduled", description: `Moved to ${newDate}.` });
   };
 
   const handleTroubleshootingMembersChange = (troubleshootingId: string, newMemberIds: string[]) => {
@@ -394,12 +358,9 @@ export default function CreateSchedulePage() {
 
   const handleGeneralTaskDateChange = (taskId: string, newDate: string) => {
     if (!firestore) return;
-    const taskRef = doc(firestore, 'generalTasks', task.id);
+    const taskRef = doc(firestore, 'generalTasks', taskId);
     updateDocumentNonBlocking(taskRef, { dueDate: newDate, updatedAt: new Date().toISOString() });
-    toast({
-        title: "Task Rescheduled",
-        description: `The task has been moved to ${newDate}.`,
-    });
+    toast({ title: "Task Rescheduled", description: `Moved to ${newDate}.` });
   };
 
   const handleGeneralTaskAssignmentChange = (taskId: string, newAssigneeIds: string[]) => {
@@ -411,10 +372,7 @@ export default function CreateSchedulePage() {
     if (!firestore) return;
     const inspectionRef = doc(firestore, 'inspections', inspectionId);
     updateDocumentNonBlocking(inspectionRef, { date: newDate, updatedAt: new Date().toISOString() });
-    toast({
-        title: "Inspection Rescheduled",
-        description: `The inspection has been moved to ${newDate}.`,
-    });
+    toast({ title: "Inspection Rescheduled", description: `Moved to ${newDate}.` });
   };
 
   const handleInspectionAssignmentChange = (inspectionId: string, newInspectorUids: string[]) => {
@@ -427,11 +385,7 @@ export default function CreateSchedulePage() {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
       return;
     }
-    
-    toast({
-        title: 'Schedule Finalized',
-        description: `All assignments for ${date} have been confirmed.`,
-    });
+    toast({ title: 'Schedule Finalized', description: `All assignments for ${date} have been confirmed.` });
     router.push('/schedule');
   };
 
@@ -444,21 +398,31 @@ export default function CreateSchedulePage() {
         </Link>
       </Button>
       <Card className="shadow-sm">
-        <CardHeader className="pb-4">
+        <CardHeader className="pb-4 border-b">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-              <CardTitle className="text-2xl font-headline text-2xl font-bold">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
+              <CardTitle className="text-2xl font-headline font-bold">{isEditing ? 'Daily Staff Plan' : 'New Schedule Plan'}</CardTitle>
               <CardDescription>
                 {isEditing ? `Managing operational plan for ${date}.` : 'Select a date to begin planning assignments.'}
               </CardDescription>
             </div>
-            <div className="grid gap-1.5 w-full md:w-auto">
-                <Label htmlFor="date" className="text-xs uppercase font-bold text-muted-foreground">Plan Date</Label>
-                <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} className="h-9 font-medium" />
+            <div className="flex items-center gap-4">
+                <div className="relative w-full md:w-64">
+                    <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                    <Input
+                        placeholder="Search items..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="pl-8 h-9"
+                    />
+                </div>
+                <div className="grid gap-1.5 w-full md:w-auto">
+                    <Input id="date" type="date" value={date} onChange={e => setDate(e.target.value)} className="h-9 font-medium" />
+                </div>
             </div>
           </div>
         </CardHeader>
-        <CardContent className="space-y-6">
+        <CardContent className="space-y-6 pt-6">
             <Accordion type="multiple" defaultValue={defaultOpen} className="w-full space-y-4">
               {/* Off Day Section */}
               <AccordionItem value="off-day" className="border rounded-lg overflow-hidden bg-card">
@@ -559,12 +523,12 @@ export default function CreateSchedulePage() {
                   <div className="flex items-center gap-3">
                     <Wrench className="h-4 w-4 text-primary"/>
                     <span>PPM Visits</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{scheduledVisitsForDate.length}</Badge>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredVisits.length}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {scheduledVisitsForDate.length > 0 ? (
-                        scheduledVisitsForDate.map(visit => (
+                    {filteredVisits.length > 0 ? (
+                        filteredVisits.map(visit => (
                             <div key={visit.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
                                 <div className="flex flex-col md:flex-row gap-3 items-start">
                                     <div className="flex-1">
@@ -586,7 +550,7 @@ export default function CreateSchedulePage() {
                                     <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff</Label>
                                     <MultiSelect
                                         options={availableStaffOptions}
-                                        selected={visit.members?.map((m: WorkLogUser) => m.uid) || []}
+                                        selected={visit.members?.map((m: any) => m.uid) || []}
                                         onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
                                         placeholder="Select staff..."
                                         disabled={isUsersLoading}
@@ -599,7 +563,7 @@ export default function CreateSchedulePage() {
                             </div>
                         ))
                     ) : (
-                        <p className="text-xs text-muted-foreground text-center py-4 italic">No PPM visits scheduled.</p>
+                        <p className="text-xs text-muted-foreground text-center py-4 italic">No matching PPM visits.</p>
                     )}
                 </AccordionContent>
               </AccordionItem>
@@ -610,12 +574,12 @@ export default function CreateSchedulePage() {
                   <div className="flex items-center gap-3">
                     <Video className="h-4 w-4 text-primary"/>
                     <span>Meetings & Appointments</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{scheduledMeetingsForDate.length + (scheduledAppointmentsForDate?.length || 0)}</Badge>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredMeetings.length}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {(scheduledMeetingsForDate.length > 0 || (scheduledAppointmentsForDate && scheduledAppointmentsForDate.length > 0)) ? (
-                        [...scheduledMeetingsForDate, ...(scheduledAppointmentsForDate || [])].map(meeting => (
+                    {filteredMeetings.length > 0 ? (
+                        filteredMeetings.map(meeting => (
                             <div key={meeting.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
                                 <div className="flex flex-col md:flex-row gap-3 items-start">
                                     <div className="flex-1">
@@ -654,7 +618,7 @@ export default function CreateSchedulePage() {
                             </div>
                         ))
                     ) : (
-                        <p className="text-xs text-muted-foreground text-center py-4 italic">No meetings scheduled.</p>
+                        <p className="text-xs text-muted-foreground text-center py-4 italic">No matching meetings.</p>
                     )}
                 </AccordionContent>
               </AccordionItem>
@@ -665,12 +629,12 @@ export default function CreateSchedulePage() {
                    <div className="flex items-center gap-3">
                     <MapPin className="h-4 w-4 text-primary"/>
                     <span>Site Visits</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{scheduledSiteVisitsForDate.length}</Badge>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredSiteVisits.length}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                     {scheduledSiteVisitsForDate.length > 0 ? (
-                         scheduledSiteVisitsForDate.map(visit => (
+                     {filteredSiteVisits.length > 0 ? (
+                         filteredSiteVisits.map(visit => (
                             <div key={visit.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
                                 <div className="flex flex-col md:flex-row gap-3 items-start">
                                     <div className="flex-1">
@@ -709,7 +673,7 @@ export default function CreateSchedulePage() {
                             </div>
                         ))
                     ) : (
-                         <p className="text-xs text-muted-foreground text-center py-4 italic">No site visits scheduled.</p>
+                         <p className="text-xs text-muted-foreground text-center py-4 italic">No matching site visits.</p>
                     )}
                 </AccordionContent>
               </AccordionItem>
@@ -720,12 +684,12 @@ export default function CreateSchedulePage() {
                    <div className="flex items-center gap-3">
                     <FolderKanban className="h-4 w-4 text-primary"/>
                     <span>Project Work</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{activeProjects.length}</Badge>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredProjects.length}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {activeProjects && activeProjects.length > 0 ? (
-                        activeProjects.map((project) => {
+                    {filteredProjects && filteredProjects.length > 0 ? (
+                        filteredProjects.map((project) => {
                           const projectData = scheduledTasksByProject[project.id];
                           const effectiveMembers = projectData?.projectMembers || [];
                           return (
@@ -758,7 +722,7 @@ export default function CreateSchedulePage() {
                           )
                         })
                     ) : (
-                        <p className="text-xs text-muted-foreground text-center py-4 italic">No active projects found.</p>
+                        <p className="text-xs text-muted-foreground text-center py-4 italic">No matching projects found.</p>
                     )}
                 </AccordionContent>
               </AccordionItem>
@@ -769,12 +733,12 @@ export default function CreateSchedulePage() {
                    <div className="flex items-center gap-3">
                     <LifeBuoy className="h-4 w-4 text-primary"/>
                     <span>Tickets</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{scheduledTicketsForDate.length}</Badge>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredTickets.length}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {scheduledTicketsForDate.length > 0 ? (
-                        scheduledTicketsForDate.map(ticket => (
+                    {filteredTickets.length > 0 ? (
+                        filteredTickets.map(ticket => (
                             <div key={ticket.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
                                 <div className="flex flex-col md:flex-row gap-3 items-start">
                                     <div className="flex-1">
@@ -811,7 +775,7 @@ export default function CreateSchedulePage() {
                             </div>
                         ))
                     ) : (
-                         <p className="text-xs text-muted-foreground text-center py-4 italic">No tickets scheduled.</p>
+                         <p className="text-xs text-muted-foreground text-center py-4 italic">No matching tickets.</p>
                     )}
                 </AccordionContent>
               </AccordionItem>
@@ -822,12 +786,12 @@ export default function CreateSchedulePage() {
                   <div className="flex items-center gap-3">
                     <ShieldQuestion className="h-4 w-4 text-primary" />
                     <span>Troubleshooting</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{scheduledTroubleshootingsForDate.length}</Badge>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredTroubleshootings.length}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {scheduledTroubleshootingsForDate.length > 0 ? (
-                      scheduledTroubleshootingsForDate.map(session => (
+                    {filteredTroubleshootings.length > 0 ? (
+                      filteredTroubleshootings.map(session => (
                         <div key={session.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
                             <div className="flex flex-col md:flex-row gap-3 items-start">
                                 <div className="flex-1">
@@ -866,7 +830,7 @@ export default function CreateSchedulePage() {
                         </div>
                       ))
                     ) : (
-                      <p className="text-xs text-muted-foreground text-center py-4 italic">No troubleshooting sessions scheduled.</p>
+                      <p className="text-xs text-muted-foreground text-center py-4 italic">No matching sessions.</p>
                     )}
                 </AccordionContent>
               </AccordionItem>
@@ -877,12 +841,12 @@ export default function CreateSchedulePage() {
                    <div className="flex items-center gap-3">
                     <ClipboardList className="h-4 w-4 text-primary"/>
                     <span>General Tasks</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{scheduledGeneralTasksForDate.length}</Badge>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredGeneralTasks.length}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {scheduledGeneralTasksForDate.length > 0 ? (
-                        scheduledGeneralTasksForDate.map(task => (
+                    {filteredGeneralTasks.length > 0 ? (
+                        filteredGeneralTasks.map(task => (
                             <div key={task.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
                                 <div className="flex flex-col md:flex-row gap-3 items-start">
                                     <div className="flex-1">
@@ -920,7 +884,7 @@ export default function CreateSchedulePage() {
                             </div>
                         ))
                     ) : (
-                         <p className="text-xs text-muted-foreground text-center py-4 italic">No general tasks scheduled.</p>
+                         <p className="text-xs text-muted-foreground text-center py-4 italic">No matching general tasks.</p>
                     )}
                 </AccordionContent>
               </AccordionItem>
@@ -931,12 +895,12 @@ export default function CreateSchedulePage() {
                    <div className="flex items-center gap-3">
                     <ClipboardCheck className="h-4 w-4 text-primary"/>
                     <span>Inspections</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{scheduledInspectionsForDate.length}</Badge>
+                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredInspections.length}</Badge>
                   </div>
                 </AccordionTrigger>
                 <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {scheduledInspectionsForDate.length > 0 ? (
-                        scheduledInspectionsForDate.map(inspection => (
+                    {filteredInspections.length > 0 ? (
+                        filteredInspections.map(inspection => (
                             <div key={inspection.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
                                 <div className="flex flex-col md:flex-row gap-3 items-start">
                                     <div className="flex-1">
@@ -971,7 +935,7 @@ export default function CreateSchedulePage() {
                             </div>
                         ))
                     ) : (
-                         <p className="text-xs text-muted-foreground text-center py-4 italic">No inspections scheduled.</p>
+                         <p className="text-xs text-muted-foreground text-center py-4 italic">No matching inspections.</p>
                     )}
                 </AccordionContent>
               </AccordionItem>
