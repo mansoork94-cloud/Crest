@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, PlusCircle, Trash2, ChevronDown, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, ChevronDown, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -46,6 +46,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
   const [date, setDate] = useState(initialDate || groupWorkLog?.date || new Date().toISOString().split('T')[0]);
   const [timeIn, setTimeIn] = useState(groupWorkLog?.timeIn || '09:00');
   const [timeOut, setTimeOut] = useState(groupWorkLog?.timeOut || '17:00');
+  const [isSaving, setIsSaving] = useState(false);
   
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(() => {
     if (initialUserIds && initialUserIds.length > 0) return initialUserIds;
@@ -86,7 +87,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     let startMinutes = startH * 60 + startM;
     let endMinutes = endH * 60 + endM;
     
-    // If end time is earlier than or equal to start time, assume it's the next day
     if (endMinutes <= startMinutes) {
       endMinutes += 24 * 60;
     }
@@ -169,7 +169,7 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (loggedTasks.some(lt => !lt.taskId || !lt.workScopeId || lt.quantityDone == null)) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please fill all fields for each task.' });
       return;
@@ -180,6 +180,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       toast({ variant: 'destructive', title: 'Error', description: 'Please select at least one user.' });
       return;
     }
+
+    setIsSaving(true);
+    // Intentional delay for better UX transition
+    await new Promise(resolve => setTimeout(resolve, 800));
 
     const finalLoggedTasks = loggedTasks.filter(lt => lt.taskId).map(lt => ({ 
         taskId: lt.taskId!, 
@@ -256,9 +260,9 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     
     updateProject(updatedProject);
     toast({ title: groupWorkLog ? 'Daily Log Updated' : 'Daily Log Created' });
-    if (!isEmbedded) {
-        router.push(`/projects/${project.id}`);
-    } else {
+    setIsSaving(false);
+    
+    if (isEmbedded) {
         toast({ title: 'Success', description: `Work logged for ${project.name}`});
     }
   };
@@ -335,7 +339,6 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
         <div className="space-y-4">
             <Label>Tasks</Label>
             
-            {/* Table Header - Now with text-sm for better visibility */}
             <div className="hidden lg:flex items-center gap-2 px-4 py-2 text-sm font-black uppercase tracking-widest text-primary border-b mb-[-8px]">
                 <div className="flex-1">Scope</div>
                 <div className="flex-1">Task</div>
@@ -489,7 +492,10 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
             <div className="space-y-6">
                 {formFields}
                 <div className="flex justify-end">
-                    <Button onClick={handleSubmit}>{groupWorkLog ? 'Save Changes' : 'Save Daily Log'}</Button>
+                    <Button onClick={handleSubmit} disabled={isSaving}>
+                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {isSaving ? 'Saving Progress...' : (groupWorkLog ? 'Save Changes' : 'Save Daily Log')}
+                    </Button>
                 </div>
             </div>
         );
@@ -514,8 +520,9 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
                 {formFields}
                 </CardContent>
                 <CardFooter className="justify-end border-t pt-6 bg-muted/10">
-                    <Button onClick={handleSubmit} size="lg" className="min-w-[120px]">
-                        {groupWorkLog ? 'Update Log' : 'Create Log'}
+                    <Button onClick={handleSubmit} size="lg" className="min-w-[120px]" disabled={isSaving}>
+                        {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {isSaving ? 'Saving Progress...' : (groupWorkLog ? 'Update Log' : 'Create Log')}
                     </Button>
                 </CardFooter>
             </Card>
