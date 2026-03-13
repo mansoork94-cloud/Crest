@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns } from "lucide-react";
+import { PlusCircle, Trash2, Search, ArrowUp, ArrowDown, Columns, Wrench, History } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch, query, where } from 'firebase/firestore';
@@ -35,15 +34,17 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function AmcPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
-  const [selectedAmcIds, setSelectedAmcIds] = useState<string[]>([]);
+  const [selectedAmcIds, setSelectedUserIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeTab, setActiveTab] = useState('active');
   
   type SortableKey = keyof AMC;
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
@@ -137,6 +138,19 @@ export default function AmcPage() {
     return sortableItems;
   }, [filteredAmcs, sortConfig]);
 
+  const { activeAmcs, historicalAmcs } = useMemo(() => {
+    const active: AMC[] = [];
+    const historical: AMC[] = [];
+    sortedAmcs.forEach(amc => {
+      if (amc.status === 'active') {
+        active.push(amc);
+      } else {
+        historical.push(amc);
+      }
+    });
+    return { activeAmcs: active, historicalAmcs: historical };
+  }, [sortedAmcs]);
+
   const requestSort = (key: SortableKey) => {
     let direction: 'ascending' | 'descending' = 'ascending';
     if (sortConfig && sortConfig.key === key && sortConfig.direction === 'ascending') {
@@ -169,7 +183,7 @@ export default function AmcPage() {
             title: 'Batch Delete Successful',
             description: `${selectedAmcIds.length} AMC(s) have been deleted.`
         });
-        setSelectedAmcIds([]);
+        setSelectedUserIds([]);
     } catch (error: any) {
         toast({
             variant: 'destructive',
@@ -180,26 +194,103 @@ export default function AmcPage() {
     setShowBatchDeleteConfirm(false);
   };
 
-  const handleSelectAll = (checked: boolean | 'indeterminate') => {
+  const handleSelectAllInTab = (list: AMC[]) => (checked: boolean | 'indeterminate') => {
+    const ids = list.map(a => a.id);
     if (checked === true) {
-      setSelectedAmcIds(sortedAmcs?.map(c => c.id) || []);
+      setSelectedUserIds(prev => [...new Set([...prev, ...ids])]);
     } else {
-      setSelectedAmcIds([]);
+      setSelectedUserIds(prev => prev.filter(id => !ids.includes(id)));
     }
   };
 
   const handleSelect = (amcId: string, checked: boolean) => {
-    setSelectedAmcIds(prev =>
-      checked ? [...prev, amcId] : prev.filter(id => id !== id)
+    setSelectedUserIds(prev =>
+      checked ? [...prev, amcId] : prev.filter(id => id !== amcId)
     );
   };
 
-  const numSelected = selectedAmcIds.length;
-  const allSelected = sortedAmcs && sortedAmcs.length > 0 && numSelected === sortedAmcs.length;
-  const isIndeterminate = numSelected > 0 && numSelected < (sortedAmcs?.length || 0);
-  
-  const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
-  const colSpan = (canManage ? 1 : 0) + 2 + visibleColumnsCount;
+  const renderAmcTable = (amcList: AMC[]) => {
+    const allInTabSelected = amcList.length > 0 && amcList.every(a => selectedAmcIds.includes(a.id));
+    const isTabIndeterminate = amcList.some(a => selectedAmcIds.includes(a.id)) && !allInTabSelected;
+    const visibleColumnsCount = Object.values(columnVisibility).filter(Boolean).length;
+    const colSpan = (canManage ? 1 : 0) + 2 + visibleColumnsCount;
+
+    return (
+      <Table>
+        <TableHeader>
+          <TableRow>
+            {canManage && (
+                <TableHead className="w-[50px] px-4">
+                <Checkbox
+                    checked={allInTabSelected ? true : isTabIndeterminate ? 'indeterminate' : false}
+                    onCheckedChange={handleSelectAllInTab(amcList)}
+                    aria-label="Select all AMCs in tab"
+                />
+                </TableHead>
+            )}
+            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
+            <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
+            {columnVisibility.amcType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
+            {columnVisibility.siteType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('siteType')}>Site Type {getSortIndicator('siteType')}</Button></TableHead>}
+            {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('mccId')}>Entity ID {getSortIndicator('mccId')}</Button></TableHead>}
+            {columnVisibility.ppmLevel && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('ppmFrequency')}>PPM Level {getSortIndicator('ppmFrequency')}</Button></TableHead>}
+            {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
+            {columnVisibility.entityStatus && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}
+            {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {amcList.length > 0 ? (
+            amcList.map(amc => (
+              <TableRow 
+                key={amc.id} 
+                data-state={selectedAmcIds.includes(amc.id) ? "selected" : ""}
+                onClick={() => router.push(`/amc/${amc.id}`)} 
+                className="cursor-pointer"
+              >
+                {canManage && (
+                    <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                    <Checkbox
+                        checked={selectedAmcIds.includes(amc.id)}
+                        onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
+                        aria-label={`Select AMC for ${amc.clientName}`}
+                    />
+                    </TableCell>
+                )}
+                <TableCell className="font-medium">{amc.name}</TableCell>
+                <TableCell className="font-medium">{amc.clientName}</TableCell>
+                {columnVisibility.amcType && <TableCell className="hidden md:table-cell">{amc.amcType}</TableCell>}
+                {columnVisibility.siteType && <TableCell className="hidden md:table-cell">{amc.siteType || 'N/A'}</TableCell>}
+                {columnVisibility.mccId && <TableCell className="hidden md:table-cell">{amc.mccId || 'N/A'}</TableCell>}
+                {columnVisibility.ppmLevel && <TableCell>
+                  {(() => {
+                    const totalPpm = amc.ppmVisits?.length || 0;
+                    const completedPpm = amc.ppmVisits?.filter(v => v.status === 'Completed').length || 0;
+                    return totalPpm > 0 ? `${completedPpm} / ${totalPpm}` : 'N/A';
+                  })()}
+                </TableCell>}
+                {columnVisibility.status &&
+                  <TableCell>
+                    <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                      {amc.status}
+                    </Badge>
+                  </TableCell>
+                }
+                {columnVisibility.entityStatus && <TableCell className="hidden lg:table-cell">{amc.entityStatus || 'N/A'}</TableCell>}
+                {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell text-xs">{amc.createdAt ? format(new Date(amc.createdAt), 'MMM dd, yyyy p') : 'N/A'}</TableCell>}
+              </TableRow>
+            ))
+          ) : (
+            <TableRow>
+              <TableCell colSpan={colSpan} className="text-center h-24">
+                {searchTerm ? 'No search results found.' : 'No AMCs found in this category.'}
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      </Table>
+    );
+  };
 
   return (
     <div>
@@ -213,9 +304,9 @@ export default function AmcPage() {
         </Button>
       </div>
 
-      {canManage && numSelected > 0 && (
+      {canManage && selectedAmcIds.length > 0 && (
         <div className="flex items-center justify-between mb-4 bg-muted p-2 rounded-md border">
-            <span className="text-sm font-medium pl-2">{numSelected} AMC{numSelected > 1 ? 's' : ''} selected</span>
+            <span className="text-sm font-medium pl-2">{selectedAmcIds.length} AMC{selectedAmcIds.length > 1 ? 's' : ''} selected</span>
             <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
                 <Trash2 className="mr-2 h-4 w-4" />
                 Delete Selected
@@ -241,7 +332,7 @@ export default function AmcPage() {
             </div>
           ) : (
             <>
-              <div className="flex items-center justify-between py-4">
+              <div className="flex items-center py-4">
                   <div className="relative w-full max-w-sm">
                       <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                       <Input
@@ -251,103 +342,63 @@ export default function AmcPage() {
                           className="pl-8"
                       />
                   </div>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="outline">
-                        <Columns className="mr-2 h-4 w-4" /> Columns
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
-                      <DropdownMenuSeparator />
-                      {Object.keys(columnVisibility).map((key) => (
-                        <DropdownMenuCheckboxItem
-                          key={key}
-                          className="capitalize"
-                          checked={columnVisibility[key as keyof typeof columnVisibility]}
-                          onCheckedChange={(value) =>
-                            handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
-                          }
-                        >
-                          {key === 'mccId' ? 'Entity ID' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
-                        </DropdownMenuCheckboxItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
               </div>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    {canManage && (
-                        <TableHead className="w-[50px] px-4">
-                        <Checkbox
-                            checked={allSelected ? true : isIndeterminate ? 'indeterminate' : false}
-                            onCheckedChange={handleSelectAll}
-                            aria-label="Select all AMCs"
-                        />
-                        </TableHead>
-                    )}
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('name')}>AMC Name {getSortIndicator('name')}</Button></TableHead>
-                    <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>
-                    {columnVisibility.amcType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('amcType')}>AMC Type {getSortIndicator('amcType')}</Button></TableHead>}
-                    {columnVisibility.siteType && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('siteType')}>Site Type {getSortIndicator('siteType')}</Button></TableHead>}
-                    {columnVisibility.mccId && <TableHead className="hidden md:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('mccId')}>Entity ID {getSortIndicator('mccId')}</Button></TableHead>}
-                    {columnVisibility.ppmLevel && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('ppmFrequency')}>PPM Level {getSortIndicator('ppmFrequency')}</Button></TableHead>}
-                    {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
-                    {columnVisibility.entityStatus && <TableHead className="hidden lg:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('entityStatus')}>Entity Status {getSortIndicator('entityStatus')}</Button></TableHead>}
-                    {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell"><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sortedAmcs && sortedAmcs.length > 0 ? (
-                    sortedAmcs.map(amc => (
-                      <TableRow 
-                        key={amc.id} 
-                        data-state={selectedAmcIds.includes(amc.id) ? "selected" : ""}
-                        onClick={() => router.push(`/amc/${amc.id}`)} 
-                        className="cursor-pointer"
-                      >
-                        {canManage && (
-                            <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                            <Checkbox
-                                checked={selectedAmcIds.includes(amc.id)}
-                                onCheckedChange={(checked) => handleSelect(amc.id, !!checked)}
-                                aria-label={`Select AMC for ${amc.clientName}`}
-                            />
-                            </TableCell>
-                        )}
-                        <TableCell className="font-medium">{amc.name}</TableCell>
-                        <TableCell className="font-medium">{amc.clientName}</TableCell>
-                        {columnVisibility.amcType && <TableCell className="hidden md:table-cell">{amc.amcType}</TableCell>}
-                        {columnVisibility.siteType && <TableCell className="hidden md:table-cell">{amc.siteType || 'N/A'}</TableCell>}
-                        {columnVisibility.mccId && <TableCell className="hidden md:table-cell">{amc.mccId || 'N/A'}</TableCell>}
-                        {columnVisibility.ppmLevel && <TableCell>
-                          {(() => {
-                            const totalPpm = amc.ppmVisits?.length || 0;
-                            const completedPpm = amc.ppmVisits?.filter(v => v.status === 'Completed').length || 0;
-                            return totalPpm > 0 ? `${completedPpm} / ${totalPpm}` : 'N/A';
-                          })()}
-                        </TableCell>}
-                        {columnVisibility.status &&
-                          <TableCell>
-                            <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
-                              {amc.status}
-                            </Badge>
-                          </TableCell>
-                        }
-                        {columnVisibility.entityStatus && <TableCell className="hidden lg:table-cell">{amc.entityStatus || 'N/A'}</TableCell>}
-                        {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell text-xs">{amc.createdAt ? format(new Date(amc.createdAt), 'MMM dd, yyyy p') : 'N/A'}</TableCell>}
-                      </TableRow>
-                    ))
-                  ) : (
-                    <TableRow>
-                      <TableCell colSpan={colSpan} className="text-center">
-                        No AMCs found.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
+
+              <Tabs value={activeTab} onValueChange={setActiveTab}>
+                <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
+                    <TabsList className="grid w-full grid-cols-2 max-w-[400px] bg-muted p-1">
+                        <TabsTrigger 
+                            value="active" 
+                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        >
+                            <Wrench className="h-4 w-4" />
+                            Active
+                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{activeAmcs.length}</Badge>
+                        </TabsTrigger>
+                        <TabsTrigger 
+                            value="historical" 
+                            className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
+                        >
+                            <History className="h-4 w-4" />
+                            Historical
+                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{historicalAmcs.length}</Badge>
+                        </TabsTrigger>
+                    </TabsList>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                        <Button variant="outline">
+                            <Columns className="mr-2 h-4 w-4" /> Columns
+                        </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Toggle columns</DropdownMenuLabel>
+                        <DropdownMenuSeparator />
+                        {Object.keys(columnVisibility).map((key) => (
+                            <DropdownMenuCheckboxItem
+                            key={key}
+                            className="capitalize"
+                            checked={columnVisibility[key as keyof typeof columnVisibility]}
+                            onCheckedChange={(value) =>
+                                handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)
+                            }
+                            >
+                            {key === 'mccId' ? 'Entity ID' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                </div>
+                <TabsContent value="active" className="mt-0">
+                  <div className="rounded-md border overflow-hidden">
+                    {renderAmcTable(activeAmcs)}
+                  </div>
+                </TabsContent>
+                <TabsContent value="historical" className="mt-0">
+                  <div className="rounded-md border overflow-hidden">
+                    {renderAmcTable(historicalAmcs)}
+                  </div>
+                </TabsContent>
+              </Tabs>
             </>
           )}
         </CardContent>
@@ -358,7 +409,7 @@ export default function AmcPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the {numSelected} selected AMCs. This action cannot be undone.
+              This will permanently delete the {selectedAmcIds.length} selected AMCs. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
