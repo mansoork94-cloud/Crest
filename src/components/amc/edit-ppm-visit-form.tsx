@@ -98,7 +98,7 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
         <CardDescription>Update details for the visit scheduled on {format(new Date(visit.scheduledDate), 'MMM dd, yyyy')}.</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-6 py-4">
-        <div className="grid grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="grid gap-2">
                 <Label htmlFor="scheduledDate">Scheduled Date</Label>
                 <Input
@@ -119,18 +119,18 @@ export default function EditPpmVisitForm({ amcId, visit, onSave, onCancel }: Edi
                     </SelectContent>
                 </Select>
             </div>
+            <div className="grid gap-2">
+                <Label htmlFor="completionDate">Completion Date</Label>
+                <Input 
+                id="completionDate"
+                type="date"
+                disabled={formData.status !== 'Completed'}
+                className={cn(formData.status !== 'Completed' && "bg-muted opacity-50 cursor-not-allowed")}
+                value={formData.completionDate || ''}
+                onChange={(e) => setFormData(prev => ({...prev, completionDate: e.target.value}))}
+                />
+            </div>
         </div>
-        {formData.status === 'Completed' && (
-        <div className="grid gap-2">
-            <Label htmlFor="completionDate">Completion Date</Label>
-            <Input 
-            id="completionDate"
-            type="date"
-            value={formData.completionDate || ''}
-            onChange={(e) => setFormData(prev => ({...prev, completionDate: e.target.value}))}
-            />
-        </div>
-        )}
 
         <div className="space-y-4">
             <div className="flex items-center justify-between">
