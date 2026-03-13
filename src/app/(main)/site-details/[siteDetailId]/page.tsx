@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -385,6 +385,8 @@ export default function SiteDetailPage() {
         return <div>Site Detail not found.</div>;
     }
 
+    const isVerified = siteDetail.verificationStatus === 'Verified';
+
     return (
         <div>
             <Button variant="ghost" onClick={() => router.back()} className="mb-6">
@@ -404,9 +406,10 @@ export default function SiteDetailPage() {
                             </div>
                             <CardDescription className="mt-1">Details for the site with {siteDetail.clientName}.</CardDescription>
                         </div>
-                        <Button asChild>
+                        <Button asChild variant={isVerified ? "outline" : "default"}>
                             <Link href={`/site-details/${siteDetail.id}/edit`}>
-                                <Edit className="mr-2 h-4 w-4" /> Edit
+                                {isVerified ? <Lock className="mr-2 h-4 w-4" /> : <Edit className="mr-2 h-4 w-4" />}
+                                {isVerified ? "View Locked Site" : "Edit"}
                             </Link>
                         </Button>
                     </div>
@@ -447,22 +450,22 @@ export default function SiteDetailPage() {
                                 <TabsTrigger value="other-devices" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Package className="h-4 w-4" /> Other Devices</TabsTrigger>
                             </TabsList>
                             <div className="flex items-center gap-2">
-                                {activeTab === 'nvrs' && ( siteDetail.siteType === 'CCTV' ? (<Button asChild><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add NVRs.</p></TooltipContent></Tooltip></TooltipProvider>))}
+                                {activeTab === 'nvrs' && ( siteDetail.siteType === 'CCTV' ? (<Button asChild disabled={isVerified}><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add NVRs.</p></TooltipContent></Tooltip></TooltipProvider>))}
                                 {activeTab === 'cameras' && (siteDetail.siteType === 'CCTV' ? (
                                     <div className="flex items-center gap-2">
-                                        <Button asChild variant="outline">
+                                        <Button asChild variant="outline" disabled={isVerified}>
                                             <Link href={`/site-details/${siteDetailId}/cameras/import`}>
                                                 <Upload className="mr-2 h-4 w-4" /> Import
                                             </Link>
                                         </Button>
-                                        <Button asChild>
+                                        <Button asChild disabled={isVerified}>
                                             <Link href={`/site-details/${siteDetailId}/cameras/new`}>
                                                 <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
                                             </Link>
                                         </Button>
                                     </div>
                                 ) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add cameras.</p></TooltipContent></Tooltip></TooltipProvider>))}
-                                {activeTab === 'other-devices' && (<Button asChild><Link href={`/site-details/${siteDetailId}/other-devices/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add Device</Link></Button>)}
+                                {activeTab === 'other-devices' && (<Button asChild disabled={isVerified}><Link href={`/site-details/${siteDetailId}/other-devices/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add Device</Link></Button>)}
                             </div>
                         </div>
                     </CardHeader>
@@ -472,12 +475,12 @@ export default function SiteDetailPage() {
                                 <div className="flex items-center justify-between mb-2">
                                     <div/>
                                     <div className="flex items-center gap-2">
-                                      {numSelectedNvrs > 0 && (<Button variant="destructive" size="sm" onClick={() => setShowNvrBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedNvrs})</Button>)}
+                                      {numSelectedNvrs > 0 && !isVerified && (<Button variant="destructive" size="sm" onClick={() => setShowNvrBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedNvrs})</Button>)}
                                       <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
                                             {Object.entries(nvrColumnVisibility).map(([key, value]) => (
-                                                <DropdownMenuCheckboxItem key={key} checked={value} onCheckedChange={(val) => handleNvrColumnVisibilityChange(key as keyof typeof nvrColumnVisibility, !!val)}>
+                                                <DropdownMenuCheckboxItem key={key} checked={value as boolean} onCheckedChange={(val) => handleNvrColumnVisibilityChange(key as keyof typeof nvrColumnVisibility, !!val)}>
                                                     {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
                                                 </DropdownMenuCheckboxItem>
                                             ))}
@@ -489,7 +492,7 @@ export default function SiteDetailPage() {
                                     <Table>
                                         <TableHeader>
                                             <TableRow>
-                                                <TableHead className="w-[50px] px-4"><Checkbox checked={allNvrsSelected ? true : (areNvrsIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleNvrSelectAll} /></TableHead>
+                                                {!isVerified && <TableHead className="w-[50px] px-4"><Checkbox checked={allNvrsSelected ? true : (areNvrsIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleNvrSelectAll} /></TableHead>}
                                                 <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('nvrNumber')}>NVR Number {getSortIndicator('nvrNumber', nvrSortConfig)}</Button></TableHead>
                                                 {nvrColumnVisibility.totalChannels && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('totalChannels')}>Total Camera Number {getSortIndicator('totalChannels', nvrSortConfig)}</Button></TableHead>}
                                                 <TableHead><Button variant="ghost" className="p-0" onClick={() => requestNvrSort('brand')}>Brand {getSortIndicator('brand', nvrSortConfig)}</Button></TableHead>
@@ -504,7 +507,8 @@ export default function SiteDetailPage() {
                                         </TableHeader>
                                         <TableBody>
                                             {sortedNvrs.length > 0 ? (sortedNvrs.map(nvr => (
-                                                <TableRow key={nvr.id}><TableCell className="px-4"><Checkbox checked={selectedNvrIds.includes(nvr.id)} onCheckedChange={(checked) => handleNvrSelect(nvr.id, !!checked)} /></TableCell>
+                                                <TableRow key={nvr.id}>
+                                                    {!isVerified && <TableCell className="px-4"><Checkbox checked={selectedNvrIds.includes(nvr.id)} onCheckedChange={(checked) => handleNvrSelect(nvr.id, !!checked)} /></TableCell>}
                                                     <TableCell className="font-medium">{nvr.nvrNumber}</TableCell>
                                                     {nvrColumnVisibility.totalChannels && <TableCell>{nvr.totalChannels ?? '0'}</TableCell>}
                                                     <TableCell>{nvr.brand || 'N/A'}</TableCell>
@@ -514,7 +518,13 @@ export default function SiteDetailPage() {
                                                     {nvrColumnVisibility.firmwareVersion && <TableCell>{nvr.firmwareVersion || 'N/A'}</TableCell>}
                                                     {nvrColumnVisibility.username && <TableCell>{nvr.username || 'N/A'}</TableCell>}
                                                     {nvrColumnVisibility.password && <TableCell>{nvr.password || 'N/A'}</TableCell>}
-                                                    <TableCell className="text-right"><Button variant="ghost" size="icon" asChild><Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}><Edit className="h-4 w-4" /></Link></Button></TableCell>
+                                                    <TableCell className="text-right">
+                                                        <Button variant="ghost" size="icon" asChild>
+                                                            <Link href={`/site-details/${siteDetailId}/nvrs/${nvr.id}/edit`}>
+                                                                {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
+                                                            </Link>
+                                                        </Button>
+                                                    </TableCell>
                                                 </TableRow>
                                             ))) : (<TableRow><TableCell colSpan={11} className="text-center h-24">No NVRs added to this site yet.</TableCell></TableRow>)}
                                         </TableBody>
@@ -548,12 +558,12 @@ export default function SiteDetailPage() {
                                       </DropdownMenu>
                                   </div>
                                   <div className="flex items-center gap-2">
-                                     {numSelectedCameras > 0 && (<Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedCameras})</Button>)}
+                                     {numSelectedCameras > 0 && !isVerified && (<Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedCameras})</Button>)}
                                      <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
                                             {Object.entries(cameraColumnVisibility).map(([key, value]) => (
-                                                <DropdownMenuCheckboxItem key={key} checked={value} onCheckedChange={(val) => handleCameraColumnVisibilityChange(key as keyof typeof cameraColumnVisibility, !!val)}>
+                                                <DropdownMenuCheckboxItem key={key} checked={value as boolean} onCheckedChange={(val) => handleCameraColumnVisibilityChange(key as keyof typeof cameraColumnVisibility, !!val)}>
                                                     {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
                                                 </DropdownMenuCheckboxItem>
                                             ))}
@@ -576,7 +586,7 @@ export default function SiteDetailPage() {
                                 {areCamerasLoading ? <Skeleton className="h-48 w-full mt-4" /> : (
                                     <Table>
                                         <TableHeader><TableRow>
-                                            <TableHead className="w-[50px] px-4"><Checkbox checked={allCamerasSelected ? true : (areCamerasIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleCameraSelectAll} /></TableHead>
+                                            {!isVerified && <TableHead className="w-[50px] px-4"><Checkbox checked={allCamerasSelected ? true : (areCamerasIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleCameraSelectAll} /></TableHead>}
                                             <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('name')}>Name {getSortIndicator('name', cameraSortConfig)}</Button></TableHead>
                                             {cameraColumnVisibility.level && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('level')}>Level {getSortIndicator('level', cameraSortConfig)}</Button></TableHead>}
                                             {cameraColumnVisibility.brand && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestCameraSort('brand')}>Brand {getSortIndicator('brand', cameraSortConfig)}</Button></TableHead>}
@@ -595,7 +605,7 @@ export default function SiteDetailPage() {
                                         </TableRow></TableHeader>
                                         <TableBody>{filteredAndSortedCameras.length > 0 ? (filteredAndSortedCameras.map(camera => (
                                             <TableRow key={camera.id}>
-                                                <TableCell className="px-4"><Checkbox checked={selectedCameraIds.includes(camera.id)} onCheckedChange={(checked) => handleCameraSelect(camera.id, !!checked)} /></TableCell>
+                                                {!isVerified && <TableCell className="px-4"><Checkbox checked={selectedCameraIds.includes(camera.id)} onCheckedChange={(checked) => handleCameraSelect(camera.id, !!checked)} /></TableCell>}
                                                 <TableCell className="font-medium">{camera.name}</TableCell>
                                                 {cameraColumnVisibility.level && <TableCell>{camera.level || 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.brand && <TableCell>{camera.brand || 'N/A'}</TableCell>}
@@ -610,7 +620,13 @@ export default function SiteDetailPage() {
                                                 {cameraColumnVisibility.location && <TableCell>{camera.location || 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.username && <TableCell>{camera.username || 'N/A'}</TableCell>}
                                                 {cameraColumnVisibility.password && <TableCell>{camera.password || 'N/A'}</TableCell>}
-                                                <TableCell className="text-right"><Button variant="ghost" size="icon" asChild><Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}><Edit className="h-4 w-4" /></Link></Button></TableCell>
+                                                <TableCell className="text-right">
+                                                    <Button variant="ghost" size="icon" asChild>
+                                                        <Link href={`/site-details/${siteDetailId}/cameras/${camera.id}/edit`}>
+                                                            {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
+                                                        </Link>
+                                                    </Button>
+                                                </TableCell>
                                             </TableRow>
                                         ))) : (<TableRow><TableCell colSpan={17} className="text-center h-24">{isAnyCameraFilterActive ? "No cameras match your filters." : "No cameras added to this site yet."}</TableCell></TableRow>)}
                                         </TableBody>
@@ -620,7 +636,7 @@ export default function SiteDetailPage() {
                            <div className="flex items-center justify-between mb-2">
                                 <div/>
                                 <div className="flex items-center gap-2">
-                                    {numSelectedOtherDevices > 0 && (<Button variant="destructive" size="sm" onClick={() => setShowOtherDeviceBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedOtherDevices})</Button>)}
+                                    {numSelectedOtherDevices > 0 && !isVerified && (<Button variant="destructive" size="sm" onClick={() => setShowOtherDeviceBatchDeleteConfirm(true)}><Trash2 className="mr-2 h-4 w-4" /> Delete ({numSelectedOtherDevices})</Button>)}
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
@@ -634,7 +650,7 @@ export default function SiteDetailPage() {
                             {areOtherDevicesLoading ? <Skeleton className="h-48 w-full" /> : (
                                 <Table>
                                     <TableHeader><TableRow>
-                                        <TableHead className="w-[50px] px-4"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll}/></TableHead>
+                                        {!isVerified && <TableHead className="w-[50px] px-4"><Checkbox checked={allOtherDevicesSelected ? true : (areOtherDevicesIndeterminate ? 'indeterminate' : false)} onCheckedChange={handleOtherDeviceSelectAll}/></TableHead>}
                                         <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('device')}>Device {getSortIndicator('device', otherDeviceSortConfig)}</Button></TableHead>
                                         {otherDeviceColumnVisibility.brand && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('brand')}>Brand {getSortIndicator('brand', otherDeviceSortConfig)}</Button></TableHead>}
                                         <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('quantity')}>Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</Button></TableHead>
@@ -643,13 +659,20 @@ export default function SiteDetailPage() {
                                         <TableHead className="text-right">Actions</TableHead>
                                     </TableRow></TableHeader>
                                     <TableBody>{sortedOtherDevices.length > 0 ? (sortedOtherDevices.map(device => (
-                                        <TableRow key={device.id}><TableCell className="px-4"><Checkbox checked={selectedOtherDeviceIds.includes(device.id)} onCheckedChange={(checked) => handleOtherDeviceSelect(device.id, !!checked)} /></TableCell>
+                                        <TableRow key={device.id}>
+                                            {!isVerified && <TableCell className="px-4"><Checkbox checked={selectedOtherDeviceIds.includes(device.id)} onCheckedChange={(checked) => handleOtherDeviceSelect(device.id, !!checked)} /></TableCell>}
                                             <TableCell className="font-medium">{device.device}</TableCell>
                                             {otherDeviceColumnVisibility.brand && <TableCell>{device.brand || 'N/A'}</TableCell>}
                                             <TableCell>{device.quantity ?? 'N/A'}</TableCell>
                                             {otherDeviceColumnVisibility.model && <TableCell>{device.model || 'N/A'}</TableCell>}
                                             {otherDeviceColumnVisibility.firmware && <TableCell>{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.device === 'Screen' && device.firmware ? `${device.firmware}"` : device.firmware || 'N/A'}</TableCell>}
-                                            <TableCell className="text-right"><Button variant="ghost" size="icon" asChild><Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}><Edit className="h-4 w-4" /></Link></Button></TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="ghost" size="icon" asChild>
+                                                    <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
+                                                        {isVerified ? <Eye className="h-4 w-4" /> : <Edit className="h-4 w-4" />}
+                                                    </Link>
+                                                </Button>
+                                            </TableCell>
                                         </TableRow>
                                     ))) : (<TableRow><TableCell colSpan={7} className="text-center h-24">No other devices added to this site yet.</TableCell></TableRow>)}</TableBody>
                                 </Table>)}

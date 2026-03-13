@@ -22,7 +22,7 @@ import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, SiteDetail, SiteDetailType, AMCType, AMC } from '@/lib/types';
@@ -33,6 +33,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Separator } from '@/components/ui/separator';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Switch } from '@/components/ui/switch';
+import { Badge } from '@/components/ui/badge';
 
 const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
@@ -111,6 +112,9 @@ export default function EditSiteDetailPage() {
   const siteType = form.watch('siteType');
   const amcType = form.watch('amcType');
   const verificationStatus = form.watch('verificationStatus');
+  
+  // Logic: Site is locked if Verified
+  const isLocked = verificationStatus === 'Verified';
 
   useEffect(() => {
     if (selectedClientId && clients && !isSiteDetailLoading) {
@@ -169,7 +173,7 @@ export default function EditSiteDetailPage() {
   const longitude = form.watch('longitude');
 
   function onSubmit(values: z.infer<typeof siteDetailSchema>) {
-    if (!firestore || !siteDetail) return;
+    if (!firestore || !siteDetail || isLocked) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
     if (!selectedClient) {
@@ -204,7 +208,7 @@ export default function EditSiteDetailPage() {
   }
 
   const isLoading = isSiteDetailLoading || isClientsLoading || isProjectsLoading || isAmcsLoading;
-  const canVerify = profile?.role === 'admin' || profile?.role === 'manager';
+  const isAdminOrManager = profile?.role === 'admin' || profile?.role === 'manager';
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
@@ -230,8 +234,13 @@ export default function EditSiteDetailPage() {
                         <CardDescription>
                             Update details for {siteDetail.name}.
                         </CardDescription>
+                        {isLocked && (
+                            <Badge variant="destructive" className="mt-2 gap-1.5 uppercase font-black text-[10px] tracking-widest">
+                                <Lock className="h-3 w-3" /> Locked - Verified
+                            </Badge>
+                        )}
                     </div>
-                    {canVerify && (
+                    {isAdminOrManager && (
                         <FormField
                             control={form.control}
                             name="verificationStatus"
@@ -263,7 +272,7 @@ export default function EditSiteDetailPage() {
                             <FormItem className="flex flex-col">
                                 <FormLabel>Site Name</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="e.g. Downtown Office" {...field} className="h-10" />
+                                    <Input placeholder="e.g. Downtown Office" {...field} className="h-10" disabled={isLocked} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -283,6 +292,7 @@ export default function EditSiteDetailPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                    disabled={isLocked}
                                                 >
                                                     {field.value
                                                         ? clients?.find(client => client.id === field.value)?.name
@@ -342,6 +352,7 @@ export default function EditSiteDetailPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                disabled={isLocked}
                                             >
                                                 {field.value
                                                     ? siteTypes.find(type => type === field.value)
@@ -396,7 +407,7 @@ export default function EditSiteDetailPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                disabled={!selectedClientId || clientProjects.length === 0}
+                                                disabled={isLocked || !selectedClientId || clientProjects.length === 0}
                                             >
                                                 {field.value
                                                     ? clientProjects.find(project => project.id === field.value)?.name
@@ -449,7 +460,7 @@ export default function EditSiteDetailPage() {
                             <FormItem className="flex flex-col">
                                 <FormLabel>On-site Contact (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="John Doe" {...field} className="h-10" />
+                                    <Input placeholder="John Doe" {...field} className="h-10" disabled={isLocked} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -462,7 +473,7 @@ export default function EditSiteDetailPage() {
                             <FormItem className="flex flex-col">
                                 <FormLabel>Contact Phone (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="+971 50 123 4567" {...field} className="h-10" />
+                                    <Input placeholder="+971 50 123 4567" {...field} className="h-10" disabled={isLocked} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -477,7 +488,7 @@ export default function EditSiteDetailPage() {
                             <FormItem className="flex flex-col">
                                 <FormLabel>Address (Optional)</FormLabel>
                                 <FormControl>
-                                    <Input placeholder="123 Main St, Dubai, UAE" {...field} className="h-10" />
+                                    <Input placeholder="123 Main St, Dubai, UAE" {...field} className="h-10" disabled={isLocked} />
                                 </FormControl>
                                 <FormMessage />
                             </FormItem>
@@ -486,19 +497,21 @@ export default function EditSiteDetailPage() {
                         <div className="grid gap-2">
                             <FormLabel>Location (Optional)</FormLabel>
                             <div className="flex items-center gap-4 h-10">
-                                <Button variant="outline" type="button" onClick={handlePinLocation} className="h-10 flex-1">
+                                <Button variant="outline" type="button" onClick={handlePinLocation} className="h-10 flex-1" disabled={isLocked}>
                                     <MapPin className="mr-2 h-4 w-4" />
                                     Pin Current Location
                                 </Button>
                                 {latitude && longitude && (
                                     <div className="text-sm text-muted-foreground flex items-center gap-2">
                                         <span>Pinned</span>
-                                        <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
-                                            form.setValue('latitude', undefined);
-                                            form.setValue('longitude', undefined);
-                                        }}>
-                                            <X className="h-4 w-4"/>
-                                        </Button>
+                                        {!isLocked && (
+                                            <Button variant="ghost" size="icon" className="h-6 w-6" type="button" onClick={() => {
+                                                form.setValue('latitude', undefined);
+                                                form.setValue('longitude', undefined);
+                                            }}>
+                                                <X className="h-4 w-4"/>
+                                            </Button>
+                                        )}
                                     </div>
                                 )}
                             </div>
@@ -520,6 +533,7 @@ export default function EditSiteDetailPage() {
                                             onValueChange={field.onChange}
                                             value={field.value}
                                             className="flex items-center space-x-4 pt-2"
+                                            disabled={isLocked}
                                         >
                                             {amcTypes.map((type) => (
                                                 <FormItem key={type} className="flex items-center space-x-2 space-y-0">
@@ -548,8 +562,8 @@ export default function EditSiteDetailPage() {
                                             <Input 
                                                 placeholder="Enter Entity ID" 
                                                 {...field} 
-                                                readOnly={amcType === 'ADMCC'}
-                                                className={cn("h-10", amcType === 'ADMCC' && "bg-muted")}
+                                                readOnly={isLocked || amcType === 'ADMCC'}
+                                                className={cn("h-10", (isLocked || amcType === 'ADMCC') && "bg-muted")}
                                             />
                                         </FormControl>
                                         <FormMessage />
@@ -598,7 +612,7 @@ export default function EditSiteDetailPage() {
                                     <FormItem>
                                         <FormLabel>Total NVRs</FormLabel>
                                         <FormControl>
-                                            <Input type="number" min="0" placeholder="0" value={field.value ?? ''} onChange={field.onChange} className="h-10" />
+                                            <Input type="number" min="0" placeholder="0" value={field.value ?? ''} onChange={field.onChange} className="h-10" disabled={isLocked} />
                                         </FormControl>
                                         <FormMessage />
                                     </FormItem>
@@ -615,17 +629,20 @@ export default function EditSiteDetailPage() {
                         <FormItem>
                             <FormLabel>Notes (Optional)</FormLabel>
                             <FormControl>
-                                <Textarea placeholder="Enter any additional details about the site..." {...field} />
+                                <Textarea placeholder="Enter any additional details about the site..." {...field} disabled={isLocked} />
                             </FormControl>
                             <FormMessage />
                         </FormItem>
                         )}
                     />
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                        </Button>
-                    </div>
+                    
+                    {!isLocked && (
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
+                    )}
                 </form>
             </CardContent>
         </Card>
