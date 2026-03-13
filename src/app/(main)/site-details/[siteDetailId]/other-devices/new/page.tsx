@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -13,7 +14,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase, updateDocumentNonBlocking } from '@/firebase';
+import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -33,7 +34,7 @@ import {
   DialogTitle,
   DialogClose,
 } from '@/components/ui/dialog';
-import type { OtherDeviceBrand } from '@/lib/types';
+import type { OtherDeviceBrand, SiteDetail } from '@/lib/types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -45,6 +46,7 @@ import {
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Skeleton } from '@/components/ui/skeleton';
 
 
 const otherDeviceSchema = z.object({
@@ -73,6 +75,9 @@ export default function NewOtherDevicePage() {
   const [showWarning, setShowWarning] = useState(false);
   const [pendingData, setPendingData] = useState<z.infer<typeof otherDeviceSchema> | null>(null);
 
+  const siteDetailRef = useMemoFirebase(() => (firestore ? doc(firestore, 'siteDetails', siteDetailId) : null), [firestore, siteDetailId]);
+  const { data: siteDetail, isLoading: isSiteDetailLoading } = useDoc<SiteDetail>(siteDetailRef);
+
   const brandsCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceBrands') : null), [firestore]);
   const { data: otherDeviceBrands, isLoading: areBrandsLoading } = useCollection<OtherDeviceBrand>(brandsCollectionRef);
 
@@ -88,6 +93,17 @@ export default function NewOtherDevicePage() {
   });
 
   useLeavePrompt(form.formState.isDirty);
+
+  useEffect(() => {
+    if (siteDetail?.verificationStatus === 'Verified') {
+        toast({
+            variant: "destructive",
+            title: "Access Denied",
+            description: "Cannot add devices to a verified site.",
+        });
+        router.replace(`/site-details/${siteDetailId}?tab=other-devices`);
+    }
+  }, [siteDetail, router, siteDetailId, toast]);
 
   const watchedDevice = form.watch('device');
   const watchedBrand = form.watch('brand');
@@ -176,7 +192,7 @@ export default function NewOtherDevicePage() {
   };
 
   const proceedWithSubmit = (values: z.infer<typeof otherDeviceSchema>) => {
-    if (!firestore || !siteDetailId) return;
+    if (!firestore || !siteDetailId || siteDetail?.verificationStatus === 'Verified') return;
 
     const dataToSubmit: { [key: string]: any } = {
         device: values.device,
@@ -218,6 +234,12 @@ export default function NewOtherDevicePage() {
     } else {
         proceedWithSubmit(values);
     }
+  }
+
+  const isLoading = isSiteDetailLoading || areBrandsLoading;
+
+  if (isLoading) {
+    return <Skeleton className="h-screen w-full" />
   }
 
   return (
@@ -351,6 +373,7 @@ export default function NewOtherDevicePage() {
                                             <FormControl>
                                                 <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!watchedBrand}>
                                                     {field.value || "Select model"}
+                                                    <Checl className={cn("mr-2 h-4 w-4", model === field.value ? "opacity-100" : "opacity-0")} />
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>

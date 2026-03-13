@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -18,7 +19,7 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Trash2, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { NVR, SiteDetail, NVRBrand } from '@/lib/types';
@@ -38,6 +39,7 @@ import {
 } from '@/components/ui/dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
 
 const hddSchema = z.object({
   size: z.string().min(1, 'Size is required'),
@@ -111,6 +113,8 @@ export default function EditNvrPage() {
   });
 
   useLeavePrompt(form.formState.isDirty);
+
+  const isVerified = siteDetail?.verificationStatus === 'Verified';
 
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
@@ -192,7 +196,7 @@ export default function EditNvrPage() {
   };
 
   function onSubmit(values: z.infer<typeof nvrSchema>) {
-    if (!firestore || !nvrRef) return;
+    if (!firestore || !nvrRef || isVerified) return;
     
     const dataToSubmit = {
       ...values,
@@ -230,10 +234,19 @@ export default function EditNvrPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit NVR</CardTitle>
-                <CardDescription>
-                    Update details for {nvr.nvrNumber}.
-                </CardDescription>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle className="font-headline text-2xl">{isVerified ? "View NVR" : "Edit NVR"}</CardTitle>
+                        <CardDescription>
+                            {isVerified ? "Details for the verified NVR record." : `Update details for ${nvr.nvrNumber}.`}
+                        </CardDescription>
+                    </div>
+                    {isVerified && (
+                        <Badge variant="destructive" className="gap-1.5 uppercase font-black text-[10px] tracking-widest">
+                            <Lock className="h-3 w-3" /> Locked - Verified
+                        </Badge>
+                    )}
+                </div>
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
@@ -250,8 +263,8 @@ export default function EditNvrPage() {
                                             <Button
                                                 variant="outline"
                                                 role="combobox"
-                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                disabled={nvrOptions.length === 0}
+                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                disabled={nvrOptions.length === 0 || isVerified}
                                             >
                                                 {field.value || (nvrOptions.length > 0 ? "Select NVR Number" : "No NVRs available")}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -297,10 +310,10 @@ export default function EditNvrPage() {
                             </FormItem>
                         )} />
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
-                            <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>IP Address</FormLabel><FormControl><Input {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="firmwareVersion" render={({ field }) => (
-                            <FormItem><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Firmware Version</FormLabel><FormControl><Input {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -318,7 +331,7 @@ export default function EditNvrPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={areBrandsLoading}
+                                                    disabled={areBrandsLoading || isVerified}
                                                 >
                                                     {field.value || (areBrandsLoading ? "Loading brands..." : "Select brand")}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -349,9 +362,11 @@ export default function EditNvrPage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}>
-                                        <PlusCircle className="h-4 w-4" />
-                                    </Button>
+                                    {!isVerified && (
+                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}>
+                                            <PlusCircle className="h-4 w-4" />
+                                        </Button>
+                                    )}
                                 </div>
                                 <FormMessage />
                             </FormItem>
@@ -371,7 +386,7 @@ export default function EditNvrPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={!selectedBrandName}
+                                                    disabled={!selectedBrandName || isVerified}
                                                 >
                                                     {field.value || "Select model"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -402,9 +417,11 @@ export default function EditNvrPage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}>
-                                        <PlusCircle className="h-4 w-4" />
-                                    </Button>
+                                    {!isVerified && (
+                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}>
+                                            <PlusCircle className="h-4 w-4" />
+                                        </Button>
+                                    )}
                                 </div>
                                 <FormMessage />
                             </FormItem>
@@ -415,14 +432,16 @@ export default function EditNvrPage() {
                         <CardHeader>
                             <div className="flex justify-between items-center">
                                 <CardTitle className="text-lg">Storage</CardTitle>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={() => append({ size: '', count: 1 })}
-                                >
-                                    <PlusCircle className="mr-2 h-4 w-4" /> Add HDD
-                                </Button>
+                                {!isVerified && (
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => append({ size: '', count: 1 })}
+                                    >
+                                        <PlusCircle className="mr-2 h-4 w-4" /> Add HDD
+                                    </Button>
+                                )}
                             </div>
                         </CardHeader>
                         <CardContent>
@@ -434,7 +453,7 @@ export default function EditNvrPage() {
                                             <TableHead>Count</TableHead>
                                             <TableHead>Total</TableHead>
                                             <TableHead>Usable</TableHead>
-                                            <TableHead className="w-[50px]"></TableHead>
+                                            {!isVerified && <TableHead className="w-[50px]"></TableHead>}
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -450,7 +469,7 @@ export default function EditNvrPage() {
                                                             control={form.control}
                                                             name={`hdds.${index}.size`}
                                                             render={({ field }) => (
-                                                                <FormItem><FormControl><Input placeholder="e.g. 4" {...field} /></FormControl><FormMessage /></FormItem>
+                                                                <FormItem><FormControl><Input placeholder="e.g. 4" {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                                                             )}
                                                         />
                                                     </TableCell>
@@ -459,7 +478,7 @@ export default function EditNvrPage() {
                                                             control={form.control}
                                                             name={`hdds.${index}.count`}
                                                             render={({ field }) => (
-                                                                <FormItem><FormControl><Input type="number" {...field} className="w-24" /></FormControl><FormMessage /></FormItem>
+                                                                <FormItem><FormControl><Input type="number" {...field} className="w-24" disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                                                             )}
                                                         />
                                                     </TableCell>
@@ -469,11 +488,13 @@ export default function EditNvrPage() {
                                                     <TableCell>
                                                         <span className="font-medium">{usableTotal.toFixed(2)} TB</span>
                                                     </TableCell>
-                                                    <TableCell>
-                                                        <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
-                                                            <Trash2 className="h-4 w-4 text-destructive" />
-                                                        </Button>
-                                                    </TableCell>
+                                                    {!isVerified && (
+                                                        <TableCell>
+                                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
+                                                                <Trash2 className="h-4 w-4 text-destructive" />
+                                                            </Button>
+                                                        </TableCell>
+                                                    )}
                                                 </TableRow>
                                             );
                                         })}
@@ -507,17 +528,19 @@ export default function EditNvrPage() {
                     </Card>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         <FormField control={form.control} name="username" render={({ field }) => (
-                            <FormItem><FormLabel>Username</FormLabel><FormControl><Input {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Username</FormLabel><FormControl><Input {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="password" render={({ field }) => (
-                            <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="text" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                            <FormItem><FormLabel>Password</FormLabel><FormControl><Input type="text" {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                        </Button>
-                    </div>
+                    {!isVerified && (
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
+                    )}
                 </form>
             </CardContent>
         </Card>

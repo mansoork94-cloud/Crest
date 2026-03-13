@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -116,6 +117,17 @@ export default function NewNvrPage() {
 
   useLeavePrompt(form.formState.isDirty);
 
+  useEffect(() => {
+    if (siteDetail?.verificationStatus === 'Verified') {
+        toast({
+            variant: "destructive",
+            title: "Access Denied",
+            description: "Cannot add NVRs to a verified site.",
+        });
+        router.replace(`/site-details/${siteDetailId}?tab=nvrs`);
+    }
+  }, [siteDetail, router, siteDetailId, toast]);
+
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
     if (!selectedBrandName || !nvrBrands) return [];
@@ -179,7 +191,7 @@ export default function NewNvrPage() {
   };
 
   function onSubmit(values: z.infer<typeof nvrSchema>) {
-    if (!firestore || !siteDetailId) return;
+    if (!firestore || !siteDetailId || siteDetail?.verificationStatus === 'Verified') return;
 
     const nvrsCollectionRef = collection(firestore, 'siteDetails', siteDetailId, 'nvrs');
 

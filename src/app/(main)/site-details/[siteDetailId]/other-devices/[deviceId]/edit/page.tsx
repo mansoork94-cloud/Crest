@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -17,10 +18,10 @@ import { useFirestore, updateDocumentNonBlocking, useDoc, useMemoFirebase, useCo
 import { doc, collection, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { OtherDevice, OtherDeviceBrand } from '@/lib/types';
+import type { OtherDevice, OtherDeviceBrand, SiteDetail } from '@/lib/types';
 import { useEffect, useState, useMemo, useRef } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -46,6 +47,7 @@ import {
   AlertDialogFooter,
 } from '@/components/ui/alert-dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Badge } from '@/components/ui/badge';
 
 
 const otherDeviceSchema = z.object({
@@ -84,6 +86,9 @@ export default function EditOtherDevicePage() {
   }, [firestore, siteDetailId, deviceId]);
   const { data: deviceData, isLoading: isDeviceLoading } = useDoc<OtherDevice>(deviceRef);
 
+  const siteDetailRef = useMemoFirebase(() => (firestore ? doc(firestore, 'siteDetails', siteDetailId) : null), [firestore, siteDetailId]);
+  const { data: siteDetail, isLoading: isSiteDetailLoading } = useDoc<SiteDetail>(siteDetailRef);
+
   const brandsCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceBrands') : null), [firestore]);
   const { data: otherDeviceBrands, isLoading: areBrandsLoading } = useCollection<OtherDeviceBrand>(brandsCollectionRef);
 
@@ -100,6 +105,8 @@ export default function EditOtherDevicePage() {
   
   useLeavePrompt(form.formState.isDirty);
   
+  const isVerified = siteDetail?.verificationStatus === 'Verified';
+
   const watchedDevice = form.watch('device');
   const watchedBrand = form.watch('brand');
 
@@ -197,7 +204,7 @@ export default function EditOtherDevicePage() {
   };
 
   const proceedWithSubmit = (values: z.infer<typeof otherDeviceSchema>) => {
-    if (!firestore || !deviceRef) return;
+    if (!firestore || !deviceRef || isVerified) return;
 
     const dataToSubmit: { [key: string]: any } = {
         device: values.device,
@@ -241,7 +248,7 @@ export default function EditOtherDevicePage() {
     }
   }
 
-  const isLoading = isDeviceLoading || areBrandsLoading;
+  const isLoading = isDeviceLoading || isSiteDetailLoading || areBrandsLoading;
 
   if (isLoading) {
       return <Skeleton className="h-screen w-full" />
@@ -262,10 +269,19 @@ export default function EditOtherDevicePage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit Device</CardTitle>
-                <CardDescription>
-                    Update details for {deviceData.device}.
-                </CardDescription>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle className="font-headline text-2xl">{isVerified ? "View Device" : "Edit Device"}</CardTitle>
+                        <CardDescription>
+                            {isVerified ? "Details for the verified device record." : `Update details for ${deviceData.device}.`}
+                        </CardDescription>
+                    </div>
+                    {isVerified && (
+                        <Badge variant="destructive" className="gap-1.5 uppercase font-black text-[10px] tracking-widest">
+                            <Lock className="h-3 w-3" /> Locked - Verified
+                        </Badge>
+                    )}
+                </div>
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
@@ -283,6 +299,7 @@ export default function EditOtherDevicePage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                disabled={isVerified}
                                             >
                                                 {field.value
                                                     ? deviceOptions.find(
@@ -330,7 +347,7 @@ export default function EditOtherDevicePage() {
                         />
                         {watchedDevice !== 'VMS' && (
                             <FormField control={form.control} name="quantity" render={({ field }) => (
-                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                             )} />
                         )}
                     </div>
@@ -345,7 +362,7 @@ export default function EditOtherDevicePage() {
                                     <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={areBrandsLoading || !watchedDevice}>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={areBrandsLoading || !watchedDevice || isVerified}>
                                                     {field.value || (areBrandsLoading ? "Loading..." : "Select brand")}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -371,7 +388,9 @@ export default function EditOtherDevicePage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)} disabled={!watchedDevice}><PlusCircle className="h-4 w-4" /></Button>
+                                    {!isVerified && (
+                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)} disabled={!watchedDevice}><PlusCircle className="h-4 w-4" /></Button>
+                                    )}
                                 </div>
                                 <FormMessage />
                             </FormItem>
@@ -387,7 +406,7 @@ export default function EditOtherDevicePage() {
                                     <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!watchedBrand}>
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!watchedBrand || isVerified}>
                                                     {field.value || "Select model"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
@@ -413,7 +432,9 @@ export default function EditOtherDevicePage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!watchedBrand}><PlusCircle className="h-4 w-4" /></Button>
+                                    {!isVerified && (
+                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!watchedBrand}><PlusCircle className="h-4 w-4" /></Button>
+                                    )}
                                 </div>
                                 <FormMessage />
                             </FormItem>
@@ -423,15 +444,17 @@ export default function EditOtherDevicePage() {
                     <FormField control={form.control} name="firmware" render={({ field }) => (
                         <FormItem>
                             <FormLabel>{watchedDevice === 'Rack' ? 'Size by U' : watchedDevice === 'Screen' ? 'Screen Size' : 'Firmware Version'}</FormLabel>
-                            <FormControl><Input {...field} value={field.value ?? ''} placeholder={watchedDevice === 'Rack' ? 'e.g. 42' : watchedDevice === 'Screen' ? 'e.g. 55"' : ''} /></FormControl>
+                            <FormControl><Input {...field} value={field.value ?? ''} placeholder={watchedDevice === 'Rack' ? 'e.g. 42' : watchedDevice === 'Screen' ? 'e.g. 55"' : ''} disabled={isVerified} /></FormControl>
                             <FormMessage />
                         </FormItem>
                     )} />
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                        </Button>
-                    </div>
+                    {!isVerified && (
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
+                    )}
                 </form>
             </CardContent>
         </Card>

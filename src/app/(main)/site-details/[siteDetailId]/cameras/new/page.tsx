@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -122,6 +123,17 @@ export default function NewCameraPage() {
 
   useLeavePrompt(form.formState.isDirty);
 
+  useEffect(() => {
+    if (siteDetail?.verificationStatus === 'Verified') {
+        toast({
+            variant: "destructive",
+            title: "Access Denied",
+            description: "Cannot add cameras to a verified site.",
+        });
+        router.replace(`/site-details/${siteDetailId}?tab=cameras`);
+    }
+  }, [siteDetail, router, siteDetailId, toast]);
+
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
     if (!selectedBrandName || !cameraBrands) return [];
@@ -185,7 +197,7 @@ export default function NewCameraPage() {
   };
 
   function onSubmit(values: z.infer<typeof cameraSchema>) {
-    if (!firestore || !siteDetailId || !camerasCollectionRef) return;
+    if (!firestore || !siteDetailId || !camerasCollectionRef || siteDetail?.verificationStatus === 'Verified') return;
 
     if (existingCameras?.some(c => c.name.toLowerCase() === values.name.toLowerCase())) {
       toast({

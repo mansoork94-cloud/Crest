@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -17,7 +18,7 @@ import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNon
 import { doc, collection, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Lock } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Camera, SiteDetail, CameraBrand } from '@/lib/types';
@@ -36,6 +37,7 @@ import {
   DialogClose,
 } from '@/components/ui/dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { Badge } from '@/components/ui/badge';
 
 const cameraSchema = z.object({
   name: z.string().min(1, 'Name is required'),
@@ -113,6 +115,8 @@ export default function EditCameraPage() {
   
   useLeavePrompt(form.formState.isDirty);
   
+  const isVerified = siteDetail?.verificationStatus === 'Verified';
+
   const selectedBrandName = form.watch('brand');
   const modelsForSelectedBrand = useMemo(() => {
     if (!selectedBrandName || !cameraBrands) return [];
@@ -199,7 +203,7 @@ export default function EditCameraPage() {
   };
 
   function onSubmit(values: z.infer<typeof cameraSchema>) {
-    if (!firestore || !cameraRef) return;
+    if (!firestore || !cameraRef || isVerified) return;
     
     if (existingCameras?.some(c => c.id !== cameraId && c.name.toLowerCase() === values.name.toLowerCase())) {
       toast({
@@ -257,16 +261,25 @@ export default function EditCameraPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit Camera</CardTitle>
-                <CardDescription>
-                    Update details for {camera.name}.
-                </CardDescription>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle className="font-headline text-2xl">{isVerified ? "View Camera" : "Edit Camera"}</CardTitle>
+                        <CardDescription>
+                            {isVerified ? "Details for the verified camera record." : `Update details for ${camera.name}.`}
+                        </CardDescription>
+                    </div>
+                    {isVerified && (
+                        <Badge variant="destructive" className="gap-1.5 uppercase font-black text-[10px] tracking-widest">
+                            <Lock className="h-3 w-3" /> Locked - Verified
+                        </Badge>
+                    )}
+                </div>
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         <FormField control={form.control} name="name" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Camera Name</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>Camera Name</FormLabel><FormControl><Input {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField
                             control={form.control}
@@ -281,6 +294,7 @@ export default function EditCameraPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                disabled={isVerified}
                                             >
                                                 {field.value
                                                     ? cameraLevels.find(
@@ -327,7 +341,7 @@ export default function EditCameraPage() {
                             )}
                         />
                         <FormField control={form.control} name="drawingNumber" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Drawing Number (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>Drawing Number (Optional)</FormLabel><FormControl><Input {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -345,7 +359,7 @@ export default function EditCameraPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={areBrandsLoading}
+                                                    disabled={areBrandsLoading || isVerified}
                                                 >
                                                     {field.value || (areBrandsLoading ? "Loading brands..." : "Select brand")}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -376,9 +390,11 @@ export default function EditCameraPage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}>
-                                        <PlusCircle className="h-4 w-4" />
-                                    </Button>
+                                    {!isVerified && (
+                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddBrandDialog(true)}>
+                                            <PlusCircle className="h-4 w-4" />
+                                        </Button>
+                                    )}
                                 </div>
                                 <FormMessage />
                             </FormItem>
@@ -398,7 +414,7 @@ export default function EditCameraPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    disabled={!selectedBrandName}
+                                                    disabled={!selectedBrandName || isVerified}
                                                 >
                                                     {field.value || "Select model"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -429,16 +445,18 @@ export default function EditCameraPage() {
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}>
-                                        <PlusCircle className="h-4 w-4" />
-                                    </Button>
+                                    {!isVerified && (
+                                        <Button variant="outline" size="icon" type="button" onClick={() => setShowAddModelDialog(true)} disabled={!selectedBrandName}>
+                                            <PlusCircle className="h-4 w-4" />
+                                        </Button>
+                                    )}
                                 </div>
                                 <FormMessage />
                             </FormItem>
                             )}
                         />
                         <FormField control={form.control} name="ipAddress" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>IP Address</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>IP Address</FormLabel><FormControl><Input {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField
                             control={form.control}
@@ -453,7 +471,7 @@ export default function EditCameraPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                disabled={nvrOptions.length === 0}
+                                                disabled={nvrOptions.length === 0 || isVerified}
                                             >
                                                 {field.value || (nvrOptions.length > 0 ? "Select NVR" : "No NVRs configured")}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -498,10 +516,10 @@ export default function EditCameraPage() {
                     </div>
                     <div className="grid grid-cols-1 md:grid-cols-10 gap-4">
                         <FormField control={form.control} name="frameRate" render={({ field }) => (
-                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Frame Rate (fps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Frame Rate (fps)</FormLabel><FormControl><Input type="number" {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="bitrate" render={({ field }) => (
-                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Bitrate (kbps)</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-1"><FormLabel>Bitrate (kbps)</FormLabel><FormControl><Input type="number" {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                          <FormField
                             control={form.control}
@@ -516,6 +534,7 @@ export default function EditCameraPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                disabled={isVerified}
                                             >
                                                 {field.value || "Select"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
@@ -570,6 +589,7 @@ export default function EditCameraPage() {
                                                 variant="outline"
                                                 role="combobox"
                                                 className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                disabled={isVerified}
                                             >
                                                 {field.value
                                                     ? resolutionOptions.find((option) => option.value === field.value)?.label ?? field.value
@@ -614,22 +634,24 @@ export default function EditCameraPage() {
                             )}
                         />
                         <FormField control={form.control} name="location" render={({ field }) => (
-                            <FormItem className="flex flex-col md:col-span-4"><FormLabel>Camera Location (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col md:col-span-4"><FormLabel>Camera Location (Optional)</FormLabel><FormControl><Input {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                          <FormField control={form.control} name="username" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Username (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>Username (Optional)</FormLabel><FormControl><Input {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                         <FormField control={form.control} name="password" render={({ field }) => (
-                            <FormItem className="flex flex-col"><FormLabel>Password (Optional)</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
+                            <FormItem className="flex flex-col"><FormLabel>Password (Optional)</FormLabel><FormControl><Input type="text" {...field} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
                         )} />
                     </div>
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
-                        </Button>
-                    </div>
+                    {!isVerified && (
+                        <div className="flex justify-end pt-4">
+                            <Button type="submit" disabled={form.formState.isSubmitting}>
+                                {form.formState.isSubmitting ? 'Saving...' : 'Save Changes'}
+                            </Button>
+                        </div>
+                    )}
                 </form>
             </CardContent>
         </Card>

@@ -1,3 +1,4 @@
+
 'use client';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth } from '@/firebase';
@@ -19,7 +20,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useToast } from '@/hooks/use-toast';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Tooltip, TooltipProvider, TooltipTrigger, TooltipContent } from '@/components/ui/tooltip';
@@ -449,24 +450,26 @@ export default function SiteDetailPage() {
                                 <TabsTrigger value="cameras" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Video className="h-4 w-4" /> Cameras</TabsTrigger>
                                 <TabsTrigger value="other-devices" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Package className="h-4 w-4" /> Other Devices</TabsTrigger>
                             </TabsList>
-                            <div className="flex items-center gap-2">
-                                {activeTab === 'nvrs' && ( siteDetail.siteType === 'CCTV' ? (<Button asChild disabled={isVerified}><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add NVRs.</p></TooltipContent></Tooltip></TooltipProvider>))}
-                                {activeTab === 'cameras' && (siteDetail.siteType === 'CCTV' ? (
-                                    <div className="flex items-center gap-2">
-                                        <Button asChild variant="outline" disabled={isVerified}>
-                                            <Link href={`/site-details/${siteDetailId}/cameras/import`}>
-                                                <Upload className="mr-2 h-4 w-4" /> Import
-                                            </Link>
-                                        </Button>
-                                        <Button asChild disabled={isVerified}>
-                                            <Link href={`/site-details/${siteDetailId}/cameras/new`}>
-                                                <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
-                                            </Link>
-                                        </Button>
-                                    </div>
-                                ) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add cameras.</p></TooltipContent></Tooltip></TooltipProvider>))}
-                                {activeTab === 'other-devices' && (<Button asChild disabled={isVerified}><Link href={`/site-details/${siteDetailId}/other-devices/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add Device</Link></Button>)}
-                            </div>
+                            {!isVerified && (
+                                <div className="flex items-center gap-2">
+                                    {activeTab === 'nvrs' && ( siteDetail.siteType === 'CCTV' ? (<Button asChild><Link href={`/site-details/${siteDetailId}/nvrs/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Link></Button>) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add NVR</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add NVRs.</p></TooltipContent></Tooltip></TooltipProvider>))}
+                                    {activeTab === 'cameras' && (siteDetail.siteType === 'CCTV' ? (
+                                        <div className="flex items-center gap-2">
+                                            <Button asChild variant="outline">
+                                                <Link href={`/site-details/${siteDetailId}/cameras/import`}>
+                                                    <Upload className="mr-2 h-4 w-4" /> Import
+                                                </Link>
+                                            </Button>
+                                            <Button asChild>
+                                                <Link href={`/site-details/${siteDetailId}/cameras/new`}>
+                                                    <PlusCircle className="mr-2 h-4 w-4" /> Add Camera
+                                                </Link>
+                                            </Button>
+                                        </div>
+                                    ) : (<TooltipProvider><Tooltip><TooltipTrigger asChild><Button disabled><PlusCircle className="mr-2 h-4 w-4" /> Add Camera</Button></TooltipTrigger><TooltipContent><p>Set Site Type to "CCTV" to add cameras.</p></TooltipContent></Tooltip></TooltipProvider>))}
+                                    {activeTab === 'other-devices' && (<Button asChild><Link href={`/site-details/${siteDetailId}/other-devices/new`}><PlusCircle className="mr-2 h-4 w-4" /> Add Device</Link></Button>)}
+                                </div>
+                            )}
                         </div>
                     </CardHeader>
                     <CardContent>
