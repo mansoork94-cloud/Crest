@@ -554,7 +554,7 @@ export default function EditTroubleshootingPage() {
                                 />
                             </div>
                             
-                            {/* Row 5: Status | Time In */}
+                            {/* Row 5: Status | Assistance Selection */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -602,36 +602,6 @@ export default function EditTroubleshootingPage() {
                                 />
                                 <FormField
                                   control={form.control}
-                                  name="timeIn"
-                                  render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                      <FormLabel>Time In (Date & Time)</FormLabel>
-                                      <FormControl>
-                                        <Input type="datetime-local" {...field} className="h-10" disabled={!isTimeInEditable} />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                            </div>
-
-                            {/* Row 6: Time Out | Assistance Selection */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                                <FormField
-                                  control={form.control}
-                                  name="timeOut"
-                                  render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                      <FormLabel>Time Out (Date & Time)</FormLabel>
-                                      <FormControl>
-                                        <Input type="datetime-local" {...field} className="h-10" disabled={!isTimeOutEditable} />
-                                      </FormControl>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
-                                <FormField
-                                  control={form.control}
                                   name="assistanceUids"
                                   render={({ field }) => (
                                     <FormItem className="flex flex-col">
@@ -645,6 +615,36 @@ export default function EditTroubleshootingPage() {
                                           className="w-full"
                                           disabled={isUsersLoading || isReadOnly}
                                         />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                            </div>
+
+                            {/* Row 6: Time In | Time Out */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField
+                                  control={form.control}
+                                  name="timeIn"
+                                  render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                      <FormLabel>Time In (Date & Time)</FormLabel>
+                                      <FormControl>
+                                        <Input type="datetime-local" {...field} className="h-10" disabled={!isTimeInEditable} />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                                <FormField
+                                  control={form.control}
+                                  name="timeOut"
+                                  render={({ field }) => (
+                                    <FormItem className="flex flex-col">
+                                      <FormLabel>Time Out (Date & Time)</FormLabel>
+                                      <FormControl>
+                                        <Input type="datetime-local" {...field} className="h-10" disabled={!isTimeOutEditable} />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
