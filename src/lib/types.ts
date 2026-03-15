@@ -621,6 +621,7 @@ export type Troubleshooting = {
   contactNumber?: string;
   projectId?: string;
   projectName?: string;
+  sessionDate?: string;
   date: string;
   timeIn: string;
   timeOut?: string;

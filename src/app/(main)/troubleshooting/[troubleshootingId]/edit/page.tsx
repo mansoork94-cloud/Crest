@@ -16,16 +16,16 @@ import {
   FormMessage,
   FormDescription,
 } from '@/components/ui/form';
-import { useFirestore, useCollection, useDoc, useMemoFirebase, updateDocumentNonBlocking, useAuth } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking, useAuth, useCollection } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
-import { collection, doc } from 'firebase/firestore';
+import { doc, collection } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar, FileText, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType } from '@/lib/types';
+import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType, TroubleshootingRole } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -41,6 +41,7 @@ const troubleshootingSchema = z.object({
   concernPerson: z.string().optional(),
   contactNumber: z.string().optional(),
   projectId: z.string().optional(),
+  sessionDate: z.string().min(1, { message: 'Please select a session date.' }),
   date: z.string().min(1, { message: 'Please select a due date.' }),
   timeIn: z.string().optional(),
   timeOut: z.string().optional(),
@@ -96,10 +97,7 @@ export default function EditTroubleshootingPage() {
   }, [firestore, troubleshootingId]);
   const { data: troubleshooting, isLoading: isTroubleshootingLoading } = useDoc<Troubleshooting>(troubleshootingRef);
 
-  const clientsCollection = useMemoFirebase(() => {
-    if (!firestore) return null;
-    return collection(firestore, 'clients');
-  }, [firestore]);
+  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
   const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
   const { projects, isLoading: isProjectsLoading } = useProjects();
 
@@ -147,24 +145,12 @@ export default function EditTroubleshootingPage() {
     return isAssignedAssistant && !canEditDetails;
   }, [isAssignedAssistant, canEditDetails]);
 
-  const shouldMoveDueDate = useMemo(() => {
-    if (!profile || !troubleshooting || !allUsers) return false;
-    
-    const isCurrentUserStaff = profile.role === 'staff';
-    const ownerMember = troubleshooting.members.find(m => m.role === 'owner');
-    const ownerProfile = allUsers.find(u => u.uid === ownerMember?.uid);
-    const isEntryOwnedByAdmin = ownerProfile?.role === 'admin';
-    
-    return isCurrentUserStaff && isEntryOwnedByAdmin;
-  }, [profile, troubleshooting, allUsers]);
-
   const isOverdue = useMemo(() => {
     if (!troubleshooting?.date) return false;
     const today = startOfDay(new Date());
     const dueDate = startOfDay(new Date(troubleshooting.date));
     return isAfter(today, dueDate);
   }, [troubleshooting?.date]);
-
 
   useEffect(() => {
     if (!isTroubleshootingLoading && !isAuthLoading && troubleshooting && !canAccessSession) {
@@ -185,6 +171,7 @@ export default function EditTroubleshootingPage() {
       concernPerson: '',
       contactNumber: '',
       projectId: '',
+      sessionDate: '',
       date: '',
       timeIn: '',
       timeOut: '',
@@ -210,14 +197,9 @@ export default function EditTroubleshootingPage() {
         const start = new Date(timeInValue);
         const end = new Date(timeOutValue);
         const diff = differenceInMinutes(end, start);
-        if (diff < 0) return 'Invalid time range';
-        
-        const hours = Math.floor(diff / 60);
-        const mins = diff % 60;
-        return `${hours}h ${mins}m`;
-    } catch (e) {
-        return null;
-    }
+        if (diff < 0) return 'Invalid range';
+        return `${Math.floor(diff / 60)}h ${diff % 60}m`;
+    } catch (e) { return null; }
   }, [timeInValue, timeOutValue]);
 
   const clientProjects = useMemo(() => {
@@ -233,19 +215,13 @@ export default function EditTroubleshootingPage() {
   useEffect(() => {
     if (troubleshooting) {
       form.reset({
-        title: troubleshooting.title,
-        clientId: troubleshooting.clientId,
-        concernPerson: troubleshooting.concernPerson || '',
-        contactNumber: troubleshooting.contactNumber || '',
-        projectId: troubleshooting.projectId,
-        date: troubleshooting.date,
+        ...troubleshooting,
+        sessionDate: troubleshooting.sessionDate || troubleshooting.date,
         timeIn: troubleshooting.timeIn || '',
         timeOut: troubleshooting.timeOut || '',
         issueNotes: troubleshooting.issueNotes || '',
         resolvedSummary: troubleshooting.resolvedSummary || '',
         assistanceUids: troubleshooting.assistanceUids || [],
-        supportType: troubleshooting.supportType,
-        status: troubleshooting.status || 'Pending',
         clientRepresentativeName: troubleshooting.clientRepresentativeName || '',
       });
     }
@@ -265,39 +241,23 @@ export default function EditTroubleshootingPage() {
 
   async function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
     if (!firestore || !troubleshooting || !canEditDetails) return;
-
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
-    const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
+    const selectedProject = projects.find(p => p.id === values.projectId);
 
-    const troubleshootingDocRef = doc(firestore, 'troubleshooting', troubleshooting.id);
-    
-    const updatedTroubleshootingData = {
-        title: values.title,
-        clientId: values.clientId || '',
-        clientName: selectedClient?.name || '',
-        concernPerson: values.concernPerson || '',
-        contactNumber: values.contactNumber || '',
-        projectId: values.projectId || '',
-        projectName: selectedProject?.name || '',
-        date: values.date,
-        timeIn: values.timeIn || '',
-        timeOut: values.timeOut || '',
-        issueNotes: values.issueNotes || '',
-        resolvedSummary: values.resolvedSummary || '',
-        assistanceUids: values.assistanceUids || [],
-        supportType: values.supportType || null,
-        status: values.status,
-        clientRepresentativeName: values.clientRepresentativeName || '',
-    };
-    
+    setIsSaving(true);
     // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
-    updateDocumentNonBlocking(troubleshootingDocRef, updatedTroubleshootingData);
-    
-    toast({
-      title: 'Session Updated',
-      description: `The troubleshooting session details have been updated.`,
+
+    updateDocumentNonBlocking(doc(firestore, 'troubleshooting', troubleshooting.id), {
+        ...values,
+        clientId: values.clientId || '',
+        clientName: selectedClient?.name || '',
+        projectId: values.projectId || '',
+        projectName: selectedProject?.name || '',
+        updatedAt: new Date().toISOString(),
     });
+    
+    toast({ title: 'Session Updated' });
     form.reset({}, { keepValues: true });
     router.push('/troubleshooting');
   }
@@ -305,31 +265,7 @@ export default function EditTroubleshootingPage() {
   const isLoading = isClientsLoading || isTroubleshootingLoading || isAuthLoading || isProjectsLoading || isUsersLoading;
 
   if (isLoading || !canAccessSession) {
-    return (
-      <div className="space-y-6">
-        <Button variant="ghost" asChild className="mb-6">
-            <Link href="/troubleshooting">
-                <ArrowLeft />
-                Back to Troubleshooting
-            </Link>
-        </Button>
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-7 w-48" />
-            <Skeleton className="h-4 w-64 mt-2" />
-          </CardHeader>
-          <CardContent className="space-y-6 pt-6">
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  if (!troubleshooting) {
-    return <div>Session not found.</div>;
+    return <div className="p-8 space-y-6"><Skeleton className="h-8 w-48"/><Skeleton className="h-96 w-full"/></div>;
   }
 
   const isTimeInEditable = !isReadOnly && (status === 'In Progress' || status === 'Resolved');
@@ -338,17 +274,11 @@ export default function EditTroubleshootingPage() {
   return (
     <div className="max-w-7xl mx-auto space-y-6 pb-12">
         <div className="flex justify-between items-center mb-6">
-            <Button variant="ghost" asChild>
-                <Link href="/troubleshooting">
-                    <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Troubleshooting
-                </Link>
-            </Button>
+            <Button variant="ghost" asChild><Link href="/troubleshooting"><ArrowLeft /> Back</Link></Button>
             {troubleshooting.status === 'Resolved' && (
                 <Button asChild variant="outline" className="gap-2">
                     <Link href={`/troubleshooting/${troubleshooting.id}/report`}>
-                        <FileText className="h-4 w-4" />
-                        View Service Report
+                        <FileText className="h-4 w-4" /> View Report
                     </Link>
                 </Button>
             )}
@@ -361,431 +291,141 @@ export default function EditTroubleshootingPage() {
                         <div className="flex justify-between items-start">
                             <div>
                                 <div className="flex items-center gap-3">
-                                    <CardTitle className="font-headline text-2xl">
-                                        {isReadOnly ? 'View General Task' : 'Edit Troubleshooting Details'}
-                                    </CardTitle>
-                                    <Badge variant="outline" className={cn("capitalize", statusStyles[status])}>
-                                        {status}
-                                    </Badge>
+                                    <CardTitle className="font-headline text-2xl">{isReadOnly ? 'View Details' : 'Edit Troubleshooting Details'}</CardTitle>
+                                    <Badge variant="outline" className={cn("capitalize", statusStyles[status])}>{status}</Badge>
                                 </div>
-                                <CardDescription className="mt-1">
-                                    {isReadOnly ? 'Viewing session details as assistant.' : 'Update details for the session.'}
-                                </CardDescription>
+                                <CardDescription className="mt-1">{isReadOnly ? 'Viewing as assistant.' : 'Update details for the session.'}</CardDescription>
                             </div>
                             <div className="text-right text-sm text-muted-foreground flex flex-col items-end gap-1">
-                                {troubleshooting.createdAt && (
-                                    <div className="flex items-center gap-2">
-                                        <Calendar className="h-4 w-4" />
-                                        <span>Created: {format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p')}</span>
-                                    </div>
-                                )}
-                                {shouldMoveDueDate && (
-                                    <div className={cn(
-                                        "flex items-center gap-2 font-bold animate-blink",
-                                        isOverdue ? "text-destructive" : "text-primary"
-                                    )}>
-                                        <Clock className="h-4 w-4" />
-                                        <span>Due Date: {troubleshooting.date ? format(new Date(troubleshooting.date), 'MMM dd, yyyy') : 'N/A'}</span>
-                                    </div>
-                                )}
+                                {troubleshooting.createdAt && <div className="flex items-center gap-2"><Calendar className="h-4 w-4" /><span>Created: {format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p')}</span></div>}
+                                {isOverdue && status === 'Pending' && <div className="flex items-center gap-2 font-bold animate-blink text-destructive"><Clock className="h-4 w-4" /><span>Overdue</span></div>}
                             </div>
                         </div>
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <FormField
-                                    control={form.control}
-                                    name="title"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Title</FormLabel>
-                                        <FormControl>
-                                            <Input placeholder="e.g. Server Connection Issue" {...field} disabled={isReadOnly} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="clientId"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Client (Optional)</FormLabel>
+                            {/* 2-Column Responsive Form */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="title" render={({ field }) => (
+                                    <FormItem><FormLabel>Title</FormLabel><FormControl><Input placeholder="Summary" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="clientId" render={({ field }) => (
+                                    <FormItem className="flex flex-col"><FormLabel>Client (Optional)</FormLabel>
                                         <div className="flex items-center gap-2">
                                             <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                                 <PopoverTrigger asChild>
-                                                    <FormControl>
-                                                        <Button
-                                                            variant="outline"
-                                                            role="combobox"
-                                                            className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                            disabled={isReadOnly}
-                                                        >
-                                                            {field.value
-                                                                ? clients?.find(client => client.id === field.value)?.name
-                                                                : "Select a client"}
-                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                        </Button>
-                                                    </FormControl>
+                                                    <FormControl><Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly}>
+                                                        {field.value ? clients?.find(c => c.id === field.value)?.name : "Select a client"}
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button></FormControl>
                                                 </PopoverTrigger>
                                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                    <Command>
-                                                        <CommandInput placeholder="Search clients..." />
-                                                        <CommandList>
-                                                            <CommandEmpty>No client found.</CommandEmpty>
-                                                            <CommandGroup>
-                                                                {clients?.map(client => (
-                                                                    <CommandItem
-                                                                        value={client.name}
-                                                                        key={client.id}
-                                                                        onSelect={() => {
-                                                                            form.setValue("clientId", client.id === field.value ? "" : client.id)
-                                                                            setOpenClientPopover(false)
-                                                                        }}
-                                                                    >
-                                                                        <Check
-                                                                            className={cn(
-                                                                                "mr-2 h-4 w-4",
-                                                                                client.id === field.value
-                                                                                    ? "opacity-100"
-                                                                                    : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        {client.name}
-                                                                    </CommandItem>
-                                                                ))}
-                                                            </CommandGroup>
-                                                        </CommandList>
-                                                    </Command>
+                                                    <Command><CommandInput placeholder="Search..." /><CommandList><CommandEmpty>No client.</CommandEmpty><CommandGroup>
+                                                        {clients?.map(client => (
+                                                            <CommandItem value={client.name} key={client.id} onSelect={() => { form.setValue("clientId", client.id === field.value ? "" : client.id); setOpenClientPopover(false) }}>
+                                                                <Check className={cn("mr-2 h-4 w-4", client.id === field.value ? "opacity-100" : "opacity-0")} />{client.name}
+                                                            </CommandItem>
+                                                        ))}</CommandGroup></CommandList></Command>
                                                 </PopoverContent>
                                             </Popover>
-                                            {isManagerOrAdmin && (
-                                                <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly}>
-                                                    <Link href="/clients/new">
-                                                        <PlusCircle className="h-4 w-4" />
-                                                    </Link>
-                                                </Button>
-                                            )}
+                                            {isManagerOrAdmin && <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly} className="h-10 w-10 shrink-0"><Link href="/clients/new"><PlusCircle className="h-4 w-4" /></Link></Button>}
                                         </div>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="concernPerson"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Met Person (Optional)</FormLabel>
-                                        <FormControl>
-                                        <Input placeholder="e.g. John Doe" {...field} value={field.value ?? ''} disabled={isReadOnly} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="contactNumber"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Contact Number (Optional)</FormLabel>
-                                        <FormControl>
-                                        <Input placeholder="e.g. +971 50 123 4567" {...field} value={field.value ?? ''} disabled={isReadOnly} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                {clientProjects.length > 0 && (
-                                    <FormField
-                                        control={form.control}
-                                        name="projectId"
-                                        render={({ field }) => (
-                                        <FormItem className="flex flex-col">
-                                            <FormLabel>Project (Optional)</FormLabel>
-                                            <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
-                                                <PopoverTrigger asChild>
-                                                    <FormControl>
-                                                        <Button
-                                                            variant="outline"
-                                                            role="combobox"
-                                                            className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                            disabled={isReadOnly}
-                                                        >
-                                                            {field.value
-                                                                ? clientProjects.find(project => project.id === field.value)?.name
-                                                                : "Select a project"}
-                                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                        </Button>
-                                                    </FormControl>
-                                                </PopoverTrigger>
-                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                    <Command>
-                                                        <CommandInput placeholder="Search projects..." />
-                                                        <CommandList>
-                                                            <CommandEmpty>No projects found for this client.</CommandEmpty>
-                                                            <CommandGroup>
-                                                                {clientProjects.map(project => (
-                                                                    <CommandItem
-                                                                        value={project.name}
-                                                                        key={project.id}
-                                                                        onSelect={() => {
-                                                                            form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                            setOpenProjectPopover(false)
-                                                                        }}
-                                                                    >
-                                                                        <Check
-                                                                            className={cn(
-                                                                                "mr-2 h-4 w-4",
-                                                                                project.id === field.value
-                                                                                    ? "opacity-100"
-                                                                                    : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        {project.name}
-                                                                    </CommandItem>
-                                                                ))}
-                                                            </CommandGroup>
-                                                        </CommandList>
-                                                    </Command>
-                                                </PopoverContent>
-                                            </Popover>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                )}
+                                        <FormMessage /></FormItem>
+                                )} />
                             </div>
                             
-                            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-end">
-                                {!shouldMoveDueDate && (
-                                    <FormField
-                                        control={form.control}
-                                        name="date"
-                                        render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Due Date</FormLabel>
-                                            <FormControl>
-                                                <Input type="date" {...field} disabled={isReadOnly} />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                        )}
-                                    />
-                                )}
-                                <FormField
-                                    control={form.control}
-                                    name="status"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Status</FormLabel>
-                                        <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                        disabled={isReadOnly}
-                                                    >
-                                                        {field.value
-                                                            ? troubleshootingStatusOptions.find(option => option.value === field.value)?.label
-                                                            : "Select a status"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandList>
-                                                        <CommandEmpty>No status found.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {troubleshootingStatusOptions.map(option => (
-                                                                <CommandItem
-                                                                    key={option.label}
-                                                                    onSelect={() => {
-                                                                        form.setValue("status", option.value as TroubleshootingStatus)
-                                                                        setOpenStatusPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            option.value === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {option.label}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="timeIn"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time In (Date & Time)</FormLabel>
-                                        <FormControl>
-                                            <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={!isTimeInEditable} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="timeOut"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Time Out (Date & Time)</FormLabel>
-                                        <FormControl>
-                                            <Input type="datetime-local" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="concernPerson" render={({ field }) => (
+                                    <FormItem><FormLabel>Met Person (Optional)</FormLabel><FormControl><Input {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="contactNumber" render={({ field }) => (
+                                    <FormItem><FormLabel>Contact Number (Optional)</FormLabel><FormControl><Input {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
                             </div>
 
-                            {duration && (
-                                <div className="flex items-center gap-2 pt-2 text-sm font-semibold text-primary">
-                                    <Clock className="h-4 w-4" />
-                                    <span>On-Site Duration: {duration}</span>
-                                </div>
-                            )}
-
-                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <FormField
-                                    control={form.control}
-                                    name="assistanceUids"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Assistance (Optional)</FormLabel>
-                                        <FormControl>
-                                            <MultiSelect
-                                                options={staffOptions}
-                                                selected={field.value || []}
-                                                onChange={field.onChange}
-                                                placeholder={isUsersLoading ? "Loading staff..." : "Select staff for assistance"}
-                                                className="w-full"
-                                                disabled={isUsersLoading || isReadOnly}
-                                            />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                 <FormField
-                                    control={form.control}
-                                    name="supportType"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Support Type</FormLabel>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="projectId" render={({ field }) => (
+                                    <FormItem className="flex flex-col"><FormLabel>Project (Optional)</FormLabel>
+                                        <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
+                                            <PopoverTrigger asChild><FormControl><Button variant="outline" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly || !selectedClientId}>
+                                                {field.value ? clientProjects.find(p => p.id === field.value)?.name : "Select a project"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button></FormControl></PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0"><Command><CommandInput placeholder="Search..." /><CommandList><CommandEmpty>No projects.</CommandEmpty><CommandGroup>
+                                                {clientProjects.map(p => (
+                                                    <CommandItem value={p.name} key={p.id} onSelect={() => { form.setValue("projectId", p.id === field.value ? "" : p.id); setOpenProjectPopover(false) }}>
+                                                        <Check className={cn("mr-2 h-4 w-4", p.id === field.value ? "opacity-100" : "opacity-0")} />{p.name}
+                                                    </CommandItem>
+                                                ))}</CommandGroup></CommandList></Command></PopoverContent>
+                                        </Popover><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="supportType" render={({ field }) => (
+                                    <FormItem className="flex flex-col"><FormLabel>Support Type</FormLabel>
                                         <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                        disabled={isReadOnly}
-                                                    >
-                                                        {field.value
-                                                            ? supportTypeOptions.find(option => option.value === field.value)?.label
-                                                            : "Select a support type"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandList>
-                                                        <CommandGroup>
-                                                            {supportTypeOptions.map(option => (
-                                                                <CommandItem
-                                                                    key={option.value}
-                                                                    onSelect={() => {
-                                                                        form.setValue("supportType", option.value)
-                                                                        setOpenSupportTypePopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            option.value === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {option.label}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                                            <PopoverTrigger asChild><FormControl><Button variant="outline" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly}>
+                                                {field.value ? supportTypeOptions.find(o => o.value === field.value)?.label : "Select..."}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button></FormControl></PopoverTrigger>
+                                            <PopoverContent className="w-full p-0"><Command><CommandList><CommandGroup>{supportTypeOptions.map(o => (
+                                                <CommandItem key={o.value} onSelect={() => { form.setValue("supportType", o.value); setOpenSupportTypePopover(false); }}>
+                                                    <Check className={cn("mr-2 h-4 w-4", o.value === field.value ? "opacity-100" : "opacity-0")} />{o.label}
+                                                </CommandItem>
+                                            ))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>
+                                )} />
                             </div>
+                            
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
+                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="date" render={({ field }) => (
+                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="status" render={({ field }) => (
+                                    <FormItem className="flex flex-col"><FormLabel>Status</FormLabel>
+                                        <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                            <PopoverTrigger asChild><FormControl><Button variant="outline" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly}>
+                                                {field.value ? troubleshootingStatusOptions.find(o => o.value === field.value)?.label : "Select status"}
+                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                            </Button></FormControl></PopoverTrigger>
+                                            <PopoverContent className="w-full p-0"><Command><CommandList><CommandGroup>{troubleshootingStatusOptions.map(o => (
+                                                <CommandItem key={o.value} onSelect={() => { form.setValue("status", o.value as any); setOpenStatusPopover(false); }}>
+                                                    <Check className={cn("mr-2 h-4 w-4", o.value === field.value ? "opacity-100" : "opacity-0")} />{o.label}
+                                                </CommandItem>
+                                            ))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="timeIn" render={({ field }) => (
+                                    <FormItem><FormLabel>Time In (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={!isTimeInEditable} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                            </div>
+
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="timeOut" render={({ field }) => (
+                                    <FormItem><FormLabel>Time Out (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={!isTimeOutEditable} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="assistanceUids" render={({ field }) => (
+                                    <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading || isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                            </div>
+
+                            {duration && <div className="flex items-center gap-2 pt-2 text-sm font-semibold text-primary"><Clock className="h-4 w-4" /><span>On-Site Duration: {duration}</span></div>}
+
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <FormField
-                                    control={form.control}
-                                    name="issueNotes"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Issue Notes (Optional)</FormLabel>
-                                        <FormControl>
-                                            <Textarea placeholder="Describe the problem..." {...field} value={field.value ?? ''} rows={6} disabled={isReadOnly} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                                <FormField
-                                    control={form.control}
-                                    name="resolvedSummary"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Resolved Summary (Optional)</FormLabel>
-                                        <FormControl>
-                                            <Textarea placeholder="Describe how it was fixed..." {...field} value={field.value ?? ''} rows={6} disabled={isReadOnly} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                                <FormField control={form.control} name="issueNotes" render={({ field }) => (
+                                    <FormItem><FormLabel>Issue Notes (Optional)</FormLabel><FormControl><Textarea placeholder="Problem..." {...field} rows={6} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="resolvedSummary" render={({ field }) => (
+                                    <FormItem><FormLabel>Resolved Summary (Optional)</FormLabel><FormControl><Textarea placeholder="Solution..." {...field} rows={6} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
                             </div>
                             
                             {status === 'Resolved' && (
-                                <FormField
-                                    control={form.control}
-                                    name="clientRepresentativeName"
-                                    render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Client Representative (Acknowledged By)</FormLabel>
-                                        <FormControl>
-                                            <Input placeholder="Name of person acknowledging the service" {...field} value={field.value ?? ''} disabled={isReadOnly} />
-                                        </FormControl>
-                                        <FormDescription>Required for the final Service Report.</FormDescription>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
+                                <FormField control={form.control} name="clientRepresentativeName" render={({ field }) => (
+                                    <FormItem><FormLabel>Client Representative (Acknowledged By)</FormLabel><FormControl><Input placeholder="Name" {...field} disabled={isReadOnly} /></FormControl><FormDescription>For official Service Report.</FormDescription><FormMessage /></FormItem>
+                                )} />
                             )}
                         </div>
                     </CardContent>

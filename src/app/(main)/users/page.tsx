@@ -40,7 +40,6 @@ import { format } from 'date-fns';
 import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
-import { Label } from '@/components/ui/label';
 
 const roleIcons = {
   admin: <Shield className="h-4 w-4 text-red-500" />,
