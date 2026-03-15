@@ -219,7 +219,6 @@ export default function NewTroubleshootingPage() {
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
     const selectedProject = projects.find(p => p.id === values.projectId);
     
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     addDocumentNonBlocking(collection(firestore, 'troubleshooting'), {
@@ -261,16 +260,16 @@ export default function NewTroubleshootingPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
-                            {/* Row 1: Title and Client */}
+                            {/* Row 1: Title and Client - Perfectly Aligned */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
                                   name="title"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Title</FormLabel>
                                       <FormControl>
-                                        <Input placeholder="Short summary of the issue" {...field} />
+                                        <Input placeholder="Short summary of the issue" {...field} className="h-10" />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -338,10 +337,10 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="concernPerson"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Met Person (Optional)</FormLabel>
                                       <FormControl>
-                                        <Input placeholder="John Doe" {...field} />
+                                        <Input placeholder="John Doe" {...field} className="h-10" />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -351,10 +350,10 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="contactNumber"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Contact Number (Optional)</FormLabel>
                                       <FormControl>
-                                        <Input placeholder="+971 50 123 4567" {...field} />
+                                        <Input placeholder="+971 50 123 4567" {...field} className="h-10" />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -463,10 +462,10 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="sessionDate"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Session Date</FormLabel>
                                       <FormControl>
-                                        <Input type="date" {...field} />
+                                        <Input type="date" {...field} className="h-10" />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -476,10 +475,10 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="date"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Due Date</FormLabel>
                                       <FormControl>
-                                        <Input type="date" {...field} />
+                                        <Input type="date" {...field} className="h-10" />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -536,7 +535,7 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="timeIn"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Time In (Date & Time)</FormLabel>
                                       <FormControl>
                                         <Input type="datetime-local" {...field} className="h-10" disabled={status === 'Pending' || status === 'Cancelled'} />
@@ -553,7 +552,7 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="timeOut"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Time Out (Date & Time)</FormLabel>
                                       <FormControl>
                                         <Input type="datetime-local" {...field} className="h-10" disabled={status !== 'Resolved'} />
@@ -566,7 +565,7 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="assistanceUids"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Assistance (Optional)</FormLabel>
                                       <FormControl>
                                         <MultiSelect
@@ -596,7 +595,7 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="issueNotes"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Issue Notes (Optional)</FormLabel>
                                       <FormControl>
                                         <Textarea placeholder="Describe the problem..." {...field} rows={6} />
@@ -609,7 +608,7 @@ export default function NewTroubleshootingPage() {
                                   control={form.control}
                                   name="resolvedSummary"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Resolved Summary (Optional)</FormLabel>
                                       <FormControl>
                                         <Textarea placeholder="Explain how the issue was resolved..." {...field} rows={6} />

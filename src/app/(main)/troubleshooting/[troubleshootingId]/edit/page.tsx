@@ -246,7 +246,6 @@ export default function EditTroubleshootingPage() {
     const selectedProject = projects.find(p => p.id === values.projectId);
 
     setIsSaving(true);
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     updateDocumentNonBlocking(doc(firestore, 'troubleshooting', troubleshooting.id), {
@@ -325,16 +324,16 @@ export default function EditTroubleshootingPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
-                            {/* Row 1: Title and Client */}
+                            {/* Row 1: Title and Client - Perfectly Aligned */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
                                   name="title"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Title</FormLabel>
                                       <FormControl>
-                                        <Input placeholder="Summary of the issue" {...field} disabled={isReadOnly} />
+                                        <Input placeholder="Summary of the issue" {...field} className="h-10" disabled={isReadOnly} />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -405,10 +404,10 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="concernPerson"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Met Person (Optional)</FormLabel>
                                       <FormControl>
-                                        <Input placeholder="John Doe" {...field} disabled={isReadOnly} />
+                                        <Input placeholder="John Doe" {...field} className="h-10" disabled={isReadOnly} />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -418,10 +417,10 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="contactNumber"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Contact Number (Optional)</FormLabel>
                                       <FormControl>
-                                        <Input placeholder="+971 50 123 4567" {...field} disabled={isReadOnly} />
+                                        <Input placeholder="+971 50 123 4567" {...field} className="h-10" disabled={isReadOnly} />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -531,10 +530,10 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="sessionDate"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Session Date</FormLabel>
                                       <FormControl>
-                                        <Input type="date" {...field} disabled={isReadOnly} />
+                                        <Input type="date" {...field} className="h-10" disabled={isReadOnly} />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -544,10 +543,10 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="date"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Due Date</FormLabel>
                                       <FormControl>
-                                        <Input type="date" {...field} disabled={isReadOnly} />
+                                        <Input type="date" {...field} className="h-10" disabled={isReadOnly} />
                                       </FormControl>
                                       <FormMessage />
                                     </FormItem>
@@ -605,7 +604,7 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="timeIn"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Time In (Date & Time)</FormLabel>
                                       <FormControl>
                                         <Input type="datetime-local" {...field} className="h-10" disabled={!isTimeInEditable} />
@@ -622,7 +621,7 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="timeOut"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Time Out (Date & Time)</FormLabel>
                                       <FormControl>
                                         <Input type="datetime-local" {...field} className="h-10" disabled={!isTimeOutEditable} />
@@ -635,7 +634,7 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="assistanceUids"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Assistance (Optional)</FormLabel>
                                       <FormControl>
                                         <MultiSelect
@@ -665,7 +664,7 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="issueNotes"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Issue Notes (Optional)</FormLabel>
                                       <FormControl>
                                         <Textarea placeholder="Describe the problem..." {...field} rows={6} disabled={isReadOnly} />
@@ -678,7 +677,7 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="resolvedSummary"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Resolved Summary (Optional)</FormLabel>
                                       <FormControl>
                                         <Textarea placeholder="Explain how the issue was resolved..." {...field} rows={6} disabled={isReadOnly} />
@@ -694,10 +693,10 @@ export default function EditTroubleshootingPage() {
                                   control={form.control}
                                   name="clientRepresentativeName"
                                   render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                       <FormLabel>Client Representative (Acknowledged By)</FormLabel>
                                       <FormControl>
-                                        <Input placeholder="Enter representative name" {...field} disabled={isReadOnly} />
+                                        <Input placeholder="Enter representative name" {...field} className="h-10" disabled={isReadOnly} />
                                       </FormControl>
                                       <FormDescription>This name will appear on the official Service Report.</FormDescription>
                                       <FormMessage />
