@@ -69,6 +69,7 @@ export default function GeneralTasksPage() {
     client: true,
     project: true,
     members: true,
+    taskDate: true,
     dueDate: true,
     createdAt: true,
     priority: true,
@@ -141,8 +142,8 @@ export default function GeneralTasksPage() {
           aValue = a.members?.map(u => u.displayName).join(', ') || '';
           bValue = b.members?.map(u => u.displayName).join(', ') || '';
         } else {
-            aValue = a[sortConfig.key as keyof GeneralTask] || '';
-            bValue = b[sortConfig.key as keyof GeneralTask] || '';
+            aValue = (a as any)[sortConfig.key] || '';
+            bValue = (b as any)[sortConfig.key] || '';
         }
         
         if (aValue < bValue) {
@@ -254,6 +255,7 @@ export default function GeneralTasksPage() {
             {columnVisibility.client && <TableHead className="hidden lg:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('clientName')}>Client {getSortIndicator('clientName')}</Button></TableHead>}
             {columnVisibility.project && <TableHead className="hidden lg:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('projectName')}>Project {getSortIndicator('projectName')}</Button></TableHead>}
             {columnVisibility.members && <TableHead className="hidden md:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('members')}>Assign Members {getSortIndicator('members')}</Button></TableHead>}
+            {columnVisibility.taskDate && <TableHead className="hidden md:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('taskDate')}>Task Date {getSortIndicator('taskDate')}</Button></TableHead>}
             {columnVisibility.dueDate && <TableHead className="hidden md:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('dueDate')}>Due Date {getSortIndicator('dueDate')}</Button></TableHead>}
             {columnVisibility.createdAt && <TableHead className="hidden xl:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
             {columnVisibility.priority && <TableHead className="hidden md:table-cell font-bold"><Button variant="ghost" className="p-0 hover:bg-transparent font-bold" onClick={() => requestSort('priority')}>Priority {getSortIndicator('priority')}</Button></TableHead>}
@@ -286,6 +288,7 @@ export default function GeneralTasksPage() {
                 {columnVisibility.client && <TableCell className="hidden lg:table-cell">{task.clientName || 'N/A'}</TableCell>}
                 {columnVisibility.project && <TableCell className="hidden lg:table-cell">{task.projectName || 'N/A'}</TableCell>}
                 {columnVisibility.members && <TableCell className="hidden md:table-cell">{task.members?.map(u => u.displayName).join(', ') || 'N/A'}</TableCell>}
+                {columnVisibility.taskDate && <TableCell className="hidden md:table-cell">{task.taskDate ? format(new Date(task.taskDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
                 {columnVisibility.dueDate && <TableCell className="hidden md:table-cell">{format(new Date(task.dueDate), 'MMM dd, yyyy')}</TableCell>}
                 {columnVisibility.createdAt && <TableCell className="hidden xl:table-cell">{task.createdAt ? format(new Date(task.createdAt), 'MMM dd, yyyy') : 'N/A'}</TableCell>}
                 {columnVisibility.priority && 
@@ -397,10 +400,10 @@ export default function GeneralTasksPage() {
                                 <DropdownMenuCheckboxItem
                                     key={key}
                                     className="capitalize"
-                                    checked={columnVisibility[key as keyof typeof columnVisibility]}
+                                    checked={(columnVisibility as any)[key]}
                                     onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
                                 >
-                                    {key === 'dueDate' ? 'Due Date' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                                    {key === 'taskDate' ? 'Task Date' : key === 'dueDate' ? 'Due Date' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
                                 </DropdownMenuCheckboxItem>
                             ))}
                         </DropdownMenuContent>

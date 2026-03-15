@@ -332,11 +332,11 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
   const scheduledGeneralTasksForDate = useMemo(() => {
     if (!generalTasks || !date || !allUsers) return [];
     let filteredTasks = generalTasks.filter(task => {
-        const isOnDate = task.dueDate === date;
+        const isOnDate = task.taskDate === date || task.dueDate === date;
         const isOngoing = task.status !== 'Done';
         if (!task.createdAt) return isOnDate;
         const taskCreationDate = task.createdAt.split('T')[0];
-        const isAfterCreationDate = date >= taskCreationDate;
+        const isAfterCreationDate = date >= (task.taskDate || taskCreationDate);
         return isOnDate || (isOngoing && isAfterCreationDate);
     }).map(task => {
         const assignedUids = scheduleForDate?.assignments?.generalTasks?.[task.id];

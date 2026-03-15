@@ -105,6 +105,7 @@ export type DashboardSettings = {
         client: boolean;
         project: boolean;
         members: boolean;
+        taskDate: boolean;
         dueDate: boolean;
         createdAt: boolean;
         priority: boolean;
@@ -787,6 +788,7 @@ export type GeneralTask = {
   projectName?: string;
   status: TaskStatus;
   priority: TaskPriority;
+  taskDate?: string;
   dueDate: string;
   timeIn?: string;
   timeOut?: string;

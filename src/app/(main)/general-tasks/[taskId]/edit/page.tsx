@@ -39,6 +39,7 @@ const generalTaskSchema = z.object({
   description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
   priority: z.enum(['Low', 'Medium', 'High']),
   status: z.enum(['To-do', 'In Progress', 'Done']),
+  taskDate: z.string().min(1, { message: 'Task date is required.' }),
   dueDate: z.string().min(1, { message: 'Due date is required.' }),
   timeIn: z.string().optional(),
   timeOut: z.string().optional(),
@@ -147,6 +148,7 @@ export default function EditGeneralTaskPage() {
       description: '',
       priority: 'Medium',
       status: 'To-do',
+      taskDate: '',
       dueDate: '',
       timeIn: '',
       timeOut: '',
@@ -173,6 +175,7 @@ export default function EditGeneralTaskPage() {
             description: task.description,
             priority: task.priority,
             status: task.status,
+            taskDate: task.taskDate || '',
             dueDate: task.dueDate,
             timeIn: task.timeIn || '',
             timeOut: task.timeOut || '',
@@ -203,6 +206,7 @@ export default function EditGeneralTaskPage() {
         description: values.description,
         priority: values.priority,
         status: values.status,
+        taskDate: values.taskDate,
         dueDate: values.dueDate,
         timeIn: values.timeIn || '',
         timeOut: values.timeOut || '',
@@ -291,33 +295,21 @@ export default function EditGeneralTaskPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                        <FormField
-                            control={form.control}
-                            name="title"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Title</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="e.g., Organize office supplies" {...field} disabled={isReadOnly} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="description"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Description</FormLabel>
-                                <FormControl>
-                                    <Textarea placeholder="Please provide details about the task..." {...field} rows={6} disabled={isReadOnly} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Row 1: Title | Client */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                            <FormField
+                                control={form.control}
+                                name="title"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Title</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="e.g., Organize office supplies" {...field} disabled={isReadOnly} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="clientId"
@@ -375,6 +367,10 @@ export default function EditGeneralTaskPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+
+                        {/* Row 2: Project | Status */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="projectId"
@@ -432,13 +428,11 @@ export default function EditGeneralTaskPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <FormField
                                 control={form.control}
                                 name="status"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Status</FormLabel>
                                     <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
                                         <PopoverTrigger asChild>
@@ -468,11 +462,15 @@ export default function EditGeneralTaskPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+
+                        {/* Row 3: Priority | Task Date */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="priority"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Priority</FormLabel>
                                     <Popover open={openPriorityPopover} onOpenChange={setOpenPriorityPopover}>
                                         <PopoverTrigger asChild>
@@ -504,6 +502,23 @@ export default function EditGeneralTaskPage() {
                             />
                             <FormField
                                 control={form.control}
+                                name="taskDate"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Task Date</FormLabel>
+                                    <FormControl>
+                                        <Input type="date" className="h-10" {...field} value={field.value ?? ''} disabled={isReadOnly} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        {/* Row 4: Due Date | Assistance */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                            <FormField
+                                control={form.control}
                                 name="dueDate"
                                 render={({ field }) => (
                                 <FormItem>
@@ -515,14 +530,11 @@ export default function EditGeneralTaskPage() {
                                 </FormItem>
                                 )}
                             />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                             <FormField
                                 control={form.control}
                                 name="assistanceUids"
                                 render={({ field }) => (
-                                <FormItem className="md:col-span-2">
+                                <FormItem>
                                     <FormLabel>Assistance (Optional)</FormLabel>
                                     <FormControl>
                                         <MultiSelect
@@ -538,11 +550,15 @@ export default function EditGeneralTaskPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+
+                        {/* Row 5: Time In | Time Out */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="timeIn"
                                 render={({ field }) => (
-                                <FormItem className="md:col-span-1">
+                                <FormItem>
                                     <FormLabel>Time In (Date & Time)</FormLabel>
                                     <FormControl>
                                         <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeInEditable} />
@@ -555,7 +571,7 @@ export default function EditGeneralTaskPage() {
                                 control={form.control}
                                 name="timeOut"
                                 render={({ field }) => (
-                                <FormItem className="md:col-span-1">
+                                <FormItem>
                                     <FormLabel>Time Out (Date & Time)</FormLabel>
                                     <FormControl>
                                         <Input type="datetime-local" className="h-10" {...field} value={field.value ?? ''} disabled={!isTimeOutEditable} />
@@ -565,6 +581,20 @@ export default function EditGeneralTaskPage() {
                                 )}
                             />
                         </div>
+
+                        <FormField
+                            control={form.control}
+                            name="description"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Description</FormLabel>
+                                <FormControl>
+                                    <Textarea placeholder="Please provide details about the task..." {...field} rows={6} disabled={isReadOnly} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                     </CardContent>
                 </Card>
 
