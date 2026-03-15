@@ -403,19 +403,6 @@ export default function UsersPage() {
     <div>
       <div className="flex justify-between items-center mb-6">
         <h1 className="text-3xl font-headline font-bold">User Management</h1>
-        {/* Your Status Toggle - Always visible on top right for admin convenience */}
-        <div className="flex items-center gap-3 bg-muted/50 px-3 py-2 rounded-lg border shadow-sm">
-            <div className="flex flex-col items-end">
-                <span className="text-[10px] uppercase font-black text-muted-foreground leading-none">Your Duty Status</span>
-                <span className={cn("text-xs font-bold capitalize", currentUserProfile?.dutyStatus === 'on-vacation' ? "text-amber-600" : "text-green-600")}>
-                    {currentUserProfile?.dutyStatus?.replace('-', ' ') || 'On Duty'}
-                </span>
-            </div>
-            <Switch 
-                checked={currentUserProfile?.dutyStatus !== 'on-vacation'} 
-                onCheckedChange={() => handleToggleDutyStatus(currentUserProfile!.uid, currentUserProfile?.dutyStatus)}
-            />
-        </div>
       </div>
       
       {numSelected > 0 && (
@@ -474,9 +461,9 @@ export default function UsersPage() {
             <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
                     <TabsList className="grid w-full grid-cols-3 max-w-[600px] bg-muted p-1">
-                        <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Staff <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
-                        <TabsTrigger value="vacation" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Plane className="h-4 w-4" /> Vacation <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{vacationUsers.length}</Badge></TabsTrigger>
-                        <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Clients <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Staff <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="vacation" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Plane className="h-4 w-4" /> Vacation <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{vacationUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Clients <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
                     </TabsList>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -524,7 +511,7 @@ export default function UsersPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-                This will permanently delete the {numSelected} selected user profiles. This action cannot be undone.
+                This will permanently delete the {numSelected} selected user profile(s). This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

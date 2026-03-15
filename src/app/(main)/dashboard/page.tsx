@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -52,7 +51,7 @@ const leaveStatusColors: Record<LeaveRequestStatus, string> = {
     Rejected: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
-type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'groupTaskHistoryColumns' | 'siteDetailsCameraColumns' | 'siteDetailsNvrColumns' | 'siteDetailsOtherDeviceColumns' | 'troubleshootingColumns' | 'meetingColumns' | 'generalTaskColumns' | 'siteDetailsColumns'>;
+type SettingsKeys = keyof Omit<DashboardSettings, 'layouts_1' | 'layouts_2' | 'activeLayout' | 'groupTaskHistoryColumns' | 'siteDetailsCameraColumns' | 'siteDetailsNvrColumns' | 'siteDetailsOtherDeviceColumns' | 'troubleshootingColumns' | 'meetingColumns' | 'generalTaskColumns' | 'siteDetailsColumns' | 'projectColumns' | 'amcColumns' | 'inspectionColumns'>;
 
 const dashboardItems: { key: SettingsKeys; label: string; description: string }[] = [
     { key: 'showTotalProjects', label: 'Total Projects Card', description: 'Shows a card with the total number of projects.'},
@@ -95,12 +94,12 @@ export default function DashboardPage() {
       if (profile?.dashboardSettings) {
           const initialSettings: DashboardSettings = {};
           for (const item of dashboardItems) {
-              initialSettings[item.key] = profile.dashboardSettings[item.key] ?? true;
+              initialSettings[item.key] = profile.dashboardSettings[item.key as keyof DashboardSettings] ?? true;
           }
           setSettings(initialSettings);
       } else {
           const defaultSettings: DashboardSettings = {};
-          dashboardItems.forEach(item => defaultSettings[item.key as keyof DashboardSettings] = true);
+          dashboardItems.forEach(item => (defaultSettings as any)[item.key] = true);
           setSettings(defaultSettings);
       }
   }, [profile]);
@@ -429,18 +428,15 @@ export default function DashboardPage() {
 
   }, [isLoading, isAdmin, projects, amcs, appointments, allSiteVisits, tickets, allUsers, meetings]);
 
-  const allTasks = useMemo(() => {
-    if (!projects) return [];
-    return projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
-  }, [projects]);
+  const allTasks = useMemo(() => projects?.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []) || [], [projects]);
 
   const totalTasks = allTasks?.length || 0;
   const completedTasks = allTasks?.filter(t => t.status === 'Done').length || 0;
   const completionPercentage = totalTasks > 0 ? (completedTasks / totalTasks) * 100 : 0;
-  const overdueTasks = allTasks?.filter(t => {
-    if (!now) return false;
-    return new Date(t.dueDate) < now && t.status !== 'Done';
-  }).length || 0;
+  const overdueTasks = useMemo(() => {
+    if (!now) return 0;
+    return allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length;
+  }, [allTasks, now]);
   
   const upcomingVisits = useMemo(() => {
     if (!amcs || !isAdmin) return [];
@@ -551,7 +547,6 @@ export default function DashboardPage() {
                         icon = <FolderKanban className="h-4 w-4 text-muted-foreground" />;
                     } else if (category === 'ppmVisits') {
                         const amc = amcs?.find(a => (a.ppmVisits || []).some(v => v.id === entityId));
-                        const visit = amc?.ppmVisits?.find(v => v.id === entityId);
                         title = amc ? `${amc.clientName}: PPM Visit` : "PPM Visit";
                         link = amc ? `/amc/${amc.id}` : "#";
                         type = "PPM Visit";
@@ -599,8 +594,8 @@ export default function DashboardPage() {
                         date: today,
                         type: type,
                         title: title,
-                        context: notes[category]?.[entityId] || '',
-                        timeAtSite: times[category]?.[entityId],
+                        context: notes[category as keyof typeof notes]?.[entityId] || '',
+                        timeAtSite: times[category as keyof typeof times]?.[entityId],
                         link: link,
                         icon: icon,
                         sortDate: today,
@@ -967,7 +962,7 @@ export default function DashboardPage() {
     };
 
     const handleToggle = (key: SettingsKeys) => {
-        setSettings(prev => ({ ...prev, [key]: !prev[key] }));
+        setSettings(prev => ({ ...prev, [key]: !prev[key as keyof DashboardSettings] }));
     };
 
     const handleSaveChanges = () => {
@@ -1142,7 +1137,7 @@ export default function DashboardPage() {
                                     </p>
                                     {item.context && <p className={cn("text-[10px] truncate max-w-[150px]", item.isDailyPlan ? "text-primary font-medium" : "text-muted-foreground")}>{item.context}</p>}
                                </div>
-                                <Button asChild variant="secondary" size="sm">
+                                <Button asChild variant="secondary" size="sm" className="h-8">
                                   <Link href={item.link}>Details</Link>
                                 </Button>
                            </div>
@@ -1174,10 +1169,10 @@ export default function DashboardPage() {
                         </TableHeader>
                         <TableBody className="text-xs">
                             {activeProjects.length > 0 ? activeProjects.slice(0, 5).map(project => {
-                                const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-                                const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
-                                const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-                                const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
+                                const pTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
+                                const totalProjectQuantity = pTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
+                                const totalProjectQuantityDone = pTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
+                                const projCompletion = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
                                 
                                 const staffMembers = (project.members || []).filter(m => {
                                   const user = allUsers?.find(u => u.uid === m.uid);
@@ -1205,8 +1200,8 @@ export default function DashboardPage() {
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-2">
-                                            <Progress value={completionPercentage} className="h-2"/>
-                                            <span className="text-xs font-semibold w-10 text-right">{completionPercentage.toFixed(0)}%</span>
+                                            <Progress value={projCompletion} className="h-2"/>
+                                            <span className="text-xs font-semibold w-10 text-right">{projCompletion.toFixed(0)}%</span>
                                         </div>
                                     </TableCell>
                                 </TableRow>
@@ -1226,9 +1221,14 @@ export default function DashboardPage() {
         )},
         { id: 'allTickets', show: dashboardSettings.showAllTickets, content: (
             <Card className="h-full flex flex-col">
-                <CardHeader>
-                    <CardTitle className="text-base">Tickets</CardTitle>
-                     <CardDescription className="text-xs">An overview of the most recently updated support tickets.</CardDescription>
+                <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                        <CardTitle className="text-base">Tickets</CardTitle>
+                        <CardDescription className="text-xs">Most recently updated support tickets.</CardDescription>
+                    </div>
+                    <Button asChild variant="ghost" size="sm" className="h-8">
+                        <Link href="/tickets">View All</Link>
+                    </Button>
                 </CardHeader>
                 <CardContent className="flex-1">
                     <Table>
@@ -1263,18 +1263,13 @@ export default function DashboardPage() {
                         </TableBody>
                     </Table>
                 </CardContent>
-                <CardFooter className="p-2 border-t">
-                    <Button variant="ghost" size="sm" asChild className="w-full">
-                        <Link href="/tickets">View All Tickets</Link>
-                    </Button>
-                </CardFooter>
             </Card>
         )},
         { id: 'recentRequests', show: dashboardSettings.showRecentRequests, content: (
             <Card className="h-full flex flex-col">
                 <CardHeader>
                     <CardTitle className="text-base">Recent Requests</CardTitle>
-                    <CardDescription className="text-xs">An overview of recent signups, leave, and purchase requests.</CardDescription>
+                    <CardDescription className="text-xs">Overview of recent signups, leave, and purchase requests.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
                     <Table>
@@ -1327,7 +1322,7 @@ export default function DashboardPage() {
             <Card className="h-full flex flex-col">
                 <CardHeader>
                     <CardTitle className="text-base">Live Feed</CardTitle>
-                    <CardDescription className="text-xs">A live stream of all application updates in the last 24 hours.</CardDescription>
+                    <CardDescription className="text-xs">Live stream of all application updates in the last 24 hours.</CardDescription>
                 </CardHeader>
                 <CardContent className="flex-1 overflow-hidden p-0">
                     {liveFeedActivities.length === 0 ? (
@@ -1371,7 +1366,7 @@ export default function DashboardPage() {
                     </>
                 )}
             </div>
-            <div className="flex justify-between items-center">
+            <div className="flex justify-between items-center px-4">
               <div className="flex items-center gap-4">
                   {companyProfile?.logoUrl && (
                       <Avatar className="h-16 w-16 hidden sm:flex">
@@ -1380,8 +1375,8 @@ export default function DashboardPage() {
                       </Avatar>
                   )}
                   <div>
-                      <h1 className="text-sm font-headline text-bold">{companyProfile?.name || 'Dashboard'}</h1>
-                      {companyProfile?.name && <p className="text-xs text-muted-foreground">Dashboard</p>}
+                      <h1 className="text-sm font-headline text-bold font-bold">{companyProfile?.name || 'Dashboard'}</h1>
+                      {companyProfile?.name && <p className="text-xs text-muted-foreground">Operational Hub</p>}
                   </div>
               </div>
               <div className="flex items-center gap-2">
@@ -1397,15 +1392,15 @@ export default function DashboardPage() {
                   </>
                 )}
                 <Separator orientation="vertical" className="h-6 mx-2" />
-                <Button variant="outline" onClick={() => setIsEditLayout(prev => !prev)}>
+                <Button variant="outline" size="sm" onClick={() => setIsEditLayout(prev => !prev)}>
                     <Edit className="mr-2 h-4 w-4" />
                     {isEditLayout ? 'Lock Layout' : 'Edit Layout'}
                 </Button>
-                <Button variant="outline" onClick={toggleSidebar}>
+                <Button variant="outline" size="sm" onClick={toggleSidebar}>
                     {open ? <Maximize className="mr-2 h-4 w-4" /> : <Minimize className="mr-2 h-4 w-4" />}
-                    {open ? 'Full View' : 'Compact View'}
+                    {open ? 'Full View' : 'Compact'}
                 </Button>
-                <Button variant="outline" onClick={() => setIsSettingsOpen(true)}>
+                <Button variant="outline" size="sm" onClick={() => setIsSettingsOpen(true)}>
                     <Settings className="mr-2 h-4 w-4" />
                     Customize
                 </Button>
@@ -1413,21 +1408,23 @@ export default function DashboardPage() {
             </div>
             <AdminHandoverNotification handovers={acceptedHandovers} />
             <DeclinedHandoverNotification handovers={declinedHandovers} />
-            <ResponsiveGridLayout
-                layouts={currentLayouts || defaultLayouts}
-                breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
-                cols={{ lg: 6, md: 5, sm: 3, xs: 2, xxs: 1 }}
-                rowHeight={24}
-                onLayoutChange={onLayoutChange}
-                isDraggable={isEditLayout}
-                isResizable={isEditLayout}
-            >
-                {dashboardWidgets.filter(w => w.show).map(widget => (
-                    <div key={widget.id} className="overflow-hidden">
-                        {widget.content}
-                    </div>
-                ))}
-            </ResponsiveGridLayout>
+            <div className="px-4">
+                <ResponsiveGridLayout
+                    layouts={currentLayouts || defaultLayouts}
+                    breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
+                    cols={{ lg: 6, md: 5, sm: 3, xs: 2, xxs: 1 }}
+                    rowHeight={24}
+                    onLayoutChange={onLayoutChange}
+                    isDraggable={isEditLayout}
+                    isResizable={isEditLayout}
+                >
+                    {dashboardWidgets.filter(w => w.show).map(widget => (
+                        <div key={widget.id} className="overflow-hidden">
+                            {widget.content}
+                        </div>
+                    ))}
+                </ResponsiveGridLayout>
+            </div>
 
              <Sheet open={isSettingsOpen} onOpenChange={setIsSettingsOpen}>
                 <SheetContent>
@@ -1446,7 +1443,7 @@ export default function DashboardPage() {
                                 </div>
                                 <Switch
                                     id={key as string}
-                                    checked={settings[key as keyof DashboardSettings] as boolean}
+                                    checked={!!settings[key as keyof DashboardSettings]}
                                     onCheckedChange={() => handleToggle(key as SettingsKeys)}
                                 />
                             </div>
@@ -1465,7 +1462,7 @@ export default function DashboardPage() {
   }
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 px-4">
         <div className="flex items-center gap-3 sm:gap-4 mb-4 sm:mb-6">
             {companyProfile?.logoUrl && (
                 <Avatar className="h-12 w-12 sm:h-16 sm:w-16">
@@ -1658,18 +1655,18 @@ export default function DashboardPage() {
                     <section className="lg:col-span-2">
                         <h2 className="text-sm sm:text-md font-headline font-semibold mb-3 sm:mb-4 px-1">Your Project Overview</h2>
                         <div className="grid gap-3 sm:gap-4 grid-cols-2 lg:grid-cols-4">
-                        {(profile?.role === 'staff' || profile?.role === 'manager') && 
+                        {(profile?.role === 'staff' || profile?.role === 'manager') && (
                             <Card className="col-span-1">
-                            <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
-                                <CardTitle className="text-[10px] sm:text-sm font-medium">Your Projects</CardTitle>
-                                <FolderKanban className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
-                            </CardHeader>
-                            <CardContent className="p-3 sm:p-6 pt-0">
-                                <div className="text-lg sm:text-2xl font-bold">{projects?.length || 0}</div>
-                                <Link href="/projects" className="text-[9px] sm:text-xs text-muted-foreground hover:underline">View projects</Link>
-                            </CardContent>
+                                <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
+                                    <CardTitle className="text-[10px] sm:text-sm font-medium">Your Projects</CardTitle>
+                                    <FolderKanban className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-muted-foreground" />
+                                </CardHeader>
+                                <CardContent className="p-3 sm:p-6 pt-0">
+                                    <div className="text-lg sm:text-2xl font-bold">{projects?.length || 0}</div>
+                                    <Link href="/projects" className="text-[9px] sm:text-xs text-muted-foreground hover:underline">View projects</Link>
+                                </CardContent>
                             </Card>
-                        }
+                        )}
                         <Card className="col-span-1">
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
                             <CardTitle className="text-[10px] sm:text-sm font-medium">Completion</CardTitle>
@@ -1689,6 +1686,7 @@ export default function DashboardPage() {
                             <div className="text-lg sm:text-2xl font-bold">{overdueTasks}</div>
                             <p className="text-[9px] sm:text-xs text-muted-foreground truncate">Past due date</p>
                             </CardContent>
+                        </Card>
                         <Card className="col-span-1">
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
                                 <CardTitle className="text-[10px] sm:text-sm font-medium">Open Tickets</CardTitle>
@@ -1696,9 +1694,45 @@ export default function DashboardPage() {
                             </CardHeader>
                             <CardContent className="p-3 sm:p-6 pt-0">
                                 <div className="text-lg sm:text-2xl font-bold">{myOpenTickets.length}</div>
-                                <Link href="/tickets" className="text-[9px] sm:text-xs text-muted-foreground hover:underline">View tickets</Link>
+                                <Link href="/tickets" className="text-[10px] sm:text-xs text-muted-foreground hover:underline">View tickets</Link>
                             </CardContent>
                         </Card>
+                        </div>
+                    </section>
+                )}
+
+                {!isClient && (
+                    <section className="lg:col-span-2">
+                        <h2 className="text-sm sm:text-md font-headline font-semibold mb-3 sm:mb-4 px-1">Quick Links</h2>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                            <Link href="/schedule" className="flex items-center justify-between p-3 bg-background rounded-md border hover:bg-muted/50 transition-colors">
+                                <div className="flex items-center gap-3">
+                                    <Calendar className="h-4 w-4 text-primary" />
+                                    <span className="text-sm font-bold">Full Schedule</span>
+                                </div>
+                                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                            </Link>
+                            <Link href="/purchase-request" className="flex items-center justify-between p-3 bg-background rounded-md border hover:bg-muted/50 transition-colors">
+                                <div className="flex items-center gap-3">
+                                    <Package className="h-4 w-4 text-primary" />
+                                    <span className="text-sm font-bold">Purchase Requests</span>
+                                </div>
+                                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                            </Link>
+                            <Link href="/attendance" className="flex items-center justify-between p-3 bg-background rounded-md border hover:bg-muted/50 transition-colors">
+                                <div className="flex items-center gap-3">
+                                    <Clock className="h-4 w-4 text-primary" />
+                                    <span className="text-sm font-bold">My Attendance</span>
+                                </div>
+                                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                            </Link>
+                            <Link href="/profile" className="flex items-center justify-between p-3 bg-background rounded-md border hover:bg-muted/50 transition-colors">
+                                <div className="flex items-center gap-3">
+                                    <UserCog className="h-4 w-4 text-primary" />
+                                    <span className="text-sm font-bold">My Profile</span>
+                                </div>
+                                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                            </Link>
                         </div>
                     </section>
                 )}
