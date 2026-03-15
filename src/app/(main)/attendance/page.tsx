@@ -9,7 +9,7 @@ import { collection, query, where, doc, writeBatch } from 'firebase/firestore';
 import type { TimeAttendance, UserProfile, LeaveRequest, LeaveRequestStatus, Schedule } from '@/lib/types';
 import { format, subDays, eachDayOfInterval, getDay } from 'date-fns';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText, AlertCircle, Moon, Filter, RefreshCw, Replace, History, List } from 'lucide-react';
+import { Clock, Clock4, Trash2, Columns, CalendarPlus, CalendarDays, ChevronDown, ChevronRight, MapPin, FileText, AlertCircle, Moon, Filter, RefreshCw, Replace, History, List } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import {
   AlertDialog,
