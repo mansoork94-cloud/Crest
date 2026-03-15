@@ -90,6 +90,7 @@ export default function EditTroubleshootingPage() {
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openProjectPopover, setOpenProjectPopover] = useState(false);
   const [openSupportTypePopover, setOpenSupportTypePopover] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   const troubleshootingRef = useMemoFirebase(() => {
     if (!firestore || !troubleshootingId) return null;
@@ -304,7 +305,7 @@ export default function EditTroubleshootingPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
-                            {/* 2-Column Responsive Form */}
+                            {/* Row 1: Title and Client */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="title" render={({ field }) => (
                                     <FormItem><FormLabel>Title</FormLabel><FormControl><Input placeholder="Summary" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
@@ -334,6 +335,7 @@ export default function EditTroubleshootingPage() {
                                 )} />
                             </div>
                             
+                            {/* Row 2: Met Person and Contact */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="concernPerson" render={({ field }) => (
                                     <FormItem><FormLabel>Met Person (Optional)</FormLabel><FormControl><Input {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
@@ -343,7 +345,8 @@ export default function EditTroubleshootingPage() {
                                 )} />
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                            {/* Row 3: Project | Session Date | Due Date */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                                 <FormField control={form.control} name="projectId" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Project (Optional)</FormLabel>
                                         <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
@@ -359,6 +362,16 @@ export default function EditTroubleshootingPage() {
                                                 ))}</CommandGroup></CommandList></Command></PopoverContent>
                                         </Popover><FormMessage /></FormItem>
                                 )} />
+                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
+                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="date" render={({ field }) => (
+                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                            </div>
+                            
+                            {/* Row 4: Support Type and Status */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="supportType" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Support Type</FormLabel>
                                         <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
@@ -370,20 +383,8 @@ export default function EditTroubleshootingPage() {
                                                 <CommandItem key={o.value} onSelect={() => { form.setValue("supportType", o.value); setOpenSupportTypePopover(false); }}>
                                                     <Check className={cn("mr-2 h-4 w-4", o.value === field.value ? "opacity-100" : "opacity-0")} />{o.label}
                                                 </CommandItem>
-                                            ))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>
+                                            ))}</CommandGroup></CommandList></PopoverContent></Popover><FormMessage /></FormItem>
                                 )} />
-                            </div>
-                            
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
-                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="date" render={({ field }) => (
-                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="status" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Status</FormLabel>
                                         <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
@@ -395,21 +396,24 @@ export default function EditTroubleshootingPage() {
                                                 <CommandItem key={o.value} onSelect={() => { form.setValue("status", o.value as any); setOpenStatusPopover(false); }}>
                                                     <Check className={cn("mr-2 h-4 w-4", o.value === field.value ? "opacity-100" : "opacity-0")} />{o.label}
                                                 </CommandItem>
-                                            ))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="timeIn" render={({ field }) => (
-                                    <FormItem><FormLabel>Time In (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={!isTimeInEditable} /></FormControl><FormMessage /></FormItem>
+                                            ))}</CommandGroup></CommandList></PopoverContent></Popover><FormMessage /></FormItem>
                                 )} />
                             </div>
 
+                            {/* Row 5: Time In | Time Out */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="timeIn" render={({ field }) => (
+                                    <FormItem><FormLabel>Time In (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={!isTimeInEditable} /></FormControl><FormMessage /></FormItem>
+                                )} />
                                 <FormField control={form.control} name="timeOut" render={({ field }) => (
                                     <FormItem><FormLabel>Time Out (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={!isTimeOutEditable} /></FormControl><FormMessage /></FormItem>
                                 )} />
-                                <FormField control={form.control} name="assistanceUids" render={({ field }) => (
-                                    <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading || isReadOnly} /></FormControl><FormMessage /></FormItem>
-                                )} />
                             </div>
+
+                            {/* Row 6: Assistance Selection */}
+                            <FormField control={form.control} name="assistanceUids" render={({ field }) => (
+                                <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading || isReadOnly} /></FormControl><FormMessage /></FormItem>
+                            )} />
 
                             {duration && <div className="flex items-center gap-2 pt-2 text-sm font-semibold text-primary"><Clock className="h-4 w-4" /><span>On-Site Duration: {duration}</span></div>}
 
@@ -435,9 +439,9 @@ export default function EditTroubleshootingPage() {
 
                 {!isReadOnly && (
                     <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
+                        <Button type="submit" disabled={isSaving}>
+                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {isSaving ? 'Saving Progress...' : 'Save Changes'}
                         </Button>
                     </div>
                 )}

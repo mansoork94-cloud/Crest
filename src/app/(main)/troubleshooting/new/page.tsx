@@ -256,6 +256,7 @@ export default function NewTroubleshootingPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
+                            {/* Row 1: Title and Client */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="title" render={({ field }) => (
                                     <FormItem><FormLabel>Title</FormLabel><FormControl><Input placeholder="Issue summary" {...field} /></FormControl><FormMessage /></FormItem>
@@ -279,12 +280,13 @@ export default function NewTroubleshootingPage() {
                                                         ))}</CommandGroup></CommandList></Command>
                                                 </PopoverContent>
                                             </Popover>
-                                            {isManagerOrAdmin && <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 shrink-0"><Link href="/clients/new"><PlusCircle className="h-4 w-4" /></Link></Button>}
+                                            <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 shrink-0"><Link href="/clients/new"><PlusCircle className="h-4 w-4" /></Link></Button>
                                         </div>
                                         <FormMessage /></FormItem>
                                 )} />
                             </div>
                             
+                            {/* Row 2: Met Person and Contact */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="concernPerson" render={({ field }) => (
                                     <FormItem><FormLabel>Met Person (Optional)</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem>
@@ -294,7 +296,8 @@ export default function NewTroubleshootingPage() {
                                 )} />
                             </div>
 
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                            {/* Row 3: Project | Session Date | Due Date */}
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                                 <FormField control={form.control} name="projectId" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Project (Optional)</FormLabel>
                                         <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
@@ -310,6 +313,16 @@ export default function NewTroubleshootingPage() {
                                                 ))}</CommandGroup></CommandList></Command></PopoverContent>
                                         </Popover><FormMessage /></FormItem>
                                 )} />
+                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
+                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} className="h-10" /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="date" render={({ field }) => (
+                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} className="h-10" /></FormControl><FormMessage /></FormItem>
+                                )} />
+                            </div>
+
+                            {/* Row 4: Support Type and Status */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="supportType" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Support Type</FormLabel>
                                         <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
@@ -323,18 +336,6 @@ export default function NewTroubleshootingPage() {
                                                 </CommandItem>
                                             ))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>
                                 )} />
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
-                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} className="h-10" /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="date" render={({ field }) => (
-                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} className="h-10" /></FormControl><FormMessage /></FormItem>
-                                )} />
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="status" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Status</FormLabel>
                                         <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
@@ -348,19 +349,22 @@ export default function NewTroubleshootingPage() {
                                                 </CommandItem>
                                             ))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>
                                 )} />
+                            </div>
+
+                            {/* Row 5: Time In | Time Out */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="timeIn" render={({ field }) => (
                                     <FormItem><FormLabel>Time In (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={status === 'Pending' || status === 'Cancelled'} /></FormControl><FormMessage /></FormItem>
                                 )} />
-                            </div>
-
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="timeOut" render={({ field }) => (
                                     <FormItem><FormLabel>Time Out (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={status !== 'Resolved'} /></FormControl><FormMessage /></FormItem>
                                 )} />
-                                <FormField control={form.control} name="assistanceUids" render={({ field }) => (
-                                    <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading} /></FormControl><FormMessage /></FormItem>
-                                )} />
                             </div>
+
+                            {/* Row 6: Assistance Selection */}
+                            <FormField control={form.control} name="assistanceUids" render={({ field }) => (
+                                <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading} /></FormControl><FormMessage /></FormItem>
+                            )} />
 
                             {duration && <div className="flex items-center gap-2 pt-2 text-sm font-semibold text-primary"><Clock className="h-4 w-4" /><span>On-Site Duration: {duration}</span></div>}
 
