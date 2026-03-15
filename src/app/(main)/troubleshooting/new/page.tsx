@@ -21,7 +21,7 @@ import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Trash2, UserPlus, Loader2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, Trash2, UserPlus, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, TroubleshootingStatus, UserProfile, TroubleshootingRole, TroubleshootingSupportType } from '@/lib/types';
@@ -252,7 +252,7 @@ export default function NewTroubleshootingPage() {
                 <Card>
                     <CardHeader>
                         <CardTitle className="font-headline text-2xl">New Troubleshooting Session</CardTitle>
-                        <CardDescription>Fill in the details to create a new session.</CardDescription>
+                        <CardDescription>Fill in the details to create a new session in a balanced 2-column layout.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
@@ -296,8 +296,8 @@ export default function NewTroubleshootingPage() {
                                 )} />
                             </div>
 
-                            {/* Row 3: Project | Session Date | Due Date */}
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                            {/* Row 3: Project | Support Type */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="projectId" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Project (Optional)</FormLabel>
                                         <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
@@ -313,16 +313,6 @@ export default function NewTroubleshootingPage() {
                                                 ))}</CommandGroup></CommandList></Command></PopoverContent>
                                         </Popover><FormMessage /></FormItem>
                                 )} />
-                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
-                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} className="h-10" /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="date" render={({ field }) => (
-                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} className="h-10" /></FormControl><FormMessage /></FormItem>
-                                )} />
-                            </div>
-
-                            {/* Row 4: Support Type and Status */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="supportType" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Support Type</FormLabel>
                                         <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
@@ -336,6 +326,20 @@ export default function NewTroubleshootingPage() {
                                                 </CommandItem>
                                             ))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>
                                 )} />
+                            </div>
+
+                            {/* Row 4: Session Date | Due Date */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
+                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} className="h-10" /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="date" render={({ field }) => (
+                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} className="h-10" /></FormControl><FormMessage /></FormItem>
+                                )} />
+                            </div>
+                            
+                            {/* Row 5: Status | Time In */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="status" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Status</FormLabel>
                                         <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
@@ -349,22 +353,20 @@ export default function NewTroubleshootingPage() {
                                                 </CommandItem>
                                             ))}</CommandGroup></CommandList></Command></PopoverContent></Popover><FormMessage /></FormItem>
                                 )} />
-                            </div>
-
-                            {/* Row 5: Time In | Time Out */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="timeIn" render={({ field }) => (
                                     <FormItem><FormLabel>Time In (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={status === 'Pending' || status === 'Cancelled'} /></FormControl><FormMessage /></FormItem>
                                 )} />
+                            </div>
+
+                            {/* Row 6: Time Out | Assistance Selection */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="timeOut" render={({ field }) => (
                                     <FormItem><FormLabel>Time Out (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={status !== 'Resolved'} /></FormControl><FormMessage /></FormItem>
                                 )} />
+                                <FormField control={form.control} name="assistanceUids" render={({ field }) => (
+                                    <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading} /></FormControl><FormMessage /></FormItem>
+                                )} />
                             </div>
-
-                            {/* Row 6: Assistance Selection */}
-                            <FormField control={form.control} name="assistanceUids" render={({ field }) => (
-                                <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading} /></FormControl><FormMessage /></FormItem>
-                            )} />
 
                             {duration && <div className="flex items-center gap-2 pt-2 text-sm font-semibold text-primary"><Clock className="h-4 w-4" /><span>On-Site Duration: {duration}</span></div>}
 
@@ -380,7 +382,6 @@ export default function NewTroubleshootingPage() {
                     </CardContent>
                 </Card>
 
-                {isManagerOrAdmin && (
                 <Card>
                     <CardHeader><CardTitle className="text-xl font-bold">Assign Members</CardTitle><CardDescription>Primary technicians for this session.</CardDescription></CardHeader>
                     <CardContent>
@@ -415,7 +416,6 @@ export default function NewTroubleshootingPage() {
                             ))}{memberFields.length === 0 && <TableRow><TableCell colSpan={3} className="text-center py-4 text-muted-foreground text-xs">No members assigned.</TableCell></TableRow>}</TableBody></Table>
                     </CardContent>
                 </Card>
-                )}
 
                 <div className="flex justify-end pt-4">
                     <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>

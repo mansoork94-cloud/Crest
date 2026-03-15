@@ -295,7 +295,7 @@ export default function EditTroubleshootingPage() {
                                     <CardTitle className="font-headline text-2xl">{isReadOnly ? 'View Details' : 'Edit Troubleshooting Details'}</CardTitle>
                                     <Badge variant="outline" className={cn("capitalize", statusStyles[status])}>{status}</Badge>
                                 </div>
-                                <CardDescription className="mt-1">{isReadOnly ? 'Viewing as assistant.' : 'Update details for the session.'}</CardDescription>
+                                <CardDescription className="mt-1">{isReadOnly ? 'Viewing as assistant.' : 'Update details for the session in a strict 2-column layout.'}</CardDescription>
                             </div>
                             <div className="text-right text-sm text-muted-foreground flex flex-col items-end gap-1">
                                 {troubleshooting.createdAt && <div className="flex items-center gap-2"><Calendar className="h-4 w-4" /><span>Created: {format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p')}</span></div>}
@@ -345,12 +345,12 @@ export default function EditTroubleshootingPage() {
                                 )} />
                             </div>
 
-                            {/* Row 3: Project | Session Date | Due Date */}
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
+                            {/* Row 3: Project | Support Type */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="projectId" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Project (Optional)</FormLabel>
                                         <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
-                                            <PopoverTrigger asChild><FormControl><Button variant="outline" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly || !selectedClientId}>
+                                            <PopoverTrigger asChild><FormControl><Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={isReadOnly || !selectedClientId}>
                                                 {field.value ? clientProjects.find(p => p.id === field.value)?.name : "Select a project"}
                                                 <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                             </Button></FormControl></PopoverTrigger>
@@ -362,16 +362,6 @@ export default function EditTroubleshootingPage() {
                                                 ))}</CommandGroup></CommandList></Command></PopoverContent>
                                         </Popover><FormMessage /></FormItem>
                                 )} />
-                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
-                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                                <FormField control={form.control} name="date" render={({ field }) => (
-                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
-                                )} />
-                            </div>
-                            
-                            {/* Row 4: Support Type and Status */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="supportType" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Support Type</FormLabel>
                                         <Popover open={openSupportTypePopover} onOpenChange={setOpenSupportTypePopover}>
@@ -385,6 +375,20 @@ export default function EditTroubleshootingPage() {
                                                 </CommandItem>
                                             ))}</CommandGroup></CommandList></PopoverContent></Popover><FormMessage /></FormItem>
                                 )} />
+                            </div>
+
+                            {/* Row 4: Session Date | Due Date */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                                <FormField control={form.control} name="sessionDate" render={({ field }) => (
+                                    <FormItem><FormLabel>Session Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                                <FormField control={form.control} name="date" render={({ field }) => (
+                                    <FormItem><FormLabel>Due Date</FormLabel><FormControl><Input type="date" {...field} disabled={isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
+                            </div>
+                            
+                            {/* Row 5: Status | Time In */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="status" render={({ field }) => (
                                     <FormItem className="flex flex-col"><FormLabel>Status</FormLabel>
                                         <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
@@ -398,22 +402,20 @@ export default function EditTroubleshootingPage() {
                                                 </CommandItem>
                                             ))}</CommandGroup></CommandList></PopoverContent></Popover><FormMessage /></FormItem>
                                 )} />
-                            </div>
-
-                            {/* Row 5: Time In | Time Out */}
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="timeIn" render={({ field }) => (
                                     <FormItem><FormLabel>Time In (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={!isTimeInEditable} /></FormControl><FormMessage /></FormItem>
                                 )} />
+                            </div>
+
+                            {/* Row 6: Time Out | Assistance Selection */}
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField control={form.control} name="timeOut" render={({ field }) => (
                                     <FormItem><FormLabel>Time Out (Date & Time)</FormLabel><FormControl><Input type="datetime-local" {...field} className="h-10" disabled={!isTimeOutEditable} /></FormControl><FormMessage /></FormItem>
                                 )} />
+                                <FormField control={form.control} name="assistanceUids" render={({ field }) => (
+                                    <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading || isReadOnly} /></FormControl><FormMessage /></FormItem>
+                                )} />
                             </div>
-
-                            {/* Row 6: Assistance Selection */}
-                            <FormField control={form.control} name="assistanceUids" render={({ field }) => (
-                                <FormItem><FormLabel>Assistance (Optional)</FormLabel><FormControl><MultiSelect options={staffOptions} selected={field.value || []} onChange={field.onChange} placeholder="Select staff..." className="w-full" disabled={isUsersLoading || isReadOnly} /></FormControl><FormMessage /></FormItem>
-                            )} />
 
                             {duration && <div className="flex items-center gap-2 pt-2 text-sm font-semibold text-primary"><Clock className="h-4 w-4" /><span>On-Site Duration: {duration}</span></div>}
 
