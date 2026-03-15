@@ -268,7 +268,7 @@ export default function EditGeneralTaskPage() {
     <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
             <Link href={`/general-tasks`}>
-                <ArrowLeft />
+                <ArrowLeft className="mr-2 h-4 w-4" />
                 Back to General Tasks
             </Link>
         </Button>
@@ -334,7 +334,7 @@ export default function EditGeneralTaskPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search clients..." />
+                                                <CommandInput placeholder="Search client..." />
                                                 <CommandList>
                                                     <CommandEmpty>No client found.</CommandEmpty>
                                                     <CommandGroup>
@@ -395,9 +395,9 @@ export default function EditGeneralTaskPage() {
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
-                                                <CommandInput placeholder="Search projects..." />
+                                                <CommandInput placeholder="Search project..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No projects for this client.</CommandEmpty>
+                                                    <CommandEmpty>No projects found.</CommandEmpty>
                                                     <CommandGroup>
                                                         {clientProjects.map(project => (
                                                             <CommandItem
@@ -443,7 +443,7 @@ export default function EditGeneralTaskPage() {
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-full p-0">
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
@@ -464,7 +464,7 @@ export default function EditGeneralTaskPage() {
                             />
                         </div>
 
-                        {/* Row 3: Priority | Task Date */}
+                        {/* Row 3: Priority | Assistance */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -481,7 +481,7 @@ export default function EditGeneralTaskPage() {
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-full p-0">
                                             <Command>
                                                 <CommandList>
                                                     <CommandGroup>
@@ -502,36 +502,6 @@ export default function EditGeneralTaskPage() {
                             />
                             <FormField
                                 control={form.control}
-                                name="taskDate"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Task Date</FormLabel>
-                                    <FormControl>
-                                        <Input type="date" className="h-10" {...field} value={field.value ?? ''} disabled={isReadOnly} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-
-                        {/* Row 4: Due Date | Assistance */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
-                            <FormField
-                                control={form.control}
-                                name="dueDate"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Due Date</FormLabel>
-                                    <FormControl>
-                                        <Input type="date" className="h-10" {...field} disabled={isReadOnly} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
                                 name="assistanceUids"
                                 render={({ field }) => (
                                 <FormItem>
@@ -545,6 +515,36 @@ export default function EditGeneralTaskPage() {
                                             className="w-full"
                                             disabled={isUsersLoading || isReadOnly}
                                         />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        {/* Row 4: Task Date | Due Date */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                            <FormField
+                                control={form.control}
+                                name="taskDate"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Task Date</FormLabel>
+                                    <FormControl>
+                                        <Input type="date" className="h-10" {...field} value={field.value ?? ''} disabled={isReadOnly} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="dueDate"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Due Date</FormLabel>
+                                    <FormControl>
+                                        <Input type="date" className="h-10" {...field} disabled={isReadOnly} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
