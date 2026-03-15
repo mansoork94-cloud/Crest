@@ -1,3 +1,4 @@
+
 import type {Metadata} from 'next';
 import './globals.css';
 import { Toaster } from "@/components/ui/toaster"
@@ -5,6 +6,7 @@ import { FirebaseClientProvider } from '@/firebase';
 import { AuthProvider } from '@/firebase/auth/auth-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 import DynamicFavicon from '@/components/layout/dynamic-favicon';
+import NextTopLoader from 'nextjs-toploader';
 
 export const metadata: Metadata = {
   title: 'Crest',
@@ -37,6 +39,11 @@ export default function RootLayout({
         <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover" />
       </head>
       <body className="font-body antialiased" suppressHydrationWarning>
+        <NextTopLoader 
+          color="hsl(var(--primary))"
+          showSpinner={false}
+          shadow="0 0 10px hsl(var(--primary)),0 0 5px hsl(var(--primary))"
+        />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"

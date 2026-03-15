@@ -1,6 +1,8 @@
+
 'use client';
 
-import React, { createContext, useContext, useState, ReactNode, useCallback, useRef } from 'react';
+import React, { createContext, useContext, useState, ReactNode, useCallback, useRef, useEffect } from 'react';
+import { usePathname } from 'next/navigation';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +18,8 @@ interface UnsavedChangesContextType {
   isDirty: boolean;
   setIsDirty: (isDirty: boolean) => void;
   showPrompt: (onConfirm: () => void) => void;
+  isBusy: boolean;
+  setIsBusy: (isBusy: boolean) => void;
 }
 
 const UnsavedChangesContext = createContext<UnsavedChangesContextType | undefined>(undefined);
@@ -30,8 +34,15 @@ export function useUnsavedChanges() {
 
 export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
   const [isDirty, setIsDirty] = useState(false);
+  const [isBusy, setIsBusy] = useState(false);
   const [showDialog, setShowDialog] = useState(false);
   const confirmCallbackRef = useRef<(() => void) | null>(null);
+  const pathname = usePathname();
+
+  // Automatically reset busy state when the page changes
+  useEffect(() => {
+    setIsBusy(false);
+  }, [pathname]);
 
   const showPrompt = useCallback((onConfirm: () => void) => {
     confirmCallbackRef.current = onConfirm;
@@ -51,11 +62,23 @@ export function UnsavedChangesProvider({ children }: { children: ReactNode }) {
     confirmCallbackRef.current = null;
   };
 
-  const value = { isDirty, setIsDirty, showPrompt };
+  const value = { 
+    isDirty, 
+    setIsDirty, 
+    showPrompt,
+    isBusy,
+    setIsBusy
+  };
 
   return (
     <UnsavedChangesContext.Provider value={value}>
       {children}
+      
+      {/* Global Click Blocker / Busy Overlay */}
+      {isBusy && (
+        <div className="fixed inset-0 z-[10000] cursor-wait bg-background/5 backdrop-blur-[1px] animate-in fade-in duration-300" />
+      )}
+
       <AlertDialog open={showDialog} onOpenChange={setShowDialog}>
         <AlertDialogContent>
           <AlertDialogHeader>

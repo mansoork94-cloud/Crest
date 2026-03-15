@@ -7,7 +7,7 @@ import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, AMC, Appointment, SiteVisit, ProjectHandover, Ticket, TicketStatus, Layout, CompanyProfile, DashboardSettings, PurchaseRequest, PurchaseRequestStatus, LeaveRequest, LeaveRequestStatus, UserProfile, Meeting, Schedule, GeneralTask, Inspection, Troubleshooting } from '@/lib/types';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video, ClipboardCheck, Moon, ShieldQuestion, ListTodo } from 'lucide-react';
+import { FolderKanban, AlertTriangle, CheckCircle2, Building, ArrowRight, Calendar, CalendarPlus, MapPin, ClipboardList, Clock, LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, Settings, Edit, Maximize, Minimize, UserPlus, UserCog, Video, ClipboardCheck, Moon, ShieldQuestion, ListTodo, Package, ChevronRight } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
@@ -86,7 +86,6 @@ export default function DashboardPage() {
   const [activeLayoutSlot, setActiveLayoutSlot] = useState<'layout_1' | 'layout_2'>('layout_1');
 
   useEffect(() => {
-    // Avoid hydration mismatch by initializing time on mount
     setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 1000);
     return () => clearInterval(timer);
@@ -249,7 +248,6 @@ export default function DashboardPage() {
 
     const lastCleared = profile?.lastClearedActivityTimestamp ? new Date(profile.lastClearedActivityTimestamp) : new Date(0);
 
-    // Handovers
     (allHandoversData || [])
       .filter(h => h.status === 'accepted' || h.status === 'declined')
       .forEach(handover => {
@@ -267,7 +265,6 @@ export default function DashboardPage() {
          }
       });
       
-    // New Projects
     (projects || [])
         .filter(p => p.createdAt)
         .forEach(project => {
@@ -284,7 +281,6 @@ export default function DashboardPage() {
             }
         });
 
-    // New Tickets
     (tickets || [])
         .forEach(ticket => {
             const activityDate = new Date(ticket.createdAt);
@@ -312,7 +308,6 @@ export default function DashboardPage() {
     const activities: any[] = [];
     const twentyFourHoursAgo = subDays(new Date(), 1);
 
-    // Project updates
     (projects || []).forEach(p => {
         if (p.updatedAt && new Date(p.updatedAt) > twentyFourHoursAgo) {
             activities.push({
@@ -327,7 +322,6 @@ export default function DashboardPage() {
         }
     });
 
-    // New AMCs
     (amcs || []).forEach(a => {
         if (a.createdAt && new Date(a.createdAt) > twentyFourHoursAgo) {
             activities.push({
@@ -342,7 +336,6 @@ export default function DashboardPage() {
         }
     });
     
-    // Appointments
      (appointments || []).forEach(a => {
         if (a.createdAt && new Date(a.createdAt) > twentyFourHoursAgo) {
             activities.push({
@@ -357,7 +350,6 @@ export default function DashboardPage() {
         }
     });
 
-    // Meetings
     (meetings || []).forEach(m => {
         if (m.createdAt && new Date(m.createdAt) > twentyFourHoursAgo) {
             activities.push({
@@ -372,7 +364,6 @@ export default function DashboardPage() {
         }
     });
 
-    // Site Visits
     (allSiteVisits || []).forEach(sv => {
         if (sv.createdAt && new Date(sv.createdAt) > twentyFourHoursAgo) {
              activities.push({
@@ -387,7 +378,6 @@ export default function DashboardPage() {
         }
     });
     
-    // Tickets
     (tickets || []).forEach(t => {
         if (t.updatedAt && new Date(t.updatedAt) > twentyFourHoursAgo) {
              activities.push({
@@ -402,7 +392,6 @@ export default function DashboardPage() {
         }
     });
 
-    // New Users & Status Changes
     (allUsers || []).forEach(u => {
       const createdAtTime = u.createdAt ? new Date(u.createdAt).getTime() : 0;
       const updatedAtTime = u.updatedAt ? new Date(u.updatedAt).getTime() : 0;
@@ -541,7 +530,6 @@ export default function DashboardPage() {
     const items: any[] = [];
     const today = startOfDay(new Date());
 
-    // 1. Add explicitly saved assignments from the Daily Staff Plan
     if (todaysSchedulePlan && profile) {
         const assignments = todaysSchedulePlan.assignments || {};
         const times = todaysSchedulePlan.times || {};
@@ -623,7 +611,6 @@ export default function DashboardPage() {
         });
     }
 
-    // 2. Add automated scheduling based on due dates and system status
     if (profile && !isAdmin) {
         if (profile.role === 'staff' || profile.role === 'manager') {
             projects.forEach(project => {
@@ -636,7 +623,6 @@ export default function DashboardPage() {
 
                 if (upcomingTasks.length > 0) {
                     const earliestDueDate = new Date(Math.min(...upcomingTasks.map(t => new Date(t.dueDate).getTime())));
-                    // Only add if not already explicitly assigned in the daily plan today
                     if (!items.some(i => i.isDailyPlan && i.link === `/projects/${project.id}`)) {
                         items.push({
                             key: `project-tasks-${project.id}`,
@@ -794,7 +780,6 @@ export default function DashboardPage() {
     
     const items = [];
     
-    // 1. Support Tickets
     const pendingTickets = (tickets || []).filter(t => t.assignedToUids?.includes(profile.uid) && (t.status === 'Open' || t.status === 'In Progress'));
     if (pendingTickets.length > 0) {
         items.push({ 
@@ -806,7 +791,6 @@ export default function DashboardPage() {
         });
     }
 
-    // 2. Troubleshooting
     const pendingTS = (troubleshootings || []).filter(ts => (ts.memberUids?.includes(profile.uid) || ts.assistanceUids?.includes(profile.uid)) && (ts.status === 'Pending' || ts.status === 'In Progress'));
     if (pendingTS.length > 0) {
         items.push({ 
@@ -818,7 +802,6 @@ export default function DashboardPage() {
         });
     }
 
-    // 3. Site Visits
     const pendingSV = (allSiteVisits || []).filter(sv => sv.memberUids?.includes(profile.uid) && sv.status === 'planned');
     if (pendingSV.length > 0) {
         items.push({ 
@@ -830,7 +813,6 @@ export default function DashboardPage() {
         });
     }
 
-    // 4. General Tasks
     const pendingGT = (allGeneralTasks || []).filter(gt => (gt.memberUids?.includes(profile.uid) || gt.assistanceUids?.includes(profile.uid)) && (gt.status === 'To-do' || gt.status === 'In Progress'));
     if (pendingGT.length > 0) {
         items.push({ 
@@ -842,7 +824,6 @@ export default function DashboardPage() {
         });
     }
 
-    // 5. Inspections
     const pendingInsp = (allInspections || []).filter(i => i.inspectorUids?.includes(profile.uid) && (i.status === 'Scheduled' || i.status === 'In Progress'));
     if (pendingInsp.length > 0) {
         items.push({ 
@@ -854,7 +835,6 @@ export default function DashboardPage() {
         });
     }
 
-    // 6. Meetings
     const pendingMeetings = [...(meetings || []), ...(appointments || [])].filter(m => m.memberUids?.includes(profile.uid) && (m.status === 'unattended' || m.status === 'postponed'));
     if (pendingMeetings.length > 0) {
         items.push({ 
@@ -1017,26 +997,7 @@ export default function DashboardPage() {
     return todaysSchedulePlan?.offDayUids?.includes(profile?.uid || '');
   }, [todaysSchedulePlan, profile]);
 
-  if (isLoading) {
-    return (
-        <div className="space-y-4">
-            <h1 className="text-xl font-headline font-bold mb-6">Dashboard</h1>
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                <Skeleton className="h-28 w-full" />
-                <Skeleton className="h-28 w-full" />
-                <Skeleton className="h-28 w-full" />
-                <Skeleton className="h-28 w-full" />
-            </div>
-             <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-5">
-                <Skeleton className="lg:col-span-3 h-64 w-full" />
-                <Skeleton className="lg:col-span-2 h-64 w-full" />
-            </div>
-            <Skeleton className="h-96 w-full" />
-        </div>
-    )
-  }
-
-  if (profile?.role === 'admin' || profile?.role === 'manager') {
+  if (isAdmin || isManager) {
     const defaultLayouts = {
       lg: [
         { i: 'totalProjects', x: 0, y: 0, w: 1, h: 2 },
@@ -1218,7 +1179,6 @@ export default function DashboardPage() {
                                 const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
                                 const completionPercentage = totalProjectQuantity > 0 ? (totalProjectQuantityDone / totalProjectQuantity) * 100 : 0;
                                 
-                                // Filter out client users from the avatar list
                                 const staffMembers = (project.members || []).filter(m => {
                                   const user = allUsers?.find(u => u.uid === m.uid);
                                   return user?.role !== 'client';
@@ -1291,7 +1251,7 @@ export default function DashboardPage() {
                                     <TableCell className="font-medium">{ticket.title}</TableCell>
                                     <TableCell>{clients?.find(c => c.id === ticket.clientId)?.name || ticket.clientName}</TableCell>
                                     <TableCell>
-                                        <Badge className={cn(statusColors[ticket.status])}>{ticket.status}</Badge> 
+                                        <Badge className={cn(statusColors[ticket.status as TicketStatus])}>{ticket.status}</Badge> 
                                     </TableCell>
                                     <TableCell>{ticket.priority}</TableCell>
                                     <TableCell>{formatDistanceToNow(new Date(ticket.updatedAt), { addSuffix: true })}</TableCell>
@@ -1729,7 +1689,6 @@ export default function DashboardPage() {
                             <div className="text-lg sm:text-2xl font-bold">{overdueTasks}</div>
                             <p className="text-[9px] sm:text-xs text-muted-foreground truncate">Past due date</p>
                             </CardContent>
-                        </Card>
                         <Card className="col-span-1">
                             <CardHeader className="flex flex-row items-center justify-between space-y-0 p-3 sm:p-6 pb-1 sm:pb-2">
                                 <CardTitle className="text-[10px] sm:text-sm font-medium">Open Tickets</CardTitle>

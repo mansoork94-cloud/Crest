@@ -1,3 +1,4 @@
+
 'use client';
 import { useUnsavedChanges } from '@/context/unsaved-changes-context';
 import Link, { type LinkProps } from 'next/link';
@@ -7,7 +8,7 @@ import React from 'react';
 type SafeLinkProps = Omit<React.ComponentProps<'a'>, 'href'> & LinkProps;
 
 export const SafeLink = ({ href, onClick, ...props }: SafeLinkProps) => {
-  const { isDirty, setIsDirty, showPrompt } = useUnsavedChanges();
+  const { isDirty, setIsDirty, showPrompt, setIsBusy } = useUnsavedChanges();
   const router = useRouter();
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -16,6 +17,7 @@ export const SafeLink = ({ href, onClick, ...props }: SafeLinkProps) => {
       
       const onConfirm = () => {
         setIsDirty(false);
+        setIsBusy(true); // Disable global clicks during navigation
         if (onClick) onClick(e);
         router.push(href.toString());
       };
@@ -23,6 +25,7 @@ export const SafeLink = ({ href, onClick, ...props }: SafeLinkProps) => {
       showPrompt(onConfirm);
       
     } else {
+      setIsBusy(true); // Disable global clicks during navigation
       if (onClick) onClick(e);
     }
   };
