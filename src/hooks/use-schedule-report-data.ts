@@ -386,7 +386,7 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             const defaultUids = (inspection.inspectors || [])
                 .filter(m => m.role !== 'owner')
                 .filter(m => {
-                    const user = allUsers.find(u => u.uid === uid);
+                    const user = allUsers.find(u => u.uid === m.uid);
                     // Exclude managers from default
                     return user?.role !== 'manager';
                 })
