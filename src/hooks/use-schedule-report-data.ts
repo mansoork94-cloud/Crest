@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useDoc, useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection, doc } from 'firebase/firestore';
-import type { AMC, Appointment, SiteVisit, Ticket, ProjectMember, ProjectHandover, PPMVisitMember, Project, UserProfile, Troubleshooting, CompanyProfile, Meeting, GeneralTask, Inspection, Schedule } from '@/lib/types';
+import type { UserProfile, Project, AMC, Appointment, Meeting, SiteVisit, Ticket, Troubleshooting, GeneralTask, Inspection, Schedule, ProjectMember, PPMVisitMember, ProjectHandover, CompanyProfile } from '@/lib/types';
 
 function getOrdinalSuffix(i: number) {
     const j = i % 10, k = i % 100;
@@ -413,31 +413,17 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
     if (!projects) return [];
     return projects.filter(project => {
         const allTasks = (project.workScopes || []).flatMap(ws => ws.tasks || []);
-        
-        // If project has an explicit assignment for THIS date in the schedule document,
-        // we MUST include it (primarily for the report view/historical data)
         const hasAssignmentOnThisDate = !!scheduleForDate?.assignments?.projects?.[project.id];
         if (hasAssignmentOnThisDate) return true;
-
-        // Otherwise, check if it's 100% complete based on tasks
         if (allTasks.length === 0) return true;
-
         const totalProjectQuantity = allTasks.reduce((acc, task) => acc + (task.quantity || 0), 0);
         let isAccomplishedByProgress = false;
-        
         if (totalProjectQuantity > 0) {
           const totalProjectQuantityDone = allTasks.reduce((acc, task) => acc + (task.quantityDone || 0), 0);
-          const completionPercentage = (totalProjectQuantityDone / totalProjectQuantity) * 100;
-          if (completionPercentage >= 100) {
-              isAccomplishedByProgress = true;
-          }
-        } else {
-          if (allTasks.every(t => t.status === 'Done')) {
-              isAccomplishedByProgress = true;
-          }
+          if ((totalProjectQuantityDone / totalProjectQuantity) * 100 >= 100) isAccomplishedByProgress = true;
+        } else if (allTasks.every(t => t.status === 'Done')) {
+          isAccomplishedByProgress = true;
         }
-        
-        // If it's complete, don't list it in the schedule (unless it was already assigned)
         return !isAccomplishedByProgress;
     });
   }, [projects, scheduleForDate]);
@@ -450,45 +436,31 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
       const timeAtSite = scheduleForDate?.times?.projects?.[projectId];
       const note = scheduleForDate?.notes?.projects?.[projectId];
       
-      let membersToShow: ProjectMember[] = [];
-      
       const defaultUids = (project.members || [])
         .filter(m => m.role !== 'owner')
         .filter(m => {
             const user = allUsers.find(u => u.uid === m.uid);
-            // Exclude managers from default
             return user?.role !== 'manager';
         })
         .map(m => m.uid);
 
       const effectiveIds = (assignedUids || defaultUids).filter(uid => !offDayUids.includes(uid));
 
-      membersToShow = effectiveIds.map(uid => {
+      const membersToShow = effectiveIds.map(uid => {
           const user = allUsers.find(u => u.uid === uid);
           if (!isStaff(user)) return null;
-
-          return {
-              uid: user.uid,
-              email: user.email,
-              displayName: user.displayName || user.email,
-              role: 'viewer' as const
-          } as ProjectMember;
+          return { uid: user.uid, email: user.email, displayName: user.displayName || user.email, role: 'viewer' as const } as ProjectMember;
       }).filter((m): m is ProjectMember => m !== null);
 
-      const shouldInclude = filterUnassigned ? membersToShow.length > 0 : true;
-
-      if (shouldInclude) {
-        if (!acc[projectId]) {
-          acc[projectId] = {
-            projectName: project.name,
-            clientName: project.clientName,
-            projectMembers: [],
-            tasks: [],
-            timeAtSite: timeAtSite || '',
-            note: note || '',
-          };
-        }
-        acc[projectId].projectMembers = membersToShow;
+      if (!filterUnassigned || membersToShow.length > 0) {
+        acc[projectId] = {
+          projectName: project.name,
+          clientName: project.clientName,
+          projectMembers: membersToShow,
+          tasks: [],
+          timeAtSite: timeAtSite || '',
+          note: note || '',
+        };
       }
       return acc;
     }, {} as Record<string, { projectName: string; clientName: string; projectMembers: ProjectMember[]; tasks: any[]; timeAtSite?: string, note?: string }>);
@@ -496,7 +468,6 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
 
   const scheduledTasksByClient = useMemo(() => {
     const clients: Record<string, { projectMembers: ProjectMember[], tasks: any[], timeAtSite: string, note: string }> = {};
-    
     Object.values(scheduledTasksByProject).forEach(projectData => {
         if (!clients[projectData.clientName]) {
             clients[projectData.clientName] = { projectMembers: [], tasks: [], timeAtSite: projectData.timeAtSite || '', note: projectData.note || '' };
@@ -523,127 +494,31 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
             if (!isStaff(userProfile)) return;
-
-            if (!members[userId]) {
-                members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, groupedActivities: {} };
-            }
-            if (!members[userId].groupedActivities[type]) {
-                members[userId].groupedActivities[type] = [];
-            }
-            
+            if (!members[userId]) members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, groupedActivities: {} };
+            if (!members[userId].groupedActivities[type]) members[userId].groupedActivities[type] = [];
             if (!members[userId].groupedActivities[type].some(a => a.title === title && a.timeAtSite === timeAtSite && a.note === note)) {
                 members[userId].groupedActivities[type].push({ title, timeAtSite, note });
             }
         };
 
-        scheduledVisitsForDate.forEach(visit => {
-            visit.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, 'PPM Visit', `${visit.clientName}: ${visit.title}`, visit.timeAtSite, visit.note);
-            });
+        scheduledVisitsForDate.forEach(v => v.members?.forEach(m => addUserActivity(m.uid, m.displayName, 'PPM Visit', `${v.clientName}: ${v.title}`, v.timeAtSite, v.note)));
+        scheduledAppointmentsForDate.forEach(a => a.members?.forEach(m => addUserActivity(m.uid, m.displayName, 'Appointment', `${a.clientName || 'Internal'}: ${a.title}`, a.timeAtSite, a.note)));
+        scheduledMeetingsForDate.forEach(m => m.members?.forEach(mem => addUserActivity(mem.uid, mem.displayName, 'Meeting', `${m.clientName || 'Internal'}: ${m.title}`, m.timeAtSite, m.note)));
+        scheduledSiteVisitsForDate.forEach(v => v.members?.forEach(m => addUserActivity(m.uid, m.displayName, 'Site Visit', `${v.clientName || 'Internal'}: ${v.title}`, v.timeAtSite, v.note)));
+        scheduledTicketsForDate.forEach(t => t.assignedTo?.forEach(a => addUserActivity(a.uid, a.displayName, 'Ticket', `${t.clientName}: ${t.title}`, t.timeAtSite, t.note)));
+        scheduledTroubleshootingsForDate.forEach(s => {
+            s.members?.forEach(m => addUserActivity(m.uid, m.displayName, 'Troubleshooting', `${s.clientName || 'Internal'}: ${s.title}`, s.timeAtSite, s.note));
+            s.assistanceUids?.forEach(uid => { const u = allUsers.find(usr => usr.uid === uid); if (u) addUserActivity(uid, u.displayName || u.email, 'Troubleshooting', `Assistance: ${s.title}`, s.timeAtSite, s.note); });
         });
-
-        scheduledAppointmentsForDate.forEach(appt => {
-            appt.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, 'Appointment', `${appt.clientName || 'Internal'}: ${appt.title}`, appt.timeAtSite, appt.note);
-            });
-        });
-
-        scheduledMeetingsForDate.forEach(meeting => {
-            meeting.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, 'Meeting', `${meeting.clientName || 'Internal'}: ${meeting.title}`, meeting.timeAtSite, meeting.note);
-            });
-        });
-        
-        scheduledSiteVisitsForDate.forEach(visit => {
-            visit.members?.forEach(member => {
-                addUserActivity(member.uid, member.displayName, 'Site Visit', `${visit.clientName || 'Internal'}: ${visit.title}`, visit.timeAtSite, visit.note);
-            });
-        });
-
-        scheduledTicketsForDate.forEach(ticket => {
-            if (ticket.assignedTo && ticket.assignedTo.length > 0) {
-                ticket.assignedTo.forEach(assignee => {
-                    addUserActivity(assignee.uid, assignee.displayName, 'Ticket', `${ticket.clientName}: ${ticket.title}`, ticket.timeAtSite, ticket.note);
-                });
-            }
-        });
-
-        scheduledTroubleshootingsForDate.forEach(session => {
-            session.members?.forEach(member => {
-                 addUserActivity(member.uid, member.displayName, 'Troubleshooting', `${session.clientName || 'Internal'}: ${session.title}`, session.timeAtSite, session.note);
-            });
-            session.assistanceUids?.forEach(uid => {
-                const user = allUsers.find(u => u.uid === uid);
-                if (user) {
-                    addUserActivity(uid, user.displayName || user.email, 'Troubleshooting', `Assistance for ${session.title}`, session.timeAtSite, session.note);
-                }
-            });
-        });
-
-        scheduledGeneralTasksForDate.forEach(task => {
-            if (task.assignedTo && task.assignedTo.length > 0) {
-                task.assignedTo.forEach(assignee => {
-                    addUserActivity(assignee.uid, assignee.displayName, 'General Task', task.title, task.timeAtSite, task.note);
-                });
-            }
-        });
-
-        scheduledInspectionsForDate.forEach(inspection => {
-            if (inspection.inspectors && inspection.inspectors.length > 0) {
-                inspection.inspectors.forEach(inspector => {
-                    addUserActivity(inspector.uid, inspector.displayName, 'Inspection', `${inspection.siteName}: ${inspection.title}`, inspection.timeAtSite, inspection.note);
-                });
-            }
-        });
-
-        Object.values(scheduledTasksByProject).forEach(data => {
-            data.projectMembers.forEach(member => {
-                addUserActivity(member.uid, member.displayName || '', 'Project Work', data.projectName, data.timeAtSite, data.note);
-            });
-        });
+        scheduledGeneralTasksForDate.forEach(t => t.assignedTo?.forEach(a => addUserActivity(a.uid, a.displayName, 'General Task', t.title, t.timeAtSite, t.note)));
+        scheduledInspectionsForDate.forEach(i => i.inspectors?.forEach(ins => addUserActivity(ins.uid, ins.displayName, 'Inspection', `${i.siteName}: ${i.title}`, i.timeAtSite, i.note)));
+        Object.values(scheduledTasksByProject).forEach(d => d.projectMembers.forEach(m => addUserActivity(m.uid, m.displayName || '', 'Project Work', d.projectName, d.timeAtSite, d.note)));
 
         return Object.values(members).sort((a,b) => a.userName.localeCompare(b.userName));
-
-    }, [
-        date,
-        allUsers,
-        scheduledVisitsForDate, 
-        scheduledAppointmentsForDate,
-        scheduledMeetingsForDate,
-        scheduledSiteVisitsForDate,
-        scheduledTicketsForDate, 
-        scheduledTasksByProject,
-        scheduledTroubleshootingsForDate,
-        scheduledGeneralTasksForDate,
-        scheduledInspectionsForDate,
-    ]);
-
-  const isLoading = isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isSchedulesLoading;
+    }, [date, allUsers, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
   return {
-    isLoading,
-    allUsers,
-    companyProfile,
-    activeProjects,
-    scheduledVisitsForDate,
-    scheduledAppointmentsForDate,
-    scheduledMeetingsForDate,
-    scheduledSiteVisitsForDate,
-    scheduledTicketsForDate,
-    scheduledTasksByProject,
-    scheduledTasksByClient,
-    amcs,
-    appointments,
-    meetings,
-    siteVisits,
-    troubleshootings,
-    tickets,
-    generalTasks,
-    inspections,
-    scheduledTroubleshootingsForDate,
-    scheduledGeneralTasksForDate,
-    scheduledInspectionsForDate,
-    activitiesByMember,
-    scheduleForDate,
+    isLoading: isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isSiteVisitsLoading || isTicketsLoading || isHandoversLoading || isUsersLoading || isTroubleshootingsLoading || isCompanyProfileLoading || isMeetingsLoading || areGeneralTasksLoading || areInspectionsLoading || isSchedulesLoading,
+    allUsers, companyProfile, activeProjects, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTasksByClient, amcs, appointments, meetings, siteVisits, troubleshootings, tickets, generalTasks, inspections, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate, activitiesByMember, scheduleForDate,
   };
 }

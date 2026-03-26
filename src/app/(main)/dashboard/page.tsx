@@ -3,11 +3,11 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, AMC, Appointment, Ticket, TicketStatus, ProjectHandover, CompanyProfile, UserProfile } from '@/lib/types';
+import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
-  FolderKanban, AlertTriangle, Building, ArrowRight, 
+  FolderKanban, AlertTriangle, Building, 
   Calendar, CalendarPlus, MapPin, ClipboardList, Clock, 
   LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, 
   PlusCircle, Package, ChevronRight 
@@ -15,13 +15,12 @@ import {
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
-import { format, formatDistanceToNow, startOfDay } from 'date-fns';
+import { format, formatDistanceToNow } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
-import { useToast } from '@/hooks/use-toast';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
 
 const statusColors: Record<TicketStatus, string> = {
@@ -36,7 +35,6 @@ export default function DashboardPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
   const router = useRouter();
-  const { toast } = useToast();
   const [now, setNow] = useState<Date | null>(null);
 
   useEffect(() => {
@@ -251,7 +249,7 @@ export default function DashboardPage() {
 
             {!isClient && (
                 <Card className="md:col-span-2">
-                    <CardHeader><CardTitle className="text-sm font-bold uppercase text-muted-foreground">Navigation</CardTitle></CardHeader>
+                    <CardHeader><CardTitle className="text-sm font-bold uppercase text-muted-foreground">Quick Navigation</CardTitle></CardHeader>
                     <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
                         <Link href="/schedule" className="flex items-center justify-between p-3 bg-muted/50 rounded-md border hover:bg-muted transition-colors">
                             <div className="flex items-center gap-3">
