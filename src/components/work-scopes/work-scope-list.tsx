@@ -2,10 +2,9 @@
 
 import * as React from 'react';
 import type { Project, WorkScope } from '@/lib/types';
-import Link from 'next/link';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Edit, Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
+import { Trash2, ChevronDown, ChevronRight, ArrowUp, ArrowDown } from 'lucide-react';
 import { Progress } from '../ui/progress';
 import {
   AlertDialog,
@@ -24,8 +23,7 @@ import { useAuth } from '@/firebase';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Checkbox } from '../ui/checkbox';
 import { useRouter } from 'next/navigation';
-import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import { useProjects } from '@/context/projects-context';
+import { cn } from '@/lib/utils';
 
 interface WorkScopeListProps {
   project: Project;
@@ -39,11 +37,10 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
   const { profile } = useAuth();
   const router = useRouter();
 
+  const isClient = profile?.role === 'client';
+
   type SortableKey = 'name' | 'tasks' | 'progress';
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>(null);
-
-  const isDirty = selectedWorkScopeIds.length > 0;
-  useLeavePrompt(isDirty);
 
   const toggleExpand = (scopeId: string) => {
     setExpandedScopeIds(prev =>
@@ -178,10 +175,10 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                   </TableHead>
                 )}
                 <TableHead className="w-[40px] px-2"></TableHead>
-                <TableHead><Button variant="ghost" onClick={() => {}}>No.</Button></TableHead>
-                <TableHead><Button variant="ghost" onClick={() => requestSort('name')}>Name {getSortIndicator('name')}</Button></TableHead>
-                <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')}>Tasks {getSortIndicator('tasks')}</Button></TableHead>
-                <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')}>Progress {getSortIndicator('progress')}</Button></TableHead>
+                <TableHead>No.</TableHead>
+                <TableHead><Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent font-bold">Name {getSortIndicator('name')}</Button></TableHead>
+                <TableHead><Button variant="ghost" onClick={() => requestSort('tasks')} className="-ml-4 hover:bg-transparent font-bold">Tasks {getSortIndicator('tasks')}</Button></TableHead>
+                <TableHead className="w-[200px]"><Button variant="ghost" onClick={() => requestSort('progress')} className="-ml-4 hover:bg-transparent font-bold">Progress {getSortIndicator('progress')}</Button></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -196,8 +193,11 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                   <React.Fragment key={ws.id}>
                     <TableRow 
                       data-state={selectedWorkScopeIds.includes(ws.id) ? "selected" : ""}
-                      onClick={() => router.push(`/projects/${project.id}/work-scopes/${ws.id}`)}
-                      className="cursor-pointer"
+                      onClick={() => {
+                        if (isClient) return;
+                        router.push(`/projects/${project.id}/work-scopes/${ws.id}`)
+                      }}
+                      className={cn(!isClient && "cursor-pointer")}
                     >
                       {canManage && (
                         <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
@@ -243,7 +243,15 @@ export default function WorkScopeList({ project, onDeleteWorkScopes, canManage }
                                   {ws.tasks.map(task => {
                                     const taskProgress = (task.quantity ?? 0) > 0 ? ((task.quantityDone ?? 0) / task.quantity!) * 100 : (task.status === 'Done' ? 100 : 0);
                                     return (
-                                        <TableRow key={task.id} onClick={(e) => { e.stopPropagation(); router.push(`/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`)}}>
+                                        <TableRow 
+                                          key={task.id} 
+                                          onClick={(e) => { 
+                                            e.stopPropagation(); 
+                                            if (isClient) return;
+                                            router.push(`/projects/${project.id}/work-scopes/${ws.id}/tasks/${task.id}`)
+                                          }}
+                                          className={cn(!isClient && "cursor-pointer")}
+                                        >
                                             <TableCell>{task.name}</TableCell>
                                             <TableCell>{`${task.quantityDone ?? 0} / ${task.quantity ?? 'N/A'}`}</TableCell>
                                             <TableCell>{task.dueDate ? format(new Date(task.dueDate), 'MMM dd, yyyy') : 'N/A'}</TableCell>

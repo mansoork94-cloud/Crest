@@ -1,9 +1,8 @@
-
 'use client';
 
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
 import { User } from 'firebase/auth';
-import { doc, onSnapshot, setDoc, updateDoc, arrayUnion } from 'firebase/firestore';
+import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 import { useUser } from './use-user';
 import { useFirestore } from '@/firebase';
 import type { UserProfile } from '@/lib/types';
@@ -32,35 +31,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const unsubscribe = onSnapshot(profileRef, async (docSnap) => {
         if (docSnap.exists()) {
             const userProfile = docSnap.data() as UserProfile;
-            const now = new Date().toISOString();
             
-            let profileChanged = false;
-            // Self-healing for admin role
-            if (userProfile.email === 'admin@crest.app' && userProfile.role !== 'admin') {
-                userProfile.role = 'admin';
-                profileChanged = true;
+            // Enrich profile locally without writing back to Firestore inside the listener
+            // to avoid infinite loops and permission race conditions.
+            const enrichedProfile = { ...userProfile };
+            
+            if (enrichedProfile.email === 'admin@crest.app' && enrichedProfile.role !== 'admin') {
+                enrichedProfile.role = 'admin';
             }
             
-            // Self-healing for missing name fields
-            if (!userProfile.firstName && userProfile.displayName) {
-              const nameParts = userProfile.displayName.split(' ');
-              userProfile.firstName = nameParts[0] || '';
-              userProfile.lastName = nameParts.slice(1).join(' ');
-              profileChanged = true;
+            if (!enrichedProfile.firstName && enrichedProfile.displayName) {
+              const nameParts = enrichedProfile.displayName.split(' ');
+              enrichedProfile.firstName = nameParts[0] || '';
+              enrichedProfile.lastName = nameParts.slice(1).join(' ');
             }
 
-            // Self-healing for login tracking
-            if (!userProfile.lastLoginAt) {
-                userProfile.lastLoginAt = now;
-                userProfile.loginHistory = arrayUnion(now) as unknown as string[];
-                profileChanged = true;
-            }
-
-            if (profileChanged) {
-              await setDoc(profileRef, userProfile, { merge: true });
-            }
-
-            setProfile(userProfile);
+            setProfile(enrichedProfile);
         } else {
             const displayName = user.displayName || '';
             const nameParts = displayName.split(' ');
@@ -68,6 +54,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             const lastName = nameParts.slice(1).join(' ');
             const now = new Date().toISOString();
 
+            // Default new users to disabled for security approval flow
             const newProfile: UserProfile = {
                 uid: user.uid,
                 email: user.email!,
@@ -77,7 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 photoURL: user.photoURL,
                 phoneNumber: user.phoneNumber || undefined,
                 role: user.email === 'admin@crest.app' ? 'admin' : 'sales',
-                status: 'active',
+                status: user.email === 'admin@crest.app' ? 'active' : 'disabled',
                 lastLoginAt: now,
                 loginHistory: [now],
                 createdAt: now,
