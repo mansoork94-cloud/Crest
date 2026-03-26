@@ -1,7 +1,7 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -29,6 +29,7 @@ import {
   XAxis,
   YAxis,
   ResponsiveContainer,
+  Cell,
 } from "recharts";
 import {
   ChartConfig,
