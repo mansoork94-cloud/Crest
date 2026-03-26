@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, Clock, CheckCircle2, X, FileText } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, Clock, CheckCircle2, X, FileText, Edit } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
