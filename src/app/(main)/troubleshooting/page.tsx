@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, Clock, CheckCircle2, X } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, Clock, CheckCircle2, X, FileText } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -290,6 +291,7 @@ export default function TroubleshootingPage() {
             {columnVisibility.supportType && <TableHead className="hidden md:table-cell">Support Type</TableHead>}
             {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
             {columnVisibility.createdAt && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
+            <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -358,6 +360,22 @@ export default function TroubleshootingPage() {
                     {troubleshooting.createdAt ? format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p') : 'N/A'}
                   </TableCell>
                 )}
+                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
+                    <div className="flex justify-end gap-2">
+                        {troubleshooting.status === 'Resolved' && (
+                            <Button variant="ghost" size="icon" asChild title="View Service Report">
+                                <Link href={`/troubleshooting/${troubleshooting.id}/report`}>
+                                    <FileText className="h-4 w-4" />
+                                </Link>
+                            </Button>
+                        )}
+                        <Button variant="ghost" size="icon" asChild title="Edit Details">
+                            <Link href={`/troubleshooting/${troubleshooting.id}/edit`}>
+                                <Edit className="h-4 w-4" />
+                            </Link>
+                        </Button>
+                    </div>
+                </TableCell>
               </TableRow>
             )})
           ) : (

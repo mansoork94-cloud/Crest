@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, ChangeEvent } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -22,7 +23,7 @@ import { doc, collection } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar, FileText, Loader2 } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar, FileText, Loader2, FileImage, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType, TroubleshootingRole } from '@/lib/types';
@@ -51,6 +52,7 @@ const troubleshootingSchema = z.object({
   resolvedSummary: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
   clientRepresentativeName: z.string().optional(),
+  clientSignature: z.string().optional(),
 }).refine(data => {
     if (data.status === 'In Progress' || data.status === 'Resolved') {
         return !!data.timeIn && data.timeIn.length > 0;
@@ -187,6 +189,7 @@ export default function EditTroubleshootingPage() {
       supportType: undefined,
       status: 'Pending',
       clientRepresentativeName: '',
+      clientSignature: '',
     },
   });
   
@@ -196,6 +199,7 @@ export default function EditTroubleshootingPage() {
   const status = form.watch('status');
   const timeInValue = form.watch('timeIn');
   const timeOutValue = form.watch('timeOut');
+  const clientSignature = form.watch('clientSignature');
 
   const duration = useMemo(() => {
     if (!timeInValue || !timeOutValue) return null;
@@ -224,6 +228,7 @@ export default function EditTroubleshootingPage() {
         resolvedSummary: troubleshooting.resolvedSummary || '',
         assistanceUids: troubleshooting.assistanceUids || [],
         clientRepresentativeName: troubleshooting.clientRepresentativeName || '',
+        clientSignature: troubleshooting.clientSignature || '',
       });
     }
   }, [troubleshooting, form]);
@@ -239,6 +244,22 @@ export default function EditTroubleshootingPage() {
     }
   }, [selectedClientId, clientProjects, form]);
 
+  const handleSignatureUpload = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      if (file.size > 150 * 1024) {
+        toast({ variant: 'destructive', title: 'Image too large', description: 'Please upload an image smaller than 150KB.' });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          form.setValue('clientSignature', reader.result, { shouldDirty: true });
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
 
   async function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
     if (!firestore || !troubleshooting || !canEditDetails) return;
@@ -689,20 +710,55 @@ export default function EditTroubleshootingPage() {
                             </div>
                             
                             {status === 'Resolved' && (
-                                <FormField
-                                  control={form.control}
-                                  name="clientRepresentativeName"
-                                  render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                      <FormLabel>Client Representative (Acknowledged By)</FormLabel>
-                                      <FormControl>
-                                        <Input placeholder="Enter representative name" {...field} className="h-10" disabled={isReadOnly} />
-                                      </FormControl>
-                                      <FormDescription>This name will appear on the official Service Report.</FormDescription>
-                                      <FormMessage />
-                                    </FormItem>
-                                  )}
-                                />
+                                <div className="space-y-6 pt-4 border-t border-dashed">
+                                    <h3 className="text-lg font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                                        <Check className="h-5 w-5" /> Client Acknowledgement
+                                    </h3>
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                                        <div className="space-y-4">
+                                            <FormField
+                                                control={form.control}
+                                                name="clientRepresentativeName"
+                                                render={({ field }) => (
+                                                    <FormItem className="flex flex-col">
+                                                        <FormLabel>Client Representative Name</FormLabel>
+                                                        <FormControl>
+                                                            <Input placeholder="Enter representative name" {...field} className="h-10" disabled={isReadOnly} />
+                                                        </FormControl>
+                                                        <FormDescription>The person who verified the resolution.</FormDescription>
+                                                        <FormMessage />
+                                                    </FormItem>
+                                                )}
+                                            />
+                                            <div className="space-y-2">
+                                                <Label className="text-sm font-medium">Capture Signature</Label>
+                                                <div className="flex gap-2">
+                                                    <Button variant="outline" size="sm" type="button" disabled={isReadOnly} onClick={() => document.getElementById('signature-upload')?.click()}>
+                                                        Upload Signature PNG
+                                                    </Button>
+                                                    {clientSignature && (
+                                                        <Button variant="ghost" size="sm" type="button" className="text-destructive" onClick={() => form.setValue('clientSignature', '')}>
+                                                            <Trash2 className="h-4 w-4 mr-2" /> Remove
+                                                        </Button>
+                                                    )}
+                                                </div>
+                                                <input id="signature-upload" type="file" accept="image/png" className="hidden" onChange={handleSignatureUpload} />
+                                            </div>
+                                        </div>
+                                        <div className="border-2 border-dashed rounded-lg p-4 bg-muted/30 flex flex-col items-center justify-center min-h-[140px] relative">
+                                            {clientSignature ? (
+                                                <div className="bg-white p-2 rounded shadow-sm">
+                                                    <img src={clientSignature} alt="Client Signature" className="max-h-24 object-contain" />
+                                                </div>
+                                            ) : (
+                                                <div className="text-center text-muted-foreground opacity-40">
+                                                    <FileImage className="h-10 w-10 mx-auto mb-2" />
+                                                    <p className="text-[10px] uppercase font-black tracking-widest leading-none">Awaiting Signature</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
                             )}
                         </div>
                     </CardContent>

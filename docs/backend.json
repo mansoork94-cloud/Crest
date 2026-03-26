@@ -1,3 +1,4 @@
+
 {
   "entities": {
     "TaskTemplate": {
@@ -1269,7 +1270,9 @@
           "type": "array",
           "description": "A flat list of UIDs of session members, for querying.",
           "items": { "type": "string" }
-        }
+        },
+        "clientRepresentativeName": { "type": "string" },
+        "clientSignature": { "type": "string", "description": "Data URI of the client's signature." }
       },
       "required": ["title", "date", "timeIn", "createdAt", "status", "members", "memberUids"]
     },
