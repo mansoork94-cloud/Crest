@@ -49,7 +49,10 @@ const troubleshootingSchema = z.object({
   resolvedSummary: z.string().optional(),
   assistanceUids: z.array(z.string()).optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
-  supportType: z.enum(['Online', 'Onsite']).optional(),
+  supportType: z.enum(['Online', 'Onsite'], { 
+    required_error: 'Please select a support type.',
+    invalid_type_error: 'Please select a support type.' 
+  }),
   members: z.array(z.object({
     uid: z.string(),
     displayName: z.string(),
@@ -260,7 +263,7 @@ export default function NewTroubleshootingPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
-                            {/* Row 1: Title and Client - Perfectly Aligned */}
+                            {/* Row 1: Title and Client */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}

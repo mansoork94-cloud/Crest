@@ -26,7 +26,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, X, Calendar, FileText, Loader2, FileImage, Trash2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType, TroubleshootingRole } from '@/lib/types';
+import type { Client, Troubleshooting, TroubleshootingStatus, UserProfile, TroubleshootingSupportType } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -47,7 +47,10 @@ const troubleshootingSchema = z.object({
   timeIn: z.string().optional(),
   timeOut: z.string().optional(),
   assistanceUids: z.array(z.string()).optional(),
-  supportType: z.enum(['Online', 'Onsite']).optional(),
+  supportType: z.enum(['Online', 'Onsite'], { 
+    required_error: 'Please select a support type.',
+    invalid_type_error: 'Please select a support type.' 
+  }),
   issueNotes: z.string().optional(),
   resolvedSummary: z.string().optional(),
   status: z.enum(['Pending', 'In Progress', 'Resolved', 'Cancelled']),
@@ -394,7 +397,7 @@ export default function EditTroubleshootingPage() {
                                           </PopoverContent>
                                         </Popover>
                                         {isManagerOrAdmin && (
-                                          <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly} className="h-10 w-10 shrink-0">
+                                          <Button variant="outline" size="icon" asChild type="button" disabled={isReadOnly} className="h-10 w-10 flex-shrink-0">
                                             <Link href="/clients/new">
                                               <PlusCircle className="h-4 w-4" />
                                             </Link>
