@@ -10,7 +10,7 @@ import {
   FolderKanban, AlertTriangle, Building, 
   Calendar, CalendarPlus, MapPin, ClipboardList, Clock, 
   LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, 
-  PlusCircle, Package, ChevronRight 
+  PlusCircle, Package, ChevronRight, BarChart3 
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
@@ -22,6 +22,20 @@ import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  XAxis,
+  YAxis,
+  ResponsiveContainer,
+} from "recharts";
+import {
+  ChartConfig,
+  ChartContainer,
+  ChartTooltip,
+  ChartTooltipContent,
+} from "@/components/ui/chart";
 
 const statusColors: Record<TicketStatus, string> = {
     Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
@@ -29,6 +43,13 @@ const statusColors: Record<TicketStatus, string> = {
     Resolved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
     Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
 };
+
+const chartConfig = {
+  progress: {
+    label: "Progress",
+    color: "hsl(var(--primary))",
+  },
+} satisfies ChartConfig;
 
 export default function DashboardPage() {
   const { profile, isLoading: isAuthLoading } = useAuth();
@@ -73,6 +94,7 @@ export default function DashboardPage() {
   const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   const allTasks = useMemo(() => projects?.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []) || [], [projects]);
+  
   const overdueTasksCount = useMemo(() => {
     if (!now) return 0;
     return allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done').length;
@@ -85,6 +107,20 @@ export default function DashboardPage() {
         return total + projectHours;
     }, 0);
   }, [projects]);
+
+  const chartData = useMemo(() => {
+    if (!projects || !isClient) return [];
+    return projects.map(p => {
+        const pTasks = p.workScopes?.flatMap(ws => ws.tasks) || [];
+        const totalQty = pTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+        const doneQty = pTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+        const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : 0;
+        return {
+            name: p.name,
+            progress: progress,
+        };
+    }).sort((a, b) => b.progress - a.progress);
+  }, [projects, isClient]);
 
   const isLoading = isAuthLoading || isProjectsLoading || isClientsLoading || isTicketsLoading || isAllHandoversLoading || isCompanyProfileLoading;
 
@@ -250,6 +286,62 @@ export default function DashboardPage() {
                     <Link href="/tickets" className="text-[10px] text-primary hover:underline">Support desk</Link>
                 </CardContent>
             </Card>
+
+            {isClient && chartData.length > 0 && (
+                <Card className="md:col-span-2">
+                    <CardHeader>
+                        <div className="flex items-center gap-2">
+                            <BarChart3 className="h-4 w-4 text-primary" />
+                            <CardTitle className="text-sm font-bold uppercase text-muted-foreground">Project Completion Progress</CardTitle>
+                        </div>
+                        <CardDescription>Real-time status of your active implementations.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="pt-4">
+                        <ChartContainer config={chartConfig} className="h-[300px] w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart
+                                    data={chartData}
+                                    layout="vertical"
+                                    margin={{ left: 120, right: 40 }}
+                                >
+                                    <CartesianGrid horizontal={false} strokeDasharray="3 3" opacity={0.2} />
+                                    <XAxis
+                                        type="number"
+                                        domain={[0, 100]}
+                                        hide
+                                    />
+                                    <YAxis
+                                        dataKey="name"
+                                        type="category"
+                                        tickLine={false}
+                                        axisLine={false}
+                                        width={110}
+                                        tick={{ fontSize: 10, fontWeight: 600 }}
+                                    />
+                                    <ChartTooltip
+                                        cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
+                                        content={<ChartTooltipContent hideLabel />}
+                                    />
+                                    <Bar
+                                        dataKey="progress"
+                                        layout="vertical"
+                                        radius={[0, 4, 4, 0]}
+                                        barSize={20}
+                                        fill="hsl(var(--primary))"
+                                    >
+                                        {chartData.map((entry, index) => (
+                                            <Cell 
+                                                key={`cell-${index}`} 
+                                                fill={entry.progress === 100 ? "hsl(var(--primary))" : "hsl(var(--primary) / 0.6)"} 
+                                            />
+                                        ))}
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </ChartContainer>
+                    </CardContent>
+                </Card>
+            )}
 
             {!isClient && (
                 <Card className="md:col-span-2">
