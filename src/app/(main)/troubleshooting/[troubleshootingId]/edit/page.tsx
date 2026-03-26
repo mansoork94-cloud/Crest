@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, ChangeEvent } from 'react';
@@ -8,6 +7,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Label } from '@/components/ui/label';
 import {
   Form,
   FormControl,
@@ -17,7 +17,7 @@ import {
   FormMessage,
   FormDescription,
 } from '@/components/ui/form';
-import { useFirestore, useDoc, useMemoFirebase, updateDocumentNonBlocking, useAuth, useCollection } from '@/firebase';
+import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth } from '@/firebase';
 import { useProjects } from '@/context/projects-context';
 import { doc, collection } from 'firebase/firestore';
 import { useParams, useRouter } from 'next/navigation';
@@ -159,17 +159,6 @@ export default function EditTroubleshootingPage() {
     const dueDate = startOfDay(new Date(troubleshooting.date));
     return isAfter(today, dueDate);
   }, [troubleshooting?.date]);
-
-  useEffect(() => {
-    if (!isTroubleshootingLoading && !isAuthLoading && troubleshooting && !canAccessSession) {
-        toast({
-            variant: 'destructive',
-            title: 'Permission Denied',
-            description: 'You do not have permission to access this session.',
-        });
-        router.push('/troubleshooting');
-    }
-  }, [isTroubleshootingLoading, isAuthLoading, canAccessSession, router, toast, troubleshooting]);
 
   const form = useForm<z.infer<typeof troubleshootingSchema>>({
     resolver: zodResolver(troubleshootingSchema),
@@ -345,7 +334,6 @@ export default function EditTroubleshootingPage() {
                     </CardHeader>
                     <CardContent>
                         <div className="space-y-6 pt-4">
-                            {/* Row 1: Title and Client - Perfectly Aligned */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -419,7 +407,6 @@ export default function EditTroubleshootingPage() {
                                 />
                             </div>
                             
-                            {/* Row 2: Met Person and Contact */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -449,7 +436,6 @@ export default function EditTroubleshootingPage() {
                                 />
                             </div>
 
-                            {/* Row 3: Project | Support Type */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -545,7 +531,6 @@ export default function EditTroubleshootingPage() {
                                 />
                             </div>
 
-                            {/* Row 4: Session Date | Due Date */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -575,7 +560,6 @@ export default function EditTroubleshootingPage() {
                                 />
                             </div>
                             
-                            {/* Row 5: Status | Assistance Selection */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
@@ -643,7 +627,6 @@ export default function EditTroubleshootingPage() {
                                 />
                             </div>
 
-                            {/* Row 6: Time In | Time Out */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                                 <FormField
                                   control={form.control}
