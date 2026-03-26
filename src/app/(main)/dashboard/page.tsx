@@ -54,7 +54,11 @@ export default function DashboardPage() {
       if (!firestore || !profile) return null;
       const baseQuery = collection(firestore, 'tickets');
       if (isAdmin || isManager) return baseQuery;
-      if (isClient) return query(baseQuery, where('clientId', '==', profile.clientId));
+      if (isClient) {
+          const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
+          if (ids.length === 0) return null;
+          return query(baseQuery, where('clientId', 'in', ids));
+      }
       return query(baseQuery, where('assignedToUids', 'array-contains', profile.uid));
   }, [firestore, profile, isAdmin, isManager, isClient]);
   const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsQuery);

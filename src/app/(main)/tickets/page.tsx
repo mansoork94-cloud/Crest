@@ -68,7 +68,10 @@ export default function TicketsPage() {
     if (!firestore || !profile) return null;
     const baseQuery = collection(firestore, 'tickets');
     if (profile.role === 'client') {
-      return query(baseQuery, where('clientId', '==', profile.clientId));
+      const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
+      if (ids.length === 0) return null;
+      // Use 'in' operator for multiple client IDs
+      return query(baseQuery, where('clientId', 'in', ids));
     }
     if (profile.role === 'staff' || profile.role === 'sales') {
         return query(baseQuery, where('assignedToUids', 'array-contains', profile.uid));
@@ -213,7 +216,7 @@ export default function TicketsPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline">
-                  Columns <Columns className="ml-2 h-4 w-4" />
+                  <Columns className="mr-2 h-4 w-4" /> Columns
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">

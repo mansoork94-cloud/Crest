@@ -272,6 +272,7 @@ export type UserProfile = {
     status: UserStatus;
     dutyStatus?: UserDutyStatus;
     clientId?: string | null;
+    clientIds?: string[] | null;
     projectIds?: string[] | null;
     dashboardSettings?: DashboardSettings;
     lastClearedActivityTimestamp?: string;

@@ -1,17 +1,16 @@
-
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
 import { useAuth } from '@/firebase/auth/auth-provider';
-import { useFirestore, useDoc, useMemoFirebase } from '@/firebase';
-import { doc, updateDoc } from 'firebase/firestore';
+import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
+import { doc, updateDoc, collection } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Clock, Camera, FileImage, Trash2 } from 'lucide-react';
+import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
@@ -57,13 +56,14 @@ export default function ProfilePage() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  const clientDocRef = useMemoFirebase(() => {
-    if (!firestore || !profile || profile.role !== 'client' || !profile.clientId) {
-      return null;
-    }
-    return doc(firestore, 'clients', profile.clientId);
-  }, [firestore, profile]);
-  const { data: client, isLoading: isClientLoading } = useDoc<Client>(clientDocRef);
+  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
+  const { data: allClients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+
+  const representedClients = useMemo(() => {
+    if (!profile || !allClients) return [];
+    const ids = new Set(profile.clientIds || (profile.clientId ? [profile.clientId] : []));
+    return allClients.filter(c => ids.has(c.id));
+  }, [profile, allClients]);
 
   const isDirty = useMemo(() => {
     if (!profile) return false;
@@ -288,7 +288,7 @@ export default function ProfilePage() {
     }
   };
 
-  const isLoading = isAuthLoading || isClientLoading;
+  const isLoading = isAuthLoading || isClientsLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
@@ -432,10 +432,21 @@ export default function ProfilePage() {
                                     <Label htmlFor="email">Email</Label>
                                     <Input id="email" type="email" value={profile.email} disabled />
                                 </div>
-                                {profile.role === 'client' && client && (
+                                {profile.role === 'client' && (
                                     <div className="grid gap-2">
-                                        <Label htmlFor="clientName">Represented Client</Label>
-                                        <Input id="clientName" value={client.name} disabled />
+                                        <Label className="flex items-center gap-2">
+                                            <Building className="h-4 w-4 text-muted-foreground" />
+                                            Represented Client Organizations
+                                        </Label>
+                                        <div className="flex flex-wrap gap-2 mt-1">
+                                            {representedClients.length > 0 ? representedClients.map(c => (
+                                                <Badge key={c.id} variant="secondary" className="px-3 py-1 text-sm font-medium">
+                                                    {c.name}
+                                                </Badge>
+                                            )) : (
+                                                <p className="text-sm text-muted-foreground italic">No organizations assigned.</p>
+                                            )}
+                                        </div>
                                     </div>
                                 )}
                             </div>

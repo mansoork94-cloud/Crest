@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -30,6 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 const ticketSchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
   description: z.string().min(10, { message: 'Description must be at least 10 characters.' }),
+  clientId: z.string().min(1, { message: 'Please select a client.' }),
   projectId: z.string().optional(),
   priority: z.enum(['Low', 'Medium', 'High', 'Urgent']),
 });
@@ -51,37 +52,47 @@ export default function NewTicketPage() {
     defaultValues: {
       title: '',
       description: '',
+      clientId: '',
       projectId: '',
       priority: 'Medium',
     },
   });
 
-  const clientProjects = useMemo(() => {
-    if (!profile || profile.role !== 'client' || !projects) {
-        return [];
+  const selectedClientId = form.watch('clientId');
+
+  // Load primary client if singular
+  useEffect(() => {
+    if (profile?.clientId && !form.getValues('clientId')) {
+        form.setValue('clientId', profile.clientId);
+    }
+  }, [profile, form]);
+
+  const clientOrganizations = useMemo(() => {
+    if (!profile || !clients) return [];
+    const ids = new Set(profile.clientIds || (profile.clientId ? [profile.clientId] : []));
+    return clients.filter(c => ids.has(c.id));
+  }, [profile, clients]);
+
+  const availableProjects = useMemo(() => {
+    if (!selectedClientId || !projects) return [];
+    
+    let filtered = projects.filter(p => p.clientId === selectedClientId);
+    
+    if (profile?.role === 'client' && profile.projectIds) {
+        filtered = filtered.filter(p => profile.projectIds!.includes(p.id));
     }
     
-    // If projectIds is defined (even as an empty array), respect it.
-    if (profile.projectIds) {
-        return projects.filter(p => profile.projectIds!.includes(p.id));
-    }
-    
-    // Fallback to filtering by clientId ONLY if projectIds is not defined at all.
-    if (profile.clientId) {
-        return projects.filter(p => p.clientId === profile.clientId);
-    }
-    
-    return [];
-  }, [projects, profile]);
+    return filtered;
+  }, [projects, selectedClientId, profile]);
 
   async function onSubmit(values: z.infer<typeof ticketSchema>) {
-    if (!firestore || !profile || profile.role !== 'client' || !profile.clientId) {
+    if (!firestore || !profile || profile.role !== 'client') {
       toast({ variant: 'destructive', title: 'Error', description: 'You must be a client to submit a ticket.' });
       return;
     }
     
     const selectedProject = projects.find(p => p.id === values.projectId);
-    const client = clients?.find(c => c.id === profile.clientId);
+    const client = clients?.find(c => c.id === values.clientId);
     if (!client) {
       toast({ variant: 'destructive', title: 'Error', description: 'Could not find client information.' });
       return;
@@ -95,9 +106,7 @@ export default function NewTicketPage() {
 
     const newTicketData = {
       ...values,
-      clientId: profile.clientId,
       clientName: client.name,
-      projectId: selectedProject?.id || '',
       projectName: selectedProject?.name || '',
       status: 'Open',
       createdAt: now,
@@ -119,7 +128,7 @@ export default function NewTicketPage() {
 
   if (isLoading) {
     return (
-      <div>
+      <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/tickets">
                 <ArrowLeft />
@@ -173,19 +182,43 @@ export default function NewTicketPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                        <FormField
-                            control={form.control}
-                            name="title"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Title</FormLabel>
-                                <FormControl>
-                                    <Input placeholder="e.g., Cannot log in to my account" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="clientId"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Select Organization</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue placeholder="Select organization" />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {clientOrganizations.map(c => (
+                                                <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="title"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Title</FormLabel>
+                                    <FormControl>
+                                        <Input placeholder="e.g., Cannot log in to my account" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
                         <FormField
                             control={form.control}
                             name="description"
@@ -209,15 +242,16 @@ export default function NewTicketPage() {
                                     <Select 
                                       onValueChange={(value) => field.onChange(value === 'none' ? '' : value)} 
                                       value={field.value || 'none'}
+                                      disabled={!selectedClientId}
                                     >
                                     <FormControl>
                                         <SelectTrigger>
-                                        <SelectValue placeholder="Select a project" />
+                                        <SelectValue placeholder={selectedClientId ? "Select a project" : "Select organization first"} />
                                         </SelectTrigger>
                                     </FormControl>
                                     <SelectContent>
                                         <SelectItem value="none">None</SelectItem>
-                                        {clientProjects.map(project => (
+                                        {availableProjects.map(project => (
                                             <SelectItem key={project.id} value={project.id}>{project.name}</SelectItem>
                                         ))}
                                     </SelectContent>

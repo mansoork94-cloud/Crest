@@ -80,10 +80,10 @@ export default function EditUserPage() {
   const [status, setStatus] = useState<UserStatus>('active');
   const [dutyStatus, setDutyStatus] = useState<UserDutyStatus>('on-duty');
   const [clientId, setClientId] = useState('');
+  const [clientIds, setClientIds] = useState<string[]>([]);
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
-  const [openClientPopover, setOpenClientPopover] = useState(false);
 
   // Camera states
   const [showCamera, setShowCamera] = useState(false);
@@ -93,7 +93,10 @@ export default function EditUserPage() {
   const isDirty = useMemo(() => {
     if (!userToEdit) return false;
     const initialProjectIds = userToEdit.projectIds || [];
+    const initialClientIds = userToEdit.clientIds || (userToEdit.clientId ? [userToEdit.clientId] : []);
+    
     const projectIdsChanged = projectIds.length !== initialProjectIds.length || projectIds.some(id => !initialProjectIds.includes(id)) || initialProjectIds.some(id => !projectIds.includes(id));
+    const clientIdsChanged = clientIds.length !== initialClientIds.length || clientIds.some(id => !initialClientIds.includes(id)) || initialClientIds.some(id => !clientIds.includes(id));
     
     return (
       firstName !== (userToEdit.firstName || '') ||
@@ -111,10 +114,10 @@ export default function EditUserPage() {
       role !== userToEdit.role ||
       status !== userToEdit.status ||
       dutyStatus !== (userToEdit.dutyStatus || 'on-duty') ||
-      clientId !== (userToEdit.clientId || '') ||
+      clientIdsChanged ||
       projectIdsChanged
     );
-  }, [firstName, lastName, photoURL, signatureURL, phoneNumber, staffId, emiratesId, jobTitle, dateOfBirth, gender, jobType, joinDate, role, status, dutyStatus, clientId, projectIds, userToEdit]);
+  }, [firstName, lastName, photoURL, signatureURL, phoneNumber, staffId, emiratesId, jobTitle, dateOfBirth, gender, jobType, joinDate, role, status, dutyStatus, clientIds, projectIds, userToEdit]);
 
   useLeavePrompt(isDirty);
 
@@ -136,6 +139,7 @@ export default function EditUserPage() {
       setStatus(userToEdit.status);
       setDutyStatus(userToEdit.dutyStatus || 'on-duty');
       setClientId(userToEdit.clientId || '');
+      setClientIds(userToEdit.clientIds || (userToEdit.clientId ? [userToEdit.clientId] : []));
       setProjectIds(userToEdit.projectIds || []);
     }
   }, [userToEdit]);
@@ -147,9 +151,9 @@ export default function EditUserPage() {
   }, [currentUserProfile, isAuthLoading, router]);
   
   const availableProjects = useMemo(() => {
-    if (!clientId) return [];
-    return projects.filter(p => p.clientId === clientId);
-  }, [projects, clientId]);
+    if (clientIds.length === 0) return [];
+    return projects.filter(p => clientIds.includes(p.clientId));
+  }, [projects, clientIds]);
 
   const handlePhotoUpload = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -257,14 +261,18 @@ export default function EditUserPage() {
   const handleRoleChange = (value: UserRole) => {
     setRole(value);
     if (value !== 'client') {
-        setClientId('');
+        setClientIds([]);
         setProjectIds([]);
     }
   };
 
-  const handleClientChange = (value: string) => {
-      setClientId(value);
-      setProjectIds([]); // Reset project selection when client changes
+  const handleClientChange = (values: string[]) => {
+      setClientIds(values);
+      // Clean up project selections that no longer belong to selected clients
+      setProjectIds(prev => prev.filter(pid => {
+          const p = projects.find(proj => proj.id === pid);
+          return p && values.includes(p.clientId);
+      }));
   };
 
   const handleSaveChanges = async () => {
@@ -275,7 +283,7 @@ export default function EditUserPage() {
       await new Promise(resolve => setTimeout(resolve, 800));
 
       const displayName = `${firstName} ${lastName}`.trim();
-      const dataToUpdate = {
+      const dataToUpdate: any = {
         firstName,
         lastName,
         displayName,
@@ -292,8 +300,9 @@ export default function EditUserPage() {
         role,
         status,
         dutyStatus,
-        clientId: role === 'client' ? clientId : '',
-        projectIds: role === 'client' && clientId ? projectIds : [],
+        clientId: role === 'client' ? (clientIds[0] || '') : '',
+        clientIds: role === 'client' ? clientIds : [],
+        projectIds: role === 'client' ? projectIds : [],
         updatedAt: new Date().toISOString(),
       };
       await updateDoc(userDocRef, dataToUpdate);
@@ -307,7 +316,7 @@ export default function EditUserPage() {
       }
 
       const oldProjectIds = userToEdit.projectIds || [];
-      const targetProjectIds = (role === 'client' && clientId) ? projectIds : [];
+      const targetProjectIds = (role === 'client' && clientIds.length > 0) ? projectIds : [];
 
       const projectsToAdd = targetProjectIds.filter(id => !oldProjectIds.includes(id));
       const projectsToRemove = oldProjectIds.filter(id => !targetProjectIds.includes(id));
@@ -633,54 +642,18 @@ export default function EditUserPage() {
                                     <h3 className="text-lg font-medium">Client Access</h3>
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div className="grid gap-2">
-                                            <Label htmlFor="client">Client</Label>
-                                            <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
-                                                <PopoverTrigger asChild>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        aria-expanded={openClientPopover}
-                                                        className={cn("w-full justify-between", !clientId && "text-muted-foreground")}
-                                                        disabled={isClientsLoading}
-                                                    >
-                                                        {clientId
-                                                            ? clients?.find((client) => client.id === clientId)?.name
-                                                            : "Select a client"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </PopoverTrigger>
-                                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                    <Command>
-                                                        <CommandInput placeholder="Search client..." />
-                                                        <CommandList>
-                                                            <CommandEmpty>No client found.</CommandEmpty>
-                                                            <CommandGroup>
-                                                                {clients?.map((client) => (
-                                                                    <CommandItem
-                                                                        value={client.name}
-                                                                        key={client.id}
-                                                                        onSelect={() => {
-                                                                            handleClientChange(client.id === clientId ? '' : client.id)
-                                                                            setOpenClientPopover(false)
-                                                                        }}
-                                                                    >
-                                                                        <Check
-                                                                            className={cn(
-                                                                                "mr-2 h-4 w-4",
-                                                                                clientId === client.id ? "opacity-100" : "opacity-0"
-                                                                            )}
-                                                                        />
-                                                                        {client.name}
-                                                                    </CommandItem>
-                                                                ))}
-                                                            </CommandGroup>
-                                                        </CommandList>
-                                                    </Command>
-                                                </PopoverContent>
-                                            </Popover>
+                                            <Label htmlFor="clients">Client Organizations</Label>
+                                            <MultiSelect
+                                                options={clients?.map(c => ({ label: c.name, value: c.id })) || []}
+                                                selected={clientIds}
+                                                onChange={handleClientChange}
+                                                placeholder="Select client organizations..."
+                                                className="w-full"
+                                                disabled={isClientsLoading}
+                                            />
                                         </div>
                                         <div className="grid gap-2">
-                                            <Label htmlFor="project">Projects</Label>
+                                            <Label htmlFor="project">Individual Projects</Label>
                                             <MultiSelect
                                                 options={availableProjects.map(p => ({ label: p.name, value: p.id }))}
                                                 selected={projectIds}
