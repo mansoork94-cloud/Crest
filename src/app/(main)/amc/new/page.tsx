@@ -23,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, AMCType, AMCEntityStatus, SiteDetailType, AMCStatus } from '@/lib/types';
+import type { Client, AMCType, AMCEntityStatus, SiteDetailType, AMCStatus, AMC } from '@/lib/types';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -84,6 +84,9 @@ export default function NewAmcPage() {
   const [showWarning, setShowWarning] = useState(false);
   const [pendingData, setPendingData] = useState<z.infer<typeof amcSchema> | null>(null);
   
+  const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
+  const { data: existingAmcs } = useCollection<AMC>(amcsCollection);
+
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'clients');
@@ -128,6 +131,34 @@ export default function NewAmcPage() {
   
   const proceedWithSubmit = async (values: z.infer<typeof amcSchema>) => {
     if (!firestore) return;
+
+    // Duplication Check
+    const isDuplicateName = existingAmcs?.some(
+      (a) => a.name.toLowerCase() === values.name.toLowerCase() && a.clientId === values.clientId
+    );
+
+    if (isDuplicateName) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate AMC',
+        description: `An AMC with the name "${values.name}" already exists for this client.`,
+      });
+      return;
+    }
+
+    if (values.amcType === 'ADMCC' && values.mccId) {
+        const isDuplicateMcc = existingAmcs?.some(
+            (a) => a.amcType === 'ADMCC' && a.mccId?.toLowerCase() === values.mccId?.toLowerCase()
+        );
+        if (isDuplicateMcc) {
+            toast({
+                variant: 'destructive',
+                title: 'Duplicate Entity ID',
+                description: `The Entity ID "${values.mccId}" is already registered in another AMC.`,
+            });
+            return;
+        }
+    }
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
 

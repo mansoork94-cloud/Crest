@@ -28,7 +28,7 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { cn } from '@/lib/utils';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import type { Client } from '@/lib/types';
+import type { Client, Project } from '@/lib/types';
 
 const projectSchema = z.object({
   name: z.string().min(2, { message: 'Project name must be at least 2 characters.' }),
@@ -45,6 +45,9 @@ export default function NewProjectPage() {
   const { toast } = useToast();
   const { profile, isLoading: isAuthLoading } = useAuth();
   const [openClientPopover, setOpenClientPopover] = useState(false);
+
+  const projectsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'projects') : null), [firestore]);
+  const { data: existingProjects } = useCollection<Project>(projectsCollection);
 
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -77,6 +80,20 @@ export default function NewProjectPage() {
   }, [profile, isAuthLoading, router, toast]);
 
   async function onSubmit(values: z.infer<typeof projectSchema>) {
+    // Duplication Check
+    const isDuplicate = existingProjects?.some(
+      (p) => p.name.toLowerCase() === values.name.toLowerCase()
+    );
+
+    if (isDuplicate) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate Project',
+        description: `A project with the name "${values.name}" already exists.`,
+      });
+      return;
+    }
+
     const selectedClient = clients?.find((c) => c.id === values.clientId);
     if (!selectedClient) {
       toast({

@@ -110,6 +110,21 @@ export default function NewClientPage() {
 
   const proceedWithSubmit = async (values: z.infer<typeof clientSchema>) => {
     if (!firestore) return;
+
+    // Duplication Check
+    const isDuplicate = clients?.some(
+      (c) => c.name.toLowerCase() === values.name.toLowerCase()
+    );
+
+    if (isDuplicate) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate Client',
+        description: `A client with the name "${values.name}" already exists.`,
+      });
+      return;
+    }
+
     const clientsCollectionRef = collection(firestore, 'clients');
     
     const dataToSave = { 

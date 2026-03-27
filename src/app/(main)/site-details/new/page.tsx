@@ -25,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, MapPin, X, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, SiteDetailType, AMCType, AMC } from '@/lib/types';
+import type { Client, SiteDetailType, AMCType, AMC, SiteDetail } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -77,6 +77,9 @@ export default function NewSiteDetailPage() {
   const [showWarning, setShowWarning] = useState(false);
   const [pendingData, setPendingData] = useState<z.infer<typeof siteDetailSchema> | null>(null);
   
+  const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
+  const { data: existingSites } = useCollection<SiteDetail>(siteDetailsCollection);
+
   const clientsCollection = useMemoFirebase(() => {
     if (!firestore) return null;
     return collection(firestore, 'clients');
@@ -186,6 +189,22 @@ export default function NewSiteDetailPage() {
 
   const proceedWithSubmit = async (values: z.infer<typeof siteDetailSchema>) => {
     if (!firestore) return;
+
+    // Duplication Check: Same Site Name for Same Client
+    const isDuplicate = existingSites?.some(
+      (s) =>
+        s.name.toLowerCase() === values.name.toLowerCase() &&
+        s.clientId === values.clientId
+    );
+
+    if (isDuplicate) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate Site',
+        description: `A site detail with the name "${values.name}" already exists for this client.`,
+      });
+      return;
+    }
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
     if (!selectedClient) {

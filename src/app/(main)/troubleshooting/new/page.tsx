@@ -24,7 +24,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Clock, Trash2, UserPlus, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, TroubleshootingStatus, UserProfile, TroubleshootingRole, TroubleshootingSupportType } from '@/lib/types';
+import type { Client, TroubleshootingStatus, UserProfile, TroubleshootingRole, TroubleshootingSupportType, Troubleshooting } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -99,6 +99,9 @@ export default function NewTroubleshootingPage() {
   
   const [newMemberId, setNewMemberId] = useState('');
   const [newMemberRole, setNewMemberRole] = useState<TroubleshootingRole>('viewer');
+
+  const troubleshootingsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'troubleshooting') : null), [firestore]);
+  const { data: existingSessions } = useCollection<Troubleshooting>(troubleshootingsCollection);
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
@@ -219,6 +222,24 @@ export default function NewTroubleshootingPage() {
 
   async function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
     if (!firestore || !allUsers || !profile) return;
+
+    // Duplication Check: Same Title, Same Client, Same Date
+    const isDuplicate = existingSessions?.some(
+      (s) =>
+        s.title.toLowerCase() === values.title.toLowerCase() &&
+        s.clientId === values.clientId &&
+        s.date === values.date
+    );
+
+    if (isDuplicate) {
+      toast({
+        variant: 'destructive',
+        title: 'Duplicate Session',
+        description: `A troubleshooting session with the title "${values.title}" is already scheduled for this client on this date.`,
+      });
+      return;
+    }
+
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
     const selectedProject = projects.find(p => p.id === values.projectId);
     
