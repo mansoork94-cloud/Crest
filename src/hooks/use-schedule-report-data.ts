@@ -487,17 +487,16 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
             userId: string; 
             userName: string; 
             photoURL: string | null; 
-            groupedActivities: Record<string, { title: string, timeAtSite?: string, note?: string }[]> 
+            activities: { type: string, title: string, timeAtSite?: string, note?: string }[] 
         }> = {};
 
         const addUserActivity = (userId: string, userName: string | null, type: string, title: string, timeAtSite?: string, note?: string) => {
             if (!userName) return;
             const userProfile = allUsers.find(u => u.uid === userId);
             if (!isStaff(userProfile)) return;
-            if (!members[userId]) members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, groupedActivities: {} };
-            if (!members[userId].groupedActivities[type]) members[userId].groupedActivities[type] = [];
-            if (!members[userId].groupedActivities[type].some(a => a.title === title && a.timeAtSite === timeAtSite && a.note === note)) {
-                members[userId].groupedActivities[type].push({ title, timeAtSite, note });
+            if (!members[userId]) members[userId] = { userId, userName, photoURL: userProfile?.photoURL || null, activities: [] };
+            if (!members[userId].activities.some(a => a.title === title && a.timeAtSite === timeAtSite && a.note === note)) {
+                members[userId].activities.push({ type, title, timeAtSite, note });
             }
         };
 
@@ -514,7 +513,17 @@ export function useScheduleReportData(date: string | null, filterUnassigned = fa
         scheduledInspectionsForDate.forEach(i => i.inspectors?.forEach(ins => addUserActivity(ins.uid, ins.displayName, 'Inspection', `${i.siteName}: ${i.title}`, i.timeAtSite, i.note)));
         Object.values(scheduledTasksByProject).forEach(d => d.projectMembers.forEach(m => addUserActivity(m.uid, m.displayName || '', 'Project Work', d.projectName, d.timeAtSite, d.note)));
 
-        return Object.values(members).sort((a,b) => a.userName.localeCompare(b.userName));
+        // For each member, sort activities by time
+        const memberList = Object.values(members).map(m => {
+            const sortedActivities = m.activities.sort((a, b) => {
+                const timeA = a.timeAtSite || '99:99';
+                const timeB = b.timeAtSite || '99:99';
+                return timeA.localeCompare(timeB);
+            });
+            return { ...m, activities: sortedActivities };
+        });
+
+        return memberList.sort((a,b) => a.userName.localeCompare(b.userName));
     }, [date, allUsers, scheduledVisitsForDate, scheduledAppointmentsForDate, scheduledMeetingsForDate, scheduledSiteVisitsForDate, scheduledTicketsForDate, scheduledTasksByProject, scheduledTroubleshootingsForDate, scheduledGeneralTasksForDate, scheduledInspectionsForDate]);
 
   return {

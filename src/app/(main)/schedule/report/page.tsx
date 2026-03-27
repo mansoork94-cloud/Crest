@@ -3,7 +3,7 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import React, { Suspense, useState, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Moon } from 'lucide-react';
+import { ArrowLeft, Printer, Wrench, Video, MapPin, FolderKanban, LifeBuoy, ShieldQuestion, ClipboardList, ClipboardCheck, Moon, Clock } from 'lucide-react';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useScheduleReportData } from '@/hooks/use-schedule-report-data';
@@ -44,24 +44,17 @@ function ScheduleReportContent() {
         
         const groups: Record<string, { 
             members: {userName: string, photoURL: string | null}[], 
-            groupedActivities: Record<string, { title: string, timeAtSite?: string, note?: string }[]> 
+            activities: { type: string, title: string, timeAtSite?: string, note?: string }[] 
         }> = {};
 
         activeMembers.forEach(member => {
             // Create a stable signature for the member's schedule
-            const sortedActivities: any = {};
-            Object.keys(member.groupedActivities).sort().forEach(type => {
-                sortedActivities[type] = [...member.groupedActivities[type]].sort((a, b) => 
-                    (a.timeAtSite || '').localeCompare(b.timeAtSite || '') || a.title.localeCompare(b.title)
-                );
-            });
-            
-            const signature = JSON.stringify(sortedActivities);
+            const signature = JSON.stringify(member.activities);
             
             if (!groups[signature]) {
                 groups[signature] = {
                     members: [],
-                    groupedActivities: member.groupedActivities
+                    activities: member.activities
                 };
             }
             groups[signature].members.push({ userName: member.userName, photoURL: member.photoURL });
@@ -209,7 +202,7 @@ function ScheduleReportContent() {
     const totalActivities = useMemo(() => {
         if (viewMode === 'members') {
             return memberGroups.reduce((acc, group) => {
-                return acc + Object.values(group.groupedActivities).flat().length;
+                return acc + group.activities.length;
             }, 0);
         } else {
             return activitiesByCategory.reduce((acc, cat) => acc + cat.items.length, 0);
@@ -249,7 +242,7 @@ function ScheduleReportContent() {
                     </Button>
                     <Tabs value={viewMode} onValueChange={(v: any) => setViewMode(v)}>
                         <TabsList>
-                            <TabsTrigger value="members">By Members</TabsTrigger>
+                            <TabsTrigger value="members">Staff Timeline</TabsTrigger>
                             <TabsTrigger value="category">By Category</TabsTrigger>
                         </TabsList>
                     </Tabs>
@@ -306,7 +299,7 @@ function ScheduleReportContent() {
                                 </div>
                             </div>
                             <div className="text-right">
-                                <h2 className="text-lg font-bold font-headline">Daily Schedule Report</h2>
+                                <h2 className="text-lg font-bold font-headline">Operational Schedule</h2>
                                 <p className="text-base print:text-[9pt] text-muted-foreground">{reportDate}</p>
                             </div>
                         </div>
@@ -346,7 +339,7 @@ function ScheduleReportContent() {
                                     </div>
                                 )}
 
-                                {/* Grouped Members */}
+                                {/* Grouped Members Timeline */}
                                 <div className="grid gap-6 print:gap-1">
                                     {memberGroups.map((group, groupIdx) => (
                                         <section key={groupIdx} className="p-6 print:p-2 border rounded-lg bg-card shadow-sm print:shadow-none print:border print:mb-0">
@@ -365,33 +358,32 @@ function ScheduleReportContent() {
                                                             <span key={idx} className="mx-0.5 text-primary">{m.userName}{idx < group.members.length - 1 ? ', ' : ''}</span>
                                                         ))}
                                                     </h3>
-                                                    <p className="text-xs print:text-[6pt] text-muted-foreground uppercase tracking-tight">Assigned Schedule</p>
+                                                    <p className="text-xs print:text-[6pt] text-muted-foreground uppercase tracking-tight">Timeline Itinerary</p>
                                                 </div>
                                             </div>
-                                            <div className="grid gap-4 print:gap-1">
-                                                {Object.entries(group.groupedActivities).map(([type, items]) => (
-                                                    <div key={type} className="space-y-1 print:space-y-0.5">
-                                                        <p className="font-black text-[10px] print:text-[6pt] uppercase tracking-[0.1em] text-muted-foreground/80">{type}</p>
-                                                        <ul className="space-y-2 print:space-y-0.5">
-                                                            {items.map((item, index) => (
-                                                                <li key={index} className="text-base print:text-[8pt] flex gap-3 print:gap-1 items-start">
-                                                                    <span className="mt-1.5 print:mt-1">•</span>
-                                                                    <div className="flex flex-col">
-                                                                        <span className="text-foreground/90 font-semibold">{item.title}</span>
-                                                                        {item.timeAtSite && (
-                                                                            <span className="text-destructive text-xs print:text-[7pt] font-bold">
-                                                                                Time: {formatTime12h(item.timeAtSite)}
-                                                                            </span>
-                                                                        )}
-                                                                        {item.note && (
-                                                                            <span className="text-destructive text-xs print:text-[7pt] italic font-medium leading-tight">
-                                                                                Note: {item.note}
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                </li>
-                                                            ))}
-                                                        </ul>
+                                            <div className="relative pl-6 print:pl-4 border-l-2 border-primary/20 space-y-6 print:space-y-1 mt-2">
+                                                {group.activities.map((activity, index) => (
+                                                    <div key={index} className="relative">
+                                                        <div className="absolute -left-[31px] print:-left-[21px] top-1 h-4 w-4 print:h-2 print:w-2 rounded-full border-2 border-primary bg-background shadow-sm" />
+                                                        <div className="flex flex-col">
+                                                            <div className="flex items-center justify-between mb-1 print:mb-0">
+                                                                <Badge variant="outline" className="text-[9px] print:text-[6pt] h-4 print:h-3 uppercase font-black bg-primary/5 text-primary border-primary/10">
+                                                                    {activity.type}
+                                                                </Badge>
+                                                                {activity.timeAtSite && (
+                                                                    <span className="text-xs print:text-[7pt] font-bold text-destructive flex items-center gap-1">
+                                                                        <Clock className="h-3 w-3 print:h-2 print:w-2" />
+                                                                        {formatTime12h(activity.timeAtSite)}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                            <p className="font-bold text-base print:text-[8pt] text-foreground/90">{activity.title}</p>
+                                                            {activity.note && (
+                                                                <p className="text-xs print:text-[7pt] text-destructive italic font-medium mt-0.5 leading-tight">
+                                                                    Note: {activity.note}
+                                                                </p>
+                                                            )}
+                                                        </div>
                                                     </div>
                                                 ))}
                                             </div>
@@ -426,9 +418,11 @@ function ScheduleReportContent() {
                                                         </div>
                                                     ) : (
                                                         <>
-                                                            <p className="font-bold text-lg print:text-[9pt]">{item.title}</p>
-                                                            {item.timeAtSite && <p className="text-destructive text-xs print:text-[7pt] font-bold">Time: {formatTime12h(item.timeAtSite)}</p>}
-                                                            {item.note && <p className="text-sm print:text-[7pt] text-destructive italic bg-destructive/5 p-1 rounded font-medium border border-destructive/10">Note: {item.note}</p>}
+                                                            <div className="flex items-center justify-between">
+                                                                <p className="font-bold text-lg print:text-[9pt]">{item.title}</p>
+                                                                {item.timeAtSite && <p className="text-destructive text-xs print:text-[7pt] font-bold">Time: {formatTime12h(item.timeAtSite)}</p>}
+                                                            </div>
+                                                            {item.note && <p className="text-sm print:text-[7pt] text-destructive italic bg-destructive/5 p-1 rounded font-medium border border-destructive/10 mt-1">Note: {item.note}</p>}
                                                             <div className="text-muted-foreground flex flex-wrap gap-x-2 gap-y-1 mt-1">
                                                                 <span className="font-medium text-foreground/70 print:text-[7pt]">Staff:</span>
                                                                 {item.staff.length > 0 ? (

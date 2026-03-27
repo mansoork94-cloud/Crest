@@ -6,12 +6,11 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter }
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, setDocumentNonBlocking, updateDocumentNonBlocking } from '@/firebase';
-import { collection, doc } from 'firebase/firestore';
+import { collection, doc, deleteDoc } from 'firebase/firestore';
 import type { Schedule, UserProfile, WorkLogUser, ProjectMember, PPMVisitMember, PPMVisitRole, MeetingRole, SiteVisitRole, TroubleshootingRole, InspectionRole } from '@/lib/types';
-import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search } from 'lucide-react';
+import { ArrowLeft, Wrench, CalendarPlus, MapPin, LifeBuoy, ClipboardList, ShieldQuestion, FolderKanban, Video, ClipboardCheck, Moon, RefreshCw, Replace, Info, Users, UserCheck, UserMinus, Search, Trash2, LayoutList, Clock } from 'lucide-react';
 import Link from 'next/link';
 import { MultiSelect, type OptionType } from '@/components/ui/multi-select';
 import { useProjects } from '@/context/projects-context';
@@ -25,6 +24,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger, SheetDescri
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Separator } from '@/components/ui/separator';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function CreateSchedulePage() {
   const router = useRouter();
@@ -36,6 +36,7 @@ export default function CreateSchedulePage() {
   const { profile } = useAuth();
   const { projects } = useProjects();
   const [searchTerm, setSearchTerm] = useState('');
+  const [activeView, setActiveView] = useState<'sites' | 'timeline'>('sites');
 
   const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
   const { data: existingSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
@@ -379,6 +380,18 @@ export default function CreateSchedulePage() {
     toast({ title: "Inspection Reassigned" });
   };
 
+  const handleClearAllAssignments = async () => {
+    if (!firestore || !date) return;
+    const scheduleId = date;
+    const scheduleRef = doc(firestore, 'schedules', scheduleId);
+    try {
+        await deleteDoc(scheduleRef);
+        toast({ title: 'Assignments Cleared', description: `All planning for ${date} has been reset.` });
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+    }
+  };
+
   const handleSaveOrUpdate = () => {
     if (!date) {
       toast({ variant: 'destructive', title: 'Error', description: 'Please select a date.' });
@@ -424,535 +437,619 @@ export default function CreateSchedulePage() {
           </div>
         </CardHeader>
         <CardContent className="space-y-6 pt-6">
-            <Accordion type="multiple" defaultValue={defaultOpen} className="w-full space-y-4">
-              {/* Off Day Section */}
-              <AccordionItem value="off-day" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                  <div className="flex items-center gap-3">
-                    <Moon className="h-4 w-4 text-primary"/>
-                    <span>Absence & Day Swaps</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{ (scheduleForDate?.offDayUids?.length || 0) + (scheduleForDate?.dayInLieuUids?.length || 0) + (scheduleForDate?.restDaySwapUids?.length || 0) }</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-6 border-t">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
-                            <Moon className="h-3 w-3" /> Staff on Off-Day
-                        </Label>
-                        <MultiSelect
-                        options={staffUserOptions}
-                        selected={scheduleForDate?.offDayUids || []}
-                        onChange={updateOffDays}
-                        placeholder="Select off-staff..."
-                        className="w-full"
-                        disabled={isUsersLoading}
-                        badgeClassName="bg-destructive/10 text-destructive border-destructive/20"
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
-                            <RefreshCw className="h-3 w-3" /> Staff on Day in Lieu
-                        </Label>
-                        <MultiSelect
-                        options={staffUserOptions}
-                        selected={scheduleForDate?.dayInLieuUids || []}
-                        onChange={updateDayInLieuUids}
-                        placeholder="Select staff on lieu..."
-                        className="w-full"
-                        disabled={isUsersLoading}
-                        badgeClassName="bg-amber-100 text-amber-800 border-amber-200"
-                        />
-                    </div>
-                    <div className="space-y-1.5">
-                        <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
-                            <Replace className="h-3 w-3" /> Rest Day Swap
-                        </Label>
-                        <MultiSelect
-                        options={staffUserOptions}
-                        selected={scheduleForDate?.restDaySwapUids || []}
-                        onChange={updateRestDaySwapUids}
-                        placeholder="Select staff on swap..."
-                        className="w-full"
-                        disabled={isUsersLoading}
-                        badgeClassName="bg-sky-100 text-sky-800 border-sky-200"
-                        />
-                    </div>
-                  </div>
+            <Tabs value={activeView} onValueChange={(v: any) => setActiveView(v)}>
+                <div className="flex justify-between items-center mb-4">
+                    <TabsList className="bg-muted p-1">
+                        <TabsTrigger value="sites" className="flex items-center gap-2">
+                            <LayoutList className="h-4 w-4" />
+                            Site Assignments
+                        </TabsTrigger>
+                        <TabsTrigger value="timeline" className="flex items-center gap-2">
+                            <Clock className="h-4 w-4" />
+                            Staff Timelines
+                        </TabsTrigger>
+                    </TabsList>
+                    {isEditing && (
+                        <Button variant="ghost" size="sm" onClick={handleClearAllAssignments} className="text-destructive hover:text-destructive hover:bg-destructive/10">
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            Clear All
+                        </Button>
+                    )}
+                </div>
 
-                  {/* Monthly Stats Summary */}
-                  {(offDayUids.length > 0 || dayInLieuUids.length > 0 || restDaySwapUids.length > 0) && (
-                    <div className="pt-4 border-t border-dashed space-y-3">
-                        <div className="flex items-center gap-2">
-                            <Info className="h-3.5 w-3.5 text-primary" />
-                            <p className="text-[10px] uppercase font-black text-muted-foreground">Total Off Days Already Given ({format(new Date(date), 'MMMM yyyy')})</p>
+                <TabsContent value="sites">
+                    <Accordion type="multiple" defaultValue={defaultOpen} className="w-full space-y-4">
+                    {/* Off Day Section */}
+                    <AccordionItem value="off-day" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <Moon className="h-4 w-4 text-primary"/>
+                            <span>Absence & Day Swaps</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{ (scheduleForDate?.offDayUids?.length || 0) + (scheduleForDate?.dayInLieuUids?.length || 0) + (scheduleForDate?.restDaySwapUids?.length || 0) }</Badge>
                         </div>
-                        <div className="flex flex-wrap gap-3">
-                            {Array.from(new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids])).map(uid => {
-                                const user = staffUsers.find(u => u.uid === uid);
-                                if (!user) return null;
-                                const count = monthlyOffDayCounts[uid] || 0;
-                                return (
-                                    <div key={uid} className="flex items-center gap-2 px-2.5 py-1.5 bg-muted rounded-md text-xs border">
-                                        <span className="font-bold text-foreground/80">{user.displayName || user.email}:</span>
-                                        <Badge 
-                                            variant={count > 4 ? "destructive" : "secondary"} 
-                                            className={cn("h-5 px-1.5 text-[9px] font-black uppercase", count > 4 ? "animate-pulse" : "bg-primary/10 text-primary border-primary/20")}
-                                        >
-                                            {count} Days
-                                        </Badge>
-                                    </div>
-                                );
-                            })}
-                        </div>
-                    </div>
-                  )}
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="offDayNote" className="text-[10px] uppercase font-bold text-muted-foreground">General Note</Label>
-                    <Input 
-                      id="offDayNote"
-                      placeholder="Add general context for today's absences or swaps..."
-                      value={scheduleForDate?.offDayNote || ''}
-                      onChange={(e) => updateOffDayNote(e.target.value)}
-                      className="h-9"
-                    />
-                  </div>
-                </AccordionContent>
-              </AccordionItem>
-
-              {/* Category: PPM Visits */}
-              <AccordionItem value="ppm-visits" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                  <div className="flex items-center gap-3">
-                    <Wrench className="h-4 w-4 text-primary"/>
-                    <span>PPM Visits</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredVisits.length}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {filteredVisits.length > 0 ? (
-                        filteredVisits.map(visit => (
-                            <div key={visit.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
-                                <div className="flex flex-col md:flex-row gap-3 items-start">
-                                    <div className="flex-1">
-                                        <p className="font-bold text-sm leading-tight">{visit.clientName}: {visit.title}</p>
-                                        <p className="text-[10px] text-muted-foreground uppercase mt-0.5">AMC Service</p>
-                                    </div>
-                                    <div className="flex gap-2 w-full md:w-auto">
-                                        <div className="flex-1 md:w-28">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                            <Input type="time" value={visit.timeAtSite || ''} onChange={(e) => updateScheduleTime('ppmVisits', visit.id, e.target.value)} className="h-8" />
-                                        </div>
-                                        <div className="flex-1 md:w-36">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
-                                            <Input type="date" value={visit.scheduledDate} onChange={(e) => handlePpmVisitDateChange(visit.amcId, visit.id, e.target.value)} className="h-8" />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff</Label>
-                                    <MultiSelect
-                                        options={availableStaffOptions}
-                                        selected={visit.members?.map((m: any) => m.uid) || []}
-                                        onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
-                                        placeholder="Select staff..."
-                                        disabled={isUsersLoading}
-                                        badgeClassName={assignmentBadgeStyles}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Visit Note</Label>
-                                    <Input placeholder="Specific instructions for this visit..." value={visit.note || ''} onChange={(e) => updateScheduleNote('ppmVisits', visit.id, e.target.value)} className="h-8" />
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <p className="text-xs text-muted-foreground text-center py-4 italic">No matching PPM visits.</p>
-                    )}
-                </AccordionContent>
-              </AccordionItem>
-
-              {/* Category: Meetings & Appointments */}
-              <AccordionItem value="meetings" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                  <div className="flex items-center gap-3">
-                    <Video className="h-4 w-4 text-primary"/>
-                    <span>Meetings & Appointments</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredMeetings.length}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {filteredMeetings.length > 0 ? (
-                        filteredMeetings.map(meeting => (
-                            <div key={meeting.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
-                                <div className="flex flex-col md:flex-row gap-3 items-start">
-                                    <div className="flex-1">
-                                        <p className="font-bold text-sm leading-tight">
-                                            <Link href={meeting.id.startsWith('meeting') ? `/meeting/${meeting.id}/edit` : `/appointment/${meeting.id}/edit`} className="hover:underline">
-                                                {meeting.title}
-                                            </Link>
-                                        </p>
-                                        <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{meeting.clientName || 'Internal'}</p>
-                                    </div>
-                                    <div className="flex gap-2 w-full md:w-auto">
-                                        <div className="flex-1 md:w-28">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                            <Input type="time" value={meeting.timeAtSite || ''} onChange={(e) => updateScheduleTime('meetings', meeting.id, e.target.value)} className="h-8" />
-                                        </div>
-                                        <div className="flex-1 md:w-36">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
-                                            <Input type="date" value={meeting.date} onChange={(e) => handleMeetingDateChange(meeting.id, e.target.value)} className="h-8" />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff</Label>
-                                    <MultiSelect
-                                        options={availableStaffOptions}
-                                        selected={meeting.members?.map((m: any) => m.uid) || []}
-                                        onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
-                                        placeholder="Select staff..."
-                                        disabled={isUsersLoading}
-                                        badgeClassName={assignmentBadgeStyles}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Meeting Note</Label>
-                                    <Input placeholder="Specific instructions..." value={meeting.note || ''} onChange={(e) => updateScheduleNote('meetings', meeting.id, e.target.value)} className="h-8" />
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                        <p className="text-xs text-muted-foreground text-center py-4 italic">No matching meetings.</p>
-                    )}
-                </AccordionContent>
-              </AccordionItem>
-
-              {/* Category: Site Visits */}
-              <AccordionItem value="site-visits" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                   <div className="flex items-center gap-3">
-                    <MapPin className="h-4 w-4 text-primary"/>
-                    <span>Site Visits</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredSiteVisits.length}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                     {filteredSiteVisits.length > 0 ? (
-                         filteredSiteVisits.map(visit => (
-                            <div key={visit.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
-                                <div className="flex flex-col md:flex-row gap-3 items-start">
-                                    <div className="flex-1">
-                                        <p className="font-bold text-sm leading-tight">
-                                            <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">
-                                                {visit.title}
-                                            </Link>
-                                        </p>
-                                        <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{visit.clientName || 'Internal'}</p>
-                                    </div>
-                                    <div className="flex gap-2 w-full md:w-auto">
-                                        <div className="flex-1 md:w-28">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                            <Input type="time" value={visit.timeAtSite || ''} onChange={(e) => updateScheduleTime('siteVisits', visit.id, e.target.value)} className="h-8" />
-                                        </div>
-                                        <div className="flex-1 md:w-36">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
-                                            <Input type="date" value={visit.date} onChange={(e) => handleSiteVisitDateChange(visit.id, e.target.value)} className="h-8" />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff</Label>
-                                    <MultiSelect
-                                        options={availableStaffOptions}
-                                        selected={visit.members?.map((m: any) => m.uid) || []}
-                                        onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
-                                        placeholder="Select staff..."
-                                        disabled={isUsersLoading}
-                                        badgeClassName={assignmentBadgeStyles}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Visit Note</Label>
-                                    <Input placeholder="Add specific details for this visit..." value={visit.note || ''} onChange={(e) => updateScheduleNote('siteVisits', visit.id, e.target.value)} className="h-8" />
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                         <p className="text-xs text-muted-foreground text-center py-4 italic">No matching site visits.</p>
-                    )}
-                </AccordionContent>
-              </AccordionItem>
-              
-              {/* Category: Projects */}
-              <AccordionItem value="projects" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                   <div className="flex items-center gap-3">
-                    <FolderKanban className="h-4 w-4 text-primary"/>
-                    <span>Project Work</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredProjects.length}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {filteredProjects && filteredProjects.length > 0 ? (
-                        filteredProjects.map((project) => {
-                          const projectData = scheduledTasksByProject[project.id];
-                          const effectiveMembers = projectData?.projectMembers || [];
-                          return (
-                            <div key={project.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
-                                <div className="flex flex-col md:flex-row gap-3 items-start">
-                                    <div className="flex-1">
-                                        <p className="font-bold text-sm leading-tight">{project.name}</p>
-                                        <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{project.clientName}</p>
-                                    </div>
-                                    <div className="w-full md:w-28">
-                                        <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                        <Input type="time" value={projectData?.timeAtSite || ''} onChange={(e) => updateScheduleTime('projects', project.id, e.target.value)} className="h-8" />
-                                    </div>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
-                                    <MultiSelect
-                                        options={availableStaffOptions}
-                                        selected={effectiveMembers.map((m: any) => m.uid)}
-                                        onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
-                                        placeholder="Select staff..."
-                                        disabled={isUsersLoading}
-                                        badgeClassName={assignmentBadgeStyles}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Project Note</Label>
-                                    <Input placeholder="Specific instructions for this project today..." value={projectData?.note || ''} onChange={(e) => updateScheduleNote('projects', project.id, e.target.value)} className="h-8" />
-                                </div>
-                            </div>
-                          )
-                        })
-                    ) : (
-                        <p className="text-xs text-muted-foreground text-center py-4 italic">No matching projects found.</p>
-                    )}
-                </AccordionContent>
-              </AccordionItem>
-
-              {/* Category: Tickets */}
-              <AccordionItem value="tickets" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                   <div className="flex items-center gap-3">
-                    <LifeBuoy className="h-4 w-4 text-primary"/>
-                    <span>Tickets</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredTickets.length}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {filteredTickets.length > 0 ? (
-                        filteredTickets.map(ticket => (
-                            <div key={ticket.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
-                                <div className="flex flex-col md:flex-row gap-3 items-start">
-                                    <div className="flex-1">
-                                        <p className="font-bold text-sm leading-tight">
-                                            <Link href={`/tickets/${ticket.id}`} className="hover:underline">{ticket.title}</Link>
-                                        </p>
-                                        <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{ticket.clientName}</p>
-                                    </div>
-                                    <div className="flex gap-2 w-full md:w-auto">
-                                        <div className="flex-1 md:w-28">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                            <Input type="time" value={ticket.timeAtSite || ''} onChange={(e) => updateScheduleTime('tickets', ticket.id, e.target.value)} className="h-8" />
-                                        </div>
-                                        <div className="flex-1 md:w-36">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
-                                            <Input type="date" value={ticket.scheduledDate || ''} onChange={(e) => handleTicketDateChange(ticket.id, e.target.value)} className="h-8" />
-                                        </div>
-                                    </div>
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Assigned Staff</Label>
-                                    <MultiSelect
-                                        options={availableStaffOptions}
-                                        selected={ticket.assignedToUids || []}
-                                        onChange={(newIds) => handleTicketAssignmentChange(ticket.id, newIds)}
-                                        placeholder="Select staff..."
-                                        disabled={isUsersLoading}
-                                        badgeClassName={assignmentBadgeStyles}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Ticket Note</Label>
-                                    <Input placeholder="Add instructions for this ticket..." value={ticket.note || ''} onChange={(e) => updateScheduleNote('tickets', ticket.id, e.target.value)} className="h-8" />
-                                </div>
-                            </div>
-                        ))
-                    ) : (
-                         <p className="text-xs text-muted-foreground text-center py-4 italic">No matching tickets.</p>
-                    )}
-                </AccordionContent>
-              </AccordionItem>
-
-              {/* Category: Troubleshooting */}
-              <AccordionItem value="troubleshooting" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                  <div className="flex items-center gap-3">
-                    <ShieldQuestion className="h-4 w-4 text-primary" />
-                    <span>Troubleshooting</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredTroubleshootings.length}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {filteredTroubleshootings.length > 0 ? (
-                      filteredTroubleshootings.map(session => (
-                        <div key={session.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
-                            <div className="flex flex-col md:flex-row gap-3 items-start">
-                                <div className="flex-1">
-                                    <p className="font-bold text-sm leading-tight">
-                                        <Link href={`/troubleshooting/${session.id}/edit`} className="hover:underline">
-                                            {session.title}
-                                        </Link>
-                                    </p>
-                                    <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{session.clientName || 'Internal'}</p>
-                                </div>
-                                <div className="flex gap-2 w-full md:w-auto">
-                                    <div className="flex-1 md:w-28">
-                                        <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                        <Input type="time" value={session.timeAtSite || ''} onChange={(e) => updateScheduleTime('troubleshootings', session.id, e.target.value)} className="h-8" />
-                                    </div>
-                                    <div className="flex-1 md:w-36">
-                                        <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
-                                        <Input type="date" value={session.date} onChange={(e) => handleTroubleshootingDateChange(session.id, e.target.value)} className="h-8" />
-                                    </div>
-                                </div>
-                            </div>
-                            <div className="space-y-1">
-                                <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-6 border-t">
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
+                                    <Moon className="h-3 w-3" /> Staff on Off-Day
+                                </Label>
                                 <MultiSelect
-                                    options={availableStaffOptions}
-                                    selected={session.members?.map((m: any) => m.uid) || []}
-                                    onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
-                                    placeholder="Select members..."
-                                    disabled={isUsersLoading}
-                                    badgeClassName={assignmentBadgeStyles}
+                                options={staffUserOptions}
+                                selected={scheduleForDate?.offDayUids || []}
+                                onChange={updateOffDays}
+                                placeholder="Select off-staff..."
+                                className="w-full"
+                                disabled={isUsersLoading}
+                                badgeClassName="bg-destructive/10 text-destructive border-destructive/20"
                                 />
                             </div>
-                            <div className="space-y-1">
-                                <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Troubleshooting Note</Label>
-                                <Input placeholder="Specific instructions for this session..." value={session.note || ''} onChange={(e) => updateScheduleNote('troubleshootings', session.id, e.target.value)} className="h-8" />
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
+                                    <RefreshCw className="h-3 w-3" /> Staff on Day in Lieu
+                                </Label>
+                                <MultiSelect
+                                options={staffUserOptions}
+                                selected={scheduleForDate?.dayInLieuUids || []}
+                                onChange={updateDayInLieuUids}
+                                placeholder="Select staff on lieu..."
+                                className="w-full"
+                                disabled={isUsersLoading}
+                                badgeClassName="bg-amber-100 text-amber-800 border-amber-200"
+                                />
+                            </div>
+                            <div className="space-y-1.5">
+                                <Label className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1.5">
+                                    <Replace className="h-3 w-3" /> Rest Day Swap
+                                </Label>
+                                <MultiSelect
+                                options={staffUserOptions}
+                                selected={scheduleForDate?.restDaySwapUids || []}
+                                onChange={updateRestDaySwapUids}
+                                placeholder="Select staff on swap..."
+                                className="w-full"
+                                disabled={isUsersLoading}
+                                badgeClassName="bg-sky-100 text-sky-800 border-sky-200"
+                                />
                             </div>
                         </div>
-                      ))
-                    ) : (
-                      <p className="text-xs text-muted-foreground text-center py-4 italic">No matching sessions.</p>
-                    )}
-                </AccordionContent>
-              </AccordionItem>
 
-              {/* Category: General Tasks */}
-              <AccordionItem value="general-tasks" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                   <div className="flex items-center gap-3">
-                    <ClipboardList className="h-4 w-4 text-primary"/>
-                    <span>General Tasks</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredGeneralTasks.length}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {filteredGeneralTasks.length > 0 ? (
-                        filteredGeneralTasks.map(task => (
-                            <div key={task.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
-                                <div className="flex flex-col md:flex-row gap-3 items-start">
-                                    <div className="flex-1">
-                                        <div className="flex items-center gap-2">
-                                            <p className="font-bold text-sm leading-tight">{task.title}</p>
-                                            <Badge variant="outline" className="text-[8px] h-4 uppercase">{task.priority}</Badge>
-                                        </div>
-                                        <p className="text-[10px] text-muted-foreground uppercase mt-0.5">Internal Task</p>
-                                    </div>
-                                    <div className="flex gap-2 w-full md:w-auto">
-                                        <div className="flex-1 md:w-28">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                            <Input type="time" value={task.timeAtSite || ''} onChange={(e) => updateScheduleTime('generalTasks', task.id, e.target.value)} className="h-8" />
-                                        </div>
-                                        <div className="flex-1 md:w-36">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Due Date</Label>
-                                            <Input type="date" value={task.dueDate} onChange={(e) => handleGeneralTaskDateChange(task.id, e.target.value)} className="h-8" />
-                                        </div>
-                                    </div>
+                        {/* Monthly Stats Summary */}
+                        {(offDayUids.length > 0 || dayInLieuUids.length > 0 || restDaySwapUids.length > 0) && (
+                            <div className="pt-4 border-t border-dashed space-y-3">
+                                <div className="flex items-center gap-2">
+                                    <Info className="h-3.5 w-3.5 text-primary" />
+                                    <p className="text-[10px] uppercase font-black text-muted-foreground">Total Off Days Already Given ({format(new Date(date), 'MMMM yyyy')})</p>
                                 </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Assigned Staff</Label>
-                                    <MultiSelect
-                                        options={availableStaffOptions}
-                                        selected={task.assignedToUids || []}
-                                        onChange={(newIds) => handleGeneralTaskAssignmentChange(task.id, newIds)}
-                                        placeholder="Select staff..."
-                                        disabled={isUsersLoading}
-                                        badgeClassName={assignmentBadgeStyles}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Task Note</Label>
-                                    <Input placeholder="Additional context for this task..." value={task.note || ''} onChange={(e) => updateScheduleNote('generalTasks', task.id, e.target.value)} className="h-8" />
+                                <div className="flex flex-wrap gap-3">
+                                    {Array.from(new Set([...offDayUids, ...dayInLieuUids, ...restDaySwapUids])).map(uid => {
+                                        const user = staffUsers.find(u => u.uid === uid);
+                                        if (!user) return null;
+                                        const count = monthlyOffDayCounts[uid] || 0;
+                                        return (
+                                            <div key={uid} className="flex items-center gap-2 px-2.5 py-1.5 bg-muted rounded-md text-xs border">
+                                                <span className="font-bold text-foreground/80">{user.displayName || user.email}:</span>
+                                                <Badge 
+                                                    variant={count > 4 ? "destructive" : "secondary"} 
+                                                    className={cn("h-5 px-1.5 text-[9px] font-black uppercase", count > 4 ? "animate-pulse" : "bg-primary/10 text-primary border-primary/20")}
+                                                >
+                                                    {count} Days
+                                                </Badge>
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </div>
-                        ))
-                    ) : (
-                         <p className="text-xs text-muted-foreground text-center py-4 italic">No matching general tasks.</p>
-                    )}
-                </AccordionContent>
-              </AccordionItem>
+                        )}
 
-              {/* Category: Inspections */}
-              <AccordionItem value="inspections" className="border rounded-lg overflow-hidden bg-card">
-                <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
-                   <div className="flex items-center gap-3">
-                    <ClipboardCheck className="h-4 w-4 text-primary"/>
-                    <span>Inspections</span>
-                    <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredInspections.length}</Badge>
-                  </div>
-                </AccordionTrigger>
-                <AccordionContent className="px-4 py-4 space-y-4 border-t">
-                    {filteredInspections.length > 0 ? (
-                        filteredInspections.map(inspection => (
-                            <div key={inspection.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
-                                <div className="flex flex-col md:flex-row gap-3 items-start">
-                                    <div className="flex-1">
-                                        <p className="font-bold text-sm leading-tight">{inspection.title}</p>
-                                        <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{inspection.siteName}</p>
-                                    </div>
-                                    <div className="flex gap-2 w-full md:w-auto">
-                                        <div className="flex-1 md:w-28">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
-                                            <Input type="time" value={inspection.timeAtSite || ''} onChange={(e) => updateScheduleTime('inspections', inspection.id, e.target.value)} className="h-8" />
+                        <div className="space-y-1.5">
+                            <Label htmlFor="offDayNote" className="text-[10px] uppercase font-bold text-muted-foreground">General Note</Label>
+                            <Input 
+                            id="offDayNote"
+                            placeholder="Add general context for today's absences or swaps..."
+                            value={scheduleForDate?.offDayNote || ''}
+                            onChange={(e) => updateOffDayNote(e.target.value)}
+                            className="h-9"
+                            />
+                        </div>
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    {/* Category: PPM Visits */}
+                    <AccordionItem value="ppm-visits" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <Wrench className="h-4 w-4 text-primary"/>
+                            <span>PPM Visits</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredVisits.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            {filteredVisits.length > 0 ? (
+                                filteredVisits.map(visit => (
+                                    <div key={visit.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                        <div className="flex flex-col md:flex-row gap-3 items-start">
+                                            <div className="flex-1">
+                                                <p className="font-bold text-sm leading-tight">{visit.clientName}: {visit.title}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">AMC Service</p>
+                                            </div>
+                                            <div className="flex gap-2 w-full md:w-auto">
+                                                <div className="flex-1 md:w-28">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                                    <Input type="time" value={visit.timeAtSite || ''} onChange={(e) => updateScheduleTime('ppmVisits', visit.id, e.target.value)} className="h-8" />
+                                                </div>
+                                                <div className="flex-1 md:w-36">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
+                                                    <Input type="date" value={visit.scheduledDate} onChange={(e) => handlePpmVisitDateChange(visit.amcId, visit.id, e.target.value)} className="h-8" />
+                                                </div>
+                                            </div>
                                         </div>
-                                        <div className="flex-1 md:w-36">
-                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
-                                            <Input type="date" value={inspection.date || ''} onChange={(e) => handleInspectionDateChange(inspection.id, e.target.value)} className="h-8" />
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff</Label>
+                                            <MultiSelect
+                                                options={availableStaffOptions}
+                                                selected={visit.members?.map((m: any) => m.uid) || []}
+                                                onChange={(newMemberIds) => handlePpmVisitMembersChange(visit.amcId, visit.id, newMemberIds)}
+                                                placeholder="Select staff..."
+                                                disabled={isUsersLoading}
+                                                badgeClassName={assignmentBadgeStyles}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Visit Note</Label>
+                                            <Input placeholder="Specific instructions for this visit..." value={visit.note || ''} onChange={(e) => updateScheduleNote('ppmVisits', visit.id, e.target.value)} className="h-8" />
                                         </div>
                                     </div>
+                                ))
+                            ) : (
+                                <p className="text-xs text-muted-foreground text-center py-4 italic">No matching PPM visits.</p>
+                            )}
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    {/* Category: Meetings & Appointments */}
+                    <AccordionItem value="meetings" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <Video className="h-4 w-4 text-primary"/>
+                            <span>Meetings & Appointments</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredMeetings.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            {filteredMeetings.length > 0 ? (
+                                filteredMeetings.map(meeting => (
+                                    <div key={meeting.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                        <div className="flex flex-col md:flex-row gap-3 items-start">
+                                            <div className="flex-1">
+                                                <p className="font-bold text-sm leading-tight">
+                                                    <Link href={meeting.id.startsWith('meeting') ? `/meeting/${meeting.id}/edit` : `/appointment/${meeting.id}/edit`} className="hover:underline">
+                                                        {meeting.title}
+                                                    </Link>
+                                                </p>
+                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{meeting.clientName || 'Internal'}</p>
+                                            </div>
+                                            <div className="flex gap-2 w-full md:w-auto">
+                                                <div className="flex-1 md:w-28">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                                    <Input type="time" value={meeting.timeAtSite || ''} onChange={(e) => updateScheduleTime('meetings', meeting.id, e.target.value)} className="h-8" />
+                                                </div>
+                                                <div className="flex-1 md:w-36">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
+                                                    <Input type="date" value={meeting.date} onChange={(e) => handleMeetingDateChange(meeting.id, e.target.value)} className="h-8" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff</Label>
+                                            <MultiSelect
+                                                options={availableStaffOptions}
+                                                selected={meeting.members?.map((m: any) => m.uid) || []}
+                                                onChange={(newMemberIds) => handleMeetingMembersChange(meeting.id, newMemberIds)}
+                                                placeholder="Select staff..."
+                                                disabled={isUsersLoading}
+                                                badgeClassName={assignmentBadgeStyles}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Meeting Note</Label>
+                                            <Input placeholder="Specific instructions..." value={meeting.note || ''} onChange={(e) => updateScheduleNote('meetings', meeting.id, e.target.value)} className="h-8" />
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="text-xs text-muted-foreground text-center py-4 italic">No matching meetings.</p>
+                            )}
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    {/* Category: Site Visits */}
+                    <AccordionItem value="site-visits" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <MapPin className="h-4 w-4 text-primary"/>
+                            <span>Site Visits</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredSiteVisits.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            {filteredSiteVisits.length > 0 ? (
+                                filteredSiteVisits.map(visit => (
+                                    <div key={visit.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                        <div className="flex flex-col md:flex-row gap-3 items-start">
+                                            <div className="flex-1">
+                                                <p className="font-bold text-sm leading-tight">
+                                                    <Link href={`/site-visit/${visit.id}/edit`} className="hover:underline">
+                                                        {visit.title}
+                                                    </Link>
+                                                </p>
+                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{visit.clientName || 'Internal'}</p>
+                                            </div>
+                                            <div className="flex gap-2 w-full md:w-auto">
+                                                <div className="flex-1 md:w-28">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                                    <Input type="time" value={visit.timeAtSite || ''} onChange={(e) => updateScheduleTime('siteVisits', visit.id, e.target.value)} className="h-8" />
+                                                </div>
+                                                <div className="flex-1 md:w-36">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
+                                                    <Input type="date" value={visit.date} onChange={(e) => handleSiteVisitDateChange(visit.id, e.target.value)} className="h-8" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff</Label>
+                                            <MultiSelect
+                                                options={availableStaffOptions}
+                                                selected={visit.members?.map((m: any) => m.uid) || []}
+                                                onChange={(newMemberIds) => handleSiteVisitMembersChange(visit.id, newMemberIds)}
+                                                placeholder="Select staff..."
+                                                disabled={isUsersLoading}
+                                                badgeClassName={assignmentBadgeStyles}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Visit Note</Label>
+                                            <Input placeholder="Add specific details for this visit..." value={visit.note || ''} onChange={(e) => updateScheduleNote('siteVisits', visit.id, e.target.value)} className="h-8" />
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="text-xs text-muted-foreground text-center py-4 italic">No matching site visits.</p>
+                            )}
+                        </AccordionContent>
+                    </AccordionItem>
+                    
+                    {/* Category: Projects */}
+                    <AccordionItem value="projects" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <FolderKanban className="h-4 w-4 text-primary"/>
+                            <span>Project Work</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredProjects.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            {filteredProjects && filteredProjects.length > 0 ? (
+                                filteredProjects.map((project) => {
+                                const projectData = scheduledTasksByProject[project.id];
+                                const effectiveMembers = projectData?.projectMembers || [];
+                                return (
+                                    <div key={project.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                        <div className="flex flex-col md:flex-row gap-3 items-start">
+                                            <div className="flex-1">
+                                                <p className="font-bold text-sm leading-tight">{project.name}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{project.clientName}</p>
+                                            </div>
+                                            <div className="w-full md:w-28">
+                                                <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                                <Input type="time" value={projectData?.timeAtSite || ''} onChange={(e) => updateScheduleTime('projects', project.id, e.target.value)} className="h-8" />
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
+                                            <MultiSelect
+                                                options={availableStaffOptions}
+                                                selected={effectiveMembers.map((m: any) => m.uid)}
+                                                onChange={(newMemberIds) => handleProjectMembersChange(project.id, newMemberIds)}
+                                                placeholder="Select staff..."
+                                                disabled={isUsersLoading}
+                                                badgeClassName={assignmentBadgeStyles}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Project Note</Label>
+                                            <Input placeholder="Specific instructions for this project today..." value={projectData?.note || ''} onChange={(e) => updateScheduleNote('projects', project.id, e.target.value)} className="h-8" />
+                                        </div>
+                                    </div>
+                                )
+                                })
+                            ) : (
+                                <p className="text-xs text-muted-foreground text-center py-4 italic">No matching projects found.</p>
+                            )}
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    {/* Category: Tickets */}
+                    <AccordionItem value="tickets" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <LifeBuoy className="h-4 w-4 text-primary"/>
+                            <span>Tickets</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredTickets.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            {filteredTickets.length > 0 ? (
+                                filteredTickets.map(ticket => (
+                                    <div key={ticket.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                        <div className="flex flex-col md:flex-row gap-3 items-start">
+                                            <div className="flex-1">
+                                                <p className="font-bold text-sm leading-tight">
+                                                    <Link href={`/tickets/${ticket.id}`} className="hover:underline">{ticket.title}</Link>
+                                                </p>
+                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{ticket.clientName}</p>
+                                            </div>
+                                            <div className="flex gap-2 w-full md:w-auto">
+                                                <div className="flex-1 md:w-28">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                                    <Input type="time" value={ticket.timeAtSite || ''} onChange={(e) => updateScheduleTime('tickets', ticket.id, e.target.value)} className="h-8" />
+                                                </div>
+                                                <div className="flex-1 md:w-36">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
+                                                    <Input type="date" value={ticket.scheduledDate || ''} onChange={(e) => handleTicketDateChange(ticket.id, e.target.value)} className="h-8" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Assigned Staff</Label>
+                                            <MultiSelect
+                                                options={availableStaffOptions}
+                                                selected={ticket.assignedToUids || []}
+                                                onChange={(newIds) => handleTicketAssignmentChange(ticket.id, newIds)}
+                                                placeholder="Select staff..."
+                                                disabled={isUsersLoading}
+                                                badgeClassName={assignmentBadgeStyles}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Ticket Note</Label>
+                                            <Input placeholder="Add instructions for this ticket..." value={ticket.note || ''} onChange={(e) => updateScheduleNote('tickets', ticket.id, e.target.value)} className="h-8" />
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="text-xs text-muted-foreground text-center py-4 italic">No matching tickets.</p>
+                            )}
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    {/* Category: Troubleshooting */}
+                    <AccordionItem value="troubleshooting" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <ShieldQuestion className="h-4 w-4 text-primary" />
+                            <span>Troubleshooting</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredTroubleshootings.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            {filteredTroubleshootings.length > 0 ? (
+                            filteredTroubleshootings.map(session => (
+                                <div key={session.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                    <div className="flex flex-col md:flex-row gap-3 items-start">
+                                        <div className="flex-1">
+                                            <p className="font-bold text-sm leading-tight">
+                                                <Link href={`/troubleshooting/${session.id}/edit`} className="hover:underline">
+                                                    {session.title}
+                                                </Link>
+                                            </p>
+                                            <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{session.clientName || 'Internal'}</p>
+                                        </div>
+                                        <div className="flex gap-2 w-full md:w-auto">
+                                            <div className="flex-1 md:w-28">
+                                                <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                                <Input type="time" value={session.timeAtSite || ''} onChange={(e) => updateScheduleTime('troubleshootings', session.id, e.target.value)} className="h-8" />
+                                            </div>
+                                            <div className="flex-1 md:w-36">
+                                                <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Scheduled Date</Label>
+                                                <Input type="date" value={session.date} onChange={(e) => handleTroubleshootingDateChange(session.id, e.target.value)} className="h-8" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Staff Assignment</Label>
+                                        <MultiSelect
+                                            options={availableStaffOptions}
+                                            selected={session.members?.map((m: any) => m.uid) || []}
+                                            onChange={(newMemberIds) => handleTroubleshootingMembersChange(session.id, newMemberIds)}
+                                            placeholder="Select members..."
+                                            disabled={isUsersLoading}
+                                            badgeClassName={assignmentBadgeStyles}
+                                        />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Troubleshooting Note</Label>
+                                        <Input placeholder="Specific instructions for this session..." value={session.note || ''} onChange={(e) => updateScheduleNote('troubleshootings', session.id, e.target.value)} className="h-8" />
+                                    </div>
                                 </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Inspectors</Label>
-                                    <MultiSelect
-                                      options={availableStaffOptions}
-                                      selected={inspection.inspectorUids || []}
-                                      onChange={(newUids) => handleInspectionAssignmentChange(inspection.id, newUids)}
-                                      placeholder="Select inspectors..."
-                                      disabled={isUsersLoading}
-                                      badgeClassName={assignmentBadgeStyles}
-                                    />
-                                </div>
-                                <div className="space-y-1">
-                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Inspection Note</Label>
-                                    <Input placeholder="Specific audit focus or notes..." value={inspection.note || ''} onChange={(e) => updateScheduleNote('inspections', inspection.id, e.target.value)} className="h-8" />
-                                </div>
+                            ))
+                            ) : (
+                            <p className="text-xs text-muted-foreground text-center py-4 italic">No matching sessions.</p>
+                            )}
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    {/* Category: General Tasks */}
+                    <AccordionItem value="general-tasks" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <ClipboardList className="h-4 w-4 text-primary"/>
+                            <span>General Tasks</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredGeneralTasks.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            {filteredGeneralTasks.length > 0 ? (
+                                filteredGeneralTasks.map(task => (
+                                    <div key={task.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                        <div className="flex flex-col md:flex-row gap-3 items-start">
+                                            <div className="flex-1">
+                                                <div className="flex items-center gap-2">
+                                                    <p className="font-bold text-sm leading-tight">{task.title}</p>
+                                                    <Badge variant="outline" className="text-[8px] h-4 uppercase">{task.priority}</Badge>
+                                                </div>
+                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">Internal Task</p>
+                                            </div>
+                                            <div className="flex gap-2 w-full md:w-auto">
+                                                <div className="flex-1 md:w-28">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                                    <Input type="time" value={task.timeAtSite || ''} onChange={(e) => updateScheduleTime('generalTasks', task.id, e.target.value)} className="h-8" />
+                                                </div>
+                                                <div className="flex-1 md:w-36">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Due Date</Label>
+                                                    <Input type="date" value={task.dueDate} onChange={(e) => handleGeneralTaskDateChange(task.id, e.target.value)} className="h-8" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Assigned Staff</Label>
+                                            <MultiSelect
+                                                options={availableStaffOptions}
+                                                selected={task.assignedToUids || []}
+                                                onChange={(newIds) => handleGeneralTaskAssignmentChange(task.id, newIds)}
+                                                placeholder="Select staff..."
+                                                disabled={isUsersLoading}
+                                                badgeClassName={assignmentBadgeStyles}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Task Note</Label>
+                                            <Input placeholder="Additional context for this task..." value={task.note || ''} onChange={(e) => updateScheduleNote('generalTasks', task.id, e.target.value)} className="h-8" />
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="text-xs text-muted-foreground text-center py-4 italic">No matching general tasks.</p>
+                            )}
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    {/* Category: Inspections */}
+                    <AccordionItem value="inspections" className="border rounded-lg overflow-hidden bg-card">
+                        <AccordionTrigger className="px-4 py-3 text-sm font-bold hover:no-underline bg-muted/30 text-primary">
+                        <div className="flex items-center gap-3">
+                            <ClipboardCheck className="h-4 w-4 text-primary"/>
+                            <span>Inspections</span>
+                            <Badge variant="secondary" className="h-5 px-1.5 text-[10px]">{filteredInspections.length}</Badge>
+                        </div>
+                        </AccordionTrigger>
+                        <AccordionContent className="px-4 py-4 space-y-4 border-t">
+                            {filteredInspections.length > 0 ? (
+                                filteredInspections.map(inspection => (
+                                    <div key={inspection.id} className="p-3 border rounded-md bg-muted/10 space-y-3">
+                                        <div className="flex flex-col md:flex-row gap-3 items-start">
+                                            <div className="flex-1">
+                                                <p className="font-bold text-sm leading-tight">{inspection.title}</p>
+                                                <p className="text-[10px] text-muted-foreground uppercase mt-0.5">{inspection.siteName}</p>
+                                            </div>
+                                            <div className="flex gap-2 w-full md:w-auto">
+                                                <div className="flex-1 md:w-28">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Time at Site</Label>
+                                                    <Input type="time" value={inspection.timeAtSite || ''} onChange={(e) => updateScheduleTime('inspections', inspection.id, e.target.value)} className="h-8" />
+                                                </div>
+                                                <div className="flex-1 md:w-36">
+                                                    <Label className="text-[9px] uppercase font-bold text-muted-foreground mb-1 block">Date</Label>
+                                                    <Input type="date" value={inspection.date || ''} onChange={(e) => handleInspectionDateChange(inspection.id, e.target.value)} className="h-8" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Inspectors</Label>
+                                            <MultiSelect
+                                            options={availableStaffOptions}
+                                            selected={inspection.inspectorUids || []}
+                                            onChange={(newUids) => handleInspectionAssignmentChange(inspection.id, newUids)}
+                                            placeholder="Select inspectors..."
+                                            disabled={isUsersLoading}
+                                            badgeClassName={assignmentBadgeStyles}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-[9px] uppercase font-bold text-muted-foreground block">Inspection Note</Label>
+                                            <Input placeholder="Specific audit focus or notes..." value={inspection.note || ''} onChange={(e) => updateScheduleNote('inspections', inspection.id, e.target.value)} className="h-8" />
+                                        </div>
+                                    </div>
+                                ))
+                            ) : (
+                                <p className="text-xs text-muted-foreground text-center py-4 italic">No matching inspections.</p>
+                            )}
+                        </AccordionContent>
+                    </AccordionItem>
+
+                    </Accordion>
+                </TabsContent>
+
+                <TabsContent value="timeline" className="mt-0">
+                    <div className="grid gap-6">
+                        {activitiesByMember.filter(m => !inactiveUids.has(m.userId)).map(staff => (
+                            <Card key={staff.userId} className="border shadow-none bg-muted/5">
+                                <CardHeader className="py-3 px-4 border-b bg-muted/20">
+                                    <div className="flex items-center gap-3">
+                                        <Avatar className="h-8 w-8 border">
+                                            <AvatarImage src={staff.photoURL || undefined} />
+                                            <AvatarFallback>{staff.userName.charAt(0)}</AvatarFallback>
+                                        </Avatar>
+                                        <div>
+                                            <CardTitle className="text-sm font-bold">{staff.userName}</CardTitle>
+                                            <p className="text-[10px] text-muted-foreground uppercase font-medium">Timeline View</p>
+                                        </div>
+                                    </div>
+                                </CardHeader>
+                                <CardContent className="p-4 space-y-4">
+                                    {staff.activities.length > 0 ? (
+                                        <div className="relative pl-6 border-l-2 border-primary/20 space-y-6">
+                                            {staff.activities.map((activity, idx) => (
+                                                <div key={idx} className="relative">
+                                                    <div className="absolute -left-[31px] top-1 h-4 w-4 rounded-full border-2 border-primary bg-background shadow-sm" />
+                                                    <div className="flex flex-col gap-1">
+                                                        <div className="flex items-center justify-between">
+                                                            <Badge variant="outline" className="text-[9px] h-4 uppercase font-black bg-primary/10 text-primary border-primary/20">
+                                                                {activity.type}
+                                                            </Badge>
+                                                            {activity.timeAtSite && (
+                                                                <span className="text-xs font-bold text-destructive">
+                                                                    <Clock className="inline h-3 w-3 mr-1" />
+                                                                    {formatTime12h(activity.timeAtSite)}
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <p className="font-bold text-sm leading-tight mt-1">{activity.title}</p>
+                                                        {activity.note && (
+                                                            <p className="text-xs text-muted-foreground italic mt-1 pl-2 border-l-2 border-muted-foreground/20">
+                                                                {activity.note}
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="text-center py-6 border border-dashed rounded bg-background">
+                                            <p className="text-xs text-muted-foreground italic">No specific activities assigned chronologically.</p>
+                                        </div>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        ))}
+                        {activitiesByMember.filter(m => !inactiveUids.has(m.userId)).length === 0 && (
+                            <div className="text-center py-12 border border-dashed rounded-lg">
+                                <Users className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
+                                <p className="text-muted-foreground italic">No staff assigned to any activities yet.</p>
                             </div>
-                        ))
-                    ) : (
-                         <p className="text-xs text-muted-foreground text-center py-4 italic">No matching inspections.</p>
-                    )}
-                </AccordionContent>
-              </AccordionItem>
-
-            </Accordion>
+                        )}
+                    </div>
+                </TabsContent>
+            </Tabs>
         </CardContent>
         <CardFooter className="justify-end bg-muted/10 border-t py-4">
           <Button onClick={handleSaveOrUpdate} disabled={!date || isLoading} className="w-full md:w-auto">
@@ -1012,19 +1109,17 @@ export default function CreateSchedulePage() {
                                         <span className="font-bold text-sm bg-primary/10 text-primary px-2 py-0.5 rounded">{staff.userName}</span>
                                     </div>
                                     <div className="grid gap-1.5 pl-11">
-                                        {Object.entries(staff.groupedActivities).map(([type, items]) => (
-                                            <div key={type} className="space-y-1">
-                                                <p className="text-[9px] font-black uppercase text-muted-foreground/70 tracking-tighter">{type}</p>
-                                                <ul className="space-y-1">
-                                                    {items.map((item, i) => (
-                                                        <li key={i} className="text-[11px] leading-tight flex flex-col">
-                                                            <span className="font-medium text-foreground/90">• {item.title}</span>
-                                                            {item.timeAtSite && <span className="text-[9px] text-primary font-bold ml-2">@{formatTime12h(item.timeAtSite)}</span>}
-                                                        </li>
-                                                    ))}
-                                                </ul>
-                                            </div>
-                                        ))}
+                                        <ul className="space-y-2">
+                                            {staff.activities.map((item, i) => (
+                                                <li key={i} className="text-[11px] leading-tight flex flex-col">
+                                                    <div className="flex items-center gap-2 mb-0.5">
+                                                        <span className="text-[8px] font-black uppercase tracking-tighter text-muted-foreground/60">{item.type}</span>
+                                                        {item.timeAtSite && <span className="text-[9px] text-destructive font-black">@{formatTime12h(item.timeAtSite)}</span>}
+                                                    </div>
+                                                    <span className="font-bold text-foreground/90">• {item.title}</span>
+                                                </li>
+                                            ))}
+                                        </ul>
                                     </div>
                                 </div>
                             ))}
