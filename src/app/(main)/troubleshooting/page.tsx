@@ -236,7 +236,8 @@ export default function TroubleshootingPage() {
     if (key === 'members' && !canManageGlobal) return false;
     return columnVisibility[key as keyof typeof columnVisibility];
   }).length;
-  const colSpan = (canManageGlobal ? 1 : 0) + 1 + visibleColumnsCount;
+  // colSpan covers Checkbox (if admin), Title (fixed), and Due Date (fixed)
+  const colSpan = (canManageGlobal ? 1 : 0) + 2 + visibleColumnsCount;
 
   const formatDateTime = (val: string | undefined) => {
     if (!val) return 'N/A';
@@ -290,7 +291,6 @@ export default function TroubleshootingPage() {
             {columnVisibility.supportType && <TableHead className="hidden md:table-cell">Support Type</TableHead>}
             {columnVisibility.status && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('status')}>Status {getSortIndicator('status')}</Button></TableHead>}
             {columnVisibility.createdAt && <TableHead><Button variant="ghost" className="p-0 hover:bg-transparent" onClick={() => requestSort('createdAt')}>Created At {getSortIndicator('createdAt')}</Button></TableHead>}
-            <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -359,22 +359,6 @@ export default function TroubleshootingPage() {
                     {troubleshooting.createdAt ? format(new Date(troubleshooting.createdAt), 'MMM dd, yyyy p') : 'N/A'}
                   </TableCell>
                 )}
-                <TableCell className="text-right" onClick={(e) => e.stopPropagation()}>
-                    <div className="flex justify-end gap-2">
-                        {troubleshooting.status === 'Resolved' && (
-                            <Button variant="ghost" size="icon" asChild title="View Service Report">
-                                <Link href={`/troubleshooting/${troubleshooting.id}/report`}>
-                                    <FileText className="h-4 w-4" />
-                                </Link>
-                            </Button>
-                        )}
-                        <Button variant="ghost" size="icon" asChild title="Edit Details">
-                            <Link href={`/troubleshooting/${troubleshooting.id}/edit`}>
-                                <Edit className="h-4 w-4" />
-                            </Link>
-                        </Button>
-                    </div>
-                </TableCell>
               </TableRow>
             )})
           ) : (
