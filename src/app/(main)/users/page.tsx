@@ -10,7 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane, ChevronDown } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane, ChevronDown, UserX } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -74,22 +74,28 @@ export default function UsersPage() {
   }, [firestore]);
   const { data: users, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const { companyUsers, clientUsers, vacationUsers } = useMemo(() => {
+  const { companyUsers, clientUsers, vacationUsers, inactiveUsers } = useMemo(() => {
     if (!users) {
-      return { companyUsers: [], clientUsers: [], vacationUsers: [] };
+      return { companyUsers: [], clientUsers: [], vacationUsers: [], inactiveUsers: [] };
     }
 
     const company: UserProfile[] = [];
     const client: UserProfile[] = [];
     const vacation: UserProfile[] = [];
+    const inactive: UserProfile[] = [];
 
     users.forEach(user => {
       if (user.role === 'client') {
         client.push(user);
       } else {
-        company.push(user);
-        if (user.dutyStatus === 'on-vacation') {
-            vacation.push(user);
+        const isUserInactive = user.jobType === 'Resigned' || user.jobType === 'Terminated';
+        if (isUserInactive) {
+            inactive.push(user);
+        } else {
+            company.push(user);
+            if (user.dutyStatus === 'on-vacation') {
+                vacation.push(user);
+            }
         }
       }
     });
@@ -115,6 +121,7 @@ export default function UsersPage() {
       companyUsers: filterUsers(company),
       clientUsers: filterUsers(client),
       vacationUsers: filterUsers(vacation),
+      inactiveUsers: filterUsers(inactive),
     };
   }, [users, searchTerm]);
 
@@ -246,7 +253,7 @@ export default function UsersPage() {
       setShowBatchDeleteConfirm(false);
   }
 
-  const usersForCurrentTab = activeTab === 'company' ? companyUsers : activeTab === 'client' ? clientUsers : vacationUsers;
+  const usersForCurrentTab = activeTab === 'company' ? companyUsers : activeTab === 'client' ? clientUsers : activeTab === 'vacation' ? vacationUsers : inactiveUsers;
 
   const handleSelectAll = (checked: boolean | 'indeterminate') => {
     if (checked === true) {
@@ -302,7 +309,7 @@ export default function UsersPage() {
           <TableHead>User</TableHead>
           {columnVisibility.phoneNumber && <TableHead className="hidden md:table-cell">Phone Number</TableHead>}
           {columnVisibility.role && <TableHead className="hidden md:table-cell">Role</TableHead>}
-          {columnVisibility.dutyStatus && activeTab !== 'client' && <TableHead>Duty Status</TableHead>}
+          {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && <TableHead>Duty Status</TableHead>}
           {columnVisibility.status && <TableHead>Account</TableHead>}
           {columnVisibility.lastLogin && <TableHead className="hidden sm:table-cell">Last Login</TableHead>}
         </TableRow>
@@ -334,7 +341,10 @@ export default function UsersPage() {
                     </AvatarFallback>
                   </Avatar>
                   <div>
-                    <p className="font-medium">{user.displayName || 'No Name'}</p>
+                    <div className="flex items-center gap-2">
+                        <p className="font-medium">{user.displayName || 'No Name'}</p>
+                        {isInactive && <Badge variant="outline" className="text-[8px] h-3.5 bg-muted uppercase px-1">Inactive</Badge>}
+                    </div>
                     <p className="text-sm text-muted-foreground">{user.email}</p>
                   </div>
                 </div>
@@ -348,7 +358,7 @@ export default function UsersPage() {
                   </div>
                 </TableCell>
               }
-              {columnVisibility.dutyStatus && activeTab !== 'client' && (
+              {columnVisibility.dutyStatus && (activeTab !== 'client' && activeTab !== 'inactive') && (
                 <TableCell onClick={(e) => e.stopPropagation()}>
                     <div className="flex items-center gap-2">
                         <Switch 
@@ -459,10 +469,11 @@ export default function UsersPage() {
             </div>
             <Tabs value={activeTab} onValueChange={(value) => { setActiveTab(value); setSelectedUserIds([]); }}>
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
-                    <TabsList className="grid w-full grid-cols-3 max-w-[600px] bg-muted p-1">
+                    <TabsList className="grid w-full grid-cols-2 md:flex bg-muted p-1">
                         <TabsTrigger value="company" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Users className="h-4 w-4" /> Staff <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{companyUsers.length}</Badge></TabsTrigger>
                         <TabsTrigger value="vacation" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Plane className="h-4 w-4" /> Vacation <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{vacationUsers.length}</Badge></TabsTrigger>
                         <TabsTrigger value="client" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Building className="h-4 w-4" /> Clients <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{clientUsers.length}</Badge></TabsTrigger>
+                        <TabsTrigger value="inactive" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><UserX className="h-4 w-4" /> Inactive <Badge variant="secondary" className="ml-1 h-5 px-1 bg-background/20 text-inherit border-none">{inactiveUsers.length}</Badge></TabsTrigger>
                     </TabsList>
                     <DropdownMenu>
                         <DropdownMenuTrigger asChild>
@@ -499,6 +510,11 @@ export default function UsersPage() {
                 <TabsContent value="client" className="mt-0">
                     <div className="rounded-md border overflow-hidden">
                         {renderUserTable(clientUsers)}
+                    </div>
+                </TabsContent>
+                <TabsContent value="inactive" className="mt-0">
+                    <div className="rounded-md border overflow-hidden">
+                        {renderUserTable(inactiveUsers)}
                     </div>
                 </TabsContent>
             </Tabs>
