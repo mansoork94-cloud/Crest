@@ -4,7 +4,7 @@ import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import type { Project, LoggedTask, UserProfile, GroupWorkLog, WorkLog, LoggedTaskStatus, Task } from '@/lib/types';
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase } from '@/firebase';
 import { useAuth } from '@/firebase/auth/auth-provider';
 import { collection } from 'firebase/firestore';
 import { Button } from '@/components/ui/button';
@@ -171,6 +171,28 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
       return;
     }
 
+    // Duplicate Check: Same Project + Same Date + Same User Set
+    const isDuplicate = (project.groupWorkLogs || []).some(log => {
+        // Skip current log if editing
+        if (groupWorkLog && log.id === groupWorkLog.id) return false;
+        
+        const isSameDate = log.date === date;
+        const existingUids = log.users.map(u => u.uid).sort().join(',');
+        const incomingUids = selectedUserIds.sort().join(',');
+        const isSameUserSet = existingUids === incomingUids;
+
+        return isSameDate && isSameUserSet;
+    });
+
+    if (isDuplicate) {
+        toast({
+            variant: 'destructive',
+            title: 'Duplicate Work Log',
+            description: `A work log already exists for this team on ${date}.`,
+        });
+        return;
+    }
+
     setIsSaving(true);
     // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
@@ -254,6 +276,8 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     
     if (isEmbedded) {
         toast({ title: 'Success', description: `Work logged for ${project.name}`});
+    } else {
+        router.push(`/projects/${project.id}`);
     }
   };
 
