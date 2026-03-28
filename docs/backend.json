@@ -289,7 +289,21 @@
           "enum": ["Verified", "Unverified"],
           "description": "Whether the site details have been verified."
         },
-        "createdAt": { "type": "string", "format": "date-time" }
+        "createdAt": { "type": "string", "format": "date-time" },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "url": { "type": "string" },
+              "type": { "type": "string" },
+              "size": { "type": "number" },
+              "createdAt": { "type": "string", "format": "date-time" }
+            }
+          }
+        }
       },
       "required": ["name", "clientId", "clientName"]
     },
@@ -340,6 +354,7 @@
           "enum": ["on-duty", "on-vacation"]
         },
         "clientId": { "type": "string", "description": "The ID of the client this user is associated with, if their role is 'client'." },
+        "clientIds": { "type": "array", "items": { "type": "string" } },
         "projectIds": {
           "type": "array",
           "description": "The IDs of projects this user is associated with, if their role is 'client'.",

@@ -667,6 +667,15 @@ export type LeaveRequestComment = {
 export type SiteDetailType = 'CCTV' | 'Networking' | 'Both';
 export type VerificationStatus = 'Verified' | 'Unverified';
 
+export type SiteAttachment = {
+  id: string;
+  name: string;
+  url: string;
+  type: string;
+  size: number;
+  createdAt: string;
+};
+
 export type SiteDetail = {
   id: string;
   name: string;
@@ -688,6 +697,7 @@ export type SiteDetail = {
   entityStatus?: AMCEntityStatus;
   verificationStatus?: VerificationStatus;
   createdAt: string;
+  attachments?: SiteAttachment[];
 };
 
 export type Camera = {

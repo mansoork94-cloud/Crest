@@ -8,7 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -30,6 +30,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuCheckboxItem } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
+import SiteAttachments from '@/components/site-details/site-attachments';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
@@ -55,9 +56,9 @@ export default function SiteDetailPage() {
         const tabFromUrl = searchParams.get('tab');
         const lastTab = localStorage.getItem(SITE_DETAILS_LAST_TAB_KEY);
 
-        if (tabFromUrl && ['nvrs', 'cameras', 'other-devices'].includes(tabFromUrl)) {
+        if (tabFromUrl && ['nvrs', 'cameras', 'other-devices', 'attachments'].includes(tabFromUrl)) {
             setActiveTab(tabFromUrl);
-        } else if (lastTab) {
+        } else if (lastTab && ['nvrs', 'cameras', 'other-devices', 'attachments'].includes(lastTab)) {
             setActiveTab(lastTab);
         }
     }, [searchParams]);
@@ -449,6 +450,7 @@ export default function SiteDetailPage() {
                                 <TabsTrigger value="nvrs" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><HardDrive className="h-4 w-4" /> NVRs</TabsTrigger>
                                 <TabsTrigger value="cameras" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Video className="h-4 w-4" /> Cameras</TabsTrigger>
                                 <TabsTrigger value="other-devices" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Package className="h-4 w-4" /> Other Devices</TabsTrigger>
+                                <TabsTrigger value="attachments" className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"><Paperclip className="h-4 w-4" /> Attachments</TabsTrigger>
                             </TabsList>
                             {!isVerified && (
                                 <div className="flex items-center gap-2">
@@ -679,6 +681,9 @@ export default function SiteDetailPage() {
                                         </TableRow>
                                     ))) : (<TableRow><TableCell colSpan={7} className="text-center h-24">No other devices added to this site yet.</TableCell></TableRow>)}</TableBody>
                                 </Table>)}
+                        </TabsContent>
+                        <TabsContent value="attachments">
+                            <SiteAttachments siteDetail={siteDetail} canManage={!isVerified && canManage} />
                         </TabsContent>
                     </CardContent>
                 </Tabs>
