@@ -32,12 +32,12 @@ export default function SiteAttachments({ siteDetail, canManage }: SiteAttachmen
     const file = e.target.files?.[0];
     if (!file) return;
 
-    // MVP Limit: 500KB per file to avoid Firestore 1MB doc limit
-    if (file.size > 500 * 1024) {
+    // MVP Limit: 750KB per file to avoid Firestore 1MB doc limit (accounting for base64 overhead)
+    if (file.size > 750 * 1024) {
       toast({
         variant: 'destructive',
         title: 'File too large',
-        description: 'Please upload files smaller than 500KB.',
+        description: 'Please upload files smaller than 750KB to ensure database compatibility.',
       });
       return;
     }
@@ -90,7 +90,7 @@ export default function SiteAttachments({ siteDetail, canManage }: SiteAttachmen
             <Paperclip className="h-5 w-5" />
             Site Attachments
           </h3>
-          <p className="text-xs text-muted-foreground">Attach maps, drawings, or compliance documents (Max 500KB).</p>
+          <p className="text-xs text-muted-foreground">Attach maps, drawings, or compliance documents (Max 750KB).</p>
         </div>
         {canManage && (
           <div className="flex items-center gap-2">
