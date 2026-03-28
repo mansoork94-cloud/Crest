@@ -3,7 +3,7 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Suspense, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer, ShieldCheck, Eye, Search, Car, User } from 'lucide-react';
+import { ArrowLeft, Printer, ShieldCheck, Eye, Search, Car, User, HardDrive } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
@@ -12,6 +12,7 @@ import { doc } from 'firebase/firestore';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
+import { format } from 'date-fns';
 
 // This type should match NvrConfig in the calculator page
 type NvrConfig = {
