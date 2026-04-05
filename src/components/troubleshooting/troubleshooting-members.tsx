@@ -150,6 +150,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                     <Button
                         variant="outline"
                         role="combobox"
+                        type="button"
                         className={cn("flex-1 justify-between h-9", !newMemberId && "text-muted-foreground")}
                         disabled={isUsersLoading}
                     >
@@ -198,7 +199,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                   ))}
                 </SelectContent>
               </Select>
-              <Button onClick={handleAddMember} disabled={!newMemberId}>
+              <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
                 <UserPlus className="h-4 w-4 mr-2" /> Add Member
               </Button>
             </div>
@@ -246,6 +247,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                   {canManageMembers && (
                     <TableCell className="text-right">
                        <Button 
+                          type="button"
                           variant="ghost" 
                           size="icon" 
                           onClick={() => setMemberToRemove(member)} 

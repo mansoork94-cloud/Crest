@@ -760,25 +760,24 @@ export default function EditTroubleshootingPage() {
                             )}
                         </div>
                     </CardContent>
+                    {!isReadOnly && (
+                        <CardFooter className="flex justify-end border-t pt-6 bg-muted/5">
+                            <Button type="submit" disabled={isSaving}>
+                                {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                {isSaving ? 'Saving Progress...' : 'Save Changes'}
+                            </Button>
+                        </CardFooter>
+                    )}
                 </Card>
-
-                {isManagerOrAdmin && (
-                  <TroubleshootingMembers 
-                    key={troubleshooting.id} 
-                    troubleshooting={troubleshooting} 
-                  />
-                )}
-
-                {!isReadOnly && (
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={isSaving}>
-                            {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {isSaving ? 'Saving Progress...' : 'Save Changes'}
-                        </Button>
-                    </div>
-                )}
             </form>
         </Form>
+
+        {isManagerOrAdmin && (
+          <TroubleshootingMembers 
+            key={troubleshooting.id} 
+            troubleshooting={troubleshooting} 
+          />
+        )}
     </div>
   );
 }

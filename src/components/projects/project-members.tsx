@@ -153,6 +153,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                     <Button
                         variant="outline"
                         role="combobox"
+                        type="button"
                         className={cn("flex-1 justify-between", !newMemberId && "text-muted-foreground")}
                         disabled={isUsersLoading}
                     >
@@ -201,7 +202,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                   ))}
                 </SelectContent>
               </Select>
-              <Button onClick={handleAddMember} disabled={!newMemberId}>
+              <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
                 <UserPlus /> Add Member
               </Button>
             </div>
@@ -251,6 +252,7 @@ export default function ProjectMembers({ project }: ProjectMembersProps) {
                   {canManageMembers && (
                     <TableCell className="text-right">
                        <Button 
+                          type="button"
                           variant="ghost" 
                           size="icon" 
                           onClick={() => setMemberToRemove(member)} 
