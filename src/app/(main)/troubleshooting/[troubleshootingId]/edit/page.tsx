@@ -209,16 +209,24 @@ export default function EditTroubleshootingPage() {
     return projects.filter(p => p.clientId === selectedClientId);
   }, [projects, selectedClientId, isProjectsLoading]);
 
+  // Sync troubleshooting data to form only when not dirty to avoid losing user input
   useEffect(() => {
-    if (troubleshooting) {
+    if (troubleshooting && !form.formState.isDirty) {
       form.reset({
-        ...troubleshooting,
-        sessionDate: troubleshooting.sessionDate || troubleshooting.date,
+        title: troubleshooting.title,
+        clientId: troubleshooting.clientId || '',
+        concernPerson: troubleshooting.concernPerson || '',
+        contactNumber: troubleshooting.contactNumber || '',
+        projectId: troubleshooting.projectId || '',
+        sessionDate: troubleshooting.sessionDate || troubleshooting.date || '',
+        date: troubleshooting.date || '',
         timeIn: troubleshooting.timeIn || '',
         timeOut: troubleshooting.timeOut || '',
         issueNotes: troubleshooting.issueNotes || '',
         resolvedSummary: troubleshooting.resolvedSummary || '',
         assistanceUids: troubleshooting.assistanceUids || [],
+        supportType: troubleshooting.supportType,
+        status: troubleshooting.status || 'Pending',
         clientRepresentativeName: troubleshooting.clientRepresentativeName || '',
         clientSignature: troubleshooting.clientSignature || '',
       });
@@ -261,8 +269,11 @@ export default function EditTroubleshootingPage() {
     setIsSaving(true);
     await new Promise(resolve => setTimeout(resolve, 800));
 
+    // Exclude members/memberUids from this update to avoid clobbering separate management logic
+    const { ...dataToSave } = values;
+
     updateDocumentNonBlocking(doc(firestore, 'troubleshooting', troubleshooting.id), {
-        ...values,
+        ...dataToSave,
         clientId: values.clientId || '',
         clientName: selectedClient?.name || '',
         projectId: values.projectId || '',
@@ -271,7 +282,8 @@ export default function EditTroubleshootingPage() {
     });
     
     toast({ title: 'Session Updated' });
-    form.reset({}, { keepValues: true });
+    form.reset(values); // Reset dirty state with new values
+    setIsSaving(false);
     router.push('/troubleshooting');
   }
 
@@ -383,7 +395,7 @@ export default function EditTroubleshootingPage() {
                                                       key={client.id}
                                                       value={client.name}
                                                       onSelect={() => {
-                                                        form.setValue("clientId", client.id === field.value ? "" : client.id);
+                                                        form.setValue("clientId", client.id === field.value ? "" : client.id, { shouldDirty: true });
                                                         setOpenClientPopover(false);
                                                       }}
                                                     >
@@ -471,7 +483,7 @@ export default function EditTroubleshootingPage() {
                                                     key={p.id}
                                                     value={p.name}
                                                     onSelect={() => {
-                                                      form.setValue("projectId", p.id === field.value ? "" : p.id);
+                                                      form.setValue("projectId", p.id === field.value ? "" : p.id, { shouldDirty: true });
                                                       setOpenProjectPopover(false);
                                                     }}
                                                   >
@@ -515,7 +527,7 @@ export default function EditTroubleshootingPage() {
                                                   <CommandItem
                                                     key={o.value}
                                                     onSelect={() => {
-                                                      form.setValue("supportType", o.value);
+                                                      form.setValue("supportType", o.value, { shouldDirty: true });
                                                       setOpenSupportTypePopover(false);
                                                     }}
                                                   >
@@ -591,7 +603,7 @@ export default function EditTroubleshootingPage() {
                                                   <CommandItem
                                                     key={o.value}
                                                     onSelect={() => {
-                                                      form.setValue("status", o.value as any);
+                                                      form.setValue("status", o.value as any, { shouldDirty: true });
                                                       setOpenStatusPopover(false);
                                                     }}
                                                   >
@@ -723,7 +735,7 @@ export default function EditTroubleshootingPage() {
                                                         Upload Signature PNG
                                                     </Button>
                                                     {clientSignature && (
-                                                        <Button variant="ghost" size="sm" type="button" className="text-destructive" onClick={() => form.setValue('clientSignature', '')}>
+                                                        <Button variant="ghost" size="sm" type="button" className="text-destructive" onClick={() => form.setValue('clientSignature', '', { shouldDirty: true })}>
                                                             <Trash2 className="h-4 w-4 mr-2" /> Remove
                                                         </Button>
                                                     )}
@@ -750,7 +762,12 @@ export default function EditTroubleshootingPage() {
                     </CardContent>
                 </Card>
 
-                {isManagerOrAdmin && <TroubleshootingMembers troubleshooting={troubleshooting} />}
+                {isManagerOrAdmin && (
+                  <TroubleshootingMembers 
+                    key={troubleshooting.id} 
+                    troubleshooting={troubleshooting} 
+                  />
+                )}
 
                 {!isReadOnly && (
                     <div className="flex justify-end pt-4">

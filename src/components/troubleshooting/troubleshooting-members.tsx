@@ -45,7 +45,9 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
   const [openUserPopover, setOpenUserPopover] = useState(false);
 
   useEffect(() => {
-    setMembers(Array.isArray(troubleshooting.members) ? troubleshooting.members : []);
+    if (troubleshooting.members) {
+      setMembers(Array.isArray(troubleshooting.members) ? troubleshooting.members : []);
+    }
   }, [troubleshooting.members]);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -61,12 +63,12 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
   ) || [];
 
   const updateTroubleshootingMembers = (updatedMembers: TroubleshootingMember[]) => {
-      if (!firestore) return;
+      if (!firestore || !troubleshooting.id) return;
       const troubleshootingRef = doc(firestore, 'troubleshooting', troubleshooting.id);
       const memberUids = updatedMembers.map(m => m.uid);
       updateDocumentNonBlocking(troubleshootingRef, { members: updatedMembers, memberUids });
       setMembers(updatedMembers);
-  }
+  };
 
   const handleAddMember = () => {
     if (!newMemberId) {
@@ -114,9 +116,10 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
   };
   
   const handleRoleChange = (uid: string, role: TroubleshootingRole) => {
-    // Prevent owner from demoting themselves if they are the only owner
     const member = members.find(m => m.uid === uid);
-    if (member?.role === 'owner' && role !== 'owner') {
+    if (!member) return;
+
+    if (member.role === 'owner' && role !== 'owner') {
         const owners = members.filter(m => m.role === 'owner');
         if (owners.length <= 1) {
             toast({
@@ -147,7 +150,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                     <Button
                         variant="outline"
                         role="combobox"
-                        className={cn("flex-1 justify-between", !newMemberId && "text-muted-foreground")}
+                        className={cn("flex-1 justify-between h-9", !newMemberId && "text-muted-foreground")}
                         disabled={isUsersLoading}
                     >
                         {newMemberId
@@ -196,7 +199,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                 </SelectContent>
               </Select>
               <Button onClick={handleAddMember} disabled={!newMemberId}>
-                <UserPlus /> Add Member
+                <UserPlus className="h-4 w-4 mr-2" /> Add Member
               </Button>
             </div>
           )}
@@ -214,7 +217,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                 <TableRow key={member.uid}>
                   <TableCell>
                     <div className="flex items-center gap-3">
-                      <Avatar>
+                      <Avatar className="h-8 w-8">
                         <AvatarFallback>
                           {member.displayName?.charAt(0) || '?'}
                         </AvatarFallback>
@@ -230,7 +233,7 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                         onValueChange={(value: TroubleshootingRole) => handleRoleChange(member.uid, value)}
                         disabled={!canManageMembers || (member.uid === currentUser?.uid && currentUserTroubleshootingRole === 'owner')}
                     >
-                        <SelectTrigger className="w-[120px]">
+                        <SelectTrigger className="w-[120px] h-8 text-xs capitalize">
                             <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -247,14 +250,21 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
                           size="icon" 
                           onClick={() => setMemberToRemove(member)} 
                           disabled={member.uid === currentUser?.uid}
-                          className="text-destructive hover:text-destructive"
+                          className="text-destructive hover:text-destructive h-8 w-8"
                         >
-                            <Trash2 />
+                            <Trash2 className="h-4 w-4" />
                         </Button>
                     </TableCell>
                   )}
                 </TableRow>
               ))}
+              {members.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3} className="text-center py-4 text-muted-foreground text-xs italic">
+                    No primary members assigned.
+                  </TableCell>
+                </TableRow>
+              )}
             </TableBody>
           </Table>
         </CardContent>
@@ -265,13 +275,13 @@ export default function TroubleshootingMembers({ troubleshooting }: Troubleshoot
           <AlertDialogHeader>
             <AlertDialogTitle>Are you sure?</AlertDialogTitle>
             <AlertDialogDescription>
-              This will remove "{memberToRemove?.displayName}" from the session.
+              This will remove "{memberToRemove?.displayName}" from the primary technical team for this session.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={handleRemoveMember}>
-              Remove
+              Remove Member
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
