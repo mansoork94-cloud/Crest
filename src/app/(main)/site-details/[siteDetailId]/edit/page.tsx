@@ -173,7 +173,7 @@ export default function EditSiteDetailPage() {
   const longitude = form.watch('longitude');
 
   async function onSubmit(values: z.infer<typeof siteDetailSchema>) {
-    if (!firestore || !siteDetail || isLocked) return;
+    if (!firestore || !siteDetail) return;
 
     const selectedClient = clients?.find(c => c.id === values.clientId);
     if (!selectedClient) {
@@ -638,7 +638,7 @@ export default function EditSiteDetailPage() {
                         )}
                     />
                     
-                    {!isLocked && (
+                    {(isAdminOrManager || !isLocked) && (
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
