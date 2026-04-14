@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -92,56 +93,68 @@ export default function GroupTaskForm({ project, groupWorkLog, initialDate, isEm
     const taskIndex = loggedTasks.findIndex(t => t.localId === localId);
     if (taskIndex === -1) return;
 
-    let newValue = value;
-
-    if (field === 'quantityDone' || field === 'logStatus') {
-      const numericValue = field === 'quantityDone' ? Math.max(0, Number(value)) : (loggedTasks[taskIndex].quantityDone || 0);
-      const newStatus = field === 'logStatus' ? value : (loggedTasks[taskIndex].logStatus || 'Complete');
-      const currentEntry = loggedTasks[taskIndex];
-      const selectedTaskFromProject = allProjectTasks.find(t => t.id === currentEntry.taskId);
-      
-      if (selectedTaskFromProject && selectedTaskFromProject.quantity != null && newStatus === 'Complete') {
-          const otherEntriesInFormTotal = loggedTasks
-              .filter(t => t.localId !== localId && t.taskId === selectedTaskFromProject.id && t.logStatus === 'Complete')
-              .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
-
-          const quantityDoneOutsideThisLog = (selectedTaskFromProject.workLogs || [])
-              .filter(wl => wl.groupWorkLogId !== groupWorkLog?.id && wl.logStatus === 'Complete')
-              .reduce((acc, log) => acc + (log.quantityDone || 0), 0);
-
-          const maxForThisInput = (selectedTaskFromProject.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
-
-          if (numericValue > maxForThisInput) {
-              toast({
-                  variant: 'destructive',
-                  title: 'Quantity Exceeded',
-                  description: `Total completed quantity for this task cannot exceed the total quantity.`,
-              });
-              newValue = Math.max(0, maxForThisInput);
-          } else {
-              newValue = numericValue;
-          }
-      } else if (field === 'quantityDone') {
-          newValue = numericValue;
-      } else {
-          newValue = newStatus;
-      }
-    }
-
     setLoggedTasks(currentTasks => {
       const newTasks = [...currentTasks];
-      const tIndex = newTasks.findIndex(t => t.localId === localId);
-      if (tIndex > -1) {
-          let updatedTaskInForm = { ...newTasks[tIndex] };
-          if (field === 'taskId') {
-             updatedTaskInForm = {...updatedTaskInForm, taskId: value, quantityDone: 0, logStatus: 'Complete'}
-          } else if (field === 'workScopeId') {
-            updatedTaskInForm = {...updatedTaskInForm, workScopeId: value, taskId: '', quantityDone: 0, logStatus: 'Complete'}
-          } else {
-            updatedTaskInForm = {...updatedTaskInForm, [field]: newValue};
+      let updatedEntry = { ...newTasks[taskIndex] };
+
+      if (field === 'taskId') {
+        updatedEntry = { ...updatedEntry, taskId: value, quantityDone: 0, logStatus: 'Complete' };
+      } else if (field === 'workScopeId') {
+        updatedEntry = { ...updatedEntry, workScopeId: value, taskId: '', quantityDone: 0, logStatus: 'Complete' };
+      } else {
+        // Handle specific fields with validation
+        let processedValue = value;
+
+        if (field === 'quantityDone') {
+          processedValue = Math.max(0, Number(value));
+          
+          // Validation for max quantity only applies if status is Complete
+          const selectedTask = allProjectTasks.find(t => t.id === updatedEntry.taskId);
+          if (selectedTask && selectedTask.quantity != null && updatedEntry.logStatus === 'Complete') {
+            const otherEntriesInFormTotal = newTasks
+                .filter(t => t.localId !== localId && t.taskId === selectedTask.id && t.logStatus === 'Complete')
+                .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
+
+            const quantityDoneOutsideThisLog = (selectedTask.workLogs || [])
+                .filter(wl => wl.groupWorkLogId !== groupWorkLog?.id && wl.logStatus === 'Complete')
+                .reduce((acc, log) => acc + (log.quantityDone || 0), 0);
+
+            const maxAllowed = (selectedTask.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
+            
+            if (processedValue > maxAllowed) {
+                toast({
+                    variant: 'destructive',
+                    title: 'Quantity Exceeded',
+                    description: `Total completed quantity cannot exceed the total task quantity.`,
+                });
+                processedValue = Math.max(0, maxAllowed);
+            }
           }
-          newTasks[tIndex] = updatedTaskInForm;
+        }
+
+        updatedEntry = { ...updatedEntry, [field]: processedValue };
+
+        // Re-validate quantity if status switches to Complete
+        if (field === 'logStatus' && processedValue === 'Complete') {
+            const selectedTask = allProjectTasks.find(t => t.id === updatedEntry.taskId);
+            if (selectedTask && selectedTask.quantity != null) {
+                const otherEntriesInFormTotal = newTasks
+                    .filter(t => t.localId !== localId && t.taskId === selectedTask.id && t.logStatus === 'Complete')
+                    .reduce((sum, t) => sum + (Number(t.quantityDone) || 0), 0);
+
+                const quantityDoneOutsideThisLog = (selectedTask.workLogs || [])
+                    .filter(wl => wl.groupWorkLogId !== groupWorkLog?.id && wl.logStatus === 'Complete')
+                    .reduce((acc, log) => acc + (log.quantityDone || 0), 0);
+
+                const maxAllowed = (selectedTask.quantity || 0) - quantityDoneOutsideThisLog - otherEntriesInFormTotal;
+                if ((updatedEntry.quantityDone || 0) > maxAllowed) {
+                    updatedEntry.quantityDone = Math.max(0, maxAllowed);
+                }
+            }
+        }
       }
+
+      newTasks[taskIndex] = updatedEntry;
       return newTasks;
     });
   };
