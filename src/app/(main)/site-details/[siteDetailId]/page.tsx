@@ -1,9 +1,8 @@
-
 'use client';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import { useFirestore, useDoc, useMemoFirebase, useCollection, updateDocumentNonBlocking, useAuth } from '@/firebase';
 import { doc, collection, writeBatch } from 'firebase/firestore';
-import type { SiteDetail, Camera, NVR, OtherDevice } from '@/lib/types';
+import type { SiteDetail, Camera, NVR, OtherDevice, OtherDeviceType } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -34,8 +33,7 @@ import SiteAttachments from '@/components/site-details/site-attachments';
 
 const SITE_DETAILS_LAST_TAB_KEY = 'siteDetailsLastTab';
 
-const networkDeviceTypes = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
-const otherDeviceTypes = ["Screen", "VMS"];
+const defaultNetworkDeviceTypes = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
 
 export default function SiteDetailPage() {
     const firestore = useFirestore();
@@ -130,7 +128,7 @@ export default function SiteDetailPage() {
     );
     const [otherDeviceSortConfig, setOtherDeviceSortConfig] = useState<{ key: keyof OtherDevice; direction: 'ascending' | 'descending' } | null>({ key: 'device', direction: 'ascending' });
     const [otherDeviceColumnVisibility, setOtherDeviceColumnVisibility] = useState(
-      profile?.dashboardSettings?.siteDetailsOtherDeviceColumns ?? { brand: true, model: true, firmware: true }
+      profile?.dashboardSettings?.siteDetailsOtherDeviceColumns ?? { brand: true, model: true, firmware: true, username: false, password: false }
     );
 
     const camerasCollectionRef = useMemoFirebase(() => collection(siteDetailRef, 'cameras'), [siteDetailRef]);
@@ -141,6 +139,9 @@ export default function SiteDetailPage() {
 
     const otherDevicesCollectionRef = useMemoFirebase(() => collection(siteDetailRef, 'otherDevices'), [siteDetailRef]);
     const { data: otherDevices, isLoading: areOtherDevicesLoading } = useCollection<OtherDevice>(otherDevicesCollectionRef);
+
+    const typesCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceTypes') : null), [firestore]);
+    const { data: customTypes, isLoading: areTypesLoading } = useCollection<OtherDeviceType>(typesCollectionRef);
 
     const canManage = profile?.role === 'admin' || profile?.role === 'manager' || profile?.role === 'staff';
 
@@ -302,14 +303,24 @@ export default function SiteDetailPage() {
         return sortableItems;
     }, [otherDevices, otherDeviceSortConfig]);
 
-    // Split Other Devices into Network and Misc
-    const networkDevicesData = useMemo(() => 
-        sortedOtherDevices.filter(d => networkDeviceTypes.includes(d.device))
-    , [sortedOtherDevices]);
+    // Split Other Devices into Network and Misc using both defaults and DB categories
+    const networkDevicesData = useMemo(() => {
+        if (!sortedOtherDevices) return [];
+        return sortedOtherDevices.filter(d => {
+            const isDefaultNetwork = defaultNetworkDeviceTypes.includes(d.device);
+            const isCustomNetwork = customTypes?.find(t => t.name === d.device)?.category === 'network';
+            return isDefaultNetwork || isCustomNetwork;
+        });
+    }, [sortedOtherDevices, customTypes]);
 
-    const miscOtherDevicesData = useMemo(() => 
-        sortedOtherDevices.filter(d => !networkDeviceTypes.includes(d.device))
-    , [sortedOtherDevices]);
+    const miscOtherDevicesData = useMemo(() => {
+        if (!sortedOtherDevices) return [];
+        return sortedOtherDevices.filter(d => {
+            const isDefaultNetwork = defaultNetworkDeviceTypes.includes(d.device);
+            const isCustomNetwork = customTypes?.find(t => t.name === d.device)?.category === 'network';
+            return !(isDefaultNetwork || isCustomNetwork);
+        });
+    }, [sortedOtherDevices, customTypes]);
     
     // Handlers
     const createSortHandler = (setter: Function, currentConfig: any) => (key: any) => {
@@ -679,9 +690,11 @@ export default function SiteDetailPage() {
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.brand} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('brand', !!val)}>Brand</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.model} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('model', !!val)}>Model</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.firmware} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('firmware', !!val)}>Firmware/Size</DropdownMenuCheckboxItem>
+                                            {Object.entries(otherDeviceColumnVisibility).map(([key, value]) => (
+                                                <DropdownMenuCheckboxItem key={key} checked={value as boolean} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange(key as keyof typeof otherDeviceColumnVisibility, !!val)}>
+                                                    {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>
@@ -695,6 +708,8 @@ export default function SiteDetailPage() {
                                         <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('quantity')}>Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</Button></TableHead>
                                         {otherDeviceColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('model')}>Model {getSortIndicator('model', otherDeviceSortConfig)}</Button></TableHead>}
                                         {otherDeviceColumnVisibility.firmware && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('firmware')}>Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</Button></TableHead>}
+                                        {otherDeviceColumnVisibility.username && <TableHead>Username</TableHead>}
+                                        {otherDeviceColumnVisibility.password && <TableHead>Password</TableHead>}
                                         <TableHead className="text-right">Actions</TableHead>
                                     </TableRow></TableHeader>
                                     <TableBody>{networkDevicesData.length > 0 ? (networkDevicesData.map(device => (
@@ -705,6 +720,8 @@ export default function SiteDetailPage() {
                                             <TableCell>{device.quantity ?? 'N/A'}</TableCell>
                                             {otherDeviceColumnVisibility.model && <TableCell>{device.model || 'N/A'}</TableCell>}
                                             {otherDeviceColumnVisibility.firmware && <TableCell>{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.device === 'Screen' && device.firmware ? `${device.firmware}"` : device.firmware || 'N/A'}</TableCell>}
+                                            {otherDeviceColumnVisibility.username && <TableCell>{device.username || 'N/A'}</TableCell>}
+                                            {otherDeviceColumnVisibility.password && <TableCell>{device.password || 'N/A'}</TableCell>}
                                             <TableCell className="text-right">
                                                 <Button variant="ghost" size="icon" asChild>
                                                     <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
@@ -713,7 +730,7 @@ export default function SiteDetailPage() {
                                                 </Button>
                                             </TableCell>
                                         </TableRow>
-                                    ))) : (<TableRow><TableCell colSpan={7} className="text-center h-24">No network devices found.</TableCell></TableRow>)}</TableBody>
+                                    ))) : (<TableRow><TableCell colSpan={9} className="text-center h-24">No network devices found.</TableCell></TableRow>)}</TableBody>
                                 </Table>
                             )}
                         </TabsContent>
@@ -725,9 +742,11 @@ export default function SiteDetailPage() {
                                     <DropdownMenu>
                                         <DropdownMenuTrigger asChild><Button variant="outline"><Columns className="mr-2 h-4 w-4" /> Columns</Button></DropdownMenuTrigger>
                                         <DropdownMenuContent>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.brand} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('brand', !!val)}>Brand</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.model} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('model', !!val)}>Model</DropdownMenuCheckboxItem>
-                                            <DropdownMenuCheckboxItem checked={otherDeviceColumnVisibility.firmware} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange('firmware', !!val)}>Firmware/Size</DropdownMenuCheckboxItem>
+                                            {Object.entries(otherDeviceColumnVisibility).map(([key, value]) => (
+                                                <DropdownMenuCheckboxItem key={key} checked={value as boolean} onCheckedChange={(val) => handleOtherDeviceColumnVisibilityChange(key as keyof typeof otherDeviceColumnVisibility, !!val)}>
+                                                    {key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1')}
+                                                </DropdownMenuCheckboxItem>
+                                            ))}
                                         </DropdownMenuContent>
                                     </DropdownMenu>
                                 </div>
@@ -741,6 +760,8 @@ export default function SiteDetailPage() {
                                         <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('quantity')}>Quantity {getSortIndicator('quantity', otherDeviceSortConfig)}</Button></TableHead>
                                         {otherDeviceColumnVisibility.model && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('model')}>Model {getSortIndicator('model', otherDeviceSortConfig)}</Button></TableHead>}
                                         {otherDeviceColumnVisibility.firmware && <TableHead><Button variant="ghost" className="p-0" onClick={() => requestOtherDeviceSort('firmware')}>Firmware/Size {getSortIndicator('firmware', otherDeviceSortConfig)}</Button></TableHead>}
+                                        {otherDeviceColumnVisibility.username && <TableHead>Username</TableHead>}
+                                        {otherDeviceColumnVisibility.password && <TableHead>Password</TableHead>}
                                         <TableHead className="text-right">Actions</TableHead>
                                     </TableRow></TableHeader>
                                     <TableBody>{miscOtherDevicesData.length > 0 ? (miscOtherDevicesData.map(device => (
@@ -751,6 +772,8 @@ export default function SiteDetailPage() {
                                             <TableCell>{device.quantity ?? 'N/A'}</TableCell>
                                             {otherDeviceColumnVisibility.model && <TableCell>{device.model || 'N/A'}</TableCell>}
                                             {otherDeviceColumnVisibility.firmware && <TableCell>{device.device === 'Rack' && device.firmware ? `${device.firmware}U` : device.device === 'Screen' && device.firmware ? `${device.firmware}"` : device.firmware || 'N/A'}</TableCell>}
+                                            {otherDeviceColumnVisibility.username && <TableCell>{device.username || 'N/A'}</TableCell>}
+                                            {otherDeviceColumnVisibility.password && <TableCell>{device.password || 'N/A'}</TableCell>}
                                             <TableCell className="text-right">
                                                 <Button variant="ghost" size="icon" asChild>
                                                     <Link href={`/site-details/${siteDetailId}/other-devices/${device.id}/edit`}>
@@ -759,7 +782,7 @@ export default function SiteDetailPage() {
                                                 </Button>
                                             </TableCell>
                                         </TableRow>
-                                    ))) : (<TableRow><TableCell colSpan={7} className="text-center h-24">No miscellaneous devices found.</TableCell></TableRow>)}</TableBody>
+                                    ))) : (<TableRow><TableCell colSpan={9} className="text-center h-24">No miscellaneous devices found.</TableCell></TableRow>)}</TableBody>
                                 </Table>
                             )}
                         </TabsContent>
