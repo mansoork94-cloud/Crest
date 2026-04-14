@@ -213,6 +213,14 @@
           "type": "string",
           "description": "The firmware version of the device."
         },
+        "username": {
+          "type": "string",
+          "description": "Username for device access."
+        },
+        "password": {
+          "type": "string",
+          "description": "Password for device access."
+        },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": [
@@ -665,7 +673,7 @@
           "type": "array",
           "description": "Users who performed this work log.",
           "items": {
-            "type": "object",
+            "object": "object",
             "properties": {
               "uid": { "type": "string" },
               "displayName": { "type": "string" }
@@ -1028,7 +1036,7 @@
             "date": { "type": "string", "format": "date" },
             "summary": { "type": "string", "description": "A high-level summary of the day's plan." },
             "scheduleItems": {
-                "array": "array",
+                "type": "array",
                 "items": { "$ref": "#/backend/entities/ScheduledWorkItem" }
             }
         },

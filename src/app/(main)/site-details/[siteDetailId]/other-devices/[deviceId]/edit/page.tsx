@@ -56,6 +56,8 @@ const otherDeviceSchema = z.object({
   quantity: z.coerce.number().optional(),
   model: z.string().optional(),
   firmware: z.string().optional(),
+  username: z.string().optional(),
+  password: z.string().optional(),
 });
 
 const defaultNetworkDeviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
@@ -106,6 +108,8 @@ export default function EditOtherDevicePage() {
         quantity: 0,
         model: '',
         firmware: '',
+        username: '',
+        password: '',
     },
   });
   
@@ -148,7 +152,14 @@ export default function EditOtherDevicePage() {
 
   useEffect(() => {
       if (deviceData) {
-          form.reset(deviceData);
+          form.reset({
+              ...deviceData,
+              brand: deviceData.brand || '',
+              model: deviceData.model || '',
+              firmware: deviceData.firmware || '',
+              username: deviceData.username || '',
+              password: deviceData.password || '',
+          });
           setTimeout(() => {
             isInitialLoad.current = false;
           }, 100);
@@ -250,6 +261,8 @@ export default function EditOtherDevicePage() {
         brand: values.brand || null,
         model: values.model || null,
         firmware: values.firmware || null,
+        username: values.username || null,
+        password: values.password || null,
     };
     
     if (values.device !== 'VMS') {
@@ -269,7 +282,7 @@ export default function EditOtherDevicePage() {
   };
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
-    const optionalFields: (keyof z.infer<typeof otherDeviceSchema>)[] = ['brand', 'model', 'firmware'];
+    const optionalFields: (keyof z.infer<typeof otherDeviceSchema>)[] = ['brand', 'model', 'firmware', 'username', 'password'];
     if (values.device !== 'VMS') {
         optionalFields.push('quantity');
     }
@@ -454,7 +467,7 @@ export default function EditOtherDevicePage() {
                                             <FormControl>
                                                 <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!watchedBrand || isVerified}>
                                                     {field.value || "Select model"}
-                                                    <Checl className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
@@ -486,6 +499,14 @@ export default function EditOtherDevicePage() {
                             </FormItem>
                             )}
                         />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="username" render={({ field }) => (
+                            <FormItem><FormLabel>Username (Optional)</FormLabel><FormControl><Input {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="password" render={({ field }) => (
+                            <FormItem><FormLabel>Password (Optional)</FormLabel><FormControl><Input type="text" {...field} value={field.value ?? ''} disabled={isVerified} /></FormControl><FormMessage /></FormItem>
+                        )} />
                     </div>
                     <FormField control={form.control} name="firmware" render={({ field }) => (
                         <FormItem>

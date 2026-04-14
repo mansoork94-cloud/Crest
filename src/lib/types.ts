@@ -1,4 +1,5 @@
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -774,6 +775,8 @@ export type OtherDevice = {
   quantity?: number;
   model?: string;
   firmware?: string;
+  username?: string;
+  password?: string;
   createdAt: string;
 };
 
@@ -830,3 +833,4 @@ export type PPMReport = {
   clientRepresentativeName?: string;
   clientSignature?: string;
 };
+

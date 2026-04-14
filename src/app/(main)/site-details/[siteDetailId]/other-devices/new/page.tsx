@@ -55,6 +55,8 @@ const otherDeviceSchema = z.object({
   quantity: z.coerce.number().optional(),
   model: z.string().optional(),
   firmware: z.string().optional(),
+  username: z.string().optional(),
+  password: z.string().optional(),
 });
 
 const defaultNetworkDeviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
@@ -98,6 +100,8 @@ export default function NewOtherDevicePage() {
       quantity: 1,
       model: '',
       firmware: '',
+      username: '',
+      password: '',
     },
   });
 
@@ -242,6 +246,8 @@ export default function NewOtherDevicePage() {
     if (values.brand) dataToSubmit.brand = values.brand;
     if (values.model) dataToSubmit.model = values.model;
     if (values.firmware) dataToSubmit.firmware = values.firmware;
+    if (values.username) dataToSubmit.username = values.username;
+    if (values.password) dataToSubmit.password = values.password;
 
     if (values.device !== 'VMS') {
         dataToSubmit.quantity = values.quantity ?? 0;
@@ -259,7 +265,7 @@ export default function NewOtherDevicePage() {
   };
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
-    const optionalFields: (keyof z.infer<typeof otherDeviceSchema>)[] = ['brand', 'model', 'firmware'];
+    const optionalFields: (keyof z.infer<typeof otherDeviceSchema>)[] = ['brand', 'model', 'firmware', 'username', 'password'];
     if (values.device !== 'VMS') {
         optionalFields.push('quantity');
     }
@@ -449,6 +455,14 @@ export default function NewOtherDevicePage() {
                             </FormItem>
                             )}
                         />
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <FormField control={form.control} name="username" render={({ field }) => (
+                            <FormItem><FormLabel>Username (Optional)</FormLabel><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
+                        <FormField control={form.control} name="password" render={({ field }) => (
+                            <FormItem><FormLabel>Password (Optional)</FormLabel><FormControl><Input type="text" {...field} /></FormControl><FormMessage /></FormItem>
+                        )} />
                     </div>
                     <FormField control={form.control} name="firmware" render={({ field }) => (
                         <FormItem>
