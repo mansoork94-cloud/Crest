@@ -58,7 +58,9 @@ const otherDeviceSchema = z.object({
   firmware: z.string().optional(),
 });
 
-const deviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack", "Screen", "VMS"];
+const networkDeviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
+const otherMiscOptions = ["Screen", "VMS"];
+const allDeviceOptions = [...networkDeviceOptions, ...otherMiscOptions];
 
 export default function EditOtherDevicePage() {
   const firestore = useFirestore();
@@ -110,11 +112,12 @@ export default function EditOtherDevicePage() {
   const watchedDevice = form.watch('device');
   const watchedBrand = form.watch('brand');
 
+  const isNetworkDevice = useMemo(() => networkDeviceOptions.includes(watchedDevice), [watchedDevice]);
+
   // Handle resetting brand/model when device type changes
   useEffect(() => {
     if (isInitialLoad.current) return;
     
-    // If device type changes, clear brand and model
     form.setValue('brand', '');
     form.setValue('model', '');
   }, [watchedDevice, form]);
@@ -128,7 +131,6 @@ export default function EditOtherDevicePage() {
   useEffect(() => {
       if (deviceData) {
           form.reset(deviceData);
-          // Set initial load to false after the first reset
           setTimeout(() => {
             isInitialLoad.current = false;
           }, 100);
@@ -226,7 +228,7 @@ export default function EditOtherDevicePage() {
       description: `The device details have been updated.`,
     });
     form.reset(values);
-    router.push(`/site-details/${siteDetailId}?tab=other-devices`);
+    router.push(`/site-details/${siteDetailId}?tab=${isNetworkDevice ? 'network-devices' : 'other-devices'}`);
   };
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
@@ -262,7 +264,7 @@ export default function EditOtherDevicePage() {
     <>
     <Form {...form}>
         <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/site-details/${siteDetailId}`}>
+            <Link href={`/site-details/${siteDetailId}?tab=${isNetworkDevice ? 'network-devices' : 'other-devices'}`}>
                 <ArrowLeft />
                 Back to Site Detail
             </Link>
@@ -302,7 +304,7 @@ export default function EditOtherDevicePage() {
                                                 disabled={isVerified}
                                             >
                                                 {field.value
-                                                    ? deviceOptions.find(
+                                                    ? allDeviceOptions.find(
                                                         (d) => d === field.value
                                                     )
                                                     : "Select device"}
@@ -316,7 +318,7 @@ export default function EditOtherDevicePage() {
                                             <CommandList>
                                                 <CommandEmpty>No device found.</CommandEmpty>
                                                 <CommandGroup>
-                                                    {deviceOptions.map((d) => (
+                                                    {allDeviceOptions.map((d) => (
                                                         <CommandItem
                                                             value={d}
                                                             key={d}

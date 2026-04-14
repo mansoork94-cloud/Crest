@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/form';
 import { useFirestore, addDocumentNonBlocking, useCollection, useMemoFirebase, useDoc } from '@/firebase';
 import { collection, doc, arrayUnion, addDoc, updateDoc } from 'firebase/firestore';
-import { useRouter, useParams } from 'next/navigation';
+import { useRouter, useParams, useSearchParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { ArrowLeft, Check, ChevronsUpDown, PlusCircle } from 'lucide-react';
 import Link from 'next/link';
@@ -57,14 +57,19 @@ const otherDeviceSchema = z.object({
   firmware: z.string().optional(),
 });
 
-const deviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack", "Screen", "VMS"];
+const networkDeviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
+const otherMiscOptions = ["Screen", "VMS"];
+const allDeviceOptions = [...networkDeviceOptions, ...otherMiscOptions];
 
 export default function NewOtherDevicePage() {
   const firestore = useFirestore();
   const router = useRouter();
   const params = useParams<{ siteDetailId: string }>();
+  const searchParams = useSearchParams();
   const { siteDetailId } = params;
+  const isNetworkTypeHint = searchParams.get('type') === 'network';
   const { toast } = useToast();
+  
   const [openDevicePopover, setOpenDevicePopover] = useState(false);
   const [openBrandPopover, setOpenBrandPopover] = useState(false);
   const [openModelPopover, setOpenModelPopover] = useState(false);
@@ -101,9 +106,9 @@ export default function NewOtherDevicePage() {
             title: "Access Denied",
             description: "Cannot add devices to a verified site.",
         });
-        router.replace(`/site-details/${siteDetailId}?tab=other-devices`);
+        router.replace(`/site-details/${siteDetailId}?tab=${isNetworkTypeHint ? 'network-devices' : 'other-devices'}`);
     }
-  }, [siteDetail, router, siteDetailId, toast]);
+  }, [siteDetail, router, siteDetailId, toast, isNetworkTypeHint]);
 
   const watchedDevice = form.watch('device');
   const watchedBrand = form.watch('brand');
@@ -214,7 +219,7 @@ export default function NewOtherDevicePage() {
       description: `A new device has been added to the site.`,
     });
     form.reset({}, { keepValues: true });
-    router.push(`/site-details/${siteDetailId}?tab=other-devices`);
+    router.push(`/site-details/${siteDetailId}?tab=${isNetworkTypeHint ? 'network-devices' : 'other-devices'}`);
   };
 
   function onSubmit(values: z.infer<typeof otherDeviceSchema>) {
@@ -242,20 +247,22 @@ export default function NewOtherDevicePage() {
     return <Skeleton className="h-screen w-full" />
   }
 
+  const activeOptions = isNetworkTypeHint ? networkDeviceOptions : (siteDetail?.siteType === 'Both' ? allDeviceOptions : otherMiscOptions);
+
   return (
     <>
     <Form {...form}>
         <Button variant="ghost" asChild className="mb-6">
-            <Link href={`/site-details/${siteDetailId}`}>
+            <Link href={`/site-details/${siteDetailId}?tab=${isNetworkTypeHint ? 'network-devices' : 'other-devices'}`}>
                 <ArrowLeft />
                 Back to Site Detail
             </Link>
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Add New Device</CardTitle>
+                <CardTitle className="font-headline text-2xl">Add New {isNetworkTypeHint ? 'Network' : 'Device'}</CardTitle>
                 <CardDescription>
-                    Fill in the details to add a new device.
+                    Fill in the details to add a new device to the inventory.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -266,7 +273,7 @@ export default function NewOtherDevicePage() {
                             name="device"
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
-                                <FormLabel>Device</FormLabel>
+                                <FormLabel>Device Type</FormLabel>
                                 <Popover open={openDevicePopover} onOpenChange={setOpenDevicePopover}>
                                     <PopoverTrigger asChild>
                                         <FormControl>
@@ -276,7 +283,7 @@ export default function NewOtherDevicePage() {
                                                 className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                             >
                                                 {field.value
-                                                    ? deviceOptions.find(
+                                                    ? allDeviceOptions.find(
                                                         (d) => d === field.value
                                                     )
                                                     : "Select device"}
@@ -290,7 +297,7 @@ export default function NewOtherDevicePage() {
                                             <CommandList>
                                                 <CommandEmpty>No device found.</CommandEmpty>
                                                 <CommandGroup>
-                                                    {deviceOptions.map((d) => (
+                                                    {activeOptions.map((d) => (
                                                         <CommandItem
                                                             value={d}
                                                             key={d}
@@ -314,7 +321,7 @@ export default function NewOtherDevicePage() {
                         />
                         {watchedDevice !== 'VMS' && (
                             <FormField control={form.control} name="quantity" render={({ field }) => (
-                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" {...field} /></FormControl><FormMessage /></FormItem>
+                                <FormItem><FormLabel>Quantity</FormLabel><FormControl><Input type="number" min="1" {...field} /></FormControl><FormMessage /></FormItem>
                             )} />
                         )}
                     </div>
@@ -324,7 +331,7 @@ export default function NewOtherDevicePage() {
                             name="brand"
                             render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Brand</FormLabel>
+                                <FormLabel>Brand (Optional)</FormLabel>
                                 <div className="flex items-center gap-2">
                                     <Popover open={openBrandPopover} onOpenChange={setOpenBrandPopover}>
                                         <PopoverTrigger asChild>
@@ -366,14 +373,13 @@ export default function NewOtherDevicePage() {
                             name="model"
                             render={({ field }) => (
                             <FormItem>
-                                <FormLabel>Model</FormLabel>
+                                <FormLabel>Model (Optional)</FormLabel>
                                 <div className="flex items-center gap-2">
                                     <Popover open={openModelPopover} onOpenChange={setOpenModelPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button variant="outline" role="combobox" className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")} disabled={!watchedBrand}>
                                                     {field.value || "Select model"}
-                                                    <Checl className={cn("mr-2 h-4 w-4", model === field.value ? "opacity-100" : "opacity-0")} />
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
