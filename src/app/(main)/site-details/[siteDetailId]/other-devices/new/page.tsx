@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useForm, useFieldArray } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Button } from '@/components/ui/button';
@@ -34,7 +34,7 @@ import {
   DialogTitle,
   DialogClose,
 } from '@/components/ui/dialog';
-import type { OtherDeviceBrand, SiteDetail } from '@/lib/types';
+import type { OtherDeviceBrand, SiteDetail, OtherDeviceType } from '@/lib/types';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -57,9 +57,8 @@ const otherDeviceSchema = z.object({
   firmware: z.string().optional(),
 });
 
-const networkDeviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
-const otherMiscOptions = ["Screen", "VMS"];
-const allDeviceOptions = [...networkDeviceOptions, ...otherMiscOptions];
+const defaultNetworkDeviceOptions = ["Core Switch", "Distribution Switch", "Edge Switch", "UPS", "Rack"];
+const defaultOtherMiscOptions = ["Screen", "VMS"];
 
 export default function NewOtherDevicePage() {
   const firestore = useFirestore();
@@ -75,8 +74,10 @@ export default function NewOtherDevicePage() {
   const [openModelPopover, setOpenModelPopover] = useState(false);
   const [showAddBrandDialog, setShowAddBrandDialog] = useState(false);
   const [showAddModelDialog, setShowAddModelDialog] = useState(false);
+  const [showAddTypeDialog, setShowAddTypeDialog] = useState(false);
   const [newBrandName, setNewBrandName] = useState('');
   const [newModelName, setNewModelName] = useState('');
+  const [newTypeName, setNewType] = useState('');
   const [showWarning, setShowWarning] = useState(false);
   const [pendingData, setPendingData] = useState<z.infer<typeof otherDeviceSchema> | null>(null);
 
@@ -85,6 +86,9 @@ export default function NewOtherDevicePage() {
 
   const brandsCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceBrands') : null), [firestore]);
   const { data: otherDeviceBrands, isLoading: areBrandsLoading } = useCollection<OtherDeviceBrand>(brandsCollectionRef);
+
+  const typesCollectionRef = useMemoFirebase(() => (firestore ? collection(firestore, 'otherDeviceTypes') : null), [firestore]);
+  const { data: customTypes, isLoading: areTypesLoading } = useCollection<OtherDeviceType>(typesCollectionRef);
 
   const form = useForm<z.infer<typeof otherDeviceSchema>>({
     resolver: zodResolver(otherDeviceSchema),
@@ -128,6 +132,19 @@ export default function NewOtherDevicePage() {
     form.setValue('model', '');
   }, [watchedBrand, form]);
 
+  const activeOptions = useMemo(() => {
+    const customNetwork = (customTypes || []).filter(t => t.category === 'network').map(t => t.name);
+    const customOther = (customTypes || []).filter(t => t.category === 'other').map(t => t.name);
+
+    if (isNetworkTypeHint) {
+        return [...new Set([...defaultNetworkDeviceOptions, ...customNetwork])].sort();
+    } else {
+        const base = siteDetail?.siteType === 'Both' ? [...defaultNetworkDeviceOptions, ...defaultOtherMiscOptions] : defaultOtherMiscOptions;
+        const customs = siteDetail?.siteType === 'Both' ? [...customNetwork, ...customOther] : customOther;
+        return [...new Set([...base, ...customs])].sort();
+    }
+  }, [isNetworkTypeHint, customTypes, siteDetail?.siteType]);
+
   const filteredBrands = useMemo(() => {
       if (!otherDeviceBrands || !watchedDevice) return [];
       return otherDeviceBrands.filter(brand => brand.deviceType === watchedDevice);
@@ -138,6 +155,25 @@ export default function NewOtherDevicePage() {
     const brand = filteredBrands.find(b => b.name === watchedBrand);
     return brand?.models || [];
   }, [watchedBrand, filteredBrands]);
+
+  const handleAddNewType = async () => {
+    if (!firestore || !newTypeName.trim()) return;
+    const newType = {
+        name: newTypeName.trim(),
+        category: isNetworkTypeHint ? 'network' : 'other',
+        createdAt: new Date().toISOString(),
+    };
+    try {
+        await addDoc(collection(firestore, 'otherDeviceTypes'), newType);
+        form.setValue('device', newType.name);
+        toast({ title: 'Device type added' });
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error adding type', description: error.message });
+    } finally {
+        setShowAddTypeDialog(false);
+        setNewType('');
+    }
+  };
 
   const handleAddNewBrand = async () => {
     if (!firestore || !newBrandName.trim()) return;
@@ -241,13 +277,11 @@ export default function NewOtherDevicePage() {
     }
   }
 
-  const isLoading = isSiteDetailLoading || areBrandsLoading;
+  const isLoading = isSiteDetailLoading || areBrandsLoading || areTypesLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />
   }
-
-  const activeOptions = isNetworkTypeHint ? networkDeviceOptions : (siteDetail?.siteType === 'Both' ? allDeviceOptions : otherMiscOptions);
 
   return (
     <>
@@ -274,47 +308,52 @@ export default function NewOtherDevicePage() {
                             render={({ field }) => (
                             <FormItem className="flex flex-col">
                                 <FormLabel>Device Type</FormLabel>
-                                <Popover open={openDevicePopover} onOpenChange={setOpenDevicePopover}>
-                                    <PopoverTrigger asChild>
-                                        <FormControl>
-                                            <Button
-                                                variant="outline"
-                                                role="combobox"
-                                                className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                            >
-                                                {field.value
-                                                    ? allDeviceOptions.find(
-                                                        (d) => d === field.value
-                                                    )
-                                                    : "Select device"}
-                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                            </Button>
-                                        </FormControl>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                        <Command>
-                                            <CommandInput placeholder="Search device..." />
-                                            <CommandList>
-                                                <CommandEmpty>No device found.</CommandEmpty>
-                                                <CommandGroup>
-                                                    {activeOptions.map((d) => (
-                                                        <CommandItem
-                                                            value={d}
-                                                            key={d}
-                                                            onSelect={() => {
-                                                                form.setValue("device", d === field.value ? "" : d)
-                                                                setOpenDevicePopover(false)
-                                                            }}
-                                                        >
-                                                            <Check className={cn("mr-2 h-4 w-4", d === field.value ? "opacity-100" : "opacity-0")} />
-                                                            {d}
-                                                        </CommandItem>
-                                                    ))}
-                                                </CommandGroup>
-                                            </CommandList>
-                                        </Command>
-                                    </PopoverContent>
-                                </Popover>
+                                <div className="flex items-center gap-2">
+                                    <Popover open={openDevicePopover} onOpenChange={setOpenDevicePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value
+                                                        ? activeOptions.find(
+                                                            (d) => d === field.value
+                                                        )
+                                                        : "Select device"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search device..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No device found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {activeOptions.map((d) => (
+                                                            <CommandItem
+                                                                value={d}
+                                                                key={d}
+                                                                onSelect={() => {
+                                                                    form.setValue("device", d === field.value ? "" : d)
+                                                                    setOpenDevicePopover(false)
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", d === field.value ? "opacity-100" : "opacity-0")} />
+                                                                {d}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <Button variant="outline" size="icon" type="button" onClick={() => setShowAddTypeDialog(true)}>
+                                        <PlusCircle className="h-4 w-4" />
+                                    </Button>
+                                </div>
                                 <FormMessage />
                             </FormItem>
                             )}
@@ -427,6 +466,21 @@ export default function NewOtherDevicePage() {
             </CardContent>
         </Card>
     </Form>
+
+    <Dialog open={showAddTypeDialog} onOpenChange={setShowAddTypeDialog}>
+        <DialogContent>
+            <DialogHeader>
+                <DialogTitle>Add New Device Type</DialogTitle>
+                <DialogDescription>Create a new category for {isNetworkTypeHint ? 'network' : 'other'} equipment.</DialogDescription>
+            </DialogHeader>
+            <Input value={newTypeName} onChange={(e) => setNewType(e.target.value)} placeholder="e.g. Router" />
+            <DialogFooter>
+                <DialogClose asChild><Button variant="outline" type="button" onClick={() => setNewType('')}>Cancel</Button></DialogClose>
+                <Button type="button" onClick={handleAddNewType}>Add Type</Button>
+            </DialogFooter>
+        </DialogContent>
+    </Dialog>
+
     <Dialog open={showAddBrandDialog} onOpenChange={setShowAddBrandDialog}>
         <DialogContent>
             <DialogHeader>

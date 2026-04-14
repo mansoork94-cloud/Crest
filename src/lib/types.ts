@@ -760,6 +760,13 @@ export type OtherDeviceBrand = {
   createdAt: string;
 };
 
+export type OtherDeviceType = {
+  id: string;
+  name: string;
+  category: 'network' | 'other';
+  createdAt: string;
+};
+
 export type OtherDevice = {
   id: string;
   device: string;
