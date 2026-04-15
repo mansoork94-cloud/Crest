@@ -41,17 +41,6 @@ type NvrConfig = {
   recordingHours: number | string;
 };
 
-const calculateSuggestedBitrate = (resolution: string, fps: number, compression: string) => {
-    // Base: 1080p, 25fps, H.264 = 4096 kbps
-    const [w, h] = resolution.split('x').map(Number);
-    const baseBitrate = 4096;
-    const resMult = (w * h) / (1920 * 1080);
-    const fpsMult = fps / 25;
-    const compMult = compression === 'H.265' ? 0.5 : 1.0;
-    
-    return Math.round(baseBitrate * resMult * fpsMult * compMult);
-};
-
 const createDefaultCameraConfig = (): CameraConfig => ({
   id: `cam-${Date.now()}-${Math.random()}`,
   cameraType: 'Identification',
@@ -174,13 +163,7 @@ export default function CctvCalculatorPage() {
 
     const newCameraConfigs = nvr.cameraConfigs.map(config => {
       if (config.id !== camId) return config;
-      
-      const updated = { ...config, [field]: value };
-      
-      // We no longer automatically estimate bitrate here. 
-      // All fields are independent as per user request.
-      
-      return updated;
+      return { ...config, [field]: value };
     });
 
     updateNvrState(nvrId, { cameraConfigs: newCameraConfigs });
@@ -231,13 +214,23 @@ export default function CctvCalculatorPage() {
     });
   };
 
-  const getCalculatedStorage = (nvr: NvrConfig): Partial<NvrConfig> => {
-    const totalKbps = nvr.cameraConfigs.reduce((acc, config) => {
+  const calculateEffectiveTotalKbps = (cameraConfigs: CameraConfig[]) => {
+    return cameraConfigs.reduce((acc, config) => {
       const cams = Number(config.cameras) || 0;
       const bit = Number(config.bitrate) || 0;
-      return acc + (cams * bit);
+      const fps = Number(config.frameRate) || 25;
+      
+      // Independent factors affecting the calculation
+      const compressionMult = config.compression === 'H.265' ? 0.5 : 1.0;
+      const fpsMult = fps / 25;
+      const resMult = config.resolution === '1280x720' ? 0.44 : 1.0;
+      
+      return acc + (cams * bit * compressionMult * fpsMult * resMult);
     }, 0);
+  };
 
+  const getCalculatedStorage = (nvr: NvrConfig): Partial<NvrConfig> => {
+    const totalKbps = calculateEffectiveTotalKbps(nvr.cameraConfigs);
     const recordingHours = Number(nvr.recordingHours) || 0;
     const storageDays = Number(nvr.storageDays) || 0;
 
@@ -251,12 +244,7 @@ export default function CctvCalculatorPage() {
   }
   
   const getCalculatedDays = (nvr: NvrConfig): Partial<NvrConfig> => {
-    const totalKbps = nvr.cameraConfigs.reduce((acc, config) => {
-      const cams = Number(config.cameras) || 0;
-      const bit = Number(config.bitrate) || 0;
-      return acc + (cams * bit);
-    }, 0);
-
+    const totalKbps = calculateEffectiveTotalKbps(nvr.cameraConfigs);
     const recordingHours = Number(nvr.recordingHours) || 0;
     const availableStorage = Number(nvr.availableStorage) || 0;
 
@@ -358,22 +346,10 @@ export default function CctvCalculatorPage() {
                 cameras: cameraGroup.length,
                 videoStandard: 'PAL',
                 compression: compression,
-                bitrate: firstCam.bitrate || calculateSuggestedBitrate(parsedResolution, fps, compression),
+                bitrate: firstCam.bitrate || 2048,
                 frameRate: fps,
                 resolution: parsedResolution,
             };
-        });
-
-        const cameraTypeOrder = ["Identification", "Recognition", "Detection", "Vehicle view", "Client purpose"];
-        cameraConfigs.sort((a, b) => {
-            const indexA = cameraTypeOrder.indexOf(a.cameraType);
-            const indexB = cameraTypeOrder.indexOf(b.cameraType);
-
-            if (indexA === -1 && indexB === -1) return a.cameraType.localeCompare(b.cameraType);
-            if (indexA === -1) return 1;
-            if (indexB === -1) return -1;
-            
-            return indexA - indexB;
         });
 
         const nvrData = siteNvrs?.find(nvr => nvr.nvrNumber === nvrName);
