@@ -41,6 +41,17 @@ type NvrConfig = {
   recordingHours: number | string;
 };
 
+const calculateSuggestedBitrate = (resolution: string, fps: number, compression: string) => {
+    // Base: 1080p, 25fps, H.264 = 4096 kbps
+    const [w, h] = resolution.split('x').map(Number);
+    const baseBitrate = 4096;
+    const resMult = (w * h) / (1920 * 1080);
+    const fpsMult = fps / 25;
+    const compMult = compression === 'H.265' ? 0.5 : 1.0;
+    
+    return Math.round(baseBitrate * resMult * fpsMult * compMult);
+};
+
 const createDefaultCameraConfig = (): CameraConfig => ({
   id: `cam-${Date.now()}-${Math.random()}`,
   cameraType: 'Identification',
@@ -160,9 +171,23 @@ export default function CctvCalculatorPage() {
   const handleConfigChange = (nvrId: string, camId: string, field: keyof CameraConfig, value: string | number) => {
     const nvr = nvrs.find(n => n.id === nvrId);
     if (!nvr) return;
-    const newCameraConfigs = nvr.cameraConfigs.map(config => 
-      config.id === camId ? { ...config, [field]: value } : config
-    );
+
+    const newCameraConfigs = nvr.cameraConfigs.map(config => {
+      if (config.id !== camId) return config;
+      
+      const updated = { ...config, [field]: value };
+      
+      // Auto-calculate bitrate if parameters that affect it change
+      if (['compression', 'frameRate', 'resolution'].includes(field)) {
+          const res = updated.resolution || '1920x1080';
+          const fps = Number(updated.frameRate) || 25;
+          const comp = updated.compression || 'H.265';
+          updated.bitrate = calculateSuggestedBitrate(res, fps, comp);
+      }
+      
+      return updated;
+    });
+
     updateNvrState(nvrId, { cameraConfigs: newCameraConfigs });
   };
 
@@ -328,17 +353,20 @@ export default function CctvCalculatorPage() {
 
         const cameraConfigs: CameraConfig[] = Object.values(groupedCameras).map(cameraGroup => {
             const firstCam = cameraGroup[0];
-            const parsedResolution = parseResolution(firstCam.resolution);
+            const parsedResolution = parseResolution(firstCam.resolution) || '1920x1080';
+            const fps = firstCam.frameRate || 25;
+            const compression = firstCam.encoding === 'H.264+' ? 'H.264' : firstCam.encoding || 'H.265';
 
             return {
                 id: `cam-${Date.now()}-${Math.random()}`,
                 cameraType: firstCam.level || 'Identification',
                 cameras: cameraGroup.length,
                 videoStandard: 'PAL',
-                compression: firstCam.encoding === 'H.264+' ? 'H.264' : firstCam.encoding || 'H.265',
-                bitrate: firstCam.bitrate || 2048,
-                frameRate: firstCam.frameRate || 25,
-                resolution: parsedResolution || '1920x1080',
+                compression: compression,
+                // Use imported bitrate if available, otherwise suggest one
+                bitrate: firstCam.bitrate || calculateSuggestedBitrate(parsedResolution, fps, compression),
+                frameRate: fps,
+                resolution: parsedResolution,
             };
         });
 
