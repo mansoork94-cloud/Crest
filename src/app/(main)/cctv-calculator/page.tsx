@@ -177,13 +177,8 @@ export default function CctvCalculatorPage() {
       
       const updated = { ...config, [field]: value };
       
-      // Auto-calculate bitrate if parameters that affect it change
-      if (['compression', 'frameRate', 'resolution'].includes(field)) {
-          const res = updated.resolution || '1920x1080';
-          const fps = Number(updated.frameRate) || 25;
-          const comp = updated.compression || 'H.265';
-          updated.bitrate = calculateSuggestedBitrate(res, fps, comp);
-      }
+      // We no longer automatically estimate bitrate here. 
+      // All fields are independent as per user request.
       
       return updated;
     });
@@ -363,7 +358,6 @@ export default function CctvCalculatorPage() {
                 cameras: cameraGroup.length,
                 videoStandard: 'PAL',
                 compression: compression,
-                // Use imported bitrate if available, otherwise suggest one
                 bitrate: firstCam.bitrate || calculateSuggestedBitrate(parsedResolution, fps, compression),
                 frameRate: fps,
                 resolution: parsedResolution,
