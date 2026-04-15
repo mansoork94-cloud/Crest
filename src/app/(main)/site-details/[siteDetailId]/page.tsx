@@ -57,30 +57,51 @@ export default function SiteDetailPage() {
     const siteDetailRef = useMemoFirebase(() => doc(firestore, 'siteDetails', siteDetailId), [firestore, siteDetailId]);
     const { data: siteDetail, isLoading: isSiteDetailLoading } = useDoc<SiteDetail>(siteDetailRef);
 
+    const visibleTabs = useMemo(() => {
+        if (!siteDetail) return [];
+        const tabs = [];
+        const isCctv = siteDetail.siteType === 'CCTV' || siteDetail.siteType === 'Both';
+        const isNetworking = siteDetail.siteType === 'Networking' || siteDetail.siteType === 'Both';
+
+        if (isCctv) {
+            tabs.push({ id: 'nvrs', label: 'NVRs', icon: <HardDrive className="h-4 w-4" /> });
+            tabs.push({ id: 'cameras', label: 'Cameras', icon: <Video className="h-4 w-4" /> });
+        }
+        if (isNetworking) {
+            tabs.push({ id: 'network-devices', label: 'Network Devices', icon: <Wifi className="h-4 w-4" /> });
+        }
+        if (isCctv) {
+            tabs.push({ id: 'other-devices', label: 'Other Devices', icon: <Package className="h-4 w-4" /> });
+        }
+        tabs.push({ id: 'attachments', label: 'Attachments', icon: <Paperclip className="h-4 w-4" /> });
+        return tabs;
+    }, [siteDetail]);
+
     useEffect(() => {
+        if (!siteDetail) return;
+
+        const allowedTabs = visibleTabs.map(t => t.id);
         const tabFromUrl = searchParams.get('tab');
         const lastTab = localStorage.getItem(SITE_DETAILS_LAST_TAB_KEY);
 
-        const validTabs = ['nvrs', 'cameras', 'network-devices', 'other-devices', 'attachments'];
-
-        if (tabFromUrl && validTabs.includes(tabFromUrl)) {
+        if (tabFromUrl && allowedTabs.includes(tabFromUrl)) {
             setActiveTab(tabFromUrl);
-        } else if (lastTab && validTabs.includes(lastTab)) {
+        } else if (lastTab && allowedTabs.includes(lastTab)) {
             setActiveTab(lastTab);
-        } else {
-            // Default based on site type
-            if (siteDetail) {
-                if (siteDetail.siteType === 'Networking') {
-                    setActiveTab('network-devices');
-                } else {
-                    setActiveTab('nvrs');
-                }
+        } else if (allowedTabs.length > 0) {
+            // Default based on site type preference
+            if (siteDetail.siteType === 'Networking' && allowedTabs.includes('network-devices')) {
+                setActiveTab('network-devices');
+            } else {
+                setActiveTab(allowedTabs[0]);
             }
         }
-    }, [searchParams, siteDetail]);
+    }, [searchParams, siteDetail, visibleTabs]);
 
     useEffect(() => {
-        localStorage.setItem(SITE_DETAILS_LAST_TAB_KEY, activeTab);
+        if (activeTab) {
+            localStorage.setItem(SITE_DETAILS_LAST_TAB_KEY, activeTab);
+        }
     }, [activeTab]);
 
     // States for camera filtering
@@ -407,23 +428,6 @@ export default function SiteDetailPage() {
     const areOtherDevicesIndeterminate = numSelectedOtherDevices > 0 && !allOtherDevicesSelected;
 
     const isVerified = siteDetail?.verificationStatus === 'Verified';
-
-    const visibleTabs = useMemo(() => {
-        if (!siteDetail) return [];
-        const tabs = [];
-        if (siteDetail.siteType === 'CCTV' || siteDetail.siteType === 'Both') {
-            tabs.push({ id: 'nvrs', label: 'NVRs', icon: <HardDrive className="h-4 w-4" /> });
-            tabs.push({ id: 'cameras', label: 'Cameras', icon: <Video className="h-4 w-4" /> });
-        }
-        if (siteDetail.siteType === 'Networking' || siteDetail.siteType === 'Both') {
-            tabs.push({ id: 'network-devices', label: 'Network Devices', icon: <Wifi className="h-4 w-4" /> });
-        }
-        if (siteDetail.siteType === 'CCTV' || siteDetail.siteType === 'Both') {
-            tabs.push({ id: 'other-devices', label: 'Other Devices', icon: <Package className="h-4 w-4" /> });
-        }
-        tabs.push({ id: 'attachments', label: 'Attachments', icon: <Paperclip className="h-4 w-4" /> });
-        return tabs;
-    }, [siteDetail]);
 
     if (isSiteDetailLoading) {
         return <Skeleton className="h-screen w-full" />;
