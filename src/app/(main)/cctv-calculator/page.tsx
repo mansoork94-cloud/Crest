@@ -218,7 +218,7 @@ export default function CctvCalculatorPage() {
   /**
    * Calculates effective bits per second based on the user's specific strategy.
    * Baseline: 12 FPS, H.265, 1080p.
-   * Formula uses Decimal (Base 1000) standard.
+   * Formula uses Decimal (Base 1000) standard for HDD math.
    */
   const calculateTotalBitsPerSec = (cameraConfigs: CameraConfig[]) => {
     return cameraConfigs.reduce((acc, config) => {
@@ -226,7 +226,7 @@ export default function CctvCalculatorPage() {
       const bit = Number(config.bitrate) || 0;
       const fps = Number(config.frameRate) || 12;
       
-      // Per user strategy: multipliers reflect relative to a baseline where 2048kbps/12fps/H265/1080p on 1TB = 43 days
+      // Per user strategy multipliers relative to baseline (12FPS, H265, 1080p)
       const compressionMultiplier = config.compression === 'H.264' ? 2.0 : 1.0;
       const fpsMultiplier = fps / 12;
       
@@ -235,7 +235,7 @@ export default function CctvCalculatorPage() {
           resolutionMultiplier = 0.444; // Standard pixel density ratio (921,600 / 2,073,600)
       }
 
-      // Calculate effective bitrate in bits per second (using decimal kbps = 1000 bps)
+      // Calculate effective data rate in bits per second
       const effectiveBitrateBps = bit * 1000 * fpsMultiplier * compressionMultiplier * resolutionMultiplier;
 
       return acc + (cams * effectiveBitrateBps);
@@ -247,7 +247,7 @@ export default function CctvCalculatorPage() {
     const recordingHours = Number(nvr.recordingHours) || 0;
     const storageDays = Number(nvr.storageDays) || 0;
 
-    if (bitsPerSec > 0 && recordingHours > 0) {
+    if (bitsPerSec > 0 && recordingHours > 0 && storageDays > 0) {
       // (bits/sec / 8) = bytes/sec
       // bytes/sec * 3600 * hours = bytes/day
       const bytesPerDay = (bitsPerSec / 8) * 3600 * recordingHours;
@@ -257,6 +257,7 @@ export default function CctvCalculatorPage() {
       const totalTb = totalBytesNeeded / 1_000_000_000_000;
       
       // Required raw capacity accounting for 5% system/formatting overhead (95% usable)
+      // This ensures 2048kbps/12fps/H265/1080p results in 43 days on a 1TB drive
       const recommendedRawCapacity = totalTb / 0.95;
       
       return { totalStorageTB: totalTb, usableStorageTB: recommendedRawCapacity, calculatedDays: 0 };

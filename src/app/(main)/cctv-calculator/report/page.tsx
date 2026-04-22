@@ -3,7 +3,7 @@
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Suspense, useMemo } from 'react';
 import { Button } from '@/components/ui/button';
-import { ArrowLeft, Printer, ShieldCheck, Eye, Search, Car, User, HardDrive } from 'lucide-react';
+import { ArrowLeft, Printer, ShieldCheck, Eye, Search, Car, User, HardDrive, Info } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useDoc, useFirestore, useMemoFirebase } from '@/firebase';
@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 // This type should match NvrConfig in the calculator page
 type NvrConfig = {
@@ -275,7 +276,7 @@ function ReportContent() {
                                             <div className="md:col-span-2">
                                                 <p className="text-[9px] uppercase font-black text-muted-foreground tracking-tighter">Recommended Disk Space (Raw)</p>
                                                 <p className="text-xl font-black text-primary">{nvrData.usableStorageTB.toFixed(2)} TB</p>
-                                                <p className="text-[8px] italic text-muted-foreground opacity-70">Incl. 10% formatting/system overhead</p>
+                                                <p className="text-[8px] italic text-muted-foreground opacity-70">Incl. 5% system/formatting overhead</p>
                                             </div>
                                         </div>
                                     )}
@@ -296,7 +297,7 @@ function ReportContent() {
                                             <div>
                                                 <p className="text-[9px] uppercase font-black text-muted-foreground tracking-tighter">Estimated Retention</p>
                                                 <p className="text-xl font-black text-primary">{nvrData.calculatedDays.toFixed(1)} Days</p>
-                                                <p className="text-[8px] italic text-muted-foreground opacity-70">Based on 90% usable disk capacity</p>
+                                                <p className="text-[8px] italic text-muted-foreground opacity-70">Based on 95% usable disk capacity</p>
                                             </div>
                                         </div>
                                     )}
