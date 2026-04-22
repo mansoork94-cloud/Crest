@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -6,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal, Calendar, HardDrive, Check, ChevronsUpDown, Info, Sparkles } from 'lucide-react';
+import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal, Calendar, HardDrive, Check, ChevronsUpDown, Info, Sparkles, Search } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
