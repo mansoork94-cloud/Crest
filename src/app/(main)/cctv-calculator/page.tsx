@@ -5,7 +5,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
-import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal, Calendar, HardDrive, Check, ChevronsUpDown } from 'lucide-react';
+import { Calculator, PlusCircle, Trash2, X, FileText, RefreshCw, GripHorizontal, Calendar, HardDrive, Check, ChevronsUpDown, Info } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from '@/lib/utils';
@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Badge } from '@/components/ui/badge';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type CameraConfig = {
   id: string;
@@ -214,45 +215,62 @@ export default function CctvCalculatorPage() {
     });
   };
 
-  const calculateEffectiveTotalKbps = (cameraConfigs: CameraConfig[]) => {
+  /**
+   * Calculates the raw bit data per second based on absolute bitrate and efficiency factors.
+   * Standard: HDD capacity is Decimal (Base 1000).
+   */
+  const calculateTotalBitsPerSec = (cameraConfigs: CameraConfig[]) => {
     return cameraConfigs.reduce((acc, config) => {
       const cams = Number(config.cameras) || 0;
       const bit = Number(config.bitrate) || 0;
-      const fps = Number(config.frameRate) || 25;
       
-      // Independent factors affecting the calculation
-      const compressionMult = config.compression === 'H.265' ? 0.5 : 1.0;
-      const fpsMult = fps / 25;
-      const resMult = config.resolution === '1280x720' ? 0.44 : 1.0;
+      // Multipliers:
+      // Bitrate entered by user is the actual data rate. 
+      // However, we allow H.265 to act as an efficiency factor if the user implies 
+      // that the entered bitrate is a "baseline" for H.264 quality.
+      const compressionEfficiency = config.compression === 'H.265' ? 0.5 : 1.0;
       
-      return acc + (cams * bit * compressionMult * fpsMult * resMult);
+      // Note: FPS and Resolution are informational here since "Bitrate" is an absolute data rate.
+      // 1 kbps = 1000 bits per second.
+      return acc + (cams * bit * compressionEfficiency * 1000);
     }, 0);
   };
 
   const getCalculatedStorage = (nvr: NvrConfig): Partial<NvrConfig> => {
-    const totalKbps = calculateEffectiveTotalKbps(nvr.cameraConfigs);
+    const bitsPerSec = calculateTotalBitsPerSec(nvr.cameraConfigs);
     const recordingHours = Number(nvr.recordingHours) || 0;
     const storageDays = Number(nvr.storageDays) || 0;
 
-    if (totalKbps > 0 && recordingHours > 0) {
-      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * recordingHours) / (1024 * 1024 * 1024);
-      const totalTb = kbpsToTbPerDay * storageDays;
-      const usableTb = totalTb / 0.9;
-      return { totalStorageTB: totalTb, usableStorageTB: usableTb, calculatedDays: 0 };
+    if (bitsPerSec > 0 && recordingHours > 0) {
+      // (bits/sec / 8) = bytes/sec
+      // bytes/sec * 3600 * hours = bytes/day
+      const bytesPerDay = (bitsPerSec / 8) * 3600 * recordingHours;
+      const totalBytes = bytesPerDay * storageDays;
+      
+      // Hard drives are sold in Decimal Terabytes (10^12)
+      const totalTb = totalBytes / 1_000_000_000_000;
+      
+      // Formatting overhead (approx 10% for system usage)
+      const recommendedRawCapacity = totalTb / 0.9;
+      
+      return { totalStorageTB: totalTb, usableStorageTB: recommendedRawCapacity, calculatedDays: 0 };
     }
     return { totalStorageTB: 0, usableStorageTB: 0, calculatedDays: 0 };
   }
   
   const getCalculatedDays = (nvr: NvrConfig): Partial<NvrConfig> => {
-    const totalKbps = calculateEffectiveTotalKbps(nvr.cameraConfigs);
+    const bitsPerSec = calculateTotalBitsPerSec(nvr.cameraConfigs);
     const recordingHours = Number(nvr.recordingHours) || 0;
-    const availableStorage = Number(nvr.availableStorage) || 0;
+    const availableStorageRawTB = Number(nvr.availableStorage) || 0;
 
-    if (totalKbps > 0 && recordingHours > 0 && availableStorage > 0) {
-      const kbpsToTbPerDay = (totalKbps / 8 * 3600 * recordingHours) / (1024 * 1024 * 1024);
-      if (kbpsToTbPerDay > 0) {
-        const usableStorage = availableStorage * 0.9;
-        const days = usableStorage / kbpsToTbPerDay;
+    if (bitsPerSec > 0 && recordingHours > 0 && availableStorageRawTB > 0) {
+      // Usable bytes on the disk (assuming 90% availability)
+      const usableBytes = (availableStorageRawTB * 1_000_000_000_000) * 0.9;
+      const bytesPerSec = bitsPerSec / 8;
+      const bytesPerDay = bytesPerSec * 3600 * recordingHours;
+      
+      if (bytesPerDay > 0) {
+        const days = usableBytes / bytesPerDay;
         return { calculatedDays: days, totalStorageTB: 0, usableStorageTB: 0 };
       }
     }
@@ -480,7 +498,21 @@ export default function CctvCalculatorPage() {
             </Select>
           </div>
           <div className="grid gap-2">
-            {index === 0 && <Label htmlFor={`bitrate-${config.id}`}>Bitrate (kbps)</Label>}
+            {index === 0 && (
+                <div className="flex items-center gap-1">
+                    <Label htmlFor={`bitrate-${config.id}`}>Bitrate (kbps)</Label>
+                    <TooltipProvider>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                                <p className="text-xs">e.g., 2048 for 2Mbps stream.</p>
+                            </TooltipContent>
+                        </Tooltip>
+                    </TooltipProvider>
+                </div>
+            )}
             <Input
               id={`bitrate-${config.id}`}
               type="number"
@@ -691,7 +723,7 @@ export default function CctvCalculatorPage() {
                                             />
                                         </div>
                                         <div className="grid gap-2">
-                                            <Label htmlFor={`availableStorage-${nvr.id}`}>Available Storage (TB)</Label>
+                                            <Label htmlFor={`availableStorage-${nvr.id}`}>Available Raw Storage (TB)</Label>
                                             <Input id={`availableStorage-${nvr.id}`} type="number" value={nvr.availableStorage} onChange={(e) => updateNvrState(nvr.id, { availableStorage: e.target.value === '' ? '' : Number(e.target.value) })} min="0.1" step="0.1"/>
                                         </div>
                                     </div>
@@ -703,16 +735,28 @@ export default function CctvCalculatorPage() {
                                 </CardContent>
                                 {nvr.calculatedDays > 0 && (
                                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
-                                    <h3 className="text-lg font-semibold">Calculation Results for {nvr.name}</h3>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2">
+                                    <div className="flex items-center gap-2">
+                                        <h3 className="text-lg font-bold">Calculation Results for {nvr.name}</h3>
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                </TooltipTrigger>
+                                                <TooltipContent className="max-w-xs">
+                                                    <p className="text-xs">Formula: (RawTB * 10^12 * 0.9) / ((kbps * 1000 / 8) * 3600 * Hours). HDD capacities follow Decimal standard (Base 1000).</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-lg border p-4 w-full md:w-1/2 bg-muted/10">
                                         <div>
-                                            <p className="text-sm text-muted-foreground">Total Cameras</p>
-                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + (Number(config.cameras) || 0), 0)}</p>
+                                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Total Cameras</p>
+                                            <p className="text-2xl font-black">{nvr.cameraConfigs.reduce((acc, config) => acc + (Number(config.cameras) || 0), 0)}</p>
                                         </div>
                                         <div>
-                                            <p className="text-sm text-muted-foreground">Estimated Recording Days</p>
-                                            <p className="text-2xl font-bold">{nvr.calculatedDays.toFixed(1)} Days</p>
-                                            <p className="text-xs text-muted-foreground">(assumes 90% usable disk space)</p>
+                                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Estimated Retention</p>
+                                            <p className="text-2xl font-black text-primary">{nvr.calculatedDays.toFixed(1)} Days</p>
+                                            <p className="text-[9px] italic text-muted-foreground">(Accounts for 10% disk overhead)</p>
                                         </div>
                                     </div>
                                 </CardFooter>
@@ -758,20 +802,32 @@ export default function CctvCalculatorPage() {
                                 </CardContent>
                                 {nvr.totalStorageTB > 0 && (
                                 <CardFooter className="flex flex-col items-start gap-4 border-t pt-6">
-                                    <h3 className="text-lg font-semibold">Calculation Results for {nvr.name}</h3>
-                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg border p-4 w-full">
+                                    <div className="flex items-center gap-2">
+                                        <h3 className="text-lg font-bold">Calculation Results for {nvr.name}</h3>
+                                        <TooltipProvider>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Info className="h-4 w-4 text-muted-foreground cursor-help" />
+                                                </TooltipTrigger>
+                                                <TooltipContent className="max-w-xs">
+                                                    <p className="text-xs">Formula: ((kbps * 1000 / 8) * 3600 * Hours * Days) / 10^12. Drive results follow Decimal Terabyte standard.</p>
+                                                </TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg border p-4 w-full bg-muted/10">
                                         <div>
-                                            <p className="text-sm text-muted-foreground">Total Cameras</p>
-                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + (Number(config.cameras) || 0), 0)}</p>
+                                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Total Cameras</p>
+                                            <p className="text-2xl font-black">{nvr.cameraConfigs.reduce((acc, config) => acc + (Number(config.cameras) || 0), 0)}</p>
                                         </div>
                                         <div>
-                                            <p className="text-sm text-muted-foreground">Required Net Storage</p>
-                                            <p className="text-2xl font-bold">{nvr.totalStorageTB.toFixed(2)} TB</p>
+                                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Net Data Weight</p>
+                                            <p className="text-2xl font-black">{nvr.totalStorageTB.toFixed(2)} TB</p>
                                         </div>
                                         <div>
-                                            <p className="text-sm text-muted-foreground">Recommended Total Storage</p>
-                                            <p className="text-2xl font-bold">{nvr.usableStorageTB.toFixed(2)} TB</p>
-                                            <p className="text-xs text-muted-foreground">(accounts for ~10% formatting overhead)</p>
+                                            <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Recommended Raw Capacity</p>
+                                            <p className="text-2xl font-black text-primary">{nvr.usableStorageTB.toFixed(2)} TB</p>
+                                            <p className="text-[9px] italic text-muted-foreground">(Incl. 10% system overhead)</p>
                                         </div>
                                     </div>
                                 </CardFooter>
