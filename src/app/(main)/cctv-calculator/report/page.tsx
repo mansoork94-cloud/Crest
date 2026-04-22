@@ -27,7 +27,8 @@ type ReportData = {
 };
 
 /**
- * Synchronized AI-Core Logic - CALIBRATED (V3.1)
+ * Synchronized AI-Core Logic - CALIBRATED (V4.0)
+ * Baseline: 1080p, 12 FPS, H.265 = 1.0 Multiplier
  */
 const getEffectiveBitrate = (config: CameraConfig) => {
     const bit = Number(config.bitrate) || 0;
@@ -40,11 +41,11 @@ const getEffectiveBitrate = (config: CameraConfig) => {
     const fpsFactor = fps / 12;
     
     let resFactor = 1.0;
-    if (res === '1280x720') resFactor = 0.45;
+    if (res === '1280x720') resFactor = 0.5;
     if (res === '2560x1440') resFactor = 2.0;
     if (res === '3840x2160') resFactor = 4.0;
 
-    const complexityFactor = complexity === 'Low' ? 0.75 : complexity === 'High' ? 1.35 : 1.0;
+    const complexityFactor = complexity === 'Low' ? 0.7 : complexity === 'High' ? 1.3 : 1.0;
 
     return bit * resFactor * fpsFactor * compFactor * complexityFactor;
 }
@@ -198,7 +199,7 @@ function ReportContent() {
                                     {nvr.totalStorageTB > 0 ? (
                                         <>
                                             <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Days Goal</span> <span className="font-bold">{nvr.storageDays} Days</span></div>
-                                            <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Net Data</span> <span className="font-bold">{nvr.totalStorageTB.toFixed(2)} TB</span></div>
+                                            <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Net Data (Est)</span> <span className="font-bold">{nvr.totalStorageTB.toFixed(2)} TB</span></div>
                                             <div className="col-span-2 text-right">
                                                 <span className="text-[8px] font-black text-primary uppercase block">Recommended Drive Capacity</span> 
                                                 <span className="text-lg font-black text-primary">{nvr.usableStorageTB.toFixed(2)} TB</span>
@@ -221,7 +222,7 @@ function ReportContent() {
                 })}
 
                 <div className="text-center mt-12 pt-4 border-t border-muted opacity-30 italic text-[7pt] tracking-[0.2em] uppercase">
-                    Crest Intelligent Audit Engine | Verified Technical Document
+                    Crest Intelligent Audit Engine | V4.0 Calibrated
                 </div>
             </div>
         </>
