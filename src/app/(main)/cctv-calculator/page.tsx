@@ -223,6 +223,7 @@ export default function CctvCalculatorPage() {
     return cameraConfigs.reduce((acc, config) => {
       const cams = Number(config.cameras) || 0;
       const bit = Number(config.bitrate) || 0;
+      const fps = Number(config.frameRate) || 25;
       
       // Multipliers:
       // Bitrate entered by user is the actual data rate. 
@@ -230,9 +231,17 @@ export default function CctvCalculatorPage() {
       // that the entered bitrate is a "baseline" for H.264 quality.
       const compressionEfficiency = config.compression === 'H.265' ? 0.5 : 1.0;
       
-      // Note: FPS and Resolution are informational here since "Bitrate" is an absolute data rate.
+      // Resolution factor relative to 1080p
+      let resolutionMultiplier = 1.0;
+      if (config.resolution === '1280x720') {
+          resolutionMultiplier = (1280 * 720) / (1920 * 1080);
+      }
+
+      // Frame rate multiplier relative to 25 fps
+      const fpsMultiplier = fps / 25;
+
       // 1 kbps = 1000 bits per second.
-      return acc + (cams * bit * compressionEfficiency * 1000);
+      return acc + (cams * bit * fpsMultiplier * resolutionMultiplier * compressionEfficiency * 1000);
     }, 0);
   };
 
@@ -818,15 +827,15 @@ export default function CctvCalculatorPage() {
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 rounded-lg border p-4 w-full bg-muted/10">
                                         <div>
                                             <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Total Cameras</p>
-                                            <p className="text-2xl font-black">{nvr.cameraConfigs.reduce((acc, config) => acc + (Number(config.cameras) || 0), 0)}</p>
+                                            <p className="text-2xl font-bold">{nvr.cameraConfigs.reduce((acc, config) => acc + (Number(config.cameras) || 0), 0)}</p>
                                         </div>
                                         <div>
                                             <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Net Data Weight</p>
-                                            <p className="text-2xl font-black">{nvr.totalStorageTB.toFixed(2)} TB</p>
+                                            <p className="text-2xl font-bold">{nvr.totalStorageTB.toFixed(2)} TB</p>
                                         </div>
                                         <div>
                                             <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Recommended Raw Capacity</p>
-                                            <p className="text-2xl font-black text-primary">{nvr.usableStorageTB.toFixed(2)} TB</p>
+                                            <p className="text-2xl font-bold text-primary">{nvr.usableStorageTB.toFixed(2)} TB</p>
                                             <p className="text-[9px] italic text-muted-foreground">(Incl. 10% system overhead)</p>
                                         </div>
                                     </div>
