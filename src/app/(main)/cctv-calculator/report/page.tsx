@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useSearchParams, useRouter } from 'next/navigation';
@@ -26,20 +25,27 @@ type ReportData = {
   siteInfo: SiteInfo;
 };
 
+/**
+ * Synchronized AI-Core Logic
+ */
 const getEffectiveBitrate = (config: CameraConfig) => {
     const bit = Number(config.bitrate) || 0;
-    const fps = Number(config.frameRate) || 25;
-    const compMultiplier = config.compression === 'H.265' ? 0.6 : 1.0;
-    const fpsMultiplier = Math.pow(fps / 25, 0.85);
+    const fps = Number(config.frameRate) || 12;
+    const res = config.resolution;
+    const comp = config.compression;
+    const complexity = config.sceneComplexity;
     
-    let resMultiplier = 1.0;
-    if (config.resolution === '1280x720') resMultiplier = 0.5;
-    if (config.resolution === '2560x1440') resMultiplier = 2.0;
-    if (config.resolution === '3840x2160') resMultiplier = 4.0;
+    const compFactor = comp === 'H.264' ? 2.0 : 1.0;
+    const fpsFactor = fps / 12;
+    
+    let resFactor = 1.0;
+    if (res === '1280x720') resFactor = 0.45;
+    if (res === '2560x1440') resFactor = 2.0;
+    if (res === '3840x2160') resFactor = 4.0;
 
-    const complexityMultiplier = config.sceneComplexity === 'Low' ? 0.7 : config.sceneComplexity === 'High' ? 1.4 : 1.0;
+    const complexityFactor = complexity === 'Low' ? 0.75 : complexity === 'High' ? 1.35 : 1.0;
 
-    return bit * compMultiplier * fpsMultiplier * resMultiplier * complexityMultiplier;
+    return bit * resFactor * fpsFactor * compFactor * complexityFactor;
 }
 
 function ReportContent() {
@@ -89,8 +95,7 @@ function ReportContent() {
                     Back to Calculator
                 </Button>
                 <Button onClick={() => window.print()} className="gap-2">
-                    <Printer className="mr-2 h-4 w-4" />
-                    Print Technical Audit
+                    <Printer className="mr-2 h-4 w-4" /> Print Technical Audit
                 </Button>
             </div>
             <div className="bg-background text-foreground max-w-4xl mx-auto print:p-0">

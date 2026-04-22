@@ -16,9 +16,39 @@ import type { SiteDetail, Camera, NVR, CameraConfig, NvrConfig, SceneComplexity 
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
-import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+
+/**
+ * AI-Core Calculation Logic
+ * Baseline: 1080p, 12 FPS, H.265 = 1.0 Multiplier
+ * Target: 2048 kbps @ 12 FPS @ H.265 @ 1080p on 1TB = ~43 Days (with 5% overhead)
+ */
+const getEffectiveBitrate = (config: CameraConfig) => {
+    const bit = Number(config.bitrate) || 0;
+    const fps = Number(config.frameRate) || 12;
+    const res = config.resolution;
+    const comp = config.compression;
+    const complexity = config.sceneComplexity;
+    
+    // 1. Compression Weight (H.265 is baseline 1.0, H.264 is 2.0x heavier)
+    const compFactor = comp === 'H.264' ? 2.0 : 1.0;
+    
+    // 2. FPS Weight (Linear scaling relative to 12 FPS baseline)
+    const fpsFactor = fps / 12;
+    
+    // 3. Resolution Weight (Pixel density relative to 1080p baseline)
+    let resFactor = 1.0;
+    if (res === '1280x720') resFactor = 0.45;
+    if (res === '2560x1440') resFactor = 2.0;
+    if (res === '3840x2160') resFactor = 4.0;
+
+    // 4. Scene Complexity (Environmental motion factor)
+    const complexityFactor = complexity === 'Low' ? 0.75 : complexity === 'High' ? 1.35 : 1.0;
+
+    // Result is kbps adjusted by AI physical parameters
+    return bit * resFactor * fpsFactor * compFactor * complexityFactor;
+}
 
 const createDefaultCameraConfig = (): CameraConfig => ({
   id: `cam-${Date.now()}-${Math.random()}`,
@@ -37,10 +67,10 @@ const createBlankCameraConfig = (): CameraConfig => ({
   cameraType: '',
   cameras: '',
   videoStandard: '',
-  compression: '',
+  compression: 'H.265',
   bitrate: '',
   frameRate: '',
-  resolution: '',
+  resolution: '1920x1080',
   sceneComplexity: 'Medium',
 });
 
@@ -197,31 +227,15 @@ export default function CctvCalculatorPage() {
     });
   };
 
-  const getEffectiveBitrate = (config: CameraConfig) => {
-    const bit = Number(config.bitrate) || 0;
-    const fps = Number(config.frameRate) || 25;
-    
-    // Multipliers for AI Power Calculation
-    const compMultiplier = config.compression === 'H.265' ? 0.6 : 1.0;
-    const fpsMultiplier = Math.pow(fps / 25, 0.85); // Non-linear scaling for better accuracy
-    
-    let resMultiplier = 1.0;
-    if (config.resolution === '1280x720') resMultiplier = 0.5;
-    if (config.resolution === '2560x1440') resMultiplier = 2.0;
-    if (config.resolution === '3840x2160') resMultiplier = 4.0;
-
-    const complexityMultiplier = config.sceneComplexity === 'Low' ? 0.7 : config.sceneComplexity === 'High' ? 1.4 : 1.0;
-
-    return bit * compMultiplier * fpsMultiplier * resMultiplier * complexityMultiplier;
-  }
-
   const calculateStorageMetrics = (nvr: NvrConfig) => {
     const totalEffectiveBps = nvr.cameraConfigs.reduce((acc, config) => {
       const qty = Number(config.cameras) || 0;
+      // Get the adjusted kbps based on AI physical parameters
       return acc + (qty * getEffectiveBitrate(config) * 1000);
     }, 0);
 
     const recordingHours = Number(nvr.recordingHours) || 24;
+    // (Bits per second / 8) * 3600 (sec to hr) * Recording Hours
     const bytesPerDay = (totalEffectiveBps / 8) * 3600 * recordingHours;
     
     return { bytesPerDay, totalEffectiveBps };
@@ -236,7 +250,8 @@ export default function CctvCalculatorPage() {
     
     const totalBytesNeeded = bytesPerDay * storageDays;
     const totalTb = totalBytesNeeded / 1_000_000_000_000;
-    const rawCapacityNeeded = totalTb / 0.92; // 8% system/formatting overhead
+    // Hardware recommendation includes 5% safety/formatting overhead
+    const rawCapacityNeeded = totalTb / 0.95;
 
     updateNvrState(nvrId, { totalStorageTB: totalTb, usableStorageTB: rawCapacityNeeded, calculatedDays: 0 });
   };
@@ -247,7 +262,8 @@ export default function CctvCalculatorPage() {
     
     const { bytesPerDay } = calculateStorageMetrics(nvr);
     const availableRawTB = Number(nvr.availableStorage) || 1;
-    const usableBytes = (availableRawTB * 1_000_000_000_000) * 0.92;
+    // Usable bytes accounting for system overhead
+    const usableBytes = (availableRawTB * 1_000_000_000_000) * 0.95;
 
     if (bytesPerDay > 0) {
       const days = usableBytes / bytesPerDay;
@@ -276,7 +292,7 @@ export default function CctvCalculatorPage() {
             videoStandard: 'PAL',
             compression: c.encoding || 'H.265',
             bitrate: c.bitrate || 2048,
-            frameRate: c.frameRate || 15,
+            frameRate: c.frameRate || 12,
             resolution: parseResolution(c.resolution) || '1920x1080',
             sceneComplexity: 'Medium'
         }));
@@ -498,7 +514,7 @@ export default function CctvCalculatorPage() {
                                         <div className="p-3 bg-background border rounded-md text-center">
                                             <p className="text-[10px] uppercase font-black text-muted-foreground">Recommended Disk Capacity</p>
                                             <p className="text-2xl font-black text-primary">{nvr.usableStorageTB.toFixed(2)} TB</p>
-                                            <p className="text-[9px] italic text-muted-foreground">Includes system formatting overhead</p>
+                                            <p className="text-[9px] italic text-muted-foreground">Includes hardware safety overhead (5%)</p>
                                         </div>
                                     )}
                                 </CardContent>
@@ -511,7 +527,7 @@ export default function CctvCalculatorPage() {
       </Card>
 
       <footer className="text-center py-6 opacity-30">
-          <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest Intelligent Audit System | V2.0 AI-Core</p>
+          <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest Intelligent Audit System | V3.0 AI-Core</p>
       </footer>
     </div>
   );
