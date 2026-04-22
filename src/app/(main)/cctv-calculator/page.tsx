@@ -17,6 +17,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Tooltip, TooltipProvider, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 
 const createDefaultCameraConfig = (): CameraConfig => ({
   id: `cam-${Date.now()}-${Math.random()}`,
@@ -83,7 +85,6 @@ export default function CctvCalculatorPage() {
   });
   
   const [activeNvrId, setActiveNvrId] = useState<string>(nvrs[0].id);
-  const [draggedNvrId, setDraggedNvrId] = useState<string | null>(null);
   const router = useRouter();
   const firestore = useFirestore();
   const { toast } = useToast();
@@ -453,7 +454,7 @@ export default function CctvCalculatorPage() {
                             {renderCameraConfigRows(nvr)}
                         </div>
 
-                        <Separator className="opacity-50" />
+                        <Separator className="my-8" />
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <Card className="shadow-none bg-muted/10 border-dashed">
@@ -515,5 +516,3 @@ export default function CctvCalculatorPage() {
     </div>
   );
 }
-
-const Separator = ({ className }: { className?: string }) => <div className={cn("h-px w-full bg-border", className)} />;
