@@ -834,3 +834,28 @@ export type PPMReport = {
   clientSignature?: string;
 };
 
+export type SceneComplexity = 'Low' | 'Medium' | 'High';
+
+export type CameraConfig = {
+  id: string;
+  cameraType: string;
+  cameras: number | string;
+  videoStandard: string;
+  compression: string;
+  bitrate: number | string;
+  frameRate: number | string;
+  resolution: string;
+  sceneComplexity: SceneComplexity;
+};
+
+export type NvrConfig = {
+  id: string;
+  name: string;
+  cameraConfigs: CameraConfig[];
+  storageDays: number | string;
+  totalStorageTB: number;
+  usableStorageTB: number;
+  availableStorage: number | string;
+  calculatedDays: number;
+  recordingHours: number | string;
+};
