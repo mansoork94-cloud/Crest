@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
+import { Badge } from '@/components/ui/badge';
 
 type SiteInfo = {
   name: string;
@@ -26,7 +27,7 @@ type ReportData = {
 };
 
 /**
- * Synchronized AI-Core Logic
+ * Synchronized AI-Core Logic - CALIBRATED (V3.1)
  */
 const getEffectiveBitrate = (config: CameraConfig) => {
     const bit = Number(config.bitrate) || 0;

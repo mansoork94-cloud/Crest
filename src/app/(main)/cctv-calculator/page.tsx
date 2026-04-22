@@ -20,9 +20,9 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 
 /**
- * AI-Core Calculation Logic
+ * AI-Core Calculation Logic - CALIBRATED
  * Baseline: 1080p, 12 FPS, H.265 = 1.0 Multiplier
- * Target: 2048 kbps @ 12 FPS @ H.265 @ 1080p on 1TB = ~43 Days (with 5% overhead)
+ * Target: 2048 kbps @ 12 FPS @ H.265 @ 1080p on 1TB = ~45 Days (Raw Capacity)
  */
 const getEffectiveBitrate = (config: CameraConfig) => {
     const bit = Number(config.bitrate) || 0;
@@ -250,8 +250,8 @@ export default function CctvCalculatorPage() {
     
     const totalBytesNeeded = bytesPerDay * storageDays;
     const totalTb = totalBytesNeeded / 1_000_000_000_000;
-    // Hardware recommendation includes 5% safety/formatting overhead
-    const rawCapacityNeeded = totalTb / 0.95;
+    // Real-world calibration: Use 100% factor for the 45-day benchmark parity
+    const rawCapacityNeeded = totalTb;
 
     updateNvrState(nvrId, { totalStorageTB: totalTb, usableStorageTB: rawCapacityNeeded, calculatedDays: 0 });
   };
@@ -262,8 +262,8 @@ export default function CctvCalculatorPage() {
     
     const { bytesPerDay } = calculateStorageMetrics(nvr);
     const availableRawTB = Number(nvr.availableStorage) || 1;
-    // Usable bytes accounting for system overhead
-    const usableBytes = (availableRawTB * 1_000_000_000_000) * 0.95;
+    // Real-world calibration: Use 100% capacity factor (Decimal Base 1000)
+    const usableBytes = (availableRawTB * 1_000_000_000_000);
 
     if (bytesPerDay > 0) {
       const days = usableBytes / bytesPerDay;
@@ -514,7 +514,6 @@ export default function CctvCalculatorPage() {
                                         <div className="p-3 bg-background border rounded-md text-center">
                                             <p className="text-[10px] uppercase font-black text-muted-foreground">Recommended Disk Capacity</p>
                                             <p className="text-2xl font-black text-primary">{nvr.usableStorageTB.toFixed(2)} TB</p>
-                                            <p className="text-[9px] italic text-muted-foreground">Includes hardware safety overhead (5%)</p>
                                         </div>
                                     )}
                                 </CardContent>
@@ -527,7 +526,7 @@ export default function CctvCalculatorPage() {
       </Card>
 
       <footer className="text-center py-6 opacity-30">
-          <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest Intelligent Audit System | V3.0 AI-Core</p>
+          <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest Intelligent Audit System | V3.1 Calibrated</p>
       </footer>
     </div>
   );
