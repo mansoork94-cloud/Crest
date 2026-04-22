@@ -49,7 +49,7 @@ const createDefaultCameraConfig = (): CameraConfig => ({
   videoStandard: 'PAL',
   compression: 'H.265',
   bitrate: 2048,
-  frameRate: 25,
+  frameRate: 12,
   resolution: '1920x1080',
 });
 
@@ -216,32 +216,29 @@ export default function CctvCalculatorPage() {
   };
 
   /**
-   * Calculates the raw bit data per second based on absolute bitrate and efficiency factors.
-   * Standard: HDD capacity is Decimal (Base 1000).
+   * Calculates effective bits per second based on the user's specific strategy.
+   * Baseline: 12 FPS, H.265, 1080p.
+   * Formula uses Decimal (Base 1000) standard.
    */
   const calculateTotalBitsPerSec = (cameraConfigs: CameraConfig[]) => {
     return cameraConfigs.reduce((acc, config) => {
       const cams = Number(config.cameras) || 0;
       const bit = Number(config.bitrate) || 0;
-      const fps = Number(config.frameRate) || 25;
+      const fps = Number(config.frameRate) || 12;
       
-      // Multipliers:
-      // Bitrate entered by user is the actual data rate. 
-      // However, we allow H.265 to act as an efficiency factor if the user implies 
-      // that the entered bitrate is a "baseline" for H.264 quality.
-      const compressionEfficiency = config.compression === 'H.265' ? 0.5 : 1.0;
+      // Per user strategy: multipliers reflect relative to a baseline where 2048kbps/12fps/H265/1080p on 1TB = 43 days
+      const compressionMultiplier = config.compression === 'H.264' ? 2.0 : 1.0;
+      const fpsMultiplier = fps / 12;
       
-      // Resolution factor relative to 1080p
       let resolutionMultiplier = 1.0;
       if (config.resolution === '1280x720') {
-          resolutionMultiplier = (1280 * 720) / (1920 * 1080);
+          resolutionMultiplier = 0.444; // Standard pixel density ratio (921,600 / 2,073,600)
       }
 
-      // Frame rate multiplier relative to 25 fps
-      const fpsMultiplier = fps / 25;
+      // Calculate effective bitrate in bits per second (using decimal kbps = 1000 bps)
+      const effectiveBitrateBps = bit * 1000 * fpsMultiplier * compressionMultiplier * resolutionMultiplier;
 
-      // 1 kbps = 1000 bits per second.
-      return acc + (cams * bit * fpsMultiplier * resolutionMultiplier * compressionEfficiency * 1000);
+      return acc + (cams * effectiveBitrateBps);
     }, 0);
   };
 
@@ -254,13 +251,13 @@ export default function CctvCalculatorPage() {
       // (bits/sec / 8) = bytes/sec
       // bytes/sec * 3600 * hours = bytes/day
       const bytesPerDay = (bitsPerSec / 8) * 3600 * recordingHours;
-      const totalBytes = bytesPerDay * storageDays;
+      const totalBytesNeeded = bytesPerDay * storageDays;
       
-      // Hard drives are sold in Decimal Terabytes (10^12)
-      const totalTb = totalBytes / 1_000_000_000_000;
+      // Convert to Decimal Terabytes (10^12)
+      const totalTb = totalBytesNeeded / 1_000_000_000_000;
       
-      // Formatting overhead (approx 10% for system usage)
-      const recommendedRawCapacity = totalTb / 0.9;
+      // Required raw capacity accounting for 5% system/formatting overhead (95% usable)
+      const recommendedRawCapacity = totalTb / 0.95;
       
       return { totalStorageTB: totalTb, usableStorageTB: recommendedRawCapacity, calculatedDays: 0 };
     }
@@ -270,13 +267,12 @@ export default function CctvCalculatorPage() {
   const getCalculatedDays = (nvr: NvrConfig): Partial<NvrConfig> => {
     const bitsPerSec = calculateTotalBitsPerSec(nvr.cameraConfigs);
     const recordingHours = Number(nvr.recordingHours) || 0;
-    const availableStorageRawTB = Number(nvr.availableStorage) || 0;
+    const availableRawTB = Number(nvr.availableStorage) || 0;
 
-    if (bitsPerSec > 0 && recordingHours > 0 && availableStorageRawTB > 0) {
-      // Usable bytes on the disk (assuming 90% availability)
-      const usableBytes = (availableStorageRawTB * 1_000_000_000_000) * 0.9;
-      const bytesPerSec = bitsPerSec / 8;
-      const bytesPerDay = bytesPerSec * 3600 * recordingHours;
+    if (bitsPerSec > 0 && recordingHours > 0 && availableRawTB > 0) {
+      // Usable capacity in bytes (95% of raw drive size per user strategy)
+      const usableBytes = (availableRawTB * 1_000_000_000_000) * 0.95;
+      const bytesPerDay = (bitsPerSec / 8) * 3600 * recordingHours;
       
       if (bytesPerDay > 0) {
         const days = usableBytes / bytesPerDay;
@@ -350,7 +346,7 @@ export default function CctvCalculatorPage() {
                 camera.level || 'default',
                 camera.encoding || 'H.265',
                 camera.bitrate || 2048,
-                camera.frameRate || 25,
+                camera.frameRate || 12,
                 parsedResolution,
             ].join('|');
             
@@ -364,7 +360,7 @@ export default function CctvCalculatorPage() {
         const cameraConfigs: CameraConfig[] = Object.values(groupedCameras).map(cameraGroup => {
             const firstCam = cameraGroup[0];
             const parsedResolution = parseResolution(firstCam.resolution) || '1920x1080';
-            const fps = firstCam.frameRate || 25;
+            const fps = firstCam.frameRate || 12;
             const compression = firstCam.encoding === 'H.264+' ? 'H.264' : firstCam.encoding || 'H.265';
 
             return {
@@ -516,7 +512,7 @@ export default function CctvCalculatorPage() {
                                 <Info className="h-3.5 w-3.5 text-muted-foreground cursor-help" />
                             </TooltipTrigger>
                             <TooltipContent>
-                                <p className="text-xs">e.g., 2048 for 2Mbps stream.</p>
+                                <p className="text-xs">Individual stream bitrate.</p>
                             </TooltipContent>
                         </Tooltip>
                     </TooltipProvider>
@@ -752,7 +748,7 @@ export default function CctvCalculatorPage() {
                                                     <Info className="h-4 w-4 text-muted-foreground cursor-help" />
                                                 </TooltipTrigger>
                                                 <TooltipContent className="max-w-xs">
-                                                    <p className="text-xs">Formula: (RawTB * 10^12 * 0.9) / ((kbps * 1000 / 8) * 3600 * Hours). HDD capacities follow Decimal standard (Base 1000).</p>
+                                                    <p className="text-xs">Formula calibrated to user strategy: (RawTB * 10^12 * 0.95 usable) / ((kbps_eff / 8) * 3600 * Hours). Baseline: 12 FPS, H.265.</p>
                                                 </TooltipContent>
                                             </Tooltip>
                                         </TooltipProvider>
@@ -765,7 +761,7 @@ export default function CctvCalculatorPage() {
                                         <div>
                                             <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Estimated Retention</p>
                                             <p className="text-2xl font-black text-primary">{nvr.calculatedDays.toFixed(1)} Days</p>
-                                            <p className="text-[9px] italic text-muted-foreground">(Accounts for 10% disk overhead)</p>
+                                            <p className="text-[9px] italic text-muted-foreground">(Accounts for 5% disk overhead)</p>
                                         </div>
                                     </div>
                                 </CardFooter>
@@ -819,7 +815,7 @@ export default function CctvCalculatorPage() {
                                                     <Info className="h-4 w-4 text-muted-foreground cursor-help" />
                                                 </TooltipTrigger>
                                                 <TooltipContent className="max-w-xs">
-                                                    <p className="text-xs">Formula: ((kbps * 1000 / 8) * 3600 * Hours * Days) / 10^12. Drive results follow Decimal Terabyte standard.</p>
+                                                    <p className="text-xs">Storage needed = (kbps_eff * 1000 / 8 * 3600 * Hours * Days) / 10^12. Baseline: 12 FPS, H.265.</p>
                                                 </TooltipContent>
                                             </Tooltip>
                                         </TooltipProvider>
@@ -836,7 +832,7 @@ export default function CctvCalculatorPage() {
                                         <div>
                                             <p className="text-[10px] uppercase font-black text-muted-foreground tracking-widest">Recommended Raw Capacity</p>
                                             <p className="text-2xl font-bold text-primary">{nvr.usableStorageTB.toFixed(2)} TB</p>
-                                            <p className="text-[9px] italic text-muted-foreground">(Incl. 10% system overhead)</p>
+                                            <p className="text-[9px] italic text-muted-foreground">(Incl. 5% system overhead)</p>
                                         </div>
                                     </div>
                                 </CardFooter>
