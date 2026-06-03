@@ -1,10 +1,11 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Eye, Printer, FileText, Search } from 'lucide-react';
 import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import type { Client, Project, AMC, Appointment, Ticket, ProjectHandover } from '@/lib/types';
@@ -20,6 +21,7 @@ export default function ReportByClientPage() {
     const [startDate, setStartDate] = useState<string>(format(subDays(new Date(), 30), 'yyyy-MM-dd'));
     const [endDate, setEndDate] = useState<string>(format(new Date(), 'yyyy-MM-dd'));
     const [selectedClientId, setSelectedClientId] = useState<string>('');
+    const [searchTerm, setSearchTerm] = useState('');
 
     const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
     const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
@@ -44,7 +46,7 @@ export default function ReportByClientPage() {
     const clientReportData = useMemo(() => {
         if (isLoading || !startDate || !endDate || !clients || !projects || !amcs || !appointments || !tickets || !allHandovers) return [];
 
-        let range;
+        let range: Interval;
         try {
             const start = new Date(startDate);
             const end = new Date(endDate);
@@ -108,25 +110,36 @@ export default function ReportByClientPage() {
             };
         }).filter((item): item is NonNullable<typeof item> => item !== null);
 
+        if (searchTerm) {
+            const lower = searchTerm.toLowerCase();
+            return report.filter(r => r.clientName.toLowerCase().includes(lower)).sort((a, b) => a.clientName.localeCompare(b.clientName));
+        }
+
         return report.sort((a, b) => a.clientName.localeCompare(b.clientName));
 
-    }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId, allHandovers]);
+    }, [clients, projects, amcs, appointments, tickets, isLoading, startDate, endDate, selectedClientId, allHandovers, searchTerm]);
 
     return (
-        <div>
-            <Button variant="ghost" asChild className="mb-6">
-                <Link href="/reports">
-                    <ArrowLeft />
-                    Back to Reports
-                </Link>
-            </Button>
+        <div className="space-y-6">
+            <div className="flex justify-between items-center">
+                <Button variant="ghost" asChild>
+                    <Link href="/reports">
+                        <ArrowLeft className="mr-2 h-4 w-4" />
+                        Back to Reports
+                    </Link>
+                </Button>
+            </div>
+
             <Card>
                 <CardHeader>
-                    <CardTitle>Report by Client</CardTitle>
-                    <CardDescription>A summary of client activity within the selected date range.</CardDescription>
+                    <CardTitle className="flex items-center gap-2">
+                        <FileText className="h-5 w-5 text-primary" />
+                        Client Operational Audit
+                    </CardTitle>
+                    <CardDescription>Generate and view full transaction details for client organizations.</CardDescription>
                 </CardHeader>
-                <CardContent>
-                    <div className="flex flex-col md:flex-row items-end gap-4 mb-6">
+                <CardContent className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                         <div className="grid gap-2">
                             <Label htmlFor="start-date">Start Date</Label>
                             <Input id="start-date" type="date" value={startDate} onChange={e => setStartDate(e.target.value)} />
@@ -136,9 +149,9 @@ export default function ReportByClientPage() {
                             <Input id="end-date" type="date" value={endDate} onChange={e => setEndDate(e.target.value)} />
                         </div>
                         <div className="grid gap-2">
-                            <Label htmlFor="client-select">Client</Label>
+                            <Label htmlFor="client-select">Specific Client</Label>
                             <Select value={selectedClientId} onValueChange={(value) => setSelectedClientId(value === 'all' ? '' : value)}>
-                                <SelectTrigger id="client-select" className="w-[200px]">
+                                <SelectTrigger id="client-select">
                                     <SelectValue placeholder="All Clients" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -149,6 +162,15 @@ export default function ReportByClientPage() {
                                 </SelectContent>
                             </Select>
                         </div>
+                        <div className="relative w-full">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Search by client name..."
+                                value={searchTerm}
+                                onChange={(e) => setSearchTerm(e.target.value)}
+                                className="pl-8"
+                            />
+                        </div>
                     </div>
 
                     {isLoading ? (
@@ -158,33 +180,44 @@ export default function ReportByClientPage() {
                             <Skeleton className="h-10 w-full" />
                         </div>
                     ) : (
-                        <div className="rounded-md border">
+                        <div className="rounded-md border overflow-hidden">
                             <Table>
-                                <TableHeader>
+                                <TableHeader className="bg-muted/50">
                                     <TableRow>
-                                        <TableHead>Client Name</TableHead>
-                                        <TableHead className="text-center">Total Projects</TableHead>
-                                        <TableHead className="text-center">Active Projects</TableHead>
-                                        <TableHead className="text-center">Accomplished Projects</TableHead>
-                                        <TableHead className="text-center">AMC</TableHead>
-                                        <TableHead className="text-center">Appointments</TableHead>
-                                        <TableHead className="text-center">Tickets Created</TableHead>
+                                        <TableHead className="font-bold">Client Name</TableHead>
+                                        <TableHead className="text-center font-bold">Projects</TableHead>
+                                        <TableHead className="text-center font-bold">Active / Done</TableHead>
+                                        <TableHead className="text-center font-bold">AMC</TableHead>
+                                        <TableHead className="text-center font-bold">Appt</TableHead>
+                                        <TableHead className="text-center font-bold">Tickets</TableHead>
+                                        <TableHead className="text-right font-bold">Actions</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {clientReportData.length > 0 ? clientReportData.map(data => (
                                         <TableRow key={data.clientId}>
-                                            <TableCell className="font-medium">{data.clientName}</TableCell>
-                                            <TableCell className="text-center">{data.totalProjects > 0 ? data.totalProjects : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.activeProjectsCount > 0 ? data.activeProjectsCount : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.accomplishedProjectsCount > 0 ? data.accomplishedProjectsCount : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.amcsCount > 0 ? data.amcsCount : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.appointmentsCount > 0 ? data.appointmentsCount : '-'}</TableCell>
-                                            <TableCell className="text-center">{data.ticketsCount > 0 ? data.ticketsCount : '-'}</TableCell>
+                                            <TableCell className="font-bold">{data.clientName}</TableCell>
+                                            <TableCell className="text-center">{data.totalProjects}</TableCell>
+                                            <TableCell className="text-center">
+                                                <span className="text-blue-600 font-bold">{data.activeProjectsCount}</span>
+                                                <span className="mx-1 text-muted-foreground">/</span>
+                                                <span className="text-green-600 font-bold">{data.accomplishedProjectsCount}</span>
+                                            </TableCell>
+                                            <TableCell className="text-center">{data.amcsCount}</TableCell>
+                                            <TableCell className="text-center">{data.appointmentsCount}</TableCell>
+                                            <TableCell className="text-center">{data.ticketsCount}</TableCell>
+                                            <TableCell className="text-right">
+                                                <Button variant="ghost" size="sm" asChild>
+                                                    <Link href={`/reports/by-client/${data.clientId}?startDate=${startDate}&endDate=${endDate}`}>
+                                                        <Eye className="h-4 w-4 mr-2" />
+                                                        View Full Audit
+                                                    </Link>
+                                                </Button>
+                                            </TableCell>
                                         </TableRow>
                                     )) : (
                                         <TableRow>
-                                            <TableCell colSpan={7} className="text-center h-24">No activity found for the selected period.</TableCell>
+                                            <TableCell colSpan={7} className="text-center h-24 text-muted-foreground italic">No client transactions found for the selected criteria.</TableCell>
                                         </TableRow>
                                     )}
                                 </TableBody>
