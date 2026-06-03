@@ -12,7 +12,7 @@ import {
   Calendar, CalendarPlus, MapPin, ClipboardList, Clock, 
   LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, 
   PlusCircle, Package, ChevronRight, BarChart3, Users,
-  TrendingUp, ArrowUpRight, ArrowDownRight, Zap, ListTodo, ShieldAlert, BadgeCheck, ClipboardCheck
+  TrendingUp, ArrowUpRight, ArrowDownRight, Zap, ListTodo, ShieldAlert, BadgeCheck, ClipboardCheck, FileText, UserCheck, UserMinus
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
@@ -24,6 +24,14 @@ import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
+import { Separator } from '@/components/ui/separator';
+import { Progress } from '@/components/ui/progress';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import {
   Bar,
   BarChart,
@@ -421,12 +429,18 @@ export default function DashboardPage() {
                             <div className="flex flex-wrap gap-2">
                                 {allUsers?.filter(u => u.dutyStatus === 'on-vacation' && u.role !== 'client').map(u => (
                                     <TooltipProvider key={u.uid}>
-                                        <RechartsTooltip>
-                                            <Avatar className="h-8 w-8 border grayscale">
-                                                <AvatarImage src={u.photoURL || undefined} />
-                                                <AvatarFallback className="text-[10px]">{u.displayName?.charAt(0)}</AvatarFallback>
-                                            </Avatar>
-                                        </RechartsTooltip>
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <Avatar className="h-8 w-8 border grayscale">
+                                                    <AvatarImage src={u.photoURL || undefined} />
+                                                    <AvatarFallback className="text-[10px]">{u.displayName?.charAt(0)}</AvatarFallback>
+                                                </Avatar>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                <p className="text-xs font-bold">{u.displayName || u.email}</p>
+                                                <p className="text-[10px] uppercase font-black opacity-60">On Vacation</p>
+                                            </TooltipContent>
+                                        </Tooltip>
                                     </TooltipProvider>
                                 ))}
                                 {allUsers?.filter(u => u.dutyStatus === 'on-vacation' && u.role !== 'client').length === 0 && (
@@ -444,7 +458,7 @@ export default function DashboardPage() {
                                             <AvatarImage src={u.photoURL || undefined} />
                                             <AvatarFallback className="text-[8px]">{u.displayName?.charAt(0)}</AvatarFallback>
                                         </Avatar>
-                                        <span className="text-[11px] font-bold truncate max-w-[100px]">{u.displayName}</span>
+                                        <span className="text-11px font-bold truncate max-w-[100px]">{u.displayName}</span>
                                     </div>
                                     <span className="text-[9px] text-muted-foreground italic font-medium">{formatDistanceToNow(new Date(u.lastLoginAt!), { addSuffix: true })}</span>
                                 </div>
@@ -542,7 +556,7 @@ export default function DashboardPage() {
     );
   }
 
-  // Fallback for Client Users (Existing Logic)
+  // Fallback for Client Users
   const chartData = useMemo(() => {
     if (!projects || !isClient) return [];
     return projects.map(p => {
@@ -592,6 +606,7 @@ export default function DashboardPage() {
                     <div className="text-xl font-bold">{tickets?.filter(t => t.status !== 'Closed' && t.status !== 'Resolved').length || 0}</div>
                     <Link href="/tickets" className="text-[10px] text-primary hover:underline">Support desk</Link>
                 </CardContent>
+            </Card>
 
             {isClient && chartData.length > 0 && (
                 <Card className="md:col-span-2">
@@ -674,4 +689,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
