@@ -1,8 +1,7 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile, AMC, UserProfile, Schedule, Project, Troubleshooting } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -53,6 +52,7 @@ import {
 import {
   ChartConfig,
   ChartContainer,
+  ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
 
@@ -606,4 +606,3 @@ export default function DashboardPage() {
     </div>
   );
 }
-
