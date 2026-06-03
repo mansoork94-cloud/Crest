@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, useMemo } from 'react';
@@ -208,7 +209,52 @@ export default function UsersPage() {
               description: error.message,
           });
       }
-  }
+  };
+
+  const handleBatchResign = async () => {
+    if (!firestore || !currentUserProfile || selectedUserIds.length === 0) return;
+    
+    const batch = writeBatch(firestore);
+    const usersToUpdate = selectedUserIds.filter(id => id !== currentUserProfile.uid);
+    const selfResignAttempt = selectedUserIds.some(id => id === currentUserProfile.uid);
+
+    if (selfResignAttempt && usersToUpdate.length < selectedUserIds.length) {
+        toast({
+            variant: 'destructive',
+            title: 'Action Partially Forbidden',
+            description: 'You cannot mark yourself as resigned from this panel. Please use your profile settings.',
+        });
+    }
+
+    if (usersToUpdate.length === 0) {
+      setSelectedUserIds([]);
+      return;
+    }
+
+    usersToUpdate.forEach(userId => {
+        const userDocRef = doc(firestore, 'users', userId);
+        batch.update(userDocRef, { 
+            jobType: 'Resigned',
+            status: 'disabled',
+            updatedAt: new Date().toISOString()
+        });
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Action Successful',
+            description: `${usersToUpdate.length} user(s) have been marked as Resigned and their accounts disabled.`
+        });
+        setSelectedUserIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Action Failed',
+            description: error.message,
+        });
+    }
+  };
 
   const handleBatchDelete = async () => {
       if (!firestore || !currentUserProfile) return;
@@ -343,7 +389,7 @@ export default function UsersPage() {
                   <div>
                     <div className="flex items-center gap-2">
                         <p className="font-medium">{user.displayName || 'No Name'}</p>
-                        {isInactive && <Badge variant="outline" className="text-[8px] h-3.5 bg-muted uppercase px-1">Inactive</Badge>}
+                        {isInactive && <Badge variant="outline" className="text-[8px] h-3.5 bg-muted uppercase px-1">{user.jobType}</Badge>}
                     </div>
                     <p className="text-sm text-muted-foreground">{user.email}</p>
                   </div>
@@ -421,27 +467,33 @@ export default function UsersPage() {
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <Button variant="outline" size="sm" className="gap-2">
-                            Update Duty <ChevronDown className="h-4 w-4" />
+                            Update Account <ChevronDown className="h-4 w-4" />
                         </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
+                        <DropdownMenuLabel>Employment Status</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={handleBatchResign} className="text-destructive">
+                            <UserX className="mr-2 h-4 w-4" /> Mark as Resigned
+                        </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>Duty Status</DropdownMenuLabel>
                         <DropdownMenuItem onClick={() => handleBatchDutyUpdate('on-duty')}>
                             <Briefcase className="mr-2 h-4 w-4 text-green-600" /> Set On Duty
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleBatchDutyUpdate('on-vacation')}>
                             <Plane className="mr-2 h-4 w-4 text-amber-600" /> Set On Vacation
                         </DropdownMenuItem>
+                        <DropdownMenuSeparator />
+                        <DropdownMenuLabel>Access Status</DropdownMenuLabel>
+                        <DropdownMenuItem onClick={() => handleBatchStatusUpdate('active')}>
+                            <Check className="mr-2 h-4 w-4 text-green-600" /> Enable Account
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={() => handleBatchStatusUpdate('disabled')}>
+                            <X className="mr-2 h-4 w-4 text-amber-600" /> Disable Account
+                        </DropdownMenuItem>
                     </DropdownMenuContent>
                 </DropdownMenu>
                 <Separator orientation="vertical" className="h-6 mx-1" />
-                <Button variant="outline" size="sm" onClick={() => handleBatchStatusUpdate('active')}>
-                    <Check className="mr-2 h-4 w-4" />
-                    Enable
-                </Button>
-                <Button variant="outline" size="sm" onClick={() => handleBatchStatusUpdate('disabled')}>
-                    <X className="mr-2 h-4 w-4" />
-                    Disable
-                </Button>
                  <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
                     <Trash2 className="mr-2 h-4 w-4" />
                     Delete

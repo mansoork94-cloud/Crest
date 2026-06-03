@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef } from 'react';
@@ -7,13 +8,13 @@ import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase
 import { doc, updateDoc, collection } from 'firebase/firestore';
 import type { UserProfile, UserRole, UserStatus, UserGender, UserJobType, UserJobTitle, Client, Project, ProjectMember, UserDutyStatus } from '@/lib/types';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -36,6 +37,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const roles: UserRole[] = ['admin', 'manager', 'staff', 'sales', 'client'];
 const statuses: UserStatus[] = ['active', 'disabled'];
@@ -84,6 +95,7 @@ export default function EditUserPage() {
   const [projectIds, setProjectIds] = useState<string[]>([]);
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
+  const [showResignConfirm, setShowResignConfirm] = useState(false);
 
   // Camera states
   const [showCamera, setShowCamera] = useState(false);
@@ -353,6 +365,25 @@ export default function EditUserPage() {
       });
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleResignUser = async () => {
+    if (!userDocRef || !userToEdit) return;
+    setIsSaving(true);
+    try {
+        await updateDoc(userDocRef, {
+            jobType: 'Resigned',
+            status: 'disabled',
+            updatedAt: new Date().toISOString(),
+        });
+        toast({ title: 'User Resigned', description: 'User has been marked as Resigned and account disabled.' });
+        router.push('/users');
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } finally {
+        setIsSaving(false);
+        setShowResignConfirm(false);
     }
   };
 
@@ -716,7 +747,7 @@ export default function EditUserPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg">Security Actions</CardTitle>
+                        <CardTitle className="text-lg">Security & Status</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <Button type="button" variant="outline" className="w-full" onClick={handlePasswordReset}>
@@ -731,6 +762,24 @@ export default function EditUserPage() {
                         >
                             {isSendingTest ? 'Sending...' : 'Send Test Notification'}
                         </Button>
+                        <Separator />
+                        <div className="pt-2">
+                             {!isInactive ? (
+                                <Button 
+                                    type="button" 
+                                    variant="destructive" 
+                                    className="w-full gap-2"
+                                    onClick={() => setShowResignConfirm(true)}
+                                >
+                                    <UserX className="h-4 w-4" /> Mark as Resigned
+                                </Button>
+                             ) : (
+                                <div className="p-3 bg-muted rounded-md border text-center">
+                                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Employment Inactive</p>
+                                    <p className="text-sm mt-1 font-medium italic">User is already marked as {jobType}</p>
+                                </div>
+                             )}
+                        </div>
                     </CardContent>
                 </Card>
             </div>
@@ -758,6 +807,23 @@ export default function EditUserPage() {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
+
+        <AlertDialog open={showResignConfirm} onOpenChange={setShowResignConfirm}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        This will mark <strong>{userToEdit.displayName || userToEdit.email}</strong> as "Resigned" and disable their account access immediately.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleResignUser} className={buttonVariants({ variant: 'destructive' })}>
+                        Confirm Resignation
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
     </div>
   );
 }
