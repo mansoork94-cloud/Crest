@@ -4,20 +4,20 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile, AMC, UserProfile, Schedule, Inspection, Troubleshooting } from '@/lib/types';
+import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile, AMC, UserProfile, Schedule, Project } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
-  FolderKanban, AlertTriangle, Building, 
-  Calendar, CalendarPlus, MapPin, ClipboardList, Clock, 
-  LifeBuoy, CheckCheck, Wrench, AlertCircle as AlertCircleIcon, 
+  FolderKanban, 
+  Calendar, CalendarPlus, MapPin, Clock, 
+  LifeBuoy, Wrench, AlertCircle as AlertCircleIcon, 
   PlusCircle, Package, ChevronRight, BarChart3, Users,
-  TrendingUp, ArrowUpRight, ArrowDownRight, Zap, ListTodo, ShieldAlert, BadgeCheck, ClipboardCheck, FileText, UserCheck, UserMinus
+  TrendingUp, Zap, ListTodo, ShieldAlert, BadgeCheck, ClipboardCheck, FileText, UserCheck, UserMinus
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
-import { format, formatDistanceToNow, isAfter, isBefore, startOfDay, addDays, subDays } from 'date-fns';
+import { format, formatDistanceToNow, addDays, startOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -33,21 +33,15 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  XAxis,
-  YAxis,
-  ResponsiveContainer,
   Cell,
   PieChart,
   Pie,
   Tooltip as RechartsTooltip,
+  ResponsiveContainer
 } from "recharts";
 import {
   ChartConfig,
   ChartContainer,
-  ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
 
@@ -159,6 +153,20 @@ export default function DashboardPage() {
     ];
   }, [projects]);
 
+  const activeProjectsList = useMemo(() => {
+      if (!projects) return [];
+      return projects.filter(p => {
+          const tasks = p.workScopes.flatMap(ws => ws.tasks);
+          return tasks.length > 0 && !tasks.every(t => t.status === 'Done');
+      }).map(p => {
+          const tasks = p.workScopes.flatMap(ws => ws.tasks);
+          const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
+          const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
+          const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : 0;
+          return { ...p, progress };
+      }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
+  }, [projects]);
+
   const upcomingMaintenance = useMemo(() => {
     if (!amcs || !now) return [];
     const next7Days = addDays(now, 7);
@@ -191,10 +199,6 @@ export default function DashboardPage() {
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
-        </div>
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <Skeleton className="h-[400px] lg:col-span-2" />
-            <Skeleton className="h-[400px]" />
         </div>
       </div>
     );
@@ -251,8 +255,8 @@ export default function DashboardPage() {
                     <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Portfolio</CardTitle>
                 </CardHeader>
                 <CardContent>
-                    <div className="text-3xl font-black">{projects?.length || 0}</div>
-                    <p className="text-[10px] text-muted-foreground font-bold mt-1">Total Managed Projects</p>
+                    <div className="text-3xl font-black">{activeProjectsList.length}</div>
+                    <p className="text-[10px] text-muted-foreground font-bold mt-1">Active Technical Projects</p>
                 </CardContent>
             </Card>
 
@@ -299,18 +303,76 @@ export default function DashboardPage() {
         {/* Main Operational View */}
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             
-            {/* Left: Charts & Feed */}
+            {/* Left: Active Projects & Distribution */}
             <div className="lg:col-span-2 space-y-6">
                 <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />
                 
+                {/* Dedicated Active Projects List */}
+                <Card>
+                    <CardHeader className="flex flex-row items-center justify-between pb-2 border-b">
+                        <div>
+                            <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-primary">
+                                <FolderKanban className="h-4 w-4" />
+                                Active Projects Monitor
+                            </CardTitle>
+                            <CardDescription>Live overview of all technical implementations.</CardDescription>
+                        </div>
+                        <Button variant="ghost" size="sm" asChild className="h-8 text-[10px] font-bold uppercase tracking-widest">
+                            <Link href="/projects">Full Portfolio <ChevronRight className="ml-1 h-3 w-3" /></Link>
+                        </Button>
+                    </CardHeader>
+                    <CardContent className="p-0">
+                        <Table>
+                            <TableHeader className="bg-muted/30">
+                                <TableRow>
+                                    <TableHead className="text-[10px] uppercase font-black px-6 h-10">Project Name</TableHead>
+                                    <TableHead className="text-[10px] uppercase font-black h-10">Client</TableHead>
+                                    <TableHead className="text-[10px] uppercase font-black h-10 w-[200px]">Progress</TableHead>
+                                    <TableHead className="text-[10px] uppercase font-black text-right pr-6 h-10">Updated</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                                {activeProjectsList.length > 0 ? (
+                                    activeProjectsList.map(project => (
+                                        <TableRow key={project.id} className="cursor-pointer hover:bg-muted/20" onClick={() => router.push(`/projects/${project.id}`)}>
+                                            <TableCell className="px-6 py-4">
+                                                <p className="font-bold text-xs">{project.name}</p>
+                                                <p className="text-[9px] text-muted-foreground uppercase font-medium">{project.category}</p>
+                                            </TableCell>
+                                            <TableCell className="py-4">
+                                                <Badge variant="outline" className="text-[9px] font-black h-5 uppercase border-primary/20 bg-primary/5 text-primary">
+                                                    {project.clientName}
+                                                </Badge>
+                                            </TableCell>
+                                            <TableCell className="py-4">
+                                                <div className="flex items-center gap-3">
+                                                    <Progress value={project.progress} className="h-1.5 flex-1" />
+                                                    <span className="text-[10px] font-black text-primary w-8 text-right">{project.progress}%</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-right pr-6 py-4 text-[10px] font-medium text-muted-foreground whitespace-nowrap">
+                                                {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))
+                                ) : (
+                                    <TableRow>
+                                        <TableCell colSpan={4} className="text-center h-24 text-muted-foreground italic text-xs">No projects currently active.</TableCell>
+                                    </TableRow>
+                                )}
+                            </TableBody>
+                        </Table>
+                    </CardContent>
+                </Card>
+
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between">
                         <div>
                             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
                                 <BarChart3 className="h-4 w-4 text-primary" />
-                                Project Status Distribution
+                                Portfolio Lifecycle
                             </CardTitle>
-                            <CardDescription>Visual breakdown of implementation lifecycle.</CardDescription>
+                            <CardDescription>Breakdown of all projects by operational stage.</CardDescription>
                         </div>
                     </CardHeader>
                     <CardContent className="h-[250px]">
@@ -338,40 +400,6 @@ export default function DashboardPage() {
                                 <div key={i} className="flex items-center gap-2">
                                     <div className="h-2 w-2 rounded-full" style={{ backgroundColor: item.fill }} />
                                     <span className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground">{item.name}: {item.value}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between">
-                        <div>
-                            <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
-                                <TrendingUp className="h-4 w-4 text-primary" />
-                                Portfolio Momentum
-                            </CardTitle>
-                            <CardDescription>Top 5 projects by completion percentage.</CardDescription>
-                        </div>
-                        <Button variant="ghost" size="sm" asChild>
-                            <Link href="/projects">View All <ChevronRight className="ml-1 h-3 w-3" /></Link>
-                        </Button>
-                    </CardHeader>
-                    <CardContent>
-                        <div className="space-y-4">
-                            {projects?.map(p => {
-                                const tasks = p.workScopes.flatMap(ws => ws.tasks);
-                                const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-                                const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
-                                const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : 0;
-                                return { ...p, progress };
-                            }).sort((a, b) => b.progress - a.progress).slice(0, 5).map((p, i) => (
-                                <div key={p.id} className="space-y-1.5">
-                                    <div className="flex justify-between items-center text-xs">
-                                        <span className="font-bold truncate pr-4">{p.name}</span>
-                                        <span className="font-black text-primary">{p.progress}%</span>
-                                    </div>
-                                    <Progress value={p.progress} className="h-1.5" />
                                 </div>
                             ))}
                         </div>
@@ -405,13 +433,13 @@ export default function DashboardPage() {
                         <div className="flex items-start gap-2">
                             <LifeBuoy className="h-3 w-3 text-blue-500 mt-0.5" />
                             <p className="text-[11px] leading-tight font-medium">
-                                <span className="font-black">{urgentTickets.length} urgent tickets</span> require immediate technical lead allocation.
+                                <span className="font-black">{urgentTickets.length} urgent tickets</span> require lead allocation.
                             </p>
                         </div>
                     </CardContent>
                     <CardFooter className="pt-0">
-                        <Button variant="link" size="sm" className="text-[10px] h-auto p-0 font-black uppercase text-primary tracking-widest">
-                            Run Full Audit
+                        <Button variant="link" size="sm" asChild className="text-[10px] h-auto p-0 font-black uppercase text-primary tracking-widest">
+                            <Link href="/reports">View System Audit</Link>
                         </Button>
                     </CardFooter>
                 </Card>
@@ -496,13 +524,13 @@ export default function DashboardPage() {
             </div>
         </div>
 
-        {/* Global Bottom Tables */}
+        {/* Service Tickets Section */}
         <div className="grid grid-cols-1 gap-6">
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                     <div>
-                        <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
-                            <ListTodo className="h-4 w-4 text-primary" /> Active Service Tickets
+                        <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-blue-600">
+                            <ListTodo className="h-4 w-4" /> Active Service Tickets
                         </CardTitle>
                         <CardDescription>Real-time queue of client reported issues.</CardDescription>
                     </div>
@@ -557,7 +585,7 @@ export default function DashboardPage() {
   }
 
   // Fallback for Client Users
-  const chartData = useMemo(() => {
+  const clientChartData = useMemo(() => {
     if (!projects || !isClient) return [];
     return projects.map(p => {
         const pTasks = p.workScopes?.flatMap(ws => ws.tasks) || [];
@@ -607,84 +635,6 @@ export default function DashboardPage() {
                     <Link href="/tickets" className="text-[10px] text-primary hover:underline">Support desk</Link>
                 </CardContent>
             </Card>
-
-            {isClient && chartData.length > 0 && (
-                <Card className="md:col-span-2">
-                    <CardHeader>
-                        <div className="flex items-center gap-2">
-                            <BarChart3 className="h-4 w-4 text-primary" />
-                            <CardTitle className="text-sm font-bold uppercase text-muted-foreground">Project Completion Progress</CardTitle>
-                        </div>
-                        <CardDescription>Real-time status of your active implementations.</CardDescription>
-                    </CardHeader>
-                    <CardContent className="pt-4">
-                        <ChartContainer config={chartConfig} className="h-[300px] w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart
-                                    data={chartData}
-                                    layout="vertical"
-                                    margin={{ left: 120, right: 40 }}
-                                >
-                                    <CartesianGrid horizontal={false} strokeDasharray="3 3" opacity={0.2} />
-                                    <XAxis
-                                        type="number"
-                                        domain={[0, 100]}
-                                        hide
-                                    />
-                                    <YAxis
-                                        dataKey="name"
-                                        type="category"
-                                        tickLine={false}
-                                        axisLine={false}
-                                        width={110}
-                                        tick={{ fontSize: 10, fontWeight: 600 }}
-                                    />
-                                    <ChartTooltip
-                                        cursor={{ fill: "hsl(var(--muted))", opacity: 0.4 }}
-                                        content={<ChartTooltipContent hideLabel />}
-                                    />
-                                    <Bar
-                                        dataKey="progress"
-                                        layout="vertical"
-                                        radius={[0, 4, 4, 0]}
-                                        barSize={20}
-                                        fill="hsl(var(--primary))"
-                                    >
-                                        {chartData.map((entry, index) => (
-                                            <Cell 
-                                                key={`cell-${index}`} 
-                                                fill={entry.progress === 100 ? "hsl(var(--primary))" : "hsl(var(--primary) / 0.6)"} 
-                                            />
-                                        ))}
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </ChartContainer>
-                    </CardContent>
-                </Card>
-            )}
-
-            {!isClient && (
-                <Card className="md:col-span-2">
-                    <CardHeader><CardTitle className="text-sm font-bold uppercase text-muted-foreground">Quick Navigation</CardTitle></CardHeader>
-                    <CardContent className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                        <Link href="/schedule" className="flex items-center justify-between p-3 bg-muted/50 rounded-md border hover:bg-muted transition-colors">
-                            <div className="flex items-center gap-3">
-                                <Calendar className="h-4 w-4 text-primary" />
-                                <span className="text-xs font-bold">Schedule</span>
-                            </div>
-                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                        </Link>
-                        <Link href="/purchase-request" className="flex items-center justify-between p-3 bg-muted/50 rounded-md border hover:bg-muted transition-colors">
-                            <div className="flex items-center gap-3">
-                                <Package className="h-4 w-4 text-primary" />
-                                <span className="text-xs font-bold">Purchases</span>
-                            </div>
-                            <ChevronRight className="h-4 w-4 text-muted-foreground" />
-                        </Link>
-                    </CardContent>
-                </Card>
-            )}
         </div>
     </div>
   );
