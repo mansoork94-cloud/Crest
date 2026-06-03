@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
@@ -6,16 +5,44 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe } from 'lucide-react';
+import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, CalendarPlus } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
-import type { Client, Project, AMC, Appointment, Ticket, Troubleshooting, CompanyProfile, SiteDetail } from '@/lib/types';
+import type { Client, Project, AMC, Appointment, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format, isWithinInterval } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
+
+/**
+ * Utility to safely format dates and avoid RangeErrors on invalid time values
+ */
+const formatSafeDate = (dateStr: string | undefined | null, formatStr: string, fallback = 'N/A') => {
+    if (!dateStr) return fallback;
+    try {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return fallback;
+        return format(d, formatStr);
+    } catch (e) {
+        return fallback;
+    }
+};
+
+/**
+ * Utility to check if a date string is within a range safely
+ */
+const isDateInRange = (dateStr: string | undefined | null, range: { start: Date, end: Date } | null) => {
+    if (!dateStr || !range) return false;
+    try {
+        const d = new Date(dateStr);
+        if (isNaN(d.getTime())) return false;
+        return isWithinInterval(d, range);
+    } catch {
+        return false;
+    }
+};
 
 export default function ClientTransactionAuditPage() {
     const params = useParams<{ clientId: string }>();
@@ -49,32 +76,49 @@ export default function ClientTransactionAuditPage() {
     const siteDetailsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'siteDetails') : null), [firestore]);
     const { data: siteDetails, isLoading: isSitesLoading } = useCollection<SiteDetail>(siteDetailsCollection);
 
+    const siteVisitsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'site-visits') : null), [firestore]);
+    const { data: siteVisits, isLoading: isSiteVisitsLoading } = useCollection<SiteVisit>(siteVisitsCollection);
+
+    const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+    const { data: generalTasks, isLoading: isGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
+
+    const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
+    const { data: inspections, isLoading: isInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
+
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-    const isLoading = isClientLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading || isTroubleshootingsLoading || isSitesLoading || isCompanyLoading;
+    const isLoading = isClientLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading || isTroubleshootingsLoading || isSitesLoading || isCompanyLoading || isSiteVisitsLoading || isGeneralTasksLoading || isInspectionsLoading;
 
     const auditData = useMemo(() => {
         if (isLoading || !startDate || !endDate || !client) return null;
 
-        let range: Interval;
+        let range: { start: Date, end: Date } | null = null;
         try {
             const start = new Date(startDate);
             const end = new Date(endDate);
-            if (start > end) return null;
-            start.setHours(0, 0, 0, 0);
-            end.setHours(23, 59, 59, 999);
-            range = { start, end };
+            if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
+                start.setHours(0, 0, 0, 0);
+                end.setHours(23, 59, 59, 999);
+                range = { start, end };
+            }
         } catch (e) {
             return null;
         }
 
+        if (!range) return null;
+
         const clientProjects = (projects || []).filter(p => p.clientId === clientId);
         const clientAmcs = (amcs || []).filter(a => a.clientId === clientId);
-        const clientTickets = (tickets || []).filter(t => t.clientId === clientId && isWithinInterval(new Date(t.createdAt), range));
-        const clientTroubleshootings = (troubleshootings || []).filter(ts => ts.clientId === clientId && isWithinInterval(new Date(ts.date), range));
-        const clientAppointments = (appointments || []).filter(appt => appt.clientId === clientId && isWithinInterval(new Date(appt.date), range));
         const clientSites = (siteDetails || []).filter(s => s.clientId === clientId);
+        const clientSiteIds = new Set(clientSites.map(s => s.id));
+
+        const clientTickets = (tickets || []).filter(t => t.clientId === clientId && isDateInRange(t.createdAt, range));
+        const clientTroubleshootings = (troubleshootings || []).filter(ts => ts.clientId === clientId && isDateInRange(ts.date, range));
+        const clientAppointments = (appointments || []).filter(appt => appt.clientId === clientId && isDateInRange(appt.date, range));
+        const clientSiteVisits = (siteVisits || []).filter(sv => sv.clientId === clientId && isDateInRange(sv.date, range));
+        const clientGeneralTasks = (generalTasks || []).filter(gt => gt.clientId === clientId && isDateInRange(gt.dueDate, range));
+        const clientInspections = (inspections || []).filter(i => clientSiteIds.has(i.siteId) && isDateInRange(i.date, range));
 
         return {
             projects: clientProjects,
@@ -82,10 +126,13 @@ export default function ClientTransactionAuditPage() {
             tickets: clientTickets,
             troubleshootings: clientTroubleshootings,
             appointments: clientAppointments,
+            siteVisits: clientSiteVisits,
+            generalTasks: clientGeneralTasks,
+            inspections: clientInspections,
             sites: clientSites,
         };
 
-    }, [isLoading, startDate, endDate, clientId, client, projects, amcs, tickets, troubleshootings, appointments, siteDetails]);
+    }, [isLoading, startDate, endDate, clientId, client, projects, amcs, tickets, troubleshootings, appointments, siteDetails, siteVisits, generalTasks, inspections]);
 
     if (isLoading) {
         return <Skeleton className="h-screen w-full" />;
@@ -95,7 +142,7 @@ export default function ClientTransactionAuditPage() {
         return <div className="p-12 text-center">Client information not found.</div>;
     }
 
-    const reportRange = (startDate && endDate) ? `${format(new Date(startDate), 'PPP')} to ${format(new Date(endDate), 'PPP')}` : 'Full History';
+    const reportRange = (startDate && endDate) ? `${formatSafeDate(startDate, 'PPP')} to ${formatSafeDate(endDate, 'PPP')}` : 'Full History';
 
     return (
         <div className="max-w-6xl mx-auto pb-12">
@@ -166,14 +213,14 @@ export default function ClientTransactionAuditPage() {
                         </div>
                         <div className="text-right">
                             <Badge variant="outline" className="h-6 font-black uppercase text-[10px] bg-background">
-                                Registered: {format(new Date(client.createdAt), 'MMM yyyy')}
+                                Registered: {formatSafeDate(client.createdAt, 'MMM yyyy')}
                             </Badge>
                         </div>
                     </div>
                 </CardHeader>
             </Card>
 
-            <div className="grid grid-cols-1 gap-8">
+            <div className="grid grid-cols-1 gap-12">
                 {/* 1. Projects Section */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
@@ -202,7 +249,7 @@ export default function ClientTransactionAuditPage() {
                                             <TableRow key={p.id}>
                                                 <TableCell className="font-bold text-sm">{p.name}</TableCell>
                                                 <TableCell className="text-xs uppercase font-medium">{p.category}</TableCell>
-                                                <TableCell className="text-xs">{p.startDate ? format(new Date(p.startDate), 'PPP') : 'N/A'}</TableCell>
+                                                <TableCell className="text-xs">{formatSafeDate(p.startDate, 'PPP')}</TableCell>
                                                 <TableCell className="w-[200px]">
                                                     <div className="flex items-center gap-2">
                                                         <Progress value={progress} className="h-1.5 flex-1" />
@@ -247,7 +294,7 @@ export default function ClientTransactionAuditPage() {
                                             <TableRow key={a.id}>
                                                 <TableCell className="font-bold text-sm">{a.name}</TableCell>
                                                 <TableCell className="text-[10px] font-black uppercase">{a.amcType}</TableCell>
-                                                <TableCell className="text-xs">{format(new Date(a.startDate), 'MMM yy')} - {format(new Date(a.endDate), 'MMM yy')}</TableCell>
+                                                <TableCell className="text-xs">{formatSafeDate(a.startDate, 'MMM yy')} - {formatSafeDate(a.endDate, 'MMM yy')}</TableCell>
                                                 <TableCell className="text-xs text-center">{a.ppmFrequency} / Year</TableCell>
                                                 <TableCell className="text-xs text-center font-bold">{donePpm} of {totalPpm} Done</TableCell>
                                                 <TableCell>
@@ -264,85 +311,95 @@ export default function ClientTransactionAuditPage() {
                     )}
                 </section>
 
-                {/* 3. Support Tickets */}
+                {/* 3. Support & Incident Management */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
                         <LifeBuoy className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Support Desk History</h3>
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Support & Troubleshooting History</h3>
                     </div>
-                    {auditData?.tickets && auditData.tickets.length > 0 ? (
+                    {(auditData?.tickets && auditData.tickets.length > 0) || (auditData?.troubleshootings && auditData.troubleshootings.length > 0) ? (
                         <div className="rounded-md border overflow-hidden">
                             <Table>
                                 <TableHeader className="bg-muted/50">
                                     <TableRow>
-                                        <TableHead>Ticket Date</TableHead>
-                                        <TableHead>Title</TableHead>
-                                        <TableHead>Priority</TableHead>
+                                        <TableHead>Date</TableHead>
+                                        <TableHead>Type</TableHead>
+                                        <TableHead>Description</TableHead>
+                                        <TableHead>Priority/Type</TableHead>
                                         <TableHead>Status</TableHead>
-                                        <TableHead>Assigned To</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {auditData.tickets.map(t => (
                                         <TableRow key={t.id}>
-                                            <TableCell className="text-xs">{format(new Date(t.createdAt), 'PPP')}</TableCell>
+                                            <TableCell className="text-xs">{formatSafeDate(t.createdAt, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="text-[10px] font-black uppercase text-blue-600">Support Ticket</TableCell>
                                             <TableCell className="font-bold text-sm">{t.title}</TableCell>
-                                            <TableCell>
-                                                <Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{t.priority}</Badge>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Badge className="h-5 text-[9px] font-black uppercase">{t.status}</Badge>
-                                            </TableCell>
-                                            <TableCell className="text-xs text-muted-foreground italic">
-                                                {t.assignedTo?.map(a => a.displayName).join(', ') || 'Unassigned'}
-                                            </TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{t.priority}</Badge></TableCell>
+                                            <TableCell><Badge className="h-5 text-[9px] font-black uppercase">{t.status}</Badge></TableCell>
+                                        </TableRow>
+                                    ))}
+                                    {auditData.troubleshootings.map(ts => (
+                                        <TableRow key={ts.id}>
+                                            <TableCell className="text-xs">{formatSafeDate(ts.date, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="text-[10px] font-black uppercase text-orange-600">Troubleshooting</TableCell>
+                                            <TableCell className="font-bold text-sm">{ts.title}</TableCell>
+                                            <TableCell><span className="text-[9px] font-bold text-muted-foreground">{ts.supportType}</span></TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{ts.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
                     ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No support tickets recorded in this period.</div>
+                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No support history recorded.</div>
                     )}
                 </section>
 
-                {/* 4. Troubleshooting & Activity Section */}
+                {/* 4. Site Engagements & Inspections */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <ShieldQuestion className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Engagement & Resolution Log</h3>
+                        <ClipboardCheck className="h-5 w-5 text-primary" />
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Field Engagements & Inspections</h3>
                     </div>
-                    {auditData && (auditData.troubleshootings.length > 0 || auditData.appointments.length > 0) ? (
+                    {auditData && (auditData.appointments.length > 0 || auditData.siteVisits.length > 0 || auditData.inspections.length > 0) ? (
                         <div className="rounded-md border overflow-hidden">
                             <Table>
                                 <TableHeader className="bg-muted/50">
                                     <TableRow>
                                         <TableHead>Date</TableHead>
-                                        <TableHead>Category</TableHead>
-                                        <TableHead>Activity / Description</TableHead>
-                                        <TableHead>Technical Personnel</TableHead>
-                                        <TableHead>Resolution Status</TableHead>
+                                        <TableHead>Activity</TableHead>
+                                        <TableHead>Title/Description</TableHead>
+                                        <TableHead>Team</TableHead>
+                                        <TableHead>Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {/* Troubleshootings */}
-                                    {auditData.troubleshootings.map(ts => (
-                                        <TableRow key={ts.id}>
-                                            <TableCell className="text-xs font-medium">{format(new Date(ts.date), 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell><span className="text-[10px] font-black text-orange-600 uppercase tracking-tighter">Troubleshooting</span></TableCell>
-                                            <TableCell className="text-sm font-bold">{ts.title}</TableCell>
-                                            <TableCell className="text-xs">{ts.members.map(m => m.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase border-orange-200 text-orange-700">{ts.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
-                                    {/* Appointments */}
                                     {auditData.appointments.map(a => (
                                         <TableRow key={a.id}>
-                                            <TableCell className="text-xs font-medium">{format(new Date(a.date), 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell><span className="text-[10px] font-black text-blue-600 uppercase tracking-tighter">Field Engagement</span></TableCell>
+                                            <TableCell className="text-xs">{formatSafeDate(a.date, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="text-[10px] font-black uppercase text-purple-600">Appointment</TableCell>
                                             <TableCell className="text-sm font-bold">{a.title}</TableCell>
-                                            <TableCell className="text-xs">{a.members.map(m => m.displayName).join(', ')}</TableCell>
+                                            <TableCell className="text-xs italic">{a.members.map(m => m.displayName).join(', ')}</TableCell>
                                             <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{a.status}</Badge></TableCell>
+                                        </TableRow>
+                                    ))}
+                                    {auditData.siteVisits.map(sv => (
+                                        <TableRow key={sv.id}>
+                                            <TableCell className="text-xs">{formatSafeDate(sv.date, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="text-[10px] font-black uppercase text-teal-600">Site Visit</TableCell>
+                                            <TableCell className="text-sm font-bold">{sv.title}</TableCell>
+                                            <TableCell className="text-xs italic">{sv.members.map(m => m.displayName).join(', ')}</TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{sv.status}</Badge></TableCell>
+                                        </TableRow>
+                                    ))}
+                                    {auditData.inspections.map(i => (
+                                        <TableRow key={i.id}>
+                                            <TableCell className="text-xs">{formatSafeDate(i.date, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="text-[10px] font-black uppercase text-green-600">Inspection</TableCell>
+                                            <TableCell className="text-sm font-bold">{i.title}</TableCell>
+                                            <TableCell className="text-xs italic">{i.inspectors.map(ins => ins.displayName).join(', ')}</TableCell>
+                                            <TableCell><Badge className="h-5 text-[9px] font-black uppercase">{i.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -350,6 +407,42 @@ export default function ClientTransactionAuditPage() {
                         </div>
                     ) : (
                         <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No field activity logged.</div>
+                    )}
+                </section>
+
+                {/* 5. General Tasks Section */}
+                <section>
+                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
+                        <ClipboardList className="h-5 w-5 text-primary" />
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Miscellaneous Requests & Tasks</h3>
+                    </div>
+                    {auditData?.generalTasks && auditData.generalTasks.length > 0 ? (
+                        <div className="rounded-md border overflow-hidden">
+                            <Table>
+                                <TableHeader className="bg-muted/50">
+                                    <TableRow>
+                                        <TableHead>Due Date</TableHead>
+                                        <TableHead>Task Title</TableHead>
+                                        <TableHead>Priority</TableHead>
+                                        <TableHead>Team</TableHead>
+                                        <TableHead>Status</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {auditData.generalTasks.map(gt => (
+                                        <TableRow key={gt.id}>
+                                            <TableCell className="text-xs">{formatSafeDate(gt.dueDate, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="font-bold text-sm">{gt.title}</TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{gt.priority}</Badge></TableCell>
+                                            <TableCell className="text-xs italic">{gt.members.map(m => m.displayName).join(', ')}</TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{gt.status}</Badge></TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ) : (
+                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No standalone tasks recorded.</div>
                     )}
                 </section>
             </div>
