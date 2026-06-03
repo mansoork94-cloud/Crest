@@ -4,7 +4,7 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile, AMC, UserProfile, Schedule, Project } from '@/lib/types';
+import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile, AMC, UserProfile, Schedule, Project, Troubleshooting } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
@@ -12,7 +12,8 @@ import {
   Calendar, CalendarPlus, MapPin, Clock, 
   LifeBuoy, Wrench, AlertCircle as AlertCircleIcon, 
   PlusCircle, Package, ChevronRight, BarChart3, Users,
-  TrendingUp, Zap, ListTodo, ShieldAlert, BadgeCheck, ClipboardCheck, FileText, UserCheck, UserMinus
+  TrendingUp, Zap, ListTodo, ShieldAlert, BadgeCheck, ClipboardCheck, FileText, UserCheck, UserMinus,
+  PieChart as PieChartIcon, Activity
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
@@ -37,7 +38,17 @@ import {
   PieChart,
   Pie,
   Tooltip as RechartsTooltip,
-  ResponsiveContainer
+  ResponsiveContainer,
+  Bar,
+  BarChart,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  LabelList
 } from "recharts";
 import {
   ChartConfig,
@@ -60,6 +71,18 @@ const chartConfig = {
   count: {
     label: "Count",
     color: "hsl(var(--primary))",
+  },
+  active: {
+    label: "Active",
+    color: "hsl(var(--primary))",
+  },
+  completed: {
+    label: "Completed",
+    color: "hsl(var(--chart-2))",
+  },
+  planning: {
+    label: "Planning",
+    color: "hsl(var(--muted))",
   }
 } satisfies ChartConfig;
 
@@ -167,6 +190,21 @@ export default function DashboardPage() {
       }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [projects]);
 
+  const ticketPriorityData = useMemo(() => {
+    if (!tickets) return [];
+    const counts = tickets.reduce((acc, t) => {
+        acc[t.priority] = (acc[t.priority] || 0) + 1;
+        return acc;
+    }, {} as Record<string, number>);
+
+    return [
+        { priority: 'Urgent', count: counts['Urgent'] || 0 },
+        { priority: 'High', count: counts['High'] || 0 },
+        { priority: 'Medium', count: counts['Medium'] || 0 },
+        { priority: 'Low', count: counts['Low'] || 0 },
+    ];
+  }, [tickets]);
+
   const upcomingMaintenance = useMemo(() => {
     if (!amcs || !now) return [];
     const next7Days = addDays(now, 7);
@@ -245,77 +283,163 @@ export default function DashboardPage() {
       <div className="space-y-6 pb-12 px-2 sm:px-4">
         <AdminHeader />
 
-        {/* Top KPI Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <Card className="relative overflow-hidden group hover:border-primary/50 transition-colors">
-                <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-110 transition-transform">
-                    <FolderKanban className="h-12 w-12" />
-                </div>
-                <CardHeader className="pb-2">
-                    <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Portfolio</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="text-3xl font-black">{activeProjectsList.length}</div>
-                    <p className="text-[10px] text-muted-foreground font-bold mt-1">Active Technical Projects</p>
-                </CardContent>
-            </Card>
-
-            <Card className={cn("relative overflow-hidden group transition-colors", overdueTasks.length > 0 ? "border-destructive/30" : "hover:border-primary/50")}>
-                <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-110 transition-transform">
-                    <ShieldAlert className={cn("h-12 w-12", overdueTasks.length > 0 ? "text-destructive" : "")} />
-                </div>
-                <CardHeader className="pb-2">
-                    <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Attention Required</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className={cn("text-3xl font-black", overdueTasks.length > 0 && "text-destructive")}>{overdueTasks.length}</div>
-                    <p className="text-[10px] text-muted-foreground font-bold mt-1">Overdue Technical Tasks</p>
-                </CardContent>
-            </Card>
-
-            <Card className="relative overflow-hidden group hover:border-primary/50 transition-colors">
-                <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-110 transition-transform">
-                    <Wrench className="h-12 w-12" />
-                </div>
-                <CardHeader className="pb-2">
-                    <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">AMC Contracts</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="text-3xl font-black">{amcs?.filter(a => a.status === 'active').length || 0}</div>
-                    <p className="text-[10px] text-muted-foreground font-bold mt-1">Active Maintenance Sites</p>
-                </CardContent>
-            </Card>
-
-            <Card className="relative overflow-hidden group hover:border-primary/50 transition-colors">
-                <div className="absolute top-0 right-0 p-3 opacity-10 group-hover:scale-110 transition-transform">
-                    <Users className="h-12 w-12" />
-                </div>
-                <CardHeader className="pb-2">
-                    <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">Force Presence</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <div className="text-3xl font-black">{staffStats.onDuty} / {staffStats.total}</div>
-                    <p className="text-[10px] text-muted-foreground font-bold mt-1">Staff Currently On Duty</p>
-                </CardContent>
-            </Card>
+        {/* Top KPI Strip - Compact */}
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+            <div className="flex flex-col p-4 bg-card border rounded-xl">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Projects</span>
+                <span className="text-2xl font-black text-primary">{activeProjectsList.length}</span>
+            </div>
+            <div className="flex flex-col p-4 bg-card border rounded-xl">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Overdue</span>
+                <span className={cn("text-2xl font-black", overdueTasks.length > 0 ? "text-destructive" : "text-foreground")}>{overdueTasks.length}</span>
+            </div>
+            <div className="flex flex-col p-4 bg-card border rounded-xl">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">PPM Due</span>
+                <span className="text-2xl font-black text-orange-600">{upcomingMaintenance.length}</span>
+            </div>
+            <div className="flex flex-col p-4 bg-card border rounded-xl">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Force</span>
+                <span className="text-2xl font-black">{staffStats.onDuty} / {staffStats.total}</span>
+            </div>
         </div>
 
-        {/* Main Operational View */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Main Analytics Focus Area */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
-            {/* Left: Active Projects & Distribution */}
-            <div className="lg:col-span-2 space-y-6">
+            {/* LARGE CENTER: Project Progress Visualization */}
+            <Card className="lg:col-span-8 overflow-hidden shadow-md">
+                <CardHeader className="flex flex-row items-center justify-between pb-6">
+                    <div>
+                        <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
+                            <Activity className="h-4 w-4 text-primary" />
+                            Operational Progress Matrix
+                        </CardTitle>
+                        <CardDescription>Visualizing real-time technical completion across active projects.</CardDescription>
+                    </div>
+                </CardHeader>
+                <CardContent className="h-[400px]">
+                    <ChartContainer config={chartConfig} className="h-full w-full">
+                        <ResponsiveContainer width="100%" height="100%">
+                            <BarChart
+                                data={activeProjectsList.slice(0, 10)}
+                                layout="vertical"
+                                margin={{ left: -20, right: 30 }}
+                            >
+                                <CartesianGrid horizontal={false} strokeDasharray="3 3" opacity={0.3} />
+                                <XAxis type="number" hide />
+                                <YAxis
+                                    dataKey="name"
+                                    type="category"
+                                    tickLine={false}
+                                    tickMargin={10}
+                                    axisLine={false}
+                                    width={150}
+                                    tick={{ fontSize: 10, fontWeight: 700 }}
+                                />
+                                <ChartTooltip
+                                    cursor={{ fill: 'hsl(var(--muted))', opacity: 0.2 }}
+                                    content={<ChartTooltipContent hideLabel />}
+                                />
+                                <Bar
+                                    dataKey="progress"
+                                    fill="hsl(var(--primary))"
+                                    radius={[0, 4, 4, 0]}
+                                    barSize={20}
+                                >
+                                    <LabelList
+                                        dataKey="progress"
+                                        position="right"
+                                        offset={8}
+                                        className="fill-foreground font-black text-[10px]"
+                                        formatter={(val: number) => `${val}%`}
+                                    />
+                                </Bar>
+                            </BarChart>
+                        </ResponsiveContainer>
+                    </ChartContainer>
+                </CardContent>
+            </Card>
+
+            {/* RIGHT SIDE: Distribution Charts */}
+            <div className="lg:col-span-4 space-y-6">
+                <Card className="shadow-md">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                            <PieChartIcon className="h-3 w-3" /> Portfolio status
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="h-[180px] pt-0">
+                        <ChartContainer config={chartConfig} className="h-full w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={projectStatusData}
+                                        dataKey="value"
+                                        nameKey="name"
+                                        innerRadius={40}
+                                        outerRadius={60}
+                                        paddingAngle={4}
+                                    >
+                                        {projectStatusData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                                        ))}
+                                    </Pie>
+                                    <ChartTooltip content={<ChartTooltipContent />} />
+                                </PieChart>
+                            </ResponsiveContainer>
+                        </ChartContainer>
+                        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-1">
+                            {projectStatusData.map((item, i) => (
+                                <div key={i} className="flex items-center gap-1.5">
+                                    <div className="h-2 w-2 rounded-full" style={{ backgroundColor: item.fill }} />
+                                    <span className="text-[9px] font-black uppercase tracking-tighter text-muted-foreground">{item.name}: {item.value}</span>
+                                </div>
+                            ))}
+                        </div>
+                    </CardContent>
+                </Card>
+
+                <Card className="shadow-md">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                            <ShieldAlert className="h-3 w-3 text-destructive" /> Ticket Intensity
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent className="h-[180px] pt-0">
+                        <ChartContainer config={chartConfig} className="h-full w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <RadarChart data={ticketPriorityData}>
+                                    <PolarGrid opacity={0.3} />
+                                    <PolarAngleAxis dataKey="priority" tick={{ fontSize: 9, fontWeight: 700 }} />
+                                    <Radar
+                                        name="Tickets"
+                                        dataKey="count"
+                                        stroke="hsl(var(--primary))"
+                                        fill="hsl(var(--primary))"
+                                        fillOpacity={0.5}
+                                    />
+                                </RadarChart>
+                            </ResponsiveContainer>
+                        </ChartContainer>
+                    </CardContent>
+                </Card>
+            </div>
+        </div>
+
+        {/* Lower Grid: Operational Drill-down */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            
+            {/* Left: Alerts and Tasks */}
+            <div className="lg:col-span-8 space-y-6">
                 <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />
                 
-                {/* Dedicated Active Projects List */}
-                <Card>
+                <Card className="shadow-md">
                     <CardHeader className="flex flex-row items-center justify-between pb-2 border-b">
                         <div>
                             <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-primary">
                                 <FolderKanban className="h-4 w-4" />
-                                Active Projects Monitor
+                                Project Operational Logs
                             </CardTitle>
-                            <CardDescription>Live overview of all technical implementations.</CardDescription>
                         </div>
                         <Button variant="ghost" size="sm" asChild className="h-8 text-[10px] font-bold uppercase tracking-widest">
                             <Link href="/projects">Full Portfolio <ChevronRight className="ml-1 h-3 w-3" /></Link>
@@ -325,135 +449,96 @@ export default function DashboardPage() {
                         <Table>
                             <TableHeader className="bg-muted/30">
                                 <TableRow>
-                                    <TableHead className="text-[10px] uppercase font-black px-6 h-10">Project Name</TableHead>
+                                    <TableHead className="text-[10px] uppercase font-black px-6 h-10">Name</TableHead>
                                     <TableHead className="text-[10px] uppercase font-black h-10">Client</TableHead>
                                     <TableHead className="text-[10px] uppercase font-black h-10 w-[200px]">Progress</TableHead>
                                     <TableHead className="text-[10px] uppercase font-black text-right pr-6 h-10">Updated</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {activeProjectsList.length > 0 ? (
-                                    activeProjectsList.map(project => (
-                                        <TableRow key={project.id} className="cursor-pointer hover:bg-muted/20" onClick={() => router.push(`/projects/${project.id}`)}>
-                                            <TableCell className="px-6 py-4">
-                                                <p className="font-bold text-xs">{project.name}</p>
-                                                <p className="text-[9px] text-muted-foreground uppercase font-medium">{project.category}</p>
-                                            </TableCell>
-                                            <TableCell className="py-4">
-                                                <Badge variant="outline" className="text-[9px] font-black h-5 uppercase border-primary/20 bg-primary/5 text-primary">
-                                                    {project.clientName}
-                                                </Badge>
-                                            </TableCell>
-                                            <TableCell className="py-4">
-                                                <div className="flex items-center gap-3">
-                                                    <Progress value={project.progress} className="h-1.5 flex-1" />
-                                                    <span className="text-[10px] font-black text-primary w-8 text-right">{project.progress}%</span>
-                                                </div>
-                                            </TableCell>
-                                            <TableCell className="text-right pr-6 py-4 text-[10px] font-medium text-muted-foreground whitespace-nowrap">
-                                                {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}
-                                            </TableCell>
-                                        </TableRow>
-                                    ))
-                                ) : (
-                                    <TableRow>
-                                        <TableCell colSpan={4} className="text-center h-24 text-muted-foreground italic text-xs">No projects currently active.</TableCell>
+                                {activeProjectsList.slice(0, 8).map(project => (
+                                    <TableRow key={project.id} className="cursor-pointer hover:bg-muted/20" onClick={() => router.push(`/projects/${project.id}`)}>
+                                        <TableCell className="px-6 py-4">
+                                            <p className="font-bold text-xs">{project.name}</p>
+                                        </TableCell>
+                                        <TableCell className="py-4">
+                                            <Badge variant="outline" className="text-[9px] font-black h-5 uppercase border-primary/20 bg-primary/5 text-primary">
+                                                {project.clientName}
+                                            </Badge>
+                                        </TableCell>
+                                        <TableCell className="py-4">
+                                            <div className="flex items-center gap-3">
+                                                <Progress value={project.progress} className="h-1 flex-1" />
+                                                <span className="text-[10px] font-black text-primary w-8 text-right">{project.progress}%</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="text-right pr-6 py-4 text-[10px] font-medium text-muted-foreground">
+                                            {formatDistanceToNow(new Date(project.updatedAt), { addSuffix: true })}
+                                        </TableCell>
                                     </TableRow>
-                                )}
+                                ))}
                             </TableBody>
                         </Table>
                     </CardContent>
                 </Card>
-
-                <Card>
-                    <CardHeader className="flex flex-row items-center justify-between">
-                        <div>
-                            <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
-                                <BarChart3 className="h-4 w-4 text-primary" />
-                                Portfolio Lifecycle
-                            </CardTitle>
-                            <CardDescription>Breakdown of all projects by operational stage.</CardDescription>
-                        </div>
-                    </CardHeader>
-                    <CardContent className="h-[250px]">
-                        <ChartContainer config={chartConfig} className="h-full w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={projectStatusData}
-                                        dataKey="value"
-                                        nameKey="name"
-                                        innerRadius={60}
-                                        outerRadius={80}
-                                        paddingAngle={5}
-                                    >
-                                        {projectStatusData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                                        ))}
-                                    </Pie>
-                                    <RechartsTooltip content={<ChartTooltipContent />} />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </ChartContainer>
-                        <div className="flex justify-center gap-6 mt-2">
-                            {projectStatusData.map((item, i) => (
-                                <div key={i} className="flex items-center gap-2">
-                                    <div className="h-2 w-2 rounded-full" style={{ backgroundColor: item.fill }} />
-                                    <span className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground">{item.name}: {item.value}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
             </div>
 
-            {/* Right: Operations & Staff */}
-            <div className="space-y-6">
-                
-                {/* AI Insights Card */}
-                <Card className="bg-primary/5 border-primary/20 border-dashed">
+            {/* Right: Operational Health & Staff */}
+            <div className="lg:col-span-4 space-y-6">
+                 <Card className="bg-primary/5 border-primary/20 border-dashed shadow-sm">
                     <CardHeader className="pb-3">
                         <CardTitle className="text-xs font-black uppercase tracking-[0.2em] text-primary flex items-center gap-2">
-                            <Zap className="h-4 w-4 fill-primary" /> Smart Summary
+                            <Zap className="h-4 w-4 fill-primary" /> Executive Insight
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-3">
-                        <div className="flex items-start gap-2">
-                            <AlertCircleIcon className="h-3 w-3 text-destructive mt-0.5" />
-                            <p className="text-[11px] leading-tight font-medium">
-                                <span className="font-black text-destructive">{overdueTasks.length} tasks</span> are overdue. Consider reassignment to {staffStats.onDuty} active staff.
-                            </p>
+                    <CardContent className="space-y-4">
+                        <div className="flex items-start gap-3">
+                            <div className="h-6 w-6 rounded bg-destructive/10 flex items-center justify-center flex-shrink-0">
+                                <AlertCircleIcon className="h-3.5 w-3.5 text-destructive" />
+                            </div>
+                            <div>
+                                <p className="text-[11px] leading-tight font-black text-destructive">RESOURCE CRITICAL</p>
+                                <p className="text-[10px] text-muted-foreground mt-1">
+                                    {overdueTasks.length} technical tasks have breached their SLA. 
+                                </p>
+                            </div>
                         </div>
-                        <div className="flex items-start gap-2">
-                            <Wrench className="h-3 w-3 text-primary mt-0.5" />
-                            <p className="text-[11px] leading-tight font-medium">
-                                <span className="font-black">{upcomingMaintenance.length} PPM visits</span> scheduled for next 7 days.
-                            </p>
-                        </div>
-                        <div className="flex items-start gap-2">
-                            <LifeBuoy className="h-3 w-3 text-blue-500 mt-0.5" />
-                            <p className="text-[11px] leading-tight font-medium">
-                                <span className="font-black">{urgentTickets.length} urgent tickets</span> require lead allocation.
-                            </p>
+                        <div className="flex items-start gap-3">
+                            <div className="h-6 w-6 rounded bg-primary/10 flex items-center justify-center flex-shrink-0">
+                                <Wrench className="h-3.5 w-3.5 text-primary" />
+                            </div>
+                            <div>
+                                <p className="text-[11px] leading-tight font-black text-primary">COMPLIANCE ACTIVE</p>
+                                <p className="text-[10px] text-muted-foreground mt-1">
+                                    {upcomingMaintenance.length} PPM visits pending this week.
+                                </p>
+                            </div>
                         </div>
                     </CardContent>
                     <CardFooter className="pt-0">
                         <Button variant="link" size="sm" asChild className="text-[10px] h-auto p-0 font-black uppercase text-primary tracking-widest">
-                            <Link href="/reports">View System Audit</Link>
+                            <Link href="/reports">Full System Audit</Link>
                         </Button>
                     </CardFooter>
                 </Card>
 
-                {/* Live Staffing */}
-                <Card>
+                <Card className="shadow-md">
                     <CardHeader className="pb-4">
                         <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
-                            <Users className="h-4 w-4" /> Team Status
+                            <Users className="h-4 w-4" /> Force Presence
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        <div className="space-y-2">
-                            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">On Vacation / Off Duty</p>
+                        <div className="flex items-center justify-between text-xs mb-2">
+                            <span className="font-bold text-muted-foreground uppercase">On Duty</span>
+                            <span className="font-black text-primary">{staffStats.onDuty} staff</span>
+                        </div>
+                        <Progress value={(staffStats.onDuty / staffStats.total) * 100} className="h-1.5" />
+                        
+                        <Separator className="my-4" />
+                        
+                        <div className="space-y-3">
+                            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Inactive / Away</p>
                             <div className="flex flex-wrap gap-2">
                                 {allUsers?.filter(u => u.dutyStatus === 'on-vacation' && u.role !== 'client').map(u => (
                                     <TooltipProvider key={u.uid}>
@@ -466,138 +551,20 @@ export default function DashboardPage() {
                                             </TooltipTrigger>
                                             <TooltipContent>
                                                 <p className="text-xs font-bold">{u.displayName || u.email}</p>
-                                                <p className="text-[10px] uppercase font-black opacity-60">On Vacation</p>
+                                                <p className="text-[10px] uppercase font-black opacity-60">Away</p>
                                             </TooltipContent>
                                         </Tooltip>
                                     </TooltipProvider>
                                 ))}
-                                {allUsers?.filter(u => u.dutyStatus === 'on-vacation' && u.role !== 'client').length === 0 && (
-                                    <span className="text-[10px] italic text-muted-foreground font-medium">Whole team is available.</span>
-                                )}
                             </div>
                         </div>
-                        <Separator />
-                        <div className="space-y-3">
-                            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Recently Active Staff</p>
-                            {allUsers?.filter(u => u.role !== 'client' && u.lastLoginAt).sort((a, b) => new Date(b.lastLoginAt!).getTime() - new Date(a.lastLoginAt!).getTime()).slice(0, 4).map(u => (
-                                <div key={u.uid} className="flex items-center justify-between gap-3">
-                                    <div className="flex items-center gap-2">
-                                        <Avatar className="h-6 w-6 border">
-                                            <AvatarImage src={u.photoURL || undefined} />
-                                            <AvatarFallback className="text-[8px]">{u.displayName?.charAt(0)}</AvatarFallback>
-                                        </Avatar>
-                                        <span className="text-11px font-bold truncate max-w-[100px]">{u.displayName}</span>
-                                    </div>
-                                    <span className="text-[9px] text-muted-foreground italic font-medium">{formatDistanceToNow(new Date(u.lastLoginAt!), { addSuffix: true })}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
-
-                {/* Maintenance Alerts */}
-                <Card>
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-orange-600">
-                            <Clock className="h-4 w-4" /> Weekly PPM Log
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                        {upcomingMaintenance.length > 0 ? upcomingMaintenance.map((v, i) => (
-                            <div key={i} className="p-2 border rounded-md bg-orange-50/50 dark:bg-orange-950/20 border-orange-100 flex justify-between items-center gap-3">
-                                <div className="min-w-0">
-                                    <p className="text-[11px] font-black truncate">{v.amcName}</p>
-                                    <p className="text-[9px] text-muted-foreground font-bold uppercase truncate">{v.clientName}</p>
-                                </div>
-                                <div className="text-right flex-shrink-0">
-                                    <p className="text-[10px] font-black text-orange-600">{format(new Date(v.scheduledDate), 'MMM dd')}</p>
-                                </div>
-                            </div>
-                        )) : (
-                            <div className="text-center py-6 border border-dashed rounded-md">
-                                <BadgeCheck className="h-6 w-6 mx-auto mb-2 text-muted-foreground opacity-20" />
-                                <p className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none">No Maintenance Due</p>
-                            </div>
-                        )}
                     </CardContent>
                 </Card>
             </div>
         </div>
-
-        {/* Service Tickets Section */}
-        <div className="grid grid-cols-1 gap-6">
-            <Card>
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <div>
-                        <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-blue-600">
-                            <ListTodo className="h-4 w-4" /> Active Service Tickets
-                        </CardTitle>
-                        <CardDescription>Real-time queue of client reported issues.</CardDescription>
-                    </div>
-                    <Button asChild variant="outline" size="sm" className="h-8 text-xs">
-                        <Link href="/tickets">Manage Queue</Link>
-                    </Button>
-                </CardHeader>
-                <CardContent className="p-0">
-                    <Table>
-                        <TableHeader className="bg-muted/50">
-                            <TableRow>
-                                <TableHead className="text-[10px] uppercase font-black px-6">Client</TableHead>
-                                <TableHead className="text-[10px] uppercase font-black">Issue Title</TableHead>
-                                <TableHead className="text-[10px] uppercase font-black text-center">Priority</TableHead>
-                                <TableHead className="text-[10px] uppercase font-black text-center">Status</TableHead>
-                                <TableHead className="text-[10px] uppercase font-black text-right pr-6">Activity</TableHead>
-                            </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                            {tickets?.slice(0, 8).map(ticket => (
-                                <TableRow key={ticket.id} className="cursor-pointer group hover:bg-muted/20" onClick={() => router.push(`/tickets/${ticket.id}`)}>
-                                    <TableCell className="px-6 font-bold text-xs">{ticket.clientName}</TableCell>
-                                    <TableCell className="text-xs font-medium group-hover:text-primary transition-colors">{ticket.title}</TableCell>
-                                    <TableCell className="text-center">
-                                        <Badge variant="outline" className={cn("text-[9px] font-black h-4 px-1 border-none bg-transparent", 
-                                            ticket.priority === 'Urgent' ? "text-destructive" : 
-                                            ticket.priority === 'High' ? "text-orange-600" : "text-muted-foreground"
-                                        )}>
-                                            {ticket.priority}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-center">
-                                        <Badge className={cn("text-[9px] h-4 font-black uppercase tracking-tighter", statusColors[ticket.status as TicketStatus])}>{ticket.status}</Badge>
-                                    </TableCell>
-                                    <TableCell className="text-right pr-6 text-[10px] font-medium text-muted-foreground">
-                                        {formatDistanceToNow(new Date(ticket.updatedAt), { addSuffix: true })}
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                            {(!tickets || tickets.length === 0) && (
-                                <TableRow>
-                                    <TableCell colSpan={5} className="text-center h-24 text-muted-foreground italic text-xs">No active tickets.</TableCell>
-                                </TableRow>
-                            )}
-                        </TableBody>
-                    </Table>
-                </CardContent>
-            </Card>
-        </div>
       </div>
     );
   }
-
-  // Fallback for Client Users
-  const clientChartData = useMemo(() => {
-    if (!projects || !isClient) return [];
-    return projects.map(p => {
-        const pTasks = p.workScopes?.flatMap(ws => ws.tasks) || [];
-        const totalQty = pTasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
-        const doneQty = pTasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
-        const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : 0;
-        return {
-            name: p.name,
-            progress: progress,
-        };
-    }).sort((a, b) => b.progress - a.progress);
-  }, [projects, isClient]);
 
   return (
     <div className="space-y-6 px-4 pb-12">
@@ -639,3 +606,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+
