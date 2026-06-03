@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -20,9 +20,9 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 
 /**
- * AI-Core Calculation Logic - CALIBRATED TO HIKVISION
- * Baseline: 1080p, 12 FPS, H.265 = 1.0 Multiplier
- * Target: 2048 kbps @ 12 FPS @ H.265 @ 1080p on 1TB = 45 Days (Raw Capacity)
+ * AI-Core Calculation Logic - Calibrated to Professional Standards
+ * Baseline: 1080p, 12 FPS, H.265, Medium Complexity = 1.0 Multiplier
+ * Target: 2048 kbps @ 12 FPS @ H.265 on 1TB = 45 Days (Raw Capacity)
  */
 const getEffectiveBitrate = (config: CameraConfig) => {
     const bit = Number(config.bitrate) || 0;
@@ -31,10 +31,10 @@ const getEffectiveBitrate = (config: CameraConfig) => {
     const comp = config.compression;
     const complexity = config.sceneComplexity;
     
-    // 1. Compression Weight (H.265 is baseline 1.0, H.264 is 2.0x heavier)
+    // 1. Compression Weight (H.265 is baseline, H.264 is 2.0x heavier)
     const compFactor = comp === 'H.264' ? 2.0 : 1.0;
     
-    // 2. FPS Weight (Linear scaling relative to 12 FPS baseline)
+    // 2. FPS Weight (Linear scaling relative to 12 FPS user baseline)
     const fpsFactor = fps / 12;
     
     // 3. Resolution Weight (Pixel density relative to 1080p baseline)
@@ -43,8 +43,8 @@ const getEffectiveBitrate = (config: CameraConfig) => {
     if (res === '2560x1440') resFactor = 2.0;
     if (res === '3840x2160') resFactor = 4.0;
 
-    // 4. Scene Complexity (Environmental motion factor for AI-VBR modeling)
-    const complexityFactor = complexity === 'Low' ? 0.7 : complexity === 'High' ? 1.3 : 1.0;
+    // 4. Scene Complexity (AI-VBR modeling)
+    const complexityFactor = complexity === 'Low' ? 0.75 : complexity === 'High' ? 1.25 : 1.0;
 
     return bit * resFactor * fpsFactor * compFactor * complexityFactor;
 }
@@ -137,13 +137,13 @@ export default function CctvCalculatorPage() {
       if (!firestore || !selectedSiteId) return null;
       return collection(firestore, 'siteDetails', selectedSiteId, 'cameras');
   }, [firestore, selectedSiteId]);
-  const { data: siteCameras, isLoading: areCamerasLoading } = useCollection<Camera>(camerasCollection);
+  const { data: siteCameras } = useCollection<Camera>(camerasCollection);
 
   const nvrsCollection = useMemoFirebase(() => {
     if (!firestore || !selectedSiteId) return null;
     return collection(firestore, 'siteDetails', selectedSiteId, 'nvrs');
   }, [firestore, selectedSiteId]);
-  const { data: siteNvrs, isLoading: areNvrsLoading } = useCollection<NVR>(nvrsCollection);
+  const { data: siteNvrs } = useCollection<NVR>(nvrsCollection);
   
   const parseResolution = (resString?: string): string | undefined => {
     if (!resString) return undefined;
@@ -227,10 +227,10 @@ export default function CctvCalculatorPage() {
   };
 
   /**
-   * HIKVISION CALIBRATED LOGIC
-   * 1. 1TB = 1,000,000,000,000 bytes (HDD Manufacturer Label)
-   * 2. Calculation uses Binary-to-Decimal correction factor
-   * 3. Default Usable capacity is 95% (Accounting for File System Overhead)
+   * PROFESSIONAL CALIBRATION LOGIC
+   * 1. Uses Binary GB for day-to-day data calculation
+   * 2. Uses Decimal Labeling for drive capacity (1TB label = 1000GB)
+   * 3. Incorporates 0.95 (95%) efficiency factor for file system formatting
    */
   const calculateStorageMetrics = (nvr: NvrConfig) => {
     const totalEffectiveKbps = nvr.cameraConfigs.reduce((acc, config) => {
@@ -239,7 +239,7 @@ export default function CctvCalculatorPage() {
     }, 0);
 
     const recordingHours = Number(nvr.recordingHours) || 24;
-    // (kbps * 3600s * hours) / (8 bits * 1024 * 1024) = Total GB per day
+    // Total Binary GigaBytes Per Day = (kbps * seconds) / (8 bits * 1024 * 1024)
     const gigaBytesPerDay = (totalEffectiveKbps * 3600 * recordingHours) / (8 * 1024 * 1024);
     
     return { gigaBytesPerDay, totalEffectiveKbps };
@@ -252,13 +252,13 @@ export default function CctvCalculatorPage() {
     const { gigaBytesPerDay } = calculateStorageMetrics(nvr);
     const storageDays = Number(nvr.storageDays) || 30;
     
-    const totalGbNeeded = gigaBytesPerDay * storageDays;
+    const totalBinaryGbNeeded = gigaBytesPerDay * storageDays;
     // Disk Capacity target (1000GB label = 1TB)
-    // Use 0.95 efficiency factor to match real-world "45 days" result
-    const rawCapacityNeededGb = totalGbNeeded / 0.95;
-    const rawCapacityNeededTb = rawCapacityNeededGb / 1000;
+    // Apply 95% usable factor to reach the "45 days on 1TB" benchmark
+    const rawCapacityLabelGb = totalBinaryGbNeeded / 0.95;
+    const rawCapacityLabelTb = rawCapacityLabelGb / 1000;
 
-    updateNvrState(nvrId, { totalStorageTB: rawCapacityNeededTb, usableStorageTB: rawCapacityNeededTb, calculatedDays: 0 });
+    updateNvrState(nvrId, { totalStorageTB: rawCapacityLabelTb, usableStorageTB: rawCapacityLabelTb, calculatedDays: 0 });
   };
 
   const calculateDays = (nvrId: string) => {
@@ -267,11 +267,11 @@ export default function CctvCalculatorPage() {
     
     const { gigaBytesPerDay } = calculateStorageMetrics(nvr);
     const availableRawTB = Number(nvr.availableStorage) || 1;
-    const availableGb = availableRawTB * 1000; // HDD Label (1TB = 1000GB)
-    const usableGb = availableGb * 0.95; // 95% efficiency calibration
+    const availableLabelGb = availableRawTB * 1000; // HDD Label Standard
+    const usableBinaryGb = availableLabelGb * 0.95; // 95% efficiency calibration
 
     if (gigaBytesPerDay > 0) {
-      const days = usableGb / gigaBytesPerDay;
+      const days = usableBinaryGb / gigaBytesPerDay;
       updateNvrState(nvrId, { calculatedDays: days, totalStorageTB: 0, usableStorageTB: 0 });
     }
   };
@@ -420,11 +420,11 @@ export default function CctvCalculatorPage() {
       <div className="flex justify-between items-center">
         <div>
             <h1 className="text-3xl font-headline font-black text-primary tracking-tight">AI Disk Calculator</h1>
-            <p className="text-muted-foreground text-sm font-medium">Calibrated professional storage audit engine.</p>
+            <p className="text-muted-foreground text-sm font-medium">Professional calibrated technical storage auditor.</p>
         </div>
         <div className="flex gap-2">
-            <Button onClick={handleResetCalculator} variant="ghost" size="sm"><RefreshCw className="mr-2 h-4 w-4" /> Clear All</Button>
-            <Button onClick={handleGenerateFullReport} variant="default" size="sm"><FileText className="mr-2 h-4 w-4" /> Final Report</Button>
+            <Button onClick={handleResetCalculator} variant="ghost" size="sm"><RefreshCw className="mr-2 h-4 w-4" /> Reset</Button>
+            <Button onClick={handleGenerateFullReport} variant="default" size="sm"><FileText className="mr-2 h-4 w-4" /> Technical Report</Button>
         </div>
       </div>
 
@@ -434,10 +434,10 @@ export default function CctvCalculatorPage() {
                 <div className="flex-1 max-w-sm">
                     <Popover open={openSitePopover} onOpenChange={setOpenSitePopover}>
                         <PopoverTrigger asChild>
-                            <Button variant="outline" className="w-full justify-between h-9 text-xs"><Search className="mr-2 h-3.5 w-3.5 opacity-50" /> {selectedSiteId ? siteDetails?.find(s => s.id === selectedSiteId)?.name : "Select Site to Import..."} <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button>
+                            <Button variant="outline" className="w-full justify-between h-9 text-xs"><Search className="mr-2 h-3.5 w-3.5 opacity-50" /> {selectedSiteId ? siteDetails?.find(s => s.id === selectedSiteId)?.name : "Import Site Inventory..."} <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" /></Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-[300px] p-0">
-                            <Command><CommandInput placeholder="Search site..." /><CommandList><CommandEmpty>No sites found.</CommandEmpty><CommandGroup>
+                            <Command><CommandInput placeholder="Search sites..." /><CommandList><CommandEmpty>No sites found.</CommandEmpty><CommandGroup>
                                 {siteDetails?.map(site => (
                                     <CommandItem key={site.id} onSelect={() => { setSelectedSiteId(site.id); setOpenSitePopover(false); }}>
                                         <Check className={cn("mr-2 h-4 w-4", selectedSiteId === site.id ? "opacity-100" : "opacity-0")} /> {site.name}
@@ -447,7 +447,7 @@ export default function CctvCalculatorPage() {
                         </PopoverContent>
                     </Popover>
                 </div>
-                <Button variant="secondary" size="sm" onClick={handleImportFromSite} disabled={!selectedSiteId || areCamerasLoading}><PlusCircle className="mr-2 h-4 w-4"/> Import Inventory</Button>
+                <Button variant="secondary" size="sm" onClick={handleImportFromSite} disabled={!selectedSiteId}><PlusCircle className="mr-2 h-4 w-4"/> Import Inventory</Button>
             </div>
         </CardHeader>
         <CardContent className="pt-6">
@@ -470,7 +470,7 @@ export default function CctvCalculatorPage() {
                         <div className="space-y-4">
                             <div className="flex items-center gap-2">
                                 <Sparkles className="h-4 w-4 text-primary" />
-                                <h2 className="text-sm font-black uppercase tracking-widest text-foreground/80">Camera Inventory for {nvr.name}</h2>
+                                <h2 className="text-sm font-black uppercase tracking-widest text-foreground/80">Active Configuration for {nvr.name}</h2>
                             </div>
                             {renderCameraConfigRows(nvr)}
                         </div>
@@ -483,7 +483,7 @@ export default function CctvCalculatorPage() {
                                 <CardContent className="p-4 pt-0 space-y-4">
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="grid gap-1.5">
-                                            <Label className="text-[10px] font-bold uppercase text-muted-foreground">Available Raw TB</Label>
+                                            <Label className="text-[10px] font-bold uppercase text-muted-foreground">Installed Raw TB</Label>
                                             <Input type="number" step="0.5" value={nvr.availableStorage} onChange={(e) => updateNvrState(nvr.id, { availableStorage: e.target.value })} className="h-8" />
                                         </div>
                                         <div className="grid gap-1.5">
@@ -491,10 +491,10 @@ export default function CctvCalculatorPage() {
                                             <Input type="number" max="24" min="1" value={nvr.recordingHours} onChange={(e) => updateNvrState(nvr.id, { recordingHours: e.target.value })} className="h-8" />
                                         </div>
                                     </div>
-                                    <Button className="w-full h-8" size="sm" onClick={() => calculateDays(nvr.id)}><Calculator className="mr-2 h-3.5 w-3.5" /> Est. Retention Days</Button>
+                                    <Button className="w-full h-8" size="sm" onClick={() => calculateDays(nvr.id)}><Calculator className="mr-2 h-3.5 w-3.5" /> Estimated Days</Button>
                                     {nvr.calculatedDays > 0 && (
                                         <div className="p-3 bg-background border rounded-md text-center">
-                                            <p className="text-[10px] uppercase font-black text-muted-foreground">Estimated Days</p>
+                                            <p className="text-[10px] uppercase font-black text-muted-foreground">Calculated Retention</p>
                                             <p className="text-2xl font-black text-primary">{nvr.calculatedDays.toFixed(1)} Days</p>
                                         </div>
                                     )}
@@ -514,10 +514,10 @@ export default function CctvCalculatorPage() {
                                             <Input type="number" max="24" min="1" value={nvr.recordingHours} onChange={(e) => updateNvrState(nvr.id, { recordingHours: e.target.value })} className="h-8" />
                                         </div>
                                     </div>
-                                    <Button className="w-full h-8" size="sm" onClick={() => calculateStorage(nvr.id)}><Calculator className="mr-2 h-3.5 w-3.5" /> Est. Storage Needed</Button>
+                                    <Button className="w-full h-8" size="sm" onClick={() => calculateStorage(nvr.id)}><Calculator className="mr-2 h-3.5 w-3.5" /> Estimated Storage</Button>
                                     {nvr.totalStorageTB > 0 && (
                                         <div className="p-3 bg-background border rounded-md text-center">
-                                            <p className="text-[10px] uppercase font-black text-muted-foreground">Recommended Disk Capacity</p>
+                                            <p className="text-[10px] uppercase font-black text-muted-foreground">Recommended Disk (TB)</p>
                                             <p className="text-2xl font-black text-primary">{nvr.usableStorageTB.toFixed(2)} TB</p>
                                         </div>
                                     )}
@@ -531,7 +531,7 @@ export default function CctvCalculatorPage() {
       </Card>
 
       <footer className="text-center py-6 opacity-30">
-          <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest Intelligent Audit System | V4.0 Calibrated</p>
+          <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest Operational Analytics | V4.0 Calibrated</p>
       </footer>
     </div>
   );

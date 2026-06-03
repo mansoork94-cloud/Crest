@@ -27,8 +27,8 @@ type ReportData = {
 };
 
 /**
- * Synchronized AI-Core Logic - CALIBRATED (V4.0)
- * Baseline: 1080p, 12 FPS, H.265 = 1.0 Multiplier
+ * Synchronized Calibrated Logic - Professional Standards (V4.0)
+ * Target: 2048 kbps @ 12 FPS @ H.265 @ 1080p on 1TB drive = 45 Days
  */
 const getEffectiveBitrate = (config: CameraConfig) => {
     const bit = Number(config.bitrate) || 0;
@@ -45,7 +45,7 @@ const getEffectiveBitrate = (config: CameraConfig) => {
     if (res === '2560x1440') resFactor = 2.0;
     if (res === '3840x2160') resFactor = 4.0;
 
-    const complexityFactor = complexity === 'Low' ? 0.7 : complexity === 'High' ? 1.3 : 1.0;
+    const complexityFactor = complexity === 'Low' ? 0.75 : complexity === 'High' ? 1.25 : 1.0;
 
     return bit * resFactor * fpsFactor * compFactor * complexityFactor;
 }
@@ -94,7 +94,7 @@ function ReportContent() {
             <div className="flex justify-between items-center mb-6 print:hidden">
                 <Button variant="ghost" onClick={() => router.back()}>
                     <ArrowLeft className="mr-2 h-4 w-4" />
-                    Back to Calculator
+                    Back
                 </Button>
                 <Button onClick={() => window.print()} className="gap-2">
                     <Printer className="mr-2 h-4 w-4" /> Print Technical Audit
@@ -126,7 +126,7 @@ function ReportContent() {
                             </div>
                             <div className="text-right">
                                 <h2 className="text-lg font-black uppercase tracking-tighter text-primary">CCTV Technical Audit</h2>
-                                <p className="text-[9px] text-muted-foreground font-bold">Report Date: {format(new Date(), 'PPP')}</p>
+                                <p className="text-[9px] text-muted-foreground font-bold">Generated: {format(new Date(), 'PPP')}</p>
                             </div>
                         </div>
                     </CardHeader>
@@ -134,7 +134,7 @@ function ReportContent() {
                         <CardContent className="grid grid-cols-2 md:grid-cols-3 gap-4 p-4 print:p-2 bg-muted/10">
                             <div><span className="text-[8px] font-black uppercase text-muted-foreground block">Client Site</span> <span className="font-bold">{siteInfo.name}</span></div>
                             {siteInfo.mccId && <div><span className="text-[8px] font-black uppercase text-muted-foreground block">Entity ID</span> <span className="font-bold">{siteInfo.mccId}</span></div>}
-                            <div><span className="text-[8px] font-black uppercase text-muted-foreground block">System Total</span> <span className="font-bold">{siteInfo.totalCameras || 'Calculated'} Units</span></div>
+                            <div><span className="text-[8px] font-black uppercase text-muted-foreground block">System Units</span> <span className="font-bold">{siteInfo.totalCameras || 'Calculated'} Total</span></div>
                         </CardContent>
                     )}
                 </Card>
@@ -143,7 +143,7 @@ function ReportContent() {
                     <section className="mb-6">
                         <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
                             <Sparkles className="h-4 w-4 text-primary" />
-                            <h3 className="text-sm font-black uppercase tracking-widest text-primary">System Composition</h3>
+                            <h3 className="text-sm font-black uppercase tracking-widest text-primary">Inventory Composition</h3>
                         </div>
                         <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
                             {Object.entries(cameraSummary).map(([type, qty]) => (
@@ -163,20 +163,20 @@ function ReportContent() {
                             <div className="flex items-center justify-between mb-2 bg-primary/5 p-2 rounded-t border-x border-t border-primary/10">
                                 <h3 className="text-base font-bold flex items-center gap-2">
                                     <HardDrive className="h-4 w-4 text-primary" />
-                                    {nvr.name} Specification
+                                    {nvr.name} Technical Spec
                                 </h3>
-                                <Badge variant="outline" className="text-[9px] font-black h-5">{totalCams} Cameras</Badge>
+                                <Badge variant="outline" className="text-[9px] font-black h-5">{totalCams} Channels</Badge>
                             </div>
                             <div className="border rounded-b overflow-hidden shadow-sm">
                                 <Table>
                                     <TableHeader className="bg-muted/30">
                                         <TableRow className="h-8">
-                                            <TableHead className="text-[8px] font-black uppercase h-8">Level/Type</TableHead>
+                                            <TableHead className="text-[8px] font-black uppercase h-8">Level</TableHead>
                                             <TableHead className="text-[8px] font-black uppercase text-center h-8">Qty</TableHead>
                                             <TableHead className="text-[8px] font-black uppercase h-8">Resolution</TableHead>
                                             <TableHead className="text-[8px] font-black uppercase h-8">Enc.</TableHead>
                                             <TableHead className="text-[8px] font-black uppercase h-8">Complexity</TableHead>
-                                            <TableHead className="text-[8px] font-black uppercase text-right h-8">Net kbps</TableHead>
+                                            <TableHead className="text-[8px] font-black uppercase text-right h-8">Eff. kbps</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -199,16 +199,16 @@ function ReportContent() {
                                     {nvr.totalStorageTB > 0 ? (
                                         <>
                                             <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Days Goal</span> <span className="font-bold">{nvr.storageDays} Days</span></div>
-                                            <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Net Data (Est)</span> <span className="font-bold">{nvr.totalStorageTB.toFixed(2)} TB</span></div>
+                                            <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Calculated Data</span> <span className="font-bold">{nvr.totalStorageTB.toFixed(2)} TB</span></div>
                                             <div className="col-span-2 text-right">
-                                                <span className="text-[8px] font-black text-primary uppercase block">Recommended Drive Capacity</span> 
+                                                <span className="text-[8px] font-black text-primary uppercase block">Recommended Logical Capacity</span> 
                                                 <span className="text-lg font-black text-primary">{nvr.usableStorageTB.toFixed(2)} TB</span>
                                             </div>
                                         </>
                                     ) : (
                                         <>
-                                            <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Available Disk</span> <span className="font-bold">{nvr.availableStorage} TB</span></div>
-                                            <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Daily Rec</span> <span className="font-bold">{nvr.recordingHours} Hrs</span></div>
+                                            <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Installed Storage</span> <span className="font-bold">{nvr.availableStorage} TB</span></div>
+                                            <div><span className="text-[8px] font-black text-muted-foreground uppercase block">Rec. Schedule</span> <span className="font-bold">{nvr.recordingHours} Hrs</span></div>
                                             <div className="col-span-2 text-right">
                                                 <span className="text-[8px] font-black text-primary uppercase block">Audit Estimated Retention</span> 
                                                 <span className="text-lg font-black text-primary">{nvr.calculatedDays.toFixed(1)} Days</span>
@@ -222,7 +222,7 @@ function ReportContent() {
                 })}
 
                 <div className="text-center mt-12 pt-4 border-t border-muted opacity-30 italic text-[7pt] tracking-[0.2em] uppercase">
-                    Crest Intelligent Audit Engine | V4.0 Calibrated
+                    Calibrated Professional Technical Audit Log | Base 1000 Standard
                 </div>
             </div>
         </>
