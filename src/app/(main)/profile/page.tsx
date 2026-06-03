@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useEffect, useState, ChangeEvent, useMemo, useRef, FormEvent } from 'react';
@@ -6,15 +5,15 @@ import { useAuth } from '@/firebase/auth/auth-provider';
 import { useFirestore, useDoc, useMemoFirebase, useCollection } from '@/firebase';
 import { doc, updateDoc, collection } from 'firebase/firestore';
 import { Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter } from '@/components/ui/card';
-import { Button, buttonVariants } from '@/components/ui/button';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building, UserX } from 'lucide-react';
+import { ArrowLeft, Clock, Camera, FileImage, Trash2, Building } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword, signOut } from 'firebase/auth';
+import { getAuth, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { Separator } from '@/components/ui/separator';
 import { UserGender, type Client } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -28,16 +27,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
 
 const genders: UserGender[] = ['Male', 'Female', 'Other', 'Prefer not to say'];
 
@@ -56,7 +45,6 @@ export default function ProfilePage() {
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [gender, setGender] = useState<UserGender | ''>('');
   const [isSaving, setIsSaving] = useState(false);
-  const [showResignConfirm, setShowResignConfirm] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -244,29 +232,6 @@ export default function ProfilePage() {
         description: error.message,
       });
     } finally {
-      setIsSaving(false);
-    }
-  };
-
-  const handleResign = async () => {
-    if (!firestore || !profile) return;
-    setIsSaving(true);
-    const userDocRef = doc(firestore, 'users', profile.uid);
-    try {
-      const now = new Date().toISOString();
-      const dataToUpdate = {
-        jobType: 'Resigned',
-        status: 'disabled',
-        updatedAt: now,
-      };
-      await updateDoc(userDocRef, dataToUpdate);
-      toast({ title: 'Resignation Submitted', description: 'Your employment status has been updated. Access will be revoked now.' });
-      
-      const auth = getAuth();
-      await signOut(auth);
-      router.push('/login');
-    } catch (error: any) {
-      toast({ variant: 'destructive', title: 'Action Failed', description: error.message });
       setIsSaving(false);
     }
   };
@@ -522,29 +487,6 @@ export default function ProfilePage() {
                     </CardContent>
                 </Card>
 
-                {profile.role !== 'admin' && profile.role !== 'client' && (
-                    <Card className="border-destructive/20 bg-destructive/5 shadow-none">
-                        <CardHeader className="pb-3">
-                            <CardTitle className="text-lg text-destructive flex items-center gap-2">
-                                <UserX className="h-5 w-5" /> Resignation
-                            </CardTitle>
-                            <CardDescription className="text-destructive/80">
-                                Formally end your employment status and disable your account.
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <Button 
-                                variant="destructive" 
-                                className="w-full" 
-                                onClick={() => setShowResignConfirm(true)}
-                                disabled={profile.jobType === 'Resigned' || profile.jobType === 'Terminated'}
-                            >
-                                {profile.jobType === 'Resigned' ? 'Already Resigned' : 'Submit Resignation'}
-                            </Button>
-                        </CardContent>
-                    </Card>
-                )}
-
                 {profile.loginHistory && profile.loginHistory.length > 0 && (
                     <Card>
                         <CardHeader>
@@ -594,27 +536,6 @@ export default function ProfilePage() {
                 </DialogFooter>
             </DialogContent>
         </Dialog>
-
-        <AlertDialog open={showResignConfirm} onOpenChange={setShowResignConfirm}>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
-                    <AlertDialogDescription>
-                        Submitting your resignation will immediately mark your status as <strong>Resigned</strong> and your system access will be disabled. This action is formal and cannot be undone from this profile.
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>Cancel</AlertDialogCancel>
-                    <AlertDialogAction 
-                        onClick={handleResign} 
-                        className={buttonVariants({ variant: 'destructive' })}
-                        disabled={isSaving}
-                    >
-                        {isSaving ? 'Processing...' : 'Confirm Resignation'}
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
     </div>
   );
 }
