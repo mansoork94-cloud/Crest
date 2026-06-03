@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useToast } from '@/hooks/use-toast';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, Clock, Calendar, FileImage, Trash2, Camera, Loader2, UserX, UserMinus } from 'lucide-react';
 import Link from 'next/link';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { getAuth, sendPasswordResetEmail } from 'firebase/auth';
@@ -96,6 +96,7 @@ export default function EditUserPage() {
   const [isSaving, setIsSaving] = useState(false);
   const [isSendingTest, setIsSendingTest] = useState(false);
   const [showResignConfirm, setShowResignConfirm] = useState(false);
+  const [showTerminateConfirm, setShowTerminateConfirm] = useState(false);
 
   // Camera states
   const [showCamera, setShowCamera] = useState(false);
@@ -337,7 +338,7 @@ export default function EditUserPage() {
       for (const projectId of projectsToAdd) {
         const projectToUpdate = projects.find(p => p.id === projectId);
         if (projectToUpdate && !projectToUpdate.members.some(m => m.uid === userToEdit.uid)) {
-          const newMember: ProjectMember = { uid: userToEdit.uid, email: userToEdit.email, displayName: displayName, role: 'viewer' };
+          const newMember: ProjectMember = { uid: userToEdit.uid, email: userToEdit.email, displayName: displayName, role: 'viewer' as const };
           updateProject({ ...projectToUpdate, members: [...projectToUpdate.members, newMember] });
         }
       }
@@ -384,6 +385,25 @@ export default function EditUserPage() {
     } finally {
         setIsSaving(false);
         setShowResignConfirm(false);
+    }
+  };
+
+  const handleTerminateUser = async () => {
+    if (!userDocRef || !userToEdit) return;
+    setIsSaving(true);
+    try {
+        await updateDoc(userDocRef, {
+            jobType: 'Terminated',
+            status: 'disabled',
+            updatedAt: new Date().toISOString(),
+        });
+        toast({ title: 'User Terminated', description: 'Employment terminated and system access revoked.' });
+        router.push('/users');
+    } catch (error: any) {
+        toast({ variant: 'destructive', title: 'Error', description: error.message });
+    } finally {
+        setIsSaving(false);
+        setShowTerminateConfirm(false);
     }
   };
 
@@ -747,7 +767,7 @@ export default function EditUserPage() {
 
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-lg">Security & Status</CardTitle>
+                        <CardTitle className="text-lg">Security & Management</CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <Button type="button" variant="outline" className="w-full" onClick={handlePasswordReset}>
@@ -763,20 +783,30 @@ export default function EditUserPage() {
                             {isSendingTest ? 'Sending...' : 'Send Test Notification'}
                         </Button>
                         <Separator />
-                        <div className="pt-2">
+                        <div className="space-y-3 pt-2">
                              {!isInactive ? (
-                                <Button 
-                                    type="button" 
-                                    variant="destructive" 
-                                    className="w-full gap-2"
-                                    onClick={() => setShowResignConfirm(true)}
-                                >
-                                    <UserX className="h-4 w-4" /> Mark as Resigned
-                                </Button>
+                                <>
+                                    <Button 
+                                        type="button" 
+                                        variant="outline" 
+                                        className="w-full gap-2 border-amber-200 text-amber-700 hover:bg-amber-50"
+                                        onClick={() => setShowResignConfirm(true)}
+                                    >
+                                        <UserX className="h-4 w-4" /> Mark as Resigned
+                                    </Button>
+                                    <Button 
+                                        type="button" 
+                                        variant="destructive" 
+                                        className="w-full gap-2"
+                                        onClick={() => setShowTerminateConfirm(true)}
+                                    >
+                                        <UserMinus className="h-4 w-4" /> Terminate Employment
+                                    </Button>
+                                </>
                              ) : (
-                                <div className="p-3 bg-muted rounded-md border text-center">
-                                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Employment Inactive</p>
-                                    <p className="text-sm mt-1 font-medium italic">User is already marked as {jobType}</p>
+                                <div className="p-4 bg-muted/50 rounded-lg border border-dashed text-center">
+                                    <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Employment Inactive</p>
+                                    <p className="text-sm mt-1 font-bold italic text-foreground/70">Marked as {jobType}</p>
                                 </div>
                              )}
                         </div>
@@ -820,6 +850,23 @@ export default function EditUserPage() {
                     <AlertDialogCancel>Cancel</AlertDialogCancel>
                     <AlertDialogAction onClick={handleResignUser} className={buttonVariants({ variant: 'destructive' })}>
                         Confirm Resignation
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+
+        <AlertDialog open={showTerminateConfirm} onOpenChange={setShowTerminateConfirm}>
+            <AlertDialogContent>
+                <AlertDialogHeader>
+                    <AlertDialogTitle className="text-destructive">Confirm Termination</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        You are about to terminate the employment of <strong>{userToEdit.displayName || userToEdit.email}</strong>. This action will immediately disable their system access and is recorded as a formal termination.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                    <AlertDialogAction onClick={handleTerminateUser} className={buttonVariants({ variant: 'destructive' })}>
+                        Confirm Termination
                     </AlertDialogAction>
                 </AlertDialogFooter>
             </AlertDialogContent>

@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane, ChevronDown, UserX } from 'lucide-react';
+import { UserCog, Shield, Briefcase, User as UserIcon, Check, X, Trash2, Search, Building, Columns, Clock, Users, Plane, ChevronDown, UserX, UserMinus } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { useToast } from '@/hooks/use-toast';
@@ -256,6 +256,47 @@ export default function UsersPage() {
     }
   };
 
+  const handleBatchTerminate = async () => {
+    if (!firestore || !currentUserProfile || selectedUserIds.length === 0) return;
+    
+    const batch = writeBatch(firestore);
+    const usersToUpdate = selectedUserIds.filter(id => id !== currentUserProfile.uid);
+
+    if (usersToUpdate.length === 0) {
+      toast({
+        variant: 'destructive',
+        title: 'Action Forbidden',
+        description: 'You cannot terminate your own administrative account.',
+      });
+      setSelectedUserIds([]);
+      return;
+    }
+
+    usersToUpdate.forEach(userId => {
+        const userDocRef = doc(firestore, 'users', userId);
+        batch.update(userDocRef, { 
+            jobType: 'Terminated',
+            status: 'disabled',
+            updatedAt: new Date().toISOString()
+        });
+    });
+
+    try {
+        await batch.commit();
+        toast({
+            title: 'Batch Action Successful',
+            description: `${usersToUpdate.length} user(s) have been terminated and access revoked.`
+        });
+        setSelectedUserIds([]);
+    } catch (error: any) {
+        toast({
+            variant: 'destructive',
+            title: 'Action Failed',
+            description: error.message,
+        });
+    }
+  };
+
   const handleBatchDelete = async () => {
       if (!firestore || !currentUserProfile) return;
       
@@ -319,26 +360,6 @@ export default function UsersPage() {
   const allSelected = usersForCurrentTab && usersForCurrentTab.length > 0 && numSelected === usersForCurrentTab.length;
   const isIndeterminate = numSelected > 0 && numSelected < usersForCurrentTab?.length;
 
-  if (isLoading || (currentUserProfile && currentUserProfile.role !== 'admin')) {
-    return (
-      <div className="space-y-4">
-        <Skeleton className="h-8 w-48" />
-        <Card>
-          <CardHeader>
-            <Skeleton className="h-7 w-36" />
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {[...Array(3)].map((_, i) => (
-                <Skeleton key={i} className="h-12 w-full" />
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   const renderUserTable = (usersToRender: UserProfile[]) => {
     const colSpan = 2 + (columnVisibility.phoneNumber ? 1 : 0) + (columnVisibility.role ? 1 : 0) + (columnVisibility.dutyStatus ? 1 : 0) + (columnVisibility.status ? 1 : 0) + (columnVisibility.lastLogin ? 1 : 0);
     return (
@@ -389,7 +410,17 @@ export default function UsersPage() {
                   <div>
                     <div className="flex items-center gap-2">
                         <p className="font-medium">{user.displayName || 'No Name'}</p>
-                        {isInactive && <Badge variant="outline" className="text-[8px] h-3.5 bg-muted uppercase px-1">{user.jobType}</Badge>}
+                        {isInactive && (
+                          <Badge 
+                            variant="outline" 
+                            className={cn(
+                              "text-[8px] h-3.5 uppercase px-1",
+                              user.jobType === 'Terminated' ? "bg-red-50 text-red-600 border-red-200" : "bg-muted"
+                            )}
+                          >
+                            {user.jobType}
+                          </Badge>
+                        )}
                     </div>
                     <p className="text-sm text-muted-foreground">{user.email}</p>
                   </div>
@@ -472,8 +503,11 @@ export default function UsersPage() {
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
                         <DropdownMenuLabel>Employment Status</DropdownMenuLabel>
-                        <DropdownMenuItem onClick={handleBatchResign} className="text-destructive">
-                            <UserX className="mr-2 h-4 w-4" /> Mark as Resigned
+                        <DropdownMenuItem onClick={handleBatchResign}>
+                            <UserX className="mr-2 h-4 w-4 text-amber-600" /> Mark as Resigned
+                        </DropdownMenuItem>
+                        <DropdownMenuItem onClick={handleBatchTerminate} className="text-destructive">
+                            <UserMinus className="mr-2 h-4 w-4 text-destructive" /> Terminate Account
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuLabel>Duty Status</DropdownMenuLabel>
