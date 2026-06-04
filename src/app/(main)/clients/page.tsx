@@ -339,6 +339,7 @@ export default function ClientsPage() {
               {sortedClients && sortedClients.length > 0 ? (
                 sortedClients.map(client => {
                   const clientProjects = projects.filter(p => p.clientId === client.id);
+                  const isOpen = client.status === 'Open' || !client.status;
                   return (
                     <TableRow 
                       key={client.id} 
@@ -369,7 +370,7 @@ export default function ClientsPage() {
                       }
                       {columnVisibility.status && (
                         <TableCell>
-                          <Badge variant={client.status === 'Open' ? 'default' : 'destructive'} className="h-5 text-[10px] font-black uppercase">
+                          <Badge variant={isOpen ? 'default' : 'destructive'} className="h-5 text-[10px] font-black uppercase">
                             {client.status || 'Open'}
                           </Badge>
                         </TableCell>

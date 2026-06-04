@@ -270,68 +270,71 @@ export default function SiteDetailsPage() {
         </TableHeader>
         <TableBody>
           {list.length > 0 ? (
-            list.map(detail => (
-              <TableRow 
-                key={detail.id} 
-                data-state={selectedIds.includes(detail.id) ? "selected" : ""}
-                onClick={() => router.push(`/site-details/${detail.id}`)}
-                className="cursor-pointer"
-              >
-                {canBatchManage && (
-                  <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      checked={selectedIds.includes(detail.id)}
-                      onCheckedChange={(checked) => handleSelect(detail.id, !!checked)}
-                      aria-label={`Select site ${detail.name}`}
-                    />
-                  </TableCell>
-                )}
-                <TableCell className="font-medium">{detail.name}</TableCell>
-                {columnVisibility.clientName && <TableCell>{detail.clientName}</TableCell>}
-                {columnVisibility.projectName && <TableCell>{detail.projectName || 'N/A'}</TableCell>}
-                {columnVisibility.siteType && <TableCell>{detail.siteType || 'N/A'}</TableCell>}
-                {columnVisibility.entityStatus && <TableCell className="capitalize">{detail.entityStatus || 'N/A'}</TableCell>}
-                {columnVisibility.verificationStatus && (
-                  <TableCell>
-                    <Badge variant={detail.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="gap-1 h-5 text-[9px] uppercase">
-                        {detail.verificationStatus === 'Verified' ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
-                        {detail.verificationStatus || 'Unverified'}
-                    </Badge>
-                  </TableCell>
-                )}
-                {columnVisibility.operationalStatus && (
-                  <TableCell>
-                    <Badge variant={detail.operationalStatus === 'Open' ? 'default' : 'destructive'} className="gap-1 h-5 text-[9px] uppercase">
-                        {detail.operationalStatus === 'Open' ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
-                        {detail.operationalStatus || 'Open'}
-                    </Badge>
-                  </TableCell>
-                )}
-                {columnVisibility.address && (
-                  <TableCell>
-                      {detail.latitude && detail.longitude ? (
-                          <a
-                              href={`https://www.google.com/maps/search/?api=1&query=${detail.latitude},${detail.longitude}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="flex items-center gap-1 text-primary hover:underline"
-                              onClick={(e) => e.stopPropagation()}
-                          >
-                              <MapPin className="h-4 w-4" />
-                              View Map
-                          </a>
-                      ) : (
-                          detail.address || 'N/A'
-                      )}
-                  </TableCell>
-                )}
-                {columnVisibility.createdAt && (
-                  <TableCell className="text-sm">
-                    {detail.createdAt ? format(new Date(detail.createdAt), 'MMM dd, yyyy') : 'N/A'}
-                  </TableCell>
-                )}
-              </TableRow>
-            ))
+            list.map(detail => {
+              const isOpen = detail.operationalStatus === 'Open' || !detail.operationalStatus;
+              return (
+                <TableRow 
+                  key={detail.id} 
+                  data-state={selectedIds.includes(detail.id) ? "selected" : ""}
+                  onClick={() => router.push(`/site-details/${detail.id}`)}
+                  className="cursor-pointer"
+                >
+                  {canBatchManage && (
+                    <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                      <Checkbox
+                        checked={selectedIds.includes(detail.id)}
+                        onCheckedChange={(checked) => handleSelect(detail.id, !!checked)}
+                        aria-label={`Select site ${detail.name}`}
+                      />
+                    </TableCell>
+                  )}
+                  <TableCell className="font-medium">{detail.name}</TableCell>
+                  {columnVisibility.clientName && <TableCell>{detail.clientName}</TableCell>}
+                  {columnVisibility.projectName && <TableCell>{detail.projectName || 'N/A'}</TableCell>}
+                  {columnVisibility.siteType && <TableCell>{detail.siteType || 'N/A'}</TableCell>}
+                  {columnVisibility.entityStatus && <TableCell className="capitalize">{detail.entityStatus || 'N/A'}</TableCell>}
+                  {columnVisibility.verificationStatus && (
+                    <TableCell>
+                      <Badge variant={detail.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="gap-1 h-5 text-[9px] uppercase">
+                          {detail.verificationStatus === 'Verified' ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
+                          {detail.verificationStatus || 'Unverified'}
+                      </Badge>
+                    </TableCell>
+                  )}
+                  {columnVisibility.operationalStatus && (
+                    <TableCell>
+                      <Badge variant={isOpen ? 'default' : 'destructive'} className="gap-1 h-5 text-[9px] uppercase">
+                          {isOpen ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
+                          {detail.operationalStatus || 'Open'}
+                      </Badge>
+                    </TableCell>
+                  )}
+                  {columnVisibility.address && (
+                    <TableCell>
+                        {detail.latitude && detail.longitude ? (
+                            <a
+                                href={`https://www.google.com/maps/search/?api=1&query=${detail.latitude},${detail.longitude}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-1 text-primary hover:underline"
+                                onClick={(e) => e.stopPropagation()}
+                            >
+                                <MapPin className="h-4 w-4" />
+                                View Map
+                            </a>
+                        ) : (
+                            detail.address || 'N/A'
+                        )}
+                    </TableCell>
+                  )}
+                  {columnVisibility.createdAt && (
+                    <TableCell className="text-sm">
+                      {detail.createdAt ? format(new Date(detail.createdAt), 'MMM dd, yyyy') : 'N/A'}
+                    </TableCell>
+                  )}
+                </TableRow>
+              );
+            })
           ) : (
             <TableRow>
               <TableCell colSpan={colSpan} className="text-center h-24">

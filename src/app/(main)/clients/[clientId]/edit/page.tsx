@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -275,6 +276,8 @@ export default function EditClientPage() {
     return <div>Client not found.</div>;
   }
 
+  const isOpen = status === 'Open' || !status;
+
   return (
     <>
     <Form {...form}>
@@ -290,9 +293,9 @@ export default function EditClientPage() {
                     <div className="flex justify-between items-center">
                         <div className="flex items-center gap-3">
                             <CardTitle className="font-headline text-2xl">Edit Client</CardTitle>
-                            <Badge variant={status === 'Open' ? 'default' : 'destructive'} className="gap-1.5 h-6 uppercase font-black text-[10px] tracking-widest">
-                                {status === 'Open' ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
-                                {status}
+                            <Badge variant={isOpen ? 'default' : 'destructive'} className="gap-1.5 h-6 uppercase font-black text-[10px] tracking-widest">
+                                {isOpen ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                                {status || 'Open'}
                             </Badge>
                         </div>
                         <FormField
@@ -362,7 +365,6 @@ export default function EditClientPage() {
                                                         className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value || "Select a company"}
-                                                        <Check className={cn("ml-2 h-4 w-4 shrink-0 opacity-50", !field.value && "hidden")} />
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
                                                 </FormControl>

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -274,7 +275,7 @@ export default function AmcPage() {
                 </TableCell>}
                 {columnVisibility.status &&
                   <TableCell>
-                    <Badge variant={amc.status === 'active' ? 'default' : 'secondary'} className="capitalize">
+                    <Badge variant={amc.status === 'active' ? 'default' : 'destructive'} className="capitalize">
                       {amc.status}
                     </Badge>
                   </TableCell>
