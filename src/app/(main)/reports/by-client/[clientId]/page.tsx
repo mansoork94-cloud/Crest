@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
@@ -6,7 +5,7 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info, Activity } from 'lucide-react';
+import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info, Activity, Ban } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
 import type { Client, Project, AMC, Appointment, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection, ProjectHandover, PurchaseRequest } from '@/lib/types';
@@ -212,7 +211,13 @@ export default function ClientTransactionAuditPage() {
                 <CardHeader className="bg-muted/30 pb-6">
                     <div className="flex justify-between items-start">
                         <div>
-                            <CardTitle className="text-3xl font-black tracking-tight">{client.name}</CardTitle>
+                            <div className="flex items-center gap-4">
+                                <CardTitle className="text-3xl font-black tracking-tight">{client.name}</CardTitle>
+                                <Badge variant={client.status === 'Open' ? 'default' : 'destructive'} className="h-7 px-3 uppercase font-black text-[10px] tracking-widest">
+                                    {client.status === 'Open' ? <CheckCircle2 className="h-3.5 w-3.5 mr-1" /> : <Ban className="h-3.5 w-3.5 mr-1" />}
+                                    {client.status || 'Open'}
+                                </Badge>
+                            </div>
                             <p className="text-sm font-bold text-primary uppercase tracking-widest mt-1">{client.companyName}</p>
                             <div className="flex items-center gap-4 mt-3">
                                 {client.email && (
@@ -266,7 +271,7 @@ export default function ClientTransactionAuditPage() {
                                             <TableCell className="text-center font-bold">{s.totalCameras || 0}</TableCell>
                                             <TableCell className="text-center font-bold">{s.totalNvrs || 0}</TableCell>
                                             <TableCell>
-                                                <Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{s.verificationStatus}</Badge>
+                                                <Badge variant={s.operationalStatus === 'Open' ? 'default' : 'destructive'} className="h-5 text-[8px] font-black uppercase">{s.operationalStatus || 'Open'}</Badge>
                                             </TableCell>
                                         </TableRow>
                                     ))}
@@ -369,7 +374,7 @@ export default function ClientTransactionAuditPage() {
                                                 <TableCell className="text-xs text-center">{a.ppmFrequency} Visits/Yr</TableCell>
                                                 <TableCell className="text-xs text-center font-bold">{donePpm} of {totalPpm} Verified</TableCell>
                                                 <TableCell>
-                                                    <Badge variant={a.status === 'active' ? 'default' : 'secondary'} className="h-5 text-[8px] font-black uppercase">{a.status}</Badge>
+                                                    <Badge variant={a.status === 'active' ? 'default' : 'destructive'} className="h-5 text-[8px] font-black uppercase">{a.status}</Badge>
                                                 </TableCell>
                                             </TableRow>
                                         );
@@ -540,7 +545,7 @@ export default function ClientTransactionAuditPage() {
                                             <TableCell className="text-xs">{formatSafeDate(pr.createdAt, 'MMM dd, yyyy')}</TableCell>
                                             <TableCell className="font-bold text-sm">{pr.title}</TableCell>
                                             <TableCell className="text-xs">{pr.requestedByName}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{pr.status}</Badge></TableCell>
+                                            <TableCell><Badge variant="outline" className={cn("h-5 text-[8px] font-black uppercase", pr.status === 'Rejected' ? "bg-red-50 text-red-700" : "")}>{pr.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -571,4 +576,3 @@ export default function ClientTransactionAuditPage() {
         </div>
     );
 }
-

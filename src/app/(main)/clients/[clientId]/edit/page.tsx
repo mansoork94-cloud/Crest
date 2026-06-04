@@ -21,7 +21,7 @@ import type { Client } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Edit, Loader2 } from 'lucide-react';
+import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Edit, Loader2, CheckCircle2, Ban } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -50,6 +50,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Badge } from '@/components/ui/badge';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -143,6 +144,7 @@ export default function EditClientPage() {
   }, [client, form]);
   
   const amcType = form.watch('amcType');
+  const status = form.watch('status');
 
   const handleAddNewCompany = () => {
     if (newCompanyName.trim()) {
@@ -283,71 +285,195 @@ export default function EditClientPage() {
             </Link>
         </Button>
         <Card>
-            <CardHeader>
-                <div className="flex justify-between items-center">
-                    <div>
-                        <CardTitle className="font-headline text-2xl">Edit Client</CardTitle>
-                        <CardDescription>Update the details for {client.name}.</CardDescription>
+            <form onSubmit={form.handleSubmit(onSubmit)}>
+                <CardHeader>
+                    <div className="flex justify-between items-center">
+                        <div className="flex items-center gap-3">
+                            <CardTitle className="font-headline text-2xl">Edit Client</CardTitle>
+                            <Badge variant={status === 'Open' ? 'default' : 'destructive'} className="gap-1.5 h-6 uppercase font-black text-[10px] tracking-widest">
+                                {status === 'Open' ? <CheckCircle2 className="h-3.5 w-3.5" /> : <Ban className="h-3.5 w-3.5" />}
+                                {status}
+                            </Badge>
+                        </div>
+                        <FormField
+                            control={form.control}
+                            name="status"
+                            render={({ field }) => (
+                                <FormItem className="w-36">
+                                    <FormLabel>Account Status</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            <SelectItem value="Open">Open</SelectItem>
+                                            <SelectItem value="Closed">Closed</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </FormItem>
+                            )}
+                        />
                     </div>
-                    <FormField
-                        control={form.control}
-                        name="status"
-                        render={({ field }) => (
-                            <FormItem className="w-32">
-                                <FormLabel>Account Status</FormLabel>
-                                <Select onValueChange={field.onChange} value={field.value}>
+                </CardHeader>
+                <CardContent>
+                    <div className="space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <FormField
+                                control={form.control}
+                                name="name"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Client Name</FormLabel>
                                     <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
+                                    <Input placeholder="Jane Smith" {...field} />
                                     </FormControl>
-                                    <SelectContent>
-                                        <SelectItem value="Open">Open</SelectItem>
-                                        <SelectItem value="Closed">Closed</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </FormItem>
-                        )}
-                    />
-                </div>
-            </CardHeader>
-            <CardContent>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FormField
-                            control={form.control}
-                            name="name"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Client Name</FormLabel>
-                                <FormControl>
-                                <Input placeholder="Jane Smith" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="email"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Email (Optional)</FormLabel>
-                                <FormControl>
-                                <Input placeholder="jane.smith@example.com" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="companyName"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Company Name</FormLabel>
-                                <div className="flex items-center gap-2">
-                                    <Popover open={openCompanyNamePopover} onOpenChange={setOpenCompanyNamePopover}>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="email"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Email (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="jane.smith@example.com" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="companyName"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Company Name</FormLabel>
+                                    <div className="flex items-center gap-2">
+                                        <Popover open={openCompanyNamePopover} onOpenChange={setOpenCompanyNamePopover}>
+                                            <PopoverTrigger asChild>
+                                                <FormControl>
+                                                    <Button
+                                                        variant="outline"
+                                                        role="combobox"
+                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
+                                                    >
+                                                        {field.value || "Select a company"}
+                                                        <Check className={cn("ml-2 h-4 w-4 shrink-0 opacity-50", !field.value && "hidden")} />
+                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                    </Button>
+                                                </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
+                                                <Command>
+                                                    <CommandInput placeholder="Search company..." />
+                                                    <CommandList>
+                                                        <CommandEmpty>No company found.</CommandEmpty>
+                                                        <CommandGroup>
+                                                                {companyNames.map(name => (
+                                                                <CommandItem
+                                                                    key={name}
+                                                                    value={name}
+                                                                    onSelect={(currentValue) => {
+                                                                        form.setValue("companyName", currentValue === field.value ? "" : currentValue);
+                                                                        setOpenCompanyNamePopover(false);
+                                                                    }}
+                                                                    className="flex items-center justify-between"
+                                                                >
+                                                                    <div className="flex items-center">
+                                                                        <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                        {name}
+                                                                    </div>
+                                                                    <Button 
+                                                                        variant="ghost" 
+                                                                        size="icon" 
+                                                                        className="h-6 w-6 ml-2" 
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            setCompanyToEdit({ oldName: name, newName: name });
+                                                                        }}
+                                                                    >
+                                                                        <Edit className="h-3 w-3" />
+                                                                    </Button>
+                                                                </CommandItem>
+                                                                ))}
+                                                        </CommandGroup>
+                                                    </CommandList>
+                                                </Command>
+                                            </PopoverContent>
+                                        </Popover>
+                                        <Dialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
+                                            <DialogTrigger asChild>
+                                                <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
+                                            </DialogTrigger>
+                                            <DialogContent>
+                                                <DialogHeader>
+                                                        <DialogTitle>Add New Company</DialogTitle>
+                                                        <DialogDescription>Enter the name of the new company.</DialogDescription>
+                                                </DialogHeader>
+                                                    <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
+                                                    <DialogFooter>
+                                                    <DialogClose asChild>
+                                                        <Button variant="outline" onClick={() => setNewCompanyName('')}>Cancel</Button>
+                                                    </DialogClose>
+                                                        <Button onClick={handleAddNewCompany}>Add</Button>
+                                                    </DialogFooter>
+                                            </DialogContent>
+                                        </Dialog>
+                                    </div>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                                <FormField
+                                control={form.control}
+                                name="clientRepresentative"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Client Representative (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="John Doe" {...field} value={field.value ?? ''} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="mobileNumber"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Mobile Number (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="123-456-7890" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="place"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Place (Optional)</FormLabel>
+                                    <FormControl>
+                                    <Input placeholder="e.g. Dubai" {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="emirates"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Emirates (Optional)</FormLabel>
+                                    <Popover open={openEmiratesPopover} onOpenChange={setOpenEmiratesPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
                                                 <Button
@@ -355,239 +481,119 @@ export default function EditClientPage() {
                                                     role="combobox"
                                                     className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
                                                 >
-                                                    {field.value || "Select a company"}
-                                                    <Check className={cn("ml-2 h-4 w-4 shrink-0 opacity-50", !field.value && "hidden")} />
+                                                    {field.value
+                                                        ? emirates.find(emirate => emirate === field.value)
+                                                        : "Select an Emirate"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
                                         <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
                                             <Command>
-                                                <CommandInput placeholder="Search company..." />
+                                                <CommandInput placeholder="Search emirate..." />
                                                 <CommandList>
-                                                    <CommandEmpty>No company found.</CommandEmpty>
+                                                    <CommandEmpty>No emirate found.</CommandEmpty>
                                                     <CommandGroup>
-                                                            {companyNames.map(name => (
+                                                        {emirates.map(emirate => (
                                                             <CommandItem
-                                                                key={name}
-                                                                value={name}
-                                                                onSelect={(currentValue) => {
-                                                                    form.setValue("companyName", currentValue === field.value ? "" : currentValue);
-                                                                    setOpenCompanyNamePopover(false);
+                                                                value={emirate}
+                                                                key={emirate}
+                                                                onSelect={() => {
+                                                                    form.setValue("emirates", emirate === field.value ? "" : emirate)
+                                                                    setOpenEmiratesPopover(false)
                                                                 }}
-                                                                className="flex items-center justify-between"
                                                             >
-                                                                <div className="flex items-center">
-                                                                    <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {name}
-                                                                </div>
-                                                                <Button 
-                                                                    variant="ghost" 
-                                                                    size="icon" 
-                                                                    className="h-6 w-6 ml-2" 
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        setCompanyToEdit({ oldName: name, newName: name });
-                                                                    }}
-                                                                >
-                                                                    <Edit className="h-3 w-3" />
-                                                                </Button>
+                                                                <Check
+                                                                    className={cn(
+                                                                        "mr-2 h-4 w-4",
+                                                                        emirate === field.value
+                                                                            ? "opacity-100"
+                                                                            : "opacity-0"
+                                                                    )}
+                                                                />
+                                                                {emirate}
                                                             </CommandItem>
-                                                            ))}
+                                                        ))}
                                                     </CommandGroup>
                                                 </CommandList>
                                             </Command>
                                         </PopoverContent>
                                     </Popover>
-                                    <Dialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
-                                        <DialogTrigger asChild>
-                                            <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
-                                        </DialogTrigger>
-                                        <DialogContent>
-                                            <DialogHeader>
-                                                    <DialogTitle>Add New Company</DialogTitle>
-                                                    <DialogDescription>Enter the name of the new company.</DialogDescription>
-                                            </DialogHeader>
-                                                <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
-                                                <DialogFooter>
-                                                <DialogClose asChild>
-                                                    <Button variant="outline" onClick={() => setNewCompanyName('')}>Cancel</Button>
-                                                </DialogClose>
-                                                    <Button onClick={handleAddNewCompany}>Add</Button>
-                                                </DialogFooter>
-                                        </DialogContent>
-                                    </Dialog>
-                                </div>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                            <FormField
-                            control={form.control}
-                            name="clientRepresentative"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Client Representative (Optional)</FormLabel>
-                                <FormControl>
-                                <Input placeholder="John Doe" {...field} value={field.value ?? ''} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="mobileNumber"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Mobile Number (Optional)</FormLabel>
-                                <FormControl>
-                                <Input placeholder="123-456-7890" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="place"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Place (Optional)</FormLabel>
-                                <FormControl>
-                                <Input placeholder="e.g. Dubai" {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="emirates"
-                            render={({ field }) => (
-                            <FormItem className="flex flex-col">
-                                <FormLabel>Emirates (Optional)</FormLabel>
-                                <Popover open={openEmiratesPopover} onOpenChange={setOpenEmiratesPopover}>
-                                    <PopoverTrigger asChild>
-                                        <FormControl>
-                                            <Button
-                                                variant="outline"
-                                                role="combobox"
-                                                className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                            >
-                                                {field.value
-                                                    ? emirates.find(emirate => emirate === field.value)
-                                                    : "Select an Emirate"}
-                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                            </Button>
-                                        </FormControl>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
-                                        <Command>
-                                            <CommandInput placeholder="Search emirate..." />
-                                            <CommandList>
-                                                <CommandEmpty>No emirate found.</CommandEmpty>
-                                                <CommandGroup>
-                                                    {emirates.map(emirate => (
-                                                        <CommandItem
-                                                            value={emirate}
-                                                            key={emirate}
-                                                            onSelect={() => {
-                                                                form.setValue("emirates", emirate === field.value ? "" : emirate)
-                                                                setOpenEmiratesPopover(false)
-                                                            }}
-                                                        >
-                                                            <Check
-                                                                className={cn(
-                                                                    "mr-2 h-4 w-4",
-                                                                    emirate === field.value
-                                                                        ? "opacity-100"
-                                                                        : "opacity-0"
-                                                                )}
-                                                            />
-                                                            {emirate}
-                                                        </CommandItem>
-                                                    ))}
-                                                </CommandGroup>
-                                            </CommandList>
-                                        </Command>
-                                    </PopoverContent>
-                                </Popover>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        <FormField
-                            control={form.control}
-                            name="mapLocation"
-                            render={({ field }) => (
-                            <FormItem>
-                                <FormLabel>Map Location URL (Optional)</FormLabel>
-                                <FormControl>
-                                <Input placeholder="https://maps.google.com/..." {...field} />
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 border rounded-lg bg-muted/20">
-                        <FormField
-                            control={form.control}
-                            name="amcType"
-                            render={({ field }) => (
-                            <FormItem className="space-y-3">
-                                <FormLabel>Client Type</FormLabel>
-                                <FormControl>
-                                    <RadioGroup
-                                        onValueChange={field.onChange}
-                                        value={field.value}
-                                        className="flex items-center space-x-4 pt-2"
-                                    >
-                                        <FormItem className="flex items-center space-x-2 space-y-0">
-                                            <FormControl>
-                                                <RadioGroupItem value="ADMCC" />
-                                            </FormControl>
-                                            <FormLabel className="font-normal">ADMCC</FormLabel>
-                                        </FormItem>
-                                        <FormItem className="flex items-center space-x-2 space-y-0">
-                                            <FormControl>
-                                                <RadioGroupItem value="non ADMCC" />
-                                            </FormControl>
-                                            <FormLabel className="font-normal">Non ADMCC</FormLabel>
-                                        </FormItem>
-                                    </RadioGroup>
-                                </FormControl>
-                                <FormMessage />
-                            </FormItem>
-                            )}
-                        />
-                        {amcType === 'ADMCC' && (
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
-                                name="mccId"
+                                name="mapLocation"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Entity ID</FormLabel>
+                                    <FormLabel>Map Location URL (Optional)</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="Enter Entity ID" {...field} />
+                                    <Input placeholder="https://maps.google.com/..." {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                        )}
-                    </div>
+                        </div>
 
-                    <div className="flex justify-end pt-4">
-                        <Button type="submit" disabled={form.formState.isSubmitting}>
-                            {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                            {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
-                        </Button>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 p-4 border rounded-lg bg-muted/20">
+                            <FormField
+                                control={form.control}
+                                name="amcType"
+                                render={({ field }) => (
+                                <FormItem className="space-y-3">
+                                    <FormLabel>Client Type</FormLabel>
+                                    <FormControl>
+                                        <RadioGroup
+                                            onValueChange={field.onChange}
+                                            value={field.value}
+                                            className="flex items-center space-x-4 pt-2"
+                                        >
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl>
+                                                    <RadioGroupItem value="ADMCC" />
+                                                </FormControl>
+                                                <FormLabel className="font-normal">ADMCC</FormLabel>
+                                            </FormItem>
+                                            <FormItem className="flex items-center space-x-2 space-y-0">
+                                                <FormControl>
+                                                    <RadioGroupItem value="non ADMCC" />
+                                                </FormControl>
+                                                <FormLabel className="font-normal">Non ADMCC</FormLabel>
+                                            </FormItem>
+                                        </RadioGroup>
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            {amcType === 'ADMCC' && (
+                                <FormField
+                                    control={form.control}
+                                    name="mccId"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Entity ID</FormLabel>
+                                        <FormControl>
+                                            <Input placeholder="Enter Entity ID" {...field} />
+                                        </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            )}
+                        </div>
                     </div>
-                </form>
-            </CardContent>
+                </CardContent>
+                <CardFooter className="flex justify-end pt-4">
+                    <Button type="submit" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        {form.formState.isSubmitting ? 'Saving Progress...' : 'Save Changes'}
+                    </Button>
+                </CardFooter>
+            </form>
         </Card>
     </Form>
     <AlertDialog open={showWarning} onOpenChange={setShowWarning}>

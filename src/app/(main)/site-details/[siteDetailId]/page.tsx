@@ -7,7 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button, buttonVariants } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip, Wifi } from 'lucide-react';
+import { ArrowLeft, Edit, MapPin, PlusCircle, Search, Trash2, X, Columns, ArrowUp, ArrowDown, Upload, CheckCircle2, CircleAlert, HardDrive, Video, Package, Lock, Eye, Paperclip, Wifi, Ban } from 'lucide-react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import {
   AlertDialog,
@@ -452,6 +452,10 @@ export default function SiteDetailPage() {
                                 <Badge variant={siteDetail.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="gap-1.5 h-6">
                                     {siteDetail.verificationStatus === 'Verified' ? <CheckCircle2 className="h-3.5 w-3.5" /> : <CircleAlert className="h-3.5 w-3.5" />}
                                     {siteDetail.verificationStatus || 'Unverified'}
+                                </Badge>
+                                <Badge variant={siteDetail.operationalStatus === 'Open' ? 'default' : 'destructive'} className="gap-1.5 h-6 uppercase font-black text-[10px]">
+                                    {siteDetail.operationalStatus === 'Open' ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
+                                    {siteDetail.operationalStatus || 'Open'}
                                 </Badge>
                             </div>
                             <CardDescription className="mt-1">Details for the site with {siteDetail.clientName}.</CardDescription>
