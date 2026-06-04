@@ -6,7 +6,7 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info } from 'lucide-react';
+import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info, Activity } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
 import type { Client, Project, AMC, Appointment, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection, ProjectHandover, PurchaseRequest } from '@/lib/types';
@@ -184,7 +184,7 @@ export default function ClientTransactionAuditPage() {
                     Back to Report List
                 </Button>
                 <Button onClick={() => window.print()} className="gap-2">
-                    <Printer className="h-4 w-4" />
+                    <Printer className="mr-2 h-4 w-4" />
                     Print Technical Audit
                 </Button>
             </div>
@@ -481,21 +481,56 @@ export default function ClientTransactionAuditPage() {
                     )}
                 </section>
 
-                {/* 6. Procurement & Misc Section */}
+                {/* 6. General Tasks Section */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <ShoppingCart className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Procurement & Standalone Requests</h3>
+                        <Activity className="h-5 w-5 text-primary" />
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">General Service Tasks</h3>
                     </div>
-                    {auditData && (auditData.generalTasks.length > 0 || auditData.purchaseRequests.length > 0) ? (
+                    {auditData?.generalTasks && auditData.generalTasks.length > 0 ? (
                         <div className="rounded-md border overflow-hidden">
                             <Table>
                                 <TableHeader className="bg-muted/50">
                                     <TableRow>
-                                        <TableHead>Reference Date</TableHead>
-                                        <TableHead>Type</TableHead>
+                                        <TableHead>Due Date</TableHead>
+                                        <TableHead>Task Title</TableHead>
+                                        <TableHead>Priority</TableHead>
+                                        <TableHead>Team</TableHead>
+                                        <TableHead>Status</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {auditData.generalTasks.map(gt => (
+                                        <TableRow key={gt.id}>
+                                            <TableCell className="text-xs">{formatSafeDate(gt.dueDate, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="font-bold text-sm">{gt.title}</TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{gt.priority}</Badge></TableCell>
+                                            <TableCell className="text-[10px] italic">{gt.members?.map(m => m.displayName).join(', ') || 'N/A'}</TableCell>
+                                            <TableCell><Badge className="h-5 text-[8px] font-black uppercase">{gt.status}</Badge></TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ) : (
+                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No general tasks recorded in this period.</div>
+                    )}
+                </section>
+
+                {/* 7. Procurement Section */}
+                <section>
+                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
+                        <ShoppingCart className="h-5 w-5 text-primary" />
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Associated Procurement Requests</h3>
+                    </div>
+                    {auditData?.purchaseRequests && auditData.purchaseRequests.length > 0 ? (
+                        <div className="rounded-md border overflow-hidden">
+                            <Table>
+                                <TableHeader className="bg-muted/50">
+                                    <TableRow>
+                                        <TableHead>Request Date</TableHead>
                                         <TableHead>Description</TableHead>
-                                        <TableHead>Assigned / Requested By</TableHead>
+                                        <TableHead>Requested By</TableHead>
                                         <TableHead>Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
@@ -503,26 +538,16 @@ export default function ClientTransactionAuditPage() {
                                     {auditData.purchaseRequests.map(pr => (
                                         <TableRow key={pr.id}>
                                             <TableCell className="text-xs">{formatSafeDate(pr.createdAt, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[9px] font-black uppercase text-amber-600">Purchase Request</TableCell>
                                             <TableCell className="font-bold text-sm">{pr.title}</TableCell>
                                             <TableCell className="text-xs">{pr.requestedByName}</TableCell>
                                             <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{pr.status}</Badge></TableCell>
-                                        </TableRow>
-                                    ))}
-                                    {auditData.generalTasks.map(gt => (
-                                        <TableRow key={gt.id}>
-                                            <TableCell className="text-xs">{formatSafeDate(gt.dueDate, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[9px] font-black uppercase text-slate-600">General Task</TableCell>
-                                            <TableCell className="font-bold text-sm">{gt.title}</TableCell>
-                                            <TableCell className="text-[10px] italic">{gt.members.map(m => m.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{gt.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
                     ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No miscellaneous transactions recorded.</div>
+                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No procurement transactions recorded.</div>
                     )}
                 </section>
             </div>
@@ -546,3 +571,4 @@ export default function ClientTransactionAuditPage() {
         </div>
     );
 }
+
