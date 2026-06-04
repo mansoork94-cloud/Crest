@@ -5,13 +5,13 @@ import { useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
-import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, CalendarPlus } from 'lucide-react';
+import { ArrowLeft, Printer, FolderKanban, Wrench, LifeBuoy, MapPin, ShieldQuestion, Calendar, CheckCircle2, Clock, Globe, ClipboardList, ClipboardCheck, FolderCheck, ShoppingCart, Info } from 'lucide-react';
 import { useFirestore, useCollection, useDoc, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, query, where } from 'firebase/firestore';
-import type { Client, Project, AMC, Appointment, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection } from '@/lib/types';
+import type { Client, Project, AMC, Appointment, Ticket, Troubleshooting, CompanyProfile, SiteDetail, SiteVisit, GeneralTask, Inspection, ProjectHandover, PurchaseRequest } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { format, isWithinInterval } from 'date-fns';
+import { format, isWithinInterval, startOfDay, endOfDay } from 'date-fns';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { Progress } from '@/components/ui/progress';
@@ -85,21 +85,25 @@ export default function ClientTransactionAuditPage() {
     const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
     const { data: inspections, isLoading: isInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
 
+    const handoversCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
+    const { data: handovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversCollection);
+
+    const purchaseRequestsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'purchase-requests') : null), [firestore]);
+    const { data: purchaseRequests, isLoading: isPurchaseRequestsLoading } = useCollection<PurchaseRequest>(purchaseRequestsCollection);
+
     const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
     const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
-    const isLoading = isClientLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading || isTroubleshootingsLoading || isSitesLoading || isCompanyLoading || isSiteVisitsLoading || isGeneralTasksLoading || isInspectionsLoading;
+    const isLoading = isClientLoading || isProjectsLoading || isAmcsLoading || isAppointmentsLoading || isTicketsLoading || isTroubleshootingsLoading || isSitesLoading || isCompanyLoading || isSiteVisitsLoading || isGeneralTasksLoading || isInspectionsLoading || isHandoversLoading || isPurchaseRequestsLoading;
 
     const auditData = useMemo(() => {
         if (isLoading || !startDate || !endDate || !client) return null;
 
         let range: { start: Date, end: Date } | null = null;
         try {
-            const start = new Date(startDate);
-            const end = new Date(endDate);
+            const start = startOfDay(new Date(startDate));
+            const end = endOfDay(new Date(endDate));
             if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && start <= end) {
-                start.setHours(0, 0, 0, 0);
-                end.setHours(23, 59, 59, 999);
                 range = { start, end };
             }
         } catch (e) {
@@ -109,6 +113,7 @@ export default function ClientTransactionAuditPage() {
         if (!range) return null;
 
         const clientProjects = (projects || []).filter(p => p.clientId === clientId);
+        const clientProjectIds = new Set(clientProjects.map(p => p.id));
         const clientAmcs = (amcs || []).filter(a => a.clientId === clientId);
         const clientSites = (siteDetails || []).filter(s => s.clientId === clientId);
         const clientSiteIds = new Set(clientSites.map(s => s.id));
@@ -119,6 +124,8 @@ export default function ClientTransactionAuditPage() {
         const clientSiteVisits = (siteVisits || []).filter(sv => sv.clientId === clientId && isDateInRange(sv.date, range));
         const clientGeneralTasks = (generalTasks || []).filter(gt => gt.clientId === clientId && isDateInRange(gt.dueDate, range));
         const clientInspections = (inspections || []).filter(i => clientSiteIds.has(i.siteId) && isDateInRange(i.date, range));
+        const clientHandovers = (handovers || []).filter(h => h.clientId === clientId && isDateInRange(h.requestedAt, range));
+        const clientPurchaseRequests = (purchaseRequests || []).filter(pr => pr.projectId && clientProjectIds.has(pr.projectId) && isDateInRange(pr.createdAt, range));
 
         return {
             projects: clientProjects,
@@ -129,36 +136,38 @@ export default function ClientTransactionAuditPage() {
             siteVisits: clientSiteVisits,
             generalTasks: clientGeneralTasks,
             inspections: clientInspections,
+            handovers: clientHandovers,
+            purchaseRequests: clientPurchaseRequests,
             sites: clientSites,
         };
 
-    }, [isLoading, startDate, endDate, clientId, client, projects, amcs, tickets, troubleshootings, appointments, siteDetails, siteVisits, generalTasks, inspections]);
+    }, [isLoading, startDate, endDate, clientId, client, projects, amcs, tickets, troubleshootings, appointments, siteDetails, siteVisits, generalTasks, inspections, handovers, purchaseRequests]);
 
     if (isLoading) {
         return <Skeleton className="h-screen w-full" />;
     }
     
     if (!client) {
-        return <div className="p-12 text-center">Client information not found.</div>;
+        return <div className="p-12 text-center text-muted-foreground">Client record not found.</div>;
     }
 
-    const reportRange = (startDate && endDate) ? `${formatSafeDate(startDate, 'PPP')} to ${formatSafeDate(endDate, 'PPP')}` : 'Full History';
+    const reportRangeDisplay = (startDate && endDate) ? `${formatSafeDate(startDate, 'PPP')} to ${formatSafeDate(endDate, 'PPP')}` : 'Cumulative History';
 
     return (
         <div className="max-w-6xl mx-auto pb-12">
             <style type="text/css" media="print">
             {`
                 @page { size: portrait; margin: 12mm; }
-                body { font-size: 9pt; background: white !important; color: black !important; }
+                body { font-size: 9pt; background: white !important; color: black !important; -webkit-print-color-adjust: exact; }
                 .no-print { display: none !important; }
                 main { padding: 0 !important; overflow: visible !important; }
-                .card { border: 1px solid #e2e8f0 !important; box-shadow: none !important; margin-bottom: 4mm !important; }
+                .card { border: 1px solid #e2e8f0 !important; box-shadow: none !important; margin-bottom: 4mm !important; break-inside: avoid; }
                 table { width: 100% !important; border-collapse: collapse !important; border: 1px solid #e2e8f0 !important; }
                 th, td { border: 1px solid #e2e8f0 !important; padding: 6px !important; text-align: left !important; }
                 th { background-color: #f8fafc !important; color: #475569 !important; font-weight: 800 !important; text-transform: uppercase !important; font-size: 7pt !important; }
-                .badge { border: 1px solid #e2e8f0 !important; padding: 1px 4px !important; border-radius: 4px !important; }
+                .badge { border: 1px solid #e2e8f0 !important; padding: 1px 4px !important; border-radius: 4px !important; font-size: 7pt !important; }
                 .text-primary { color: hsl(var(--primary)) !important; }
-                section { break-inside: avoid; }
+                section { break-inside: avoid; margin-bottom: 8mm; }
             `}
             </style>
 
@@ -169,11 +178,11 @@ export default function ClientTransactionAuditPage() {
                 </Button>
                 <Button onClick={() => window.print()} className="gap-2">
                     <Printer className="h-4 w-4" />
-                    Print Transaction Audit
+                    Print Technical Audit
                 </Button>
             </div>
 
-            {/* Header Branding */}
+            {/* Print-Only Header Branding */}
             <div className="hidden print:flex justify-between items-start mb-8 border-b-2 pb-6 border-slate-100">
                 <div className="flex items-center gap-4">
                     {companyProfile?.logoUrl && (
@@ -186,12 +195,12 @@ export default function ClientTransactionAuditPage() {
                 </div>
                 <div className="text-right">
                     <h2 className="text-lg font-black uppercase tracking-tighter">Client Transaction Audit</h2>
-                    <p className="text-[8pt] text-slate-500 font-bold uppercase tracking-widest">Date Range: {reportRange}</p>
+                    <p className="text-[8pt] text-slate-500 font-bold uppercase tracking-widest">Period: {reportRangeDisplay}</p>
                     <p className="text-[7pt] text-slate-400 mt-1">Generated: {format(new Date(), 'PPP p')}</p>
                 </div>
             </div>
 
-            {/* Client Profile Summary */}
+            {/* Client Profile Context */}
             <Card className="mb-6 overflow-hidden">
                 <CardHeader className="bg-muted/30 pb-6">
                     <div className="flex justify-between items-start">
@@ -215,17 +224,58 @@ export default function ClientTransactionAuditPage() {
                             <Badge variant="outline" className="h-6 font-black uppercase text-[10px] bg-background">
                                 Registered: {formatSafeDate(client.createdAt, 'MMM yyyy')}
                             </Badge>
+                            <p className="text-[9px] font-bold text-muted-foreground uppercase tracking-tighter mt-2">Audit Range: {reportRangeDisplay}</p>
                         </div>
                     </div>
                 </CardHeader>
             </Card>
 
-            <div className="grid grid-cols-1 gap-12">
-                {/* 1. Projects Section */}
+            <div className="space-y-12">
+                {/* 1. Sites Summary Section */}
+                <section>
+                    <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
+                        <MapPin className="h-5 w-5 text-primary" />
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Registered Site Inventory</h3>
+                    </div>
+                    {auditData?.sites && auditData.sites.length > 0 ? (
+                        <div className="rounded-md border overflow-hidden">
+                            <Table>
+                                <TableHeader className="bg-muted/50">
+                                    <TableRow>
+                                        <TableHead>Site Name</TableHead>
+                                        <TableHead>Location / Address</TableHead>
+                                        <TableHead>Type</TableHead>
+                                        <TableHead className="text-center">Cameras</TableHead>
+                                        <TableHead className="text-center">NVRs</TableHead>
+                                        <TableHead>Status</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {auditData.sites.map(s => (
+                                        <TableRow key={s.id}>
+                                            <TableCell className="font-bold text-sm">{s.name}</TableCell>
+                                            <TableCell className="text-xs text-muted-foreground">{s.address || '---'}</TableCell>
+                                            <TableCell className="text-[10px] font-black uppercase">{s.siteType || '---'}</TableCell>
+                                            <TableCell className="text-center font-bold">{s.totalCameras || 0}</TableCell>
+                                            <TableCell className="text-center font-bold">{s.totalNvrs || 0}</TableCell>
+                                            <TableCell>
+                                                <Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{s.verificationStatus}</Badge>
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </div>
+                    ) : (
+                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No site inventory found.</div>
+                    )}
+                </section>
+
+                {/* 2. Projects Section */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
                         <FolderKanban className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Project Portfolio</h3>
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Project Lifecycle Matrix</h3>
                     </div>
                     {auditData?.projects && auditData.projects.length > 0 ? (
                         <div className="rounded-md border overflow-hidden">
@@ -234,8 +284,9 @@ export default function ClientTransactionAuditPage() {
                                     <TableRow>
                                         <TableHead>Project Name</TableHead>
                                         <TableHead>Category</TableHead>
-                                        <TableHead>Commenced</TableHead>
-                                        <TableHead>Completion Progress</TableHead>
+                                        <TableHead>Start Date</TableHead>
+                                        <TableHead>Current Completion</TableHead>
+                                        <TableHead>Handover Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -244,17 +295,30 @@ export default function ClientTransactionAuditPage() {
                                         const totalQty = tasks.reduce((acc, t) => acc + (t.quantity || 0), 0);
                                         const doneQty = tasks.reduce((acc, t) => acc + (t.quantityDone || 0), 0);
                                         const progress = totalQty > 0 ? Math.round((doneQty / totalQty) * 100) : (tasks.length > 0 && tasks.every(t => t.status === 'Done') ? 100 : 0);
+                                        const handover = handovers?.find(h => h.projectId === p.id);
                                         
                                         return (
                                             <TableRow key={p.id}>
                                                 <TableCell className="font-bold text-sm">{p.name}</TableCell>
                                                 <TableCell className="text-xs uppercase font-medium">{p.category}</TableCell>
                                                 <TableCell className="text-xs">{formatSafeDate(p.startDate, 'PPP')}</TableCell>
-                                                <TableCell className="w-[200px]">
+                                                <TableCell className="w-[180px]">
                                                     <div className="flex items-center gap-2">
                                                         <Progress value={progress} className="h-1.5 flex-1" />
-                                                        <span className="text-[10px] font-black">{progress}%</span>
+                                                        <span className="text-[9px] font-black">{progress}%</span>
                                                     </div>
+                                                </TableCell>
+                                                <TableCell>
+                                                    {handover ? (
+                                                        <Badge className={cn(
+                                                            "h-5 text-[8px] font-black uppercase",
+                                                            handover.status === 'accepted' || handover.status === 'acknowledged' ? "bg-green-100 text-green-800" : "bg-yellow-100 text-yellow-800"
+                                                        )}>
+                                                            {handover.status}
+                                                        </Badge>
+                                                    ) : (
+                                                        <span className="text-[10px] text-muted-foreground italic">In Progress</span>
+                                                    )}
                                                 </TableCell>
                                             </TableRow>
                                         );
@@ -267,11 +331,11 @@ export default function ClientTransactionAuditPage() {
                     )}
                 </section>
 
-                {/* 2. AMCs Section */}
+                {/* 3. AMCs Section */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
                         <Wrench className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Maintenance Contracts (AMC)</h3>
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Annual Maintenance Contracts (AMC)</h3>
                     </div>
                     {auditData?.amcs && auditData.amcs.length > 0 ? (
                         <div className="rounded-md border overflow-hidden">
@@ -280,10 +344,10 @@ export default function ClientTransactionAuditPage() {
                                     <TableRow>
                                         <TableHead>Contract Name</TableHead>
                                         <TableHead>Type</TableHead>
-                                        <TableHead>Validity</TableHead>
-                                        <TableHead>PPM Frequency</TableHead>
-                                        <TableHead>PPM Completion</TableHead>
-                                        <TableHead>Status</TableHead>
+                                        <TableHead>Validity Period</TableHead>
+                                        <TableHead>PPM Level</TableHead>
+                                        <TableHead>Service Status</TableHead>
+                                        <TableHead>Account Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -294,11 +358,11 @@ export default function ClientTransactionAuditPage() {
                                             <TableRow key={a.id}>
                                                 <TableCell className="font-bold text-sm">{a.name}</TableCell>
                                                 <TableCell className="text-[10px] font-black uppercase">{a.amcType}</TableCell>
-                                                <TableCell className="text-xs">{formatSafeDate(a.startDate, 'MMM yy')} - {formatSafeDate(a.endDate, 'MMM yy')}</TableCell>
-                                                <TableCell className="text-xs text-center">{a.ppmFrequency} / Year</TableCell>
-                                                <TableCell className="text-xs text-center font-bold">{donePpm} of {totalPpm} Done</TableCell>
+                                                <TableCell className="text-xs whitespace-nowrap">{formatSafeDate(a.startDate, 'MMM yy')} - {formatSafeDate(a.endDate, 'MMM yy')}</TableCell>
+                                                <TableCell className="text-xs text-center">{a.ppmFrequency} Visits/Yr</TableCell>
+                                                <TableCell className="text-xs text-center font-bold">{donePpm} of {totalPpm} Verified</TableCell>
                                                 <TableCell>
-                                                    <Badge variant={a.status === 'active' ? 'default' : 'secondary'} className="h-5 text-[9px] font-black uppercase">{a.status}</Badge>
+                                                    <Badge variant={a.status === 'active' ? 'default' : 'secondary'} className="h-5 text-[8px] font-black uppercase">{a.status}</Badge>
                                                 </TableCell>
                                             </TableRow>
                                         );
@@ -311,95 +375,95 @@ export default function ClientTransactionAuditPage() {
                     )}
                 </section>
 
-                {/* 3. Support & Incident Management */}
+                {/* 4. Incident Management Section */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
                         <LifeBuoy className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Support & Troubleshooting History</h3>
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Technical Incident & Resolution Log</h3>
                     </div>
                     {(auditData?.tickets && auditData.tickets.length > 0) || (auditData?.troubleshootings && auditData.troubleshootings.length > 0) ? (
                         <div className="rounded-md border overflow-hidden">
                             <Table>
                                 <TableHeader className="bg-muted/50">
                                     <TableRow>
-                                        <TableHead>Date</TableHead>
+                                        <TableHead>Report Date</TableHead>
                                         <TableHead>Type</TableHead>
-                                        <TableHead>Description</TableHead>
-                                        <TableHead>Priority/Type</TableHead>
-                                        <TableHead>Status</TableHead>
+                                        <TableHead>Incident Title</TableHead>
+                                        <TableHead>Severity / Level</TableHead>
+                                        <TableHead>Resolution Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {auditData.tickets.map(t => (
                                         <TableRow key={t.id}>
                                             <TableCell className="text-xs">{formatSafeDate(t.createdAt, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[10px] font-black uppercase text-blue-600">Support Ticket</TableCell>
+                                            <TableCell className="text-[9px] font-black uppercase text-blue-600">Support Desk</TableCell>
                                             <TableCell className="font-bold text-sm">{t.title}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{t.priority}</Badge></TableCell>
-                                            <TableCell><Badge className="h-5 text-[9px] font-black uppercase">{t.status}</Badge></TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{t.priority}</Badge></TableCell>
+                                            <TableCell><Badge className="h-5 text-[8px] font-black uppercase">{t.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                     {auditData.troubleshootings.map(ts => (
                                         <TableRow key={ts.id}>
                                             <TableCell className="text-xs">{formatSafeDate(ts.date, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[10px] font-black uppercase text-orange-600">Troubleshooting</TableCell>
+                                            <TableCell className="text-[9px] font-black uppercase text-orange-600">Field Repair</TableCell>
                                             <TableCell className="font-bold text-sm">{ts.title}</TableCell>
-                                            <TableCell><span className="text-[9px] font-bold text-muted-foreground">{ts.supportType}</span></TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{ts.status}</Badge></TableCell>
+                                            <TableCell><span className="text-[9px] font-bold text-muted-foreground uppercase">{ts.supportType} Support</span></TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{ts.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
                     ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No support history recorded.</div>
+                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No technical incidents recorded in this period.</div>
                     )}
                 </section>
 
-                {/* 4. Site Engagements & Inspections */}
+                {/* 5. Field Engagement Section */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
                         <ClipboardCheck className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Field Engagements & Inspections</h3>
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">On-Site Engagement & Inspections</h3>
                     </div>
                     {auditData && (auditData.appointments.length > 0 || auditData.siteVisits.length > 0 || auditData.inspections.length > 0) ? (
                         <div className="rounded-md border overflow-hidden">
                             <Table>
                                 <TableHeader className="bg-muted/50">
                                     <TableRow>
-                                        <TableHead>Date</TableHead>
-                                        <TableHead>Activity</TableHead>
-                                        <TableHead>Title/Description</TableHead>
-                                        <TableHead>Team</TableHead>
-                                        <TableHead>Status</TableHead>
+                                        <TableHead>Visit Date</TableHead>
+                                        <TableHead>Engagement Type</TableHead>
+                                        <TableHead>Summary / Purpose</TableHead>
+                                        <TableHead>Technical Team</TableHead>
+                                        <TableHead>Execution Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
                                     {auditData.appointments.map(a => (
                                         <TableRow key={a.id}>
                                             <TableCell className="text-xs">{formatSafeDate(a.date, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[10px] font-black uppercase text-purple-600">Appointment</TableCell>
+                                            <TableCell className="text-[9px] font-black uppercase text-purple-600">Appointment</TableCell>
                                             <TableCell className="text-sm font-bold">{a.title}</TableCell>
-                                            <TableCell className="text-xs italic">{a.members.map(m => m.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{a.status}</Badge></TableCell>
+                                            <TableCell className="text-[10px] italic">{a.members.map(m => m.displayName).join(', ')}</TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{a.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                     {auditData.siteVisits.map(sv => (
                                         <TableRow key={sv.id}>
                                             <TableCell className="text-xs">{formatSafeDate(sv.date, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[10px] font-black uppercase text-teal-600">Site Visit</TableCell>
+                                            <TableCell className="text-[9px] font-black uppercase text-teal-600">Site Visit</TableCell>
                                             <TableCell className="text-sm font-bold">{sv.title}</TableCell>
-                                            <TableCell className="text-xs italic">{sv.members.map(m => m.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{sv.status}</Badge></TableCell>
+                                            <TableCell className="text-[10px] italic">{sv.members.map(m => m.displayName).join(', ')}</TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{sv.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                     {auditData.inspections.map(i => (
                                         <TableRow key={i.id}>
                                             <TableCell className="text-xs">{formatSafeDate(i.date, 'MMM dd, yyyy')}</TableCell>
-                                            <TableCell className="text-[10px] font-black uppercase text-green-600">Inspection</TableCell>
+                                            <TableCell className="text-[9px] font-black uppercase text-green-600">Audit/Inspection</TableCell>
                                             <TableCell className="text-sm font-bold">{i.title}</TableCell>
-                                            <TableCell className="text-xs italic">{i.inspectors.map(ins => ins.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge className="h-5 text-[9px] font-black uppercase">{i.status}</Badge></TableCell>
+                                            <TableCell className="text-[10px] italic">{i.inspectors.map(ins => ins.displayName).join(', ')}</TableCell>
+                                            <TableCell><Badge className="h-5 text-[8px] font-black uppercase">{i.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
@@ -410,57 +474,66 @@ export default function ClientTransactionAuditPage() {
                     )}
                 </section>
 
-                {/* 5. General Tasks Section */}
+                {/* 6. Procurement & Misc Section */}
                 <section>
                     <div className="flex items-center gap-2 mb-3 border-b border-primary/20 pb-1">
-                        <ClipboardList className="h-5 w-5 text-primary" />
-                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Miscellaneous Requests & Tasks</h3>
+                        <ShoppingCart className="h-5 w-5 text-primary" />
+                        <h3 className="text-sm font-black uppercase tracking-widest text-primary">Procurement & Standalone Requests</h3>
                     </div>
-                    {auditData?.generalTasks && auditData.generalTasks.length > 0 ? (
+                    {auditData && (auditData.generalTasks.length > 0 || auditData.purchaseRequests.length > 0) ? (
                         <div className="rounded-md border overflow-hidden">
                             <Table>
                                 <TableHeader className="bg-muted/50">
                                     <TableRow>
-                                        <TableHead>Due Date</TableHead>
-                                        <TableHead>Task Title</TableHead>
-                                        <TableHead>Priority</TableHead>
-                                        <TableHead>Team</TableHead>
+                                        <TableHead>Reference Date</TableHead>
+                                        <TableHead>Type</TableHead>
+                                        <TableHead>Description</TableHead>
+                                        <TableHead>Assigned / Requested By</TableHead>
                                         <TableHead>Status</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
+                                    {auditData.purchaseRequests.map(pr => (
+                                        <TableRow key={pr.id}>
+                                            <TableCell className="text-xs">{formatSafeDate(pr.createdAt, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="text-[9px] font-black uppercase text-amber-600">Purchase Request</TableCell>
+                                            <TableCell className="font-bold text-sm">{pr.title}</TableCell>
+                                            <TableCell className="text-xs">{pr.requestedByName}</TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{pr.status}</Badge></TableCell>
+                                        </TableRow>
+                                    ))}
                                     {auditData.generalTasks.map(gt => (
                                         <TableRow key={gt.id}>
                                             <TableCell className="text-xs">{formatSafeDate(gt.dueDate, 'MMM dd, yyyy')}</TableCell>
+                                            <TableCell className="text-[9px] font-black uppercase text-slate-600">General Task</TableCell>
                                             <TableCell className="font-bold text-sm">{gt.title}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{gt.priority}</Badge></TableCell>
-                                            <TableCell className="text-xs italic">{gt.members.map(m => m.displayName).join(', ')}</TableCell>
-                                            <TableCell><Badge variant="outline" className="h-5 text-[9px] font-black uppercase">{gt.status}</Badge></TableCell>
+                                            <TableCell className="text-[10px] italic">{gt.members.map(m => m.displayName).join(', ')}</TableCell>
+                                            <TableCell><Badge variant="outline" className="h-5 text-[8px] font-black uppercase">{gt.status}</Badge></TableCell>
                                         </TableRow>
                                     ))}
                                 </TableBody>
                             </Table>
                         </div>
                     ) : (
-                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No standalone tasks recorded.</div>
+                        <div className="p-8 text-center bg-muted/5 rounded-lg border border-dashed text-xs text-muted-foreground">No miscellaneous transactions recorded.</div>
                     )}
                 </section>
             </div>
 
-            {/* Official Footer */}
+            {/* Print Signature Footer */}
             <div className="hidden print:block mt-16 pt-12 border-t-2 border-slate-100">
-                <div className="grid grid-cols-2 gap-20">
+                <div className="grid grid-cols-2 gap-24">
                     <div className="space-y-12">
                         <div className="border-b border-slate-300 pb-1"></div>
-                        <p className="text-[8pt] font-black uppercase tracking-[0.2em] text-slate-400">Technical Department Head</p>
+                        <p className="text-[7pt] font-black uppercase tracking-[0.2em] text-slate-400">Technical Operations Manager</p>
                     </div>
                     <div className="space-y-12 text-right">
                         <div className="border-b border-slate-300 pb-1"></div>
-                        <p className="text-[8pt] font-black uppercase tracking-[0.2em] text-slate-400">Client Representative Sign-off</p>
+                        <p className="text-[7pt] font-black uppercase tracking-[0.2em] text-slate-400">Client Representative Acknowledgement</p>
                     </div>
                 </div>
-                <div className="text-center mt-12 opacity-30">
-                    <p className="text-[7pt] text-slate-500 uppercase tracking-[0.4em] font-black">Crest Project Solutions Audit Protocol | Confidential</p>
+                <div className="text-center mt-16 opacity-30">
+                    <p className="text-[6pt] text-slate-500 uppercase tracking-[0.4em] font-black">Crest Project Solutions Technical Audit Protocol | Confidential Document</p>
                 </div>
             </div>
         </div>
