@@ -33,7 +33,7 @@ import {
   DialogTrigger,
   DialogClose
 } from '@/components/ui/dialog';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import Link from 'next/link';
 import {
@@ -430,6 +430,7 @@ export default function NewClientPage() {
                     </div>
                 </form>
             </CardContent>
+            <CardFooter />
         </Card>
     </Form>
     <AlertDialog open={showWarning} onOpenChange={setShowWarning}>

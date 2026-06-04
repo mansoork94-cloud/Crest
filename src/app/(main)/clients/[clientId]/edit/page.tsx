@@ -19,7 +19,7 @@ import { collection, doc, writeBatch } from 'firebase/firestore';
 import { useEffect, useState, useMemo } from 'react';
 import type { Client } from '@/lib/types';
 import { useParams, useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown, PlusCircle, Edit, Loader2, CheckCircle2, Ban } from 'lucide-react';
 import Link from 'next/link';
