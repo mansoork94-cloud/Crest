@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -22,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown, Trash2, UserPlus, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole } from '@/lib/types';
+import type { UserProfile, InspectionStatus, AMCType, AMC, InspectionRole, Client } from '@/lib/types';
 import { useMemo, useState, useEffect } from 'react';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -37,6 +38,7 @@ import { Badge } from '@/components/ui/badge';
 const inspectionSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   date: z.string().min(1, 'Date is required.'),
+  clientId: z.string().min(1, 'Client is required.'),
   members: z.array(z.object({
     uid: z.string(),
     displayName: z.string(),
@@ -78,8 +80,12 @@ export default function NewInspectionPage() {
   
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+
+  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
   
   const [openAmcPopover, setOpenAmcPopover] = useState(false);
+  const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openMccIdPopover, setOpenMccIdPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
   const [openUserPopover, setOpenUserPopover] = useState(false);
@@ -94,7 +100,6 @@ export default function NewInspectionPage() {
 
   const canCreate = useMemo(() => {
     if (!profile) return false;
-    // Strictly restrict to admin and manager
     return profile.role === 'admin' || profile.role === 'manager';
   }, [profile]);
   
@@ -106,6 +111,7 @@ export default function NewInspectionPage() {
     resolver: zodResolver(inspectionSchema),
     defaultValues: {
       title: '',
+      clientId: '',
       date: new Date().toISOString().split('T')[0],
       members: [],
       status: 'Scheduled',
@@ -174,6 +180,7 @@ export default function NewInspectionPage() {
         if(amc && amc.id !== form.getValues('siteId')) {
           form.setValue('title', amc.name);
           form.setValue('siteId', amc.id);
+          form.setValue('clientId', amc.clientId);
         }
     }
   }, [selectedMccId, inspectionType, amcs, form]);
@@ -181,8 +188,11 @@ export default function NewInspectionPage() {
   useEffect(() => {
     if (inspectionType === 'ADMCC' && selectedSiteId) {
         const amc = amcs?.find(a => a.id === selectedSiteId);
-        if (amc && amc.mccId !== form.getValues('mccId')) {
-            form.setValue('mccId', amc.mccId || '');
+        if (amc) {
+            if (amc.mccId !== form.getValues('mccId')) {
+                form.setValue('mccId', amc.mccId || '');
+            }
+            form.setValue('clientId', amc.clientId);
         }
     }
   }, [selectedSiteId, inspectionType, amcs, form]);
@@ -213,6 +223,7 @@ export default function NewInspectionPage() {
     
     const newInspectionData = {
       title: values.title,
+      clientId: values.clientId,
       date: values.date,
       status: values.status,
       inspectionType: values.inspectionType,
@@ -239,7 +250,7 @@ export default function NewInspectionPage() {
     router.push('/inspection');
   }
 
-  const isLoading = isAuthLoading || isUsersLoading || isAmcsLoading;
+  const isLoading = isAuthLoading || isUsersLoading || isAmcsLoading || isClientsLoading;
 
   if (isLoading || (profile && profile.role !== 'admin' && profile.role !== 'manager')) {
     return <Skeleton className="h-screen w-full" />;
@@ -296,13 +307,63 @@ export default function NewInspectionPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6 pt-4">
-                       <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                             <FormField
+                                control={form.control}
+                                name="clientId"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Client Organization</FormLabel>
+                                    <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                                    disabled={inspectionType === 'ADMCC'}
+                                                >
+                                                    {field.value
+                                                        ? clients?.find(c => c.id === field.value)?.name
+                                                        : "Select a client"}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search client..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No client found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {clients?.map(client => (
+                                                            <CommandItem
+                                                                value={client.name}
+                                                                key={client.id}
+                                                                onSelect={() => {
+                                                                    form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                    setOpenClientPopover(false)
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", client.id === field.value ? "opacity-100" : "opacity-0")} />
+                                                                {client.name}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
                             <FormField
                                 control={form.control}
                                 name="title"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Inspection Site</FormLabel>
+                                    <FormLabel>Inspection Site / Title</FormLabel>
                                     {inspectionType === 'ADMCC' ? (
                                         <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
                                             <PopoverTrigger asChild>
@@ -332,6 +393,7 @@ export default function NewInspectionPage() {
                                                                     onSelect={() => {
                                                                         form.setValue("title", amc.name)
                                                                         form.setValue("siteId", amc.id)
+                                                                        form.setValue("clientId", amc.clientId)
                                                                         setOpenAmcPopover(false)
                                                                     }}
                                                                 >
@@ -353,6 +415,9 @@ export default function NewInspectionPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+
+                       <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-2" : "md:grid-cols-1")}>
                             {inspectionType === 'ADMCC' && (
                                 <FormField
                                     control={form.control}
@@ -399,7 +464,7 @@ export default function NewInspectionPage() {
                                 name="date"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Date</FormLabel>
+                                    <FormLabel>Inspection Date</FormLabel>
                                     <FormControl>
                                         <Input type="date" {...field} className="h-10" />
                                     </FormControl>

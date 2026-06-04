@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
@@ -115,6 +116,7 @@ export default function ClientTransactionAuditPage() {
         const clientProjects = (projects || []).filter(p => p.clientId === clientId);
         const clientProjectIds = new Set(clientProjects.map(p => p.id));
         const clientAmcs = (amcs || []).filter(a => a.clientId === clientId);
+        const clientAmcIds = new Set(clientAmcs.map(a => a.id));
         const clientSites = (siteDetails || []).filter(s => s.clientId === clientId);
         const clientSiteIds = new Set(clientSites.map(s => s.id));
 
@@ -123,7 +125,12 @@ export default function ClientTransactionAuditPage() {
         const clientAppointments = (appointments || []).filter(appt => appt.clientId === clientId && isDateInRange(appt.date, range));
         const clientSiteVisits = (siteVisits || []).filter(sv => sv.clientId === clientId && isDateInRange(sv.date, range));
         const clientGeneralTasks = (generalTasks || []).filter(gt => gt.clientId === clientId && isDateInRange(gt.dueDate, range));
-        const clientInspections = (inspections || []).filter(i => clientSiteIds.has(i.siteId) && isDateInRange(i.date, range));
+        
+        const clientInspections = (inspections || []).filter(i => 
+            (i.clientId === clientId || clientSiteIds.has(i.siteId) || clientAmcIds.has(i.siteId)) && 
+            isDateInRange(i.date, range)
+        );
+
         const clientHandovers = (handovers || []).filter(h => h.clientId === clientId && isDateInRange(h.requestedAt, range));
         const clientPurchaseRequests = (purchaseRequests || []).filter(pr => pr.projectId && clientProjectIds.has(pr.projectId) && isDateInRange(pr.createdAt, range));
 

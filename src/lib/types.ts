@@ -1,5 +1,4 @@
 
-
 export type Layout = {
   i: string;
   x: number;
@@ -362,6 +361,7 @@ export type Inspection = {
   title: string;
   siteId: string;
   siteName: string;
+  clientId?: string;
   date: string;
   status: InspectionStatus;
   inspectionType?: AMCType;

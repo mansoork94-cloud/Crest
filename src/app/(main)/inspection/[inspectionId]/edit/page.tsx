@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -22,7 +23,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Check, ChevronsUpDown, Calendar } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC } from '@/lib/types';
+import type { Inspection, InspectionItemStatus, UserProfile, InspectionStatus, AMCType, AMC, Client } from '@/lib/types';
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Popover, PopoverTrigger, PopoverContent } from '@/components/ui/popover';
@@ -43,6 +44,7 @@ const inspectionItemSchema = z.object({
 const inspectionEditSchema = z.object({
   title: z.string().min(1, 'Title is required'),
   date: z.string().min(1, 'Date is required.'),
+  clientId: z.string().min(1, 'Client is required.'),
   status: z.enum(['Scheduled', 'In Progress', 'Completed', 'Cancelled']),
   inspectionType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   admccInspectorName: z.string().optional(),
@@ -77,6 +79,7 @@ export default function EditInspectionPage() {
   const { profile } = useAuth();
   
   const [openAmcPopover, setOpenAmcPopover] = useState(false);
+  const [openClientPopover, setOpenClientPopover] = useState(false);
   const [openMccIdPopover, setOpenMccIdPopover] = useState(false);
   const [openStatusPopover, setOpenStatusPopover] = useState(false);
 
@@ -85,6 +88,9 @@ export default function EditInspectionPage() {
 
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
+
+  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
+  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
   
   const isManagerOrAdmin = useMemo(() => {
     if (!profile) return false;
@@ -95,6 +101,7 @@ export default function EditInspectionPage() {
     resolver: zodResolver(inspectionEditSchema),
     defaultValues: {
       title: '',
+      clientId: '',
       date: '',
       status: 'Scheduled',
       items: [],
@@ -122,6 +129,7 @@ export default function EditInspectionPage() {
     if (inspection) {
       form.reset({
         ...inspection,
+        clientId: inspection.clientId || '',
         admccInspectorName: inspection.admccInspectorName || '',
         admccInspectorMobile: inspection.admccInspectorMobile || '',
       });
@@ -141,6 +149,7 @@ export default function EditInspectionPage() {
         if(amc && amc.id !== form.getValues('siteId')) {
           form.setValue('title', amc.name);
           form.setValue('siteId', amc.id);
+          form.setValue('clientId', amc.clientId);
         }
     }
   }, [selectedMccId, inspectionType, amcs, form]);
@@ -148,8 +157,11 @@ export default function EditInspectionPage() {
   useEffect(() => {
     if (inspectionType === 'ADMCC' && selectedSiteId) {
         const amc = amcs?.find(a => a.id === selectedSiteId);
-        if (amc && amc.mccId !== form.getValues('mccId')) {
-            form.setValue('mccId', amc.mccId || '');
+        if (amc) {
+            if (amc.mccId !== form.getValues('mccId')) {
+                form.setValue('mccId', amc.mccId || '');
+            }
+            form.setValue('clientId', amc.clientId);
         }
     }
   }, [selectedSiteId, inspectionType, amcs, form]);
@@ -183,6 +195,7 @@ export default function EditInspectionPage() {
 
     const updatedInspectionData = {
         title: values.title,
+        clientId: values.clientId,
         date: values.date,
         status: values.status,
         inspectionType: values.inspectionType,
@@ -206,7 +219,7 @@ export default function EditInspectionPage() {
     router.push(`/inspection`);
   }
 
-  const isLoading = isInspectionLoading || isAmcsLoading;
+  const isLoading = isInspectionLoading || isAmcsLoading || isClientsLoading;
 
   if (isLoading) {
     return <Skeleton className="h-screen w-full" />;
@@ -264,13 +277,63 @@ export default function EditInspectionPage() {
               </div>
             </CardHeader>
             <CardContent className="space-y-6 pt-4">
-                <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-3" : "md:grid-cols-2")}>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-end">
+                    <FormField
+                        control={form.control}
+                        name="clientId"
+                        render={({ field }) => (
+                        <FormItem className="flex flex-col">
+                            <FormLabel>Client Organization</FormLabel>
+                            <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
+                                <PopoverTrigger asChild>
+                                    <FormControl>
+                                        <Button
+                                            variant="outline"
+                                            role="combobox"
+                                            className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
+                                            disabled={!canEdit || inspectionType === 'ADMCC'}
+                                        >
+                                            {field.value
+                                                ? clients?.find(c => c.id === field.value)?.name
+                                                : "Select a client"}
+                                            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                        </Button>
+                                    </FormControl>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                    <Command>
+                                        <CommandInput placeholder="Search client..." />
+                                        <CommandList>
+                                            <CommandEmpty>No client found.</CommandEmpty>
+                                            <CommandGroup>
+                                                {clients?.map(client => (
+                                                    <CommandItem
+                                                        value={client.name}
+                                                        key={client.id}
+                                                        onSelect={() => {
+                                                            form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                            setOpenClientPopover(false)
+                                                        }}
+                                                    >
+                                                        <Check className={cn("mr-2 h-4 w-4", client.id === field.value ? "opacity-100" : "opacity-0")} />
+                                                        {client.name}
+                                                    </CommandItem>
+                                                ))}
+                                            </CommandGroup>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
+                            <FormMessage />
+                        </FormItem>
+                        )}
+                    />
                     <FormField
                         control={form.control}
                         name="title"
                         render={({ field }) => (
                         <FormItem className="flex flex-col">
-                            <FormLabel>Inspection Site</FormLabel>
+                            <FormLabel>Inspection Site / Title</FormLabel>
                             {inspectionType === 'ADMCC' ? (
                                 <Popover open={openAmcPopover} onOpenChange={setOpenAmcPopover}>
                                     <PopoverTrigger asChild>
@@ -301,6 +364,7 @@ export default function EditInspectionPage() {
                                                             onSelect={() => {
                                                                 form.setValue("title", amc.name)
                                                                 form.setValue("siteId", amc.id)
+                                                                form.setValue("clientId", amc.clientId)
                                                                 setOpenAmcPopover(false)
                                                             }}
                                                         >
@@ -322,6 +386,9 @@ export default function EditInspectionPage() {
                         </FormItem>
                         )}
                     />
+                </div>
+
+                <div className={cn("grid grid-cols-1 gap-4 items-end", inspectionType === 'ADMCC' ? "md:grid-cols-2" : "md:grid-cols-1")}>
                     {inspectionType === 'ADMCC' && (
                         <FormField
                             control={form.control}
@@ -368,7 +435,7 @@ export default function EditInspectionPage() {
                         name="date"
                         render={({ field }) => (
                         <FormItem className="flex flex-col">
-                            <FormLabel>Date</FormLabel>
+                            <FormLabel>Inspection Date</FormLabel>
                             <FormControl>
                                 <Input type="date" {...field} className="h-10" disabled={!canEdit} />
                             </FormControl>
