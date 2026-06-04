@@ -297,6 +297,11 @@
           "enum": ["Verified", "Unverified"],
           "description": "Whether the site details have been verified."
         },
+        "operationalStatus": {
+          "type": "string",
+          "enum": ["Open", "Closed"],
+          "description": "Whether the site is currently operational."
+        },
         "createdAt": { "type": "string", "format": "date-time" },
         "attachments": {
           "type": "array",
@@ -501,9 +506,10 @@
           "description": "Whether the client is under ADMCC or Non ADMCC."
         },
         "mccId": { "type": "string", "description": "The Entity ID, only applicable for ADMCC type." },
+        "status": { "type": "string", "enum": ["Open", "Closed"], "description": "The account status of the client." },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["id", "name", "companyName"]
+      "required": ["id", "name", "companyName", "status"]
     },
     "Project": {
       "title": "Project",

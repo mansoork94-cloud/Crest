@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -44,6 +45,7 @@ import {
 import { Label } from '@/components/ui/label';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const clientSchema = z.object({
   name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -56,6 +58,7 @@ const clientSchema = z.object({
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   mccId: z.string().optional(),
+  status: z.enum(['Open', 'Closed']),
 });
 
 const emirates = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
@@ -100,6 +103,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
       mapLocation: '',
       amcType: 'non ADMCC',
       mccId: '',
+      status: 'Open',
     },
   });
   
@@ -115,7 +119,6 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
     if (!firestore) return;
     const clientsCollectionRef = collection(firestore, 'clients');
     
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
 
     const dataToSave = { 
@@ -136,7 +139,6 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
   };
   
   async function onSubmit(values: z.infer<typeof clientSchema>) {
-    // Check for Entity ID duplication
     if (values.amcType === 'ADMCC' && values.mccId?.trim()) {
         const trimmedId = values.mccId.trim().toLowerCase();
         const isDuplicate = clients?.some(c => 
@@ -155,11 +157,7 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
     }
 
     const optionalFields: (keyof z.infer<typeof clientSchema>)[] = ['email', 'clientRepresentative', 'mobileNumber', 'place', 'emirates', 'mapLocation'];
-
-    const hasEmptyFields = optionalFields.some(field => {
-        const value = values[field];
-        return !value;
-    });
+    const hasEmptyFields = optionalFields.some(field => !values[field]);
 
     if (hasEmptyFields) {
         setPendingData(values);
@@ -180,38 +178,22 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
   const handleUpdateCompanyName = async () => {
     if (!firestore || !companyToEdit || !clients) return;
     if (companyToEdit.newName.trim().length < 2) {
-        toast({
-            variant: 'destructive',
-            title: 'Invalid Name',
-            description: 'Company name must be at least 2 characters.',
-        });
+        toast({ variant: 'destructive', title: 'Invalid Name' });
         return;
     }
 
     const batch = writeBatch(firestore);
-    const clientsToUpdate = clients.filter(c => c.companyName === companyToEdit.oldName);
-
-    clientsToUpdate.forEach(client => {
-        const clientRef = doc(firestore, 'clients', client.id);
-        batch.update(clientRef, { companyName: companyToEdit.newName.trim() });
+    clients.filter(c => c.companyName === companyToEdit.oldName).forEach(client => {
+        batch.update(doc(firestore, 'clients', client.id), { companyName: companyToEdit.newName.trim() });
     });
 
     try {
         await batch.commit();
-        toast({
-            title: 'Company Name Updated',
-            description: `"${companyToEdit.oldName}" has been renamed to "${companyToEdit.newName}".`,
-        });
-        if (form.getValues('companyName') === companyToEdit.oldName) {
-            form.setValue('companyName', companyToEdit.newName.trim());
-        }
+        if (form.getValues('companyName') === companyToEdit.oldName) form.setValue('companyName', companyToEdit.newName.trim());
         setCompanyToEdit(null);
+        toast({ title: 'Company Name Updated' });
     } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'Update Failed',
-            description: error.message,
-        });
+        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
     }
   };
 
@@ -224,19 +206,41 @@ export default function AddClientDialog({ open, onOpenChange }: AddClientDialogP
           </DialogHeader>
           <Form {...form}>
               <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4 py-4">
-              <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                  <FormItem>
-                      <FormLabel>Client Name</FormLabel>
-                      <FormControl>
-                      <Input placeholder="Jane Smith" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                  </FormItem>
-                  )}
-              />
+              <div className="flex items-center justify-between gap-4">
+                  <FormField
+                      control={form.control}
+                      name="name"
+                      render={({ field }) => (
+                      <FormItem className="flex-1">
+                          <FormLabel>Client Name</FormLabel>
+                          <FormControl>
+                          <Input placeholder="Jane Smith" {...field} />
+                          </FormControl>
+                          <FormMessage />
+                      </FormItem>
+                      )}
+                  />
+                  <FormField
+                      control={form.control}
+                      name="status"
+                      render={({ field }) => (
+                          <FormItem className="w-32">
+                              <FormLabel>Status</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                  <FormControl>
+                                      <SelectTrigger>
+                                          <SelectValue />
+                                      </SelectTrigger>
+                                  </FormControl>
+                                  <SelectContent>
+                                      <SelectItem value="Open">Open</SelectItem>
+                                      <SelectItem value="Closed">Closed</SelectItem>
+                                  </SelectContent>
+                              </Select>
+                          </FormItem>
+                      )}
+                  />
+              </div>
               <FormField
                   control={form.control}
                   name="email"

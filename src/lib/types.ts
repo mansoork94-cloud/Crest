@@ -238,6 +238,8 @@ export type Project = {
   groupWorkLogs?: GroupWorkLog[];
 };
 
+export type ClientStatus = 'Open' | 'Closed';
+
 export type Client = {
   id: string;
   name: string;
@@ -250,6 +252,7 @@ export type Client = {
   mapLocation?: string | null;
   amcType?: AMCType | null;
   mccId?: string | null;
+  status: ClientStatus;
   createdAt: string;
 };
 
@@ -667,6 +670,7 @@ export type LeaveRequestComment = {
 
 export type SiteDetailType = 'CCTV' | 'Networking' | 'Both';
 export type VerificationStatus = 'Verified' | 'Unverified';
+export type SiteOperationalStatus = 'Open' | 'Closed';
 
 export type SiteAttachment = {
   id: string;
@@ -697,6 +701,7 @@ export type SiteDetail = {
   amcType?: AMCType;
   entityStatus?: AMCEntityStatus;
   verificationStatus?: VerificationStatus;
+  operationalStatus?: SiteOperationalStatus;
   createdAt: string;
   attachments?: SiteAttachment[];
 };

@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -34,6 +35,7 @@ import { Separator } from '@/components/ui/separator';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import { Switch } from '@/components/ui/switch';
 import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
@@ -43,6 +45,7 @@ const siteDetailSchema = z.object({
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   entityStatus: z.string().optional(),
   verificationStatus: z.enum(['Verified', 'Unverified']),
+  operationalStatus: z.enum(['Open', 'Closed']),
   address: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
@@ -93,6 +96,7 @@ export default function EditSiteDetailPage() {
     defaultValues: {
       totalCameras: 0,
       totalNvrs: 0,
+      operationalStatus: 'Open',
     },
   });
   
@@ -104,6 +108,7 @@ export default function EditSiteDetailPage() {
           ...siteDetail,
           entityStatus: siteDetail.entityStatus || '',
           verificationStatus: siteDetail.verificationStatus || 'Unverified',
+          operationalStatus: siteDetail.operationalStatus || 'Open',
       });
     }
   }, [siteDetail, form]);
@@ -117,7 +122,7 @@ export default function EditSiteDetailPage() {
   const isLocked = verificationStatus === 'Verified';
 
   useEffect(() => {
-    if (selectedClientId && clients && !isSiteDetailLoading) {
+    if (selectedClientId && clients && !isSiteDetailLoading && !form.formState.isDirty) {
       const client = clients.find(c => c.id === selectedClientId);
       if (client?.amcType === 'ADMCC') {
         form.setValue('siteType', 'CCTV');
@@ -242,25 +247,47 @@ export default function EditSiteDetailPage() {
                             </Badge>
                         )}
                     </div>
-                    {isAdminOrManager && (
+                    <div className="flex items-center gap-6">
                         <FormField
                             control={form.control}
-                            name="verificationStatus"
+                            name="operationalStatus"
                             render={({ field }) => (
-                            <FormItem className="flex flex-col items-end space-y-2">
-                                <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
-                                    {field.value}
-                                </FormLabel>
-                                <FormControl>
-                                    <Switch
-                                        checked={field.value === 'Verified'}
-                                        onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
-                                    />
-                                </FormControl>
+                            <FormItem className="w-32">
+                                <FormLabel>Operation Status</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value} disabled={isLocked}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="Open">Open</SelectItem>
+                                        <SelectItem value="Closed">Closed</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </FormItem>
                             )}
                         />
-                    )}
+                        {isAdminOrManager && (
+                            <FormField
+                                control={form.control}
+                                name="verificationStatus"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col items-end space-y-2">
+                                    <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
+                                        {field.value}
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Switch
+                                            checked={field.value === 'Verified'}
+                                            onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
+                                        />
+                                    </FormControl>
+                                </FormItem>
+                                )}
+                            />
+                        )}
+                    </div>
                 </div>
             </CardHeader>
             <CardContent>

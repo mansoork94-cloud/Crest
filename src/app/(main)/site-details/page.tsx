@@ -4,7 +4,7 @@
 import { useState, useMemo, useEffect } from 'react';
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, CheckCircle2, CircleAlert } from "lucide-react";
+import { PlusCircle, Trash2, Search, MapPin, Columns, ArrowUp, ArrowDown, CheckCircle2, CircleAlert, Ban } from "lucide-react";
 import Link from 'next/link';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, updateDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
@@ -45,7 +45,7 @@ export default function SiteDetailsPage() {
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
-  const [activeTab, setActiveTab] = useState('verified');
+  const [activeTab, setActiveTab] = useState('open');
 
   type SortableKey = keyof SiteDetail;
   const [sortConfig, setSortConfig] = useState<{ key: SortableKey; direction: 'ascending' | 'descending' } | null>({
@@ -59,6 +59,7 @@ export default function SiteDetailsPage() {
     siteType: true,
     entityStatus: false,
     verificationStatus: true,
+    operationalStatus: true,
     address: true,
     createdAt: true,
   });
@@ -118,19 +119,19 @@ export default function SiteDetailsPage() {
     return filtered;
   }, [siteDetails, searchTerm, sortConfig]);
 
-  const { verifiedSites, unverifiedSites } = useMemo(() => {
-    const verified: SiteDetail[] = [];
-    const unverified: SiteDetail[] = [];
+  const { openSites, closedSites } = useMemo(() => {
+    const open: SiteDetail[] = [];
+    const closed: SiteDetail[] = [];
 
     filteredSiteDetails.forEach(detail => {
-      if (detail.verificationStatus === 'Verified') {
-        verified.push(detail);
+      if (detail.operationalStatus === 'Closed') {
+        closed.push(detail);
       } else {
-        unverified.push(detail);
+        open.push(detail);
       }
     });
 
-    return { verifiedSites: verified, unverifiedSites: unverified };
+    return { openSites: open, closedSites: closed };
   }, [filteredSiteDetails]);
 
   const requestSort = (key: SortableKey) => {
@@ -239,7 +240,7 @@ export default function SiteDetailsPage() {
             {columnVisibility.entityStatus && (
               <TableHead>
                 <Button variant="ghost" onClick={() => requestSort('entityStatus')} className="-ml-4 hover:bg-transparent font-bold">
-                  Status {getSortIndicator('entityStatus')}
+                  Entity {getSortIndicator('entityStatus')}
                 </Button>
               </TableHead>
             )}
@@ -247,6 +248,13 @@ export default function SiteDetailsPage() {
               <TableHead>
                 <Button variant="ghost" onClick={() => requestSort('verificationStatus')} className="-ml-4 hover:bg-transparent font-bold">
                   Verification {getSortIndicator('verificationStatus')}
+                </Button>
+              </TableHead>
+            )}
+            {columnVisibility.operationalStatus && (
+              <TableHead>
+                <Button variant="ghost" onClick={() => requestSort('operationalStatus')} className="-ml-4 hover:bg-transparent font-bold">
+                  Ops Status {getSortIndicator('operationalStatus')}
                 </Button>
               </TableHead>
             )}
@@ -285,9 +293,17 @@ export default function SiteDetailsPage() {
                 {columnVisibility.entityStatus && <TableCell className="capitalize">{detail.entityStatus || 'N/A'}</TableCell>}
                 {columnVisibility.verificationStatus && (
                   <TableCell>
-                    <Badge variant={detail.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="gap-1">
+                    <Badge variant={detail.verificationStatus === 'Verified' ? 'default' : 'secondary'} className="gap-1 h-5 text-[9px] uppercase">
                         {detail.verificationStatus === 'Verified' ? <CheckCircle2 className="h-3 w-3" /> : <CircleAlert className="h-3 w-3" />}
                         {detail.verificationStatus || 'Unverified'}
+                    </Badge>
+                  </TableCell>
+                )}
+                {columnVisibility.operationalStatus && (
+                  <TableCell>
+                    <Badge variant={detail.operationalStatus === 'Open' ? 'default' : 'destructive'} className="gap-1 h-5 text-[9px] uppercase">
+                        {detail.operationalStatus === 'Open' ? <CheckCircle2 className="h-3 w-3" /> : <Ban className="h-3 w-3" />}
+                        {detail.operationalStatus || 'Open'}
                     </Badge>
                   </TableCell>
                 )}
@@ -311,7 +327,7 @@ export default function SiteDetailsPage() {
                 )}
                 {columnVisibility.createdAt && (
                   <TableCell className="text-sm">
-                    {detail.createdAt ? format(new Date(detail.createdAt), 'MMM dd, yyyy p') : 'N/A'}
+                    {detail.createdAt ? format(new Date(detail.createdAt), 'MMM dd, yyyy') : 'N/A'}
                   </TableCell>
                 )}
               </TableRow>
@@ -319,7 +335,7 @@ export default function SiteDetailsPage() {
           ) : (
             <TableRow>
               <TableCell colSpan={colSpan} className="text-center h-24">
-                {searchTerm ? 'No results found.' : 'No site details in this category.'}
+                {searchTerm ? 'No results found.' : `No ${activeTab} sites found.`}
               </TableCell>
             </TableRow>
           )}
@@ -382,20 +398,20 @@ export default function SiteDetailsPage() {
                 <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-4">
                     <TabsList className="grid w-full grid-cols-2 max-w-[400px] bg-muted p-1">
                         <TabsTrigger 
-                            value="verified" 
+                            value="open" 
                             className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                         >
                             <CheckCircle2 className="h-4 w-4" />
-                            Verified
-                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{verifiedSites.length}</Badge>
+                            Open Sites
+                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{openSites.length}</Badge>
                         </TabsTrigger>
                         <TabsTrigger 
-                            value="unverified" 
+                            value="closed" 
                             className="flex items-center gap-2 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground"
                         >
-                            <CircleAlert className="h-4 w-4" />
-                            Unverified
-                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{unverifiedSites.length}</Badge>
+                            <Ban className="h-4 w-4" />
+                            Closed Sites
+                            <Badge variant="secondary" className="ml-1 h-5 px-1.5 bg-background/20 text-inherit border-none">{closedSites.length}</Badge>
                         </TabsTrigger>
                     </TabsList>
                     <DropdownMenu>
@@ -414,20 +430,20 @@ export default function SiteDetailsPage() {
                                     checked={columnVisibility[key as keyof typeof columnVisibility]}
                                     onCheckedChange={(value) => handleColumnVisibilityChange(key as keyof typeof columnVisibility, !!value)}
                                 >
-                                    {key === 'clientName' ? 'Client' : key === 'projectName' ? 'Project' : key === 'siteType' ? 'Type' : key === 'entityStatus' ? 'Entity Status' : key === 'verificationStatus' ? 'Verification' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
+                                    {key === 'clientName' ? 'Client' : key === 'projectName' ? 'Project' : key === 'siteType' ? 'Type' : key === 'entityStatus' ? 'Entity Status' : key === 'verificationStatus' ? 'Verification' : key === 'operationalStatus' ? 'Ops Status' : key === 'createdAt' ? 'Created At' : key.replace(/([A-Z])/g, ' $1')}
                                 </DropdownMenuCheckboxItem>
                             ))}
                         </DropdownMenuContent>
                     </DropdownMenu>
                 </div>
-                <TabsContent value="verified" className="mt-0">
+                <TabsContent value="open" className="mt-0">
                   <div className="rounded-md border overflow-hidden">
-                    {renderSiteTable(verifiedSites)}
+                    {renderSiteTable(openSites)}
                   </div>
                 </TabsContent>
-                <TabsContent value="unverified" className="mt-0">
+                <TabsContent value="closed" className="mt-0">
                   <div className="rounded-md border overflow-hidden">
-                    {renderSiteTable(unverifiedSites)}
+                    {renderSiteTable(closedSites)}
                   </div>
                 </TabsContent>
               </Tabs>

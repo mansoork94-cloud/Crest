@@ -5,7 +5,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { Client } from '@/lib/types';
+import type { Client, ClientStatus } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -35,6 +35,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Badge } from '@/components/ui/badge';
 
 export default function ClientsPage() {
   const firestore = useFirestore();
@@ -56,6 +57,7 @@ export default function ClientsPage() {
     companyName: true,
     representedProjects: true,
     mccId: true,
+    status: true,
     createdAt: true,
   });
 
@@ -252,7 +254,7 @@ export default function ClientsPage() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" className="ml-auto">
-                  Columns <Columns className="ml-2 h-4 w-4" />
+                  Columns <Columns className="mr-2 h-4 w-4" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
@@ -286,14 +288,14 @@ export default function ClientsPage() {
                     </TableHead>
                 )}
                 <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent">
+                    <Button variant="ghost" onClick={() => requestSort('name')} className="-ml-4 hover:bg-transparent font-bold">
                         Client Name
                         {getSortIndicator('name')}
                     </Button>
                 </TableHead>
                 {columnVisibility.companyName && (
                   <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('companyName')} className="-ml-4 hover:bg-transparent">
+                    <Button variant="ghost" onClick={() => requestSort('companyName')} className="-ml-4 hover:bg-transparent font-bold">
                         Company Name
                         {getSortIndicator('companyName')}
                     </Button>
@@ -301,7 +303,7 @@ export default function ClientsPage() {
                 )}
                 {columnVisibility.mccId && (
                   <TableHead className="w-[180px]">
-                    <Button variant="ghost" onClick={() => requestSort('mccId')} className="-ml-4 hover:bg-transparent">
+                    <Button variant="ghost" onClick={() => requestSort('mccId')} className="-ml-4 hover:bg-transparent font-bold">
                         Entity ID
                         {getSortIndicator('mccId')}
                     </Button>
@@ -309,15 +311,23 @@ export default function ClientsPage() {
                 )}
                 {columnVisibility.representedProjects && 
                   <TableHead className="hidden md:table-cell">
-                      <Button variant="ghost" onClick={() => requestSort('representedProjects')} className="-ml-4 hover:bg-transparent">
-                          Represented Projects
+                      <Button variant="ghost" onClick={() => requestSort('representedProjects')} className="-ml-4 hover:bg-transparent font-bold">
+                          Projects
                           {getSortIndicator('representedProjects')}
                       </Button>
                   </TableHead>
                 }
+                {columnVisibility.status && (
+                  <TableHead>
+                    <Button variant="ghost" onClick={() => requestSort('status')} className="-ml-4 hover:bg-transparent font-bold">
+                        Status
+                        {getSortIndicator('status')}
+                    </Button>
+                  </TableHead>
+                )}
                 {columnVisibility.createdAt && (
                   <TableHead>
-                    <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent">
+                    <Button variant="ghost" onClick={() => requestSort('createdAt')} className="-ml-4 hover:bg-transparent font-bold">
                         Created At
                         {getSortIndicator('createdAt')}
                     </Button>
@@ -354,23 +364,19 @@ export default function ClientsPage() {
                       )}
                       {columnVisibility.representedProjects && 
                         <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
-                          {clientProjects.length > 0 ? (
-                            clientProjects.map((p, index) => (
-                              <span key={p.id}>
-                                <Link href={`/projects/${p.id}`} className="hover:underline text-primary">
-                                  {p.name}
-                                </Link>
-                                {index < clientProjects.length - 1 ? ', ' : ''}
-                              </span>
-                            ))
-                          ) : (
-                            'No projects'
-                          )}
+                          <Badge variant="secondary" className="font-bold">{clientProjects.length}</Badge>
                         </TableCell>
                       }
+                      {columnVisibility.status && (
+                        <TableCell>
+                          <Badge variant={client.status === 'Open' ? 'default' : 'destructive'} className="h-5 text-[10px] font-black uppercase">
+                            {client.status || 'Open'}
+                          </Badge>
+                        </TableCell>
+                      )}
                       {columnVisibility.createdAt && (
                         <TableCell className="text-sm">
-                          {client.createdAt ? format(new Date(client.createdAt), 'MMM dd, yyyy p') : 'N/A'}
+                          {client.createdAt ? format(new Date(client.createdAt), 'MMM dd, yyyy') : 'N/A'}
                         </TableCell>
                       )}
                     </TableRow>

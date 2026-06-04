@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -27,6 +28,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
   Dialog,
   DialogContent,
@@ -61,6 +63,7 @@ const clientSchema = z.object({
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   mccId: z.string().optional(),
+  status: z.enum(['Open', 'Closed']),
 });
 
 const emirates = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
@@ -116,6 +119,7 @@ export default function EditClientPage() {
       mapLocation: '',
       amcType: 'non ADMCC',
       mccId: '',
+      status: 'Open',
     },
   });
   
@@ -134,6 +138,7 @@ export default function EditClientPage() {
         mapLocation: client.mapLocation || '',
         amcType: client.amcType || 'non ADMCC',
         mccId: client.mccId || '',
+        status: client.status || 'Open',
       });
     }
   }, [client, form]);
@@ -280,10 +285,32 @@ export default function EditClientPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Edit Client</CardTitle>
-                <CardDescription>
-                    Update the details for {client.name}.
-                </CardDescription>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle className="font-headline text-2xl">Edit Client</CardTitle>
+                        <CardDescription>Update the details for {client.name}.</CardDescription>
+                    </div>
+                    <FormField
+                        control={form.control}
+                        name="status"
+                        render={({ field }) => (
+                            <FormItem className="w-32">
+                                <FormLabel>Account Status</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="Open">Open</SelectItem>
+                                        <SelectItem value="Closed">Closed</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormItem>
+                        )}
+                    />
+                </div>
             </CardHeader>
             <CardContent>
                 <Form {...form}>

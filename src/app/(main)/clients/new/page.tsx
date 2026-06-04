@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -34,6 +35,7 @@ import {
   DialogClose
 } from '@/components/ui/dialog';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import Link from 'next/link';
 import {
   AlertDialog,
@@ -61,6 +63,7 @@ const clientSchema = z.object({
   mapLocation: z.string().url({ message: 'Please enter a valid URL.' }).optional().or(z.literal('')),
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   mccId: z.string().optional(),
+  status: z.enum(['Open', 'Closed']),
 });
 
 const emirates = ["Abu Dhabi", "Dubai", "Sharjah", "Ajman", "Umm Al Quwain", "Ras Al Khaimah", "Fujairah"];
@@ -101,6 +104,7 @@ export default function NewClientPage() {
       mapLocation: '',
       amcType: 'non ADMCC',
       mccId: '',
+      status: 'Open',
     },
   });
 
@@ -111,7 +115,6 @@ export default function NewClientPage() {
   const proceedWithSubmit = async (values: z.infer<typeof clientSchema>) => {
     if (!firestore) return;
 
-    // Duplication Check
     const isDuplicate = clients?.some(
       (c) => c.name.toLowerCase() === values.name.toLowerCase()
     );
@@ -135,7 +138,6 @@ export default function NewClientPage() {
         delete (dataToSave as any).mccId;
     }
 
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
     addDocumentNonBlocking(clientsCollectionRef, dataToSave);
     
@@ -148,7 +150,6 @@ export default function NewClientPage() {
   };
   
   async function onSubmit(values: z.infer<typeof clientSchema>) {
-    // Check for Entity ID duplication
     if (values.amcType === 'ADMCC' && values.mccId?.trim()) {
         const trimmedId = values.mccId.trim().toLowerCase();
         const isDuplicate = clients?.some(c => 
@@ -167,11 +168,7 @@ export default function NewClientPage() {
     }
 
     const optionalFields: (keyof z.infer<typeof clientSchema>)[] = ['email', 'clientRepresentative', 'mobileNumber', 'place', 'emirates', 'mapLocation'];
-
-    const hasEmptyFields = optionalFields.some(field => {
-        const value = values[field];
-        return !value;
-    });
+    const hasEmptyFields = optionalFields.some(field => !values[field]);
 
     if (hasEmptyFields) {
         setPendingData(values);
@@ -192,38 +189,20 @@ export default function NewClientPage() {
   const handleUpdateCompanyName = async () => {
     if (!firestore || !companyToEdit || !clients) return;
     if (companyToEdit.newName.trim().length < 2) {
-        toast({
-            variant: 'destructive',
-            title: 'Invalid Name',
-            description: 'Company name must be at least 2 characters.',
-        });
+        toast({ variant: 'destructive', title: 'Invalid Name' });
         return;
     }
-
     const batch = writeBatch(firestore);
-    const clientsToUpdate = clients.filter(c => c.companyName === companyToEdit.oldName);
-
-    clientsToUpdate.forEach(client => {
-        const clientRef = doc(firestore, 'clients', client.id);
-        batch.update(clientRef, { companyName: companyToEdit.newName.trim() });
+    clients.filter(c => c.companyName === companyToEdit.oldName).forEach(client => {
+        batch.update(doc(firestore, 'clients', client.id), { companyName: companyToEdit.newName.trim() });
     });
-
     try {
         await batch.commit();
-        toast({
-            title: 'Company Name Updated',
-            description: `"${companyToEdit.oldName}" has been renamed to "${companyToEdit.newName}".`,
-        });
-        if (form.getValues('companyName') === companyToEdit.oldName) {
-            form.setValue('companyName', companyToEdit.newName.trim());
-        }
+        if (form.getValues('companyName') === companyToEdit.oldName) form.setValue('companyName', companyToEdit.newName.trim());
         setCompanyToEdit(null);
+        toast({ title: 'Company Name Updated' });
     } catch (error: any) {
-        toast({
-            variant: 'destructive',
-            title: 'Update Failed',
-            description: error.message,
-        });
+        toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
     }
   };
 
@@ -238,8 +217,32 @@ export default function NewClientPage() {
         </Button>
         <Card>
             <CardHeader>
-                <CardTitle className="font-headline text-2xl">Add New Client</CardTitle>
-                <CardDescription>Fill out the form to add a new client to the system.</CardDescription>
+                <div className="flex justify-between items-center">
+                    <div>
+                        <CardTitle className="font-headline text-2xl">Add New Client</CardTitle>
+                        <CardDescription>Fill out the form to add a new client to the system.</CardDescription>
+                    </div>
+                    <FormField
+                        control={form.control}
+                        name="status"
+                        render={({ field }) => (
+                            <FormItem className="w-32">
+                                <FormLabel>Account Status</FormLabel>
+                                <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="Open">Open</SelectItem>
+                                        <SelectItem value="Closed">Closed</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </FormItem>
+                        )}
+                    />
+                </div>
             </CardHeader>
             <CardContent>
                 <Form {...form}>
@@ -281,47 +284,27 @@ export default function NewClientPage() {
                                         <Popover open={openCompanyNamePopover} onOpenChange={setOpenCompanyNamePopover}>
                                             <PopoverTrigger asChild>
                                                 <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                    >
+                                                    <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
                                                         {field.value || "Select a company"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                 <Command>
                                                     <CommandInput placeholder="Search company..." />
                                                     <CommandList>
                                                         <CommandEmpty>No company found.</CommandEmpty>
                                                         <CommandGroup>
                                                             {companyNames.map(name => (
-                                                                <CommandItem
-                                                                key={name}
-                                                                value={name}
-                                                                onSelect={(currentValue) => {
-                                                                    form.setValue("companyName", currentValue === field.value ? "" : currentValue)
-                                                                    setOpenCompanyNamePopover(false)
-                                                                }}
-                                                                className="flex items-center justify-between"
-                                                                >
-                                                                <div className="flex items-center">
-                                                                    <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
-                                                                    {name}
-                                                                </div>
-                                                                <Button 
-                                                                    variant="ghost" 
-                                                                    size="icon" 
-                                                                    className="h-6 w-6 ml-2" 
-                                                                    onClick={(e) => {
-                                                                        e.stopPropagation();
-                                                                        setCompanyToEdit({ oldName: name, newName: name });
-                                                                    }}
-                                                                >
-                                                                    <Edit className="h-3 w-3" />
-                                                                </Button>
+                                                                <CommandItem key={name} value={name} onSelect={(val) => { form.setValue("companyName", val === field.value ? "" : val); setOpenCompanyNamePopover(false); }}>
+                                                                    <div className="flex items-center">
+                                                                        <Check className={cn("mr-2 h-4 w-4", name === field.value ? "opacity-100" : "opacity-0")} />
+                                                                        {name}
+                                                                    </div>
+                                                                    <Button variant="ghost" size="icon" className="h-6 w-6 ml-auto" onClick={(e) => { e.stopPropagation(); setCompanyToEdit({ oldName: name, newName: name }); }}>
+                                                                        <Edit className="h-3 w-3" />
+                                                                    </Button>
                                                                 </CommandItem>
                                                             ))}
                                                         </CommandGroup>
@@ -330,19 +313,12 @@ export default function NewClientPage() {
                                             </PopoverContent>
                                         </Popover>
                                         <Dialog open={showAddCompanyDialog} onOpenChange={setShowAddCompanyDialog}>
-                                            <DialogTrigger asChild>
-                                                <Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button>
-                                            </DialogTrigger>
+                                            <DialogTrigger asChild><Button variant="outline" size="icon" type="button"><PlusCircle className="h-4 w-4" /></Button></DialogTrigger>
                                             <DialogContent>
-                                                <DialogHeader>
-                                                    <DialogTitle>Add New Company</DialogTitle>
-                                                    <DialogDescription>Enter the name of the new company.</DialogDescription>
-                                                </DialogHeader>
+                                                <DialogHeader><DialogTitle>Add New Company</DialogTitle></DialogHeader>
                                                 <Input value={newCompanyName} onChange={(e) => setNewCompanyName(e.target.value)} placeholder="New Company Name" />
                                                 <DialogFooter>
-                                                    <DialogClose asChild>
-                                                        <Button variant="outline" onClick={() => setNewCompanyName('')}>Cancel</Button>
-                                                    </DialogClose>
+                                                    <DialogClose asChild><Button variant="outline" onClick={() => setNewCompanyName('')}>Cancel</Button></DialogClose>
                                                     <Button onClick={handleAddNewCompany}>Add</Button>
                                                 </DialogFooter>
                                             </DialogContent>
@@ -356,39 +332,21 @@ export default function NewClientPage() {
                                 control={form.control}
                                 name="clientRepresentative"
                                 render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Client Representative (Optional)</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="John Doe" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
+                                <FormItem><FormLabel>Client Representative (Optional)</FormLabel><FormControl><Input placeholder="John Doe" {...field} /></FormControl><FormMessage /></FormItem>
                                 )}
                             />
                             <FormField
                                 control={form.control}
                                 name="mobileNumber"
                                 render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Mobile Number (Optional)</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="123-456-7890" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
+                                <FormItem><FormLabel>Mobile Number (Optional)</FormLabel><FormControl><Input placeholder="123-456-7890" {...field} /></FormControl><FormMessage /></FormItem>
                                 )}
                             />
                             <FormField
                                 control={form.control}
                                 name="place"
                                 render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Place (Optional)</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="e.g. Dubai" {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
+                                <FormItem><FormLabel>Place (Optional)</FormLabel><FormControl><Input placeholder="e.g. Dubai" {...field} /></FormControl><FormMessage /></FormItem>
                                 )}
                             />
                             <FormField
@@ -400,41 +358,21 @@ export default function NewClientPage() {
                                     <Popover open={openEmiratesPopover} onOpenChange={setOpenEmiratesPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value
-                                                        ? emirates.find(emirate => emirate === field.value)
-                                                        : "Select an Emirate"}
+                                                <Button variant="outline" role="combobox" className={cn("w-full justify-between", !field.value && "text-muted-foreground")}>
+                                                    {field.value || "Select an Emirate"}
                                                     <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" onCloseAutoFocus={(e) => e.preventDefault()}>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                             <Command>
                                                 <CommandInput placeholder="Search emirate..." />
                                                 <CommandList>
                                                     <CommandEmpty>No emirate found.</CommandEmpty>
                                                     <CommandGroup>
                                                         {emirates.map(emirate => (
-                                                            <CommandItem
-                                                                value={emirate}
-                                                                key={emirate}
-                                                                onSelect={() => {
-                                                                    form.setValue("emirates", emirate === field.value ? "" : emirate)
-                                                                    setOpenEmiratesPopover(false)
-                                                                }}
-                                                            >
-                                                                <Check
-                                                                    className={cn(
-                                                                        "mr-2 h-4 w-4",
-                                                                        emirate === field.value
-                                                                            ? "opacity-100"
-                                                                            : "opacity-0"
-                                                                    )}
-                                                                />
+                                                            <CommandItem key={emirate} value={emirate} onSelect={() => { form.setValue("emirates", emirate === field.value ? "" : emirate); setOpenEmiratesPopover(false); }}>
+                                                                <Check className={cn("mr-2 h-4 w-4", emirate === field.value ? "opacity-100" : "opacity-0")} />
                                                                 {emirate}
                                                             </CommandItem>
                                                         ))}
@@ -451,13 +389,7 @@ export default function NewClientPage() {
                                 control={form.control}
                                 name="mapLocation"
                                 render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Map Location URL (Optional)</FormLabel>
-                                    <FormControl>
-                                    <Input placeholder="https://maps.google.com/..." {...field} />
-                                    </FormControl>
-                                    <FormMessage />
-                                </FormItem>
+                                <FormItem><FormLabel>Map Location URL (Optional)</FormLabel><FormControl><Input placeholder="https://maps.google.com/..." {...field} /></FormControl><FormMessage /></FormItem>
                                 )}
                             />
                         </div>
@@ -470,23 +402,9 @@ export default function NewClientPage() {
                                 <FormItem className="space-y-3">
                                     <FormLabel>Client Type</FormLabel>
                                     <FormControl>
-                                        <RadioGroup
-                                            onValueChange={field.onChange}
-                                            value={field.value}
-                                            className="flex items-center space-x-4 pt-2"
-                                        >
-                                            <FormItem className="flex items-center space-x-2 space-y-0">
-                                                <FormControl>
-                                                    <RadioGroupItem value="ADMCC" />
-                                                </FormControl>
-                                                <FormLabel className="font-normal">ADMCC</FormLabel>
-                                            </FormItem>
-                                            <FormItem className="flex items-center space-x-2 space-y-0">
-                                                <FormControl>
-                                                    <RadioGroupItem value="non ADMCC" />
-                                                </FormControl>
-                                                <FormLabel className="font-normal">Non ADMCC</FormLabel>
-                                            </FormItem>
+                                        <RadioGroup onValueChange={field.onChange} value={field.value} className="flex items-center space-x-4 pt-2">
+                                            <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="ADMCC" /></FormControl><FormLabel className="font-normal">ADMCC</FormLabel></FormItem>
+                                            <FormItem className="flex items-center space-x-2 space-y-0"><FormControl><RadioGroupItem value="non ADMCC" /></FormControl><FormLabel className="font-normal">Non ADMCC</FormLabel></FormItem>
                                         </RadioGroup>
                                     </FormControl>
                                     <FormMessage />
@@ -498,13 +416,7 @@ export default function NewClientPage() {
                                     control={form.control}
                                     name="mccId"
                                     render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Entity ID</FormLabel>
-                                        <FormControl>
-                                            <Input placeholder="Enter Entity ID" {...field} />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
+                                    <FormItem><FormLabel>Entity ID</FormLabel><FormControl><Input placeholder="Enter Entity ID" {...field} /></FormControl><FormMessage /></FormItem>
                                     )}
                                 />
                             )}
@@ -523,47 +435,16 @@ export default function NewClientPage() {
     </div>
     <AlertDialog open={showWarning} onOpenChange={setShowWarning}>
         <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Incomplete Fields</AlertDialogTitle>
-                <AlertDialogDescription>
-                    Some optional fields are empty. Are you sure you want to continue?
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={async () => {
-                    if (pendingData) {
-                        await proceedWithSubmit(pendingData);
-                    }
-                }}>
-                    Continue
-                </AlertDialogAction>
-            </AlertDialogFooter>
+            <AlertDialogHeader><AlertDialogTitle>Incomplete Fields</AlertDialogTitle><AlertDialogDescription>Some optional fields are empty. Are you sure you want to continue?</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter><AlertDialogCancel onClick={() => setPendingData(null)}>Cancel</AlertDialogCancel><AlertDialogAction onClick={async () => { if (pendingData) await proceedWithSubmit(pendingData); }}>Continue</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
 
     <AlertDialog open={!!companyToEdit} onOpenChange={(isOpen) => !isOpen && setCompanyToEdit(null)}>
         <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle>Rename Company</AlertDialogTitle>
-                <AlertDialogDescription>
-                    This will update the company name for ALL clients currently associated with "{companyToEdit?.oldName}".
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <div className="py-4">
-                <Label htmlFor="new-company-name-new">New Company Name</Label>
-                <Input
-                    id="new-company-name-new"
-                    value={companyToEdit?.newName || ''}
-                    onChange={(e) => setCompanyToEdit(prev => prev ? ({ ...prev, newName: e.target.value }) : null)}
-                    placeholder="Enter new name"
-                    className="mt-2"
-                />
-            </div>
-            <AlertDialogFooter>
-                <AlertDialogCancel onClick={() => setCompanyToEdit(null)}>Cancel</AlertDialogCancel>
-                <AlertDialogAction onClick={handleUpdateCompanyName}>Rename Globally</AlertDialogAction>
-            </AlertDialogFooter>
+            <AlertDialogHeader><AlertDialogTitle>Rename Company</AlertDialogTitle><AlertDialogDescription>This will update the company name for ALL clients currently associated with "{companyToEdit?.oldName}".</AlertDialogDescription></AlertDialogHeader>
+            <div className="py-4"><Label>New Company Name</Label><Input value={companyToEdit?.newName || ''} onChange={(e) => setCompanyToEdit(prev => prev ? ({ ...prev, newName: e.target.value }) : null)} className="mt-2" /></div>
+            <AlertDialogFooter><AlertDialogCancel onClick={() => setCompanyToEdit(null)}>Cancel</AlertDialogCancel><AlertDialogAction onClick={handleUpdateCompanyName}>Rename Globally</AlertDialogAction></AlertDialogFooter>
         </AlertDialogContent>
     </AlertDialog>
     </>

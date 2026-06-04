@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -43,6 +44,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 const siteDetailSchema = z.object({
   name: z.string().min(1, { message: 'Please enter a site name.' }),
@@ -52,6 +54,7 @@ const siteDetailSchema = z.object({
   amcType: z.enum(['ADMCC', 'non ADMCC']).optional(),
   entityStatus: z.string().optional(),
   verificationStatus: z.enum(['Verified', 'Unverified']),
+  operationalStatus: z.enum(['Open', 'Closed']),
   address: z.string().optional(),
   latitude: z.number().optional(),
   longitude: z.number().optional(),
@@ -113,6 +116,7 @@ export default function NewSiteDetailPage() {
       amcType: undefined,
       entityStatus: '',
       verificationStatus: 'Unverified',
+      operationalStatus: 'Open',
     },
   });
   
@@ -311,31 +315,52 @@ export default function NewSiteDetailPage() {
                             Fill in the details to create a new site detail.
                         </CardDescription>
                     </div>
-                    {canVerify && (
+                    <div className="flex items-center gap-6">
                         <FormField
                             control={form.control}
-                            name="verificationStatus"
+                            name="operationalStatus"
                             render={({ field }) => (
-                            <FormItem className="flex flex-col items-end space-y-2">
-                                <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
-                                    {field.value}
-                                </FormLabel>
-                                <FormControl>
-                                    <Switch
-                                        checked={field.value === 'Verified'}
-                                        onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
-                                    />
-                                </FormControl>
+                            <FormItem className="w-32">
+                                <FormLabel>Operation Status</FormLabel>
+                                <Select onValueChange={field.onChange} value={field.value}>
+                                    <FormControl>
+                                        <SelectTrigger>
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                    </FormControl>
+                                    <SelectContent>
+                                        <SelectItem value="Open">Open</SelectItem>
+                                        <SelectItem value="Closed">Closed</SelectItem>
+                                    </SelectContent>
+                                </Select>
                             </FormItem>
                             )}
                         />
-                    )}
+                        {canVerify && (
+                            <FormField
+                                control={form.control}
+                                name="verificationStatus"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col items-end space-y-2">
+                                    <FormLabel className={cn("text-xs font-bold uppercase", field.value === 'Verified' ? "text-primary" : "text-muted-foreground")}>
+                                        {field.value}
+                                    </FormLabel>
+                                    <FormControl>
+                                        <Switch
+                                            checked={field.value === 'Verified'}
+                                            onCheckedChange={(checked) => field.onChange(checked ? 'Verified' : 'Unverified')}
+                                        />
+                                    </FormControl>
+                                </FormItem>
+                                )}
+                            />
+                        )}
+                    </div>
                 </div>
             </CardHeader>
             <CardContent>
                 <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                       {/* Row 1: Site Name & Client */}
                        <FormField
                             control={form.control}
                             name="name"
@@ -413,7 +438,6 @@ export default function NewSiteDetailPage() {
                             )}
                         />
 
-                        {/* Row 2: Site Type & Project */}
                         <FormField
                             control={form.control}
                             name="siteType"
@@ -528,7 +552,6 @@ export default function NewSiteDetailPage() {
                             )}
                         />
 
-                        {/* Row 3: Contact Details */}
                         <FormField
                             control={form.control}
                             name="contactPerson"
@@ -556,7 +579,6 @@ export default function NewSiteDetailPage() {
                             )}
                         />
 
-                        {/* Row 4: Address & Location */}
                         <FormField
                             control={form.control}
                             name="address"
