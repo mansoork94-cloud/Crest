@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -18,25 +19,45 @@ import {
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, GripVertical } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskPriority, TaskStatus, WorkScope, WorkScopeTemplate, TaskTemplate } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
+import { collection, addDoc } from 'firebase/firestore';
+import { Label } from '@/components/ui/label';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking } from '@/firebase';
-import { collection, addDoc } from 'firebase/firestore';
-import { Label } from '@/components/ui/label';
+
+// Drag and Drop Imports
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
 
 const taskSchema = z.object({
+  id: z.string().optional(),
   name: z.string().min(1, 'Task name is required.'),
   priority: z.enum(priorities),
   dueDate: z.string().min(1, 'Due date is required.'),
@@ -50,6 +71,116 @@ const workScopeSchema = z.object({
   description: z.string().optional(),
   tasks: z.array(taskSchema),
 });
+
+interface SortableRowProps {
+    id: string;
+    index: number;
+    form: any;
+    remove: (index: number) => void;
+    canRemove: boolean;
+    taskTemplates: TaskTemplate[];
+    openTaskPopovers: Record<number, boolean>;
+    setOpenTaskPopovers: React.Dispatch<React.SetStateAction<Record<number, boolean>>>;
+    handleTaskTemplateSelect: (index: number, template: TaskTemplate) => void;
+}
+
+function SortableTaskRow({ id, index, form, remove, canRemove, taskTemplates, openTaskPopovers, setOpenTaskPopovers, handleTaskTemplateSelect }: SortableRowProps) {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging,
+    } = useSortable({ id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 1 : 0,
+        position: 'relative' as const,
+    };
+
+    return (
+        <TableRow ref={setNodeRef} style={style} className={cn(isDragging && "bg-muted shadow-lg")}>
+            <TableCell className="w-[40px] px-2">
+                <Button variant="ghost" size="icon" className="h-8 w-8 cursor-grab active:cursor-grabbing" {...attributes} {...listeners}>
+                    <GripVertical className="h-4 w-4 text-muted-foreground" />
+                </Button>
+            </TableCell>
+            <TableCell>
+                <FormField
+                    control={form.control}
+                    name={`tasks.${index}.name`}
+                    render={({ field: taskField }) => (
+                        <FormItem>
+                            <Popover open={openTaskPopovers[index]} onOpenChange={(open) => setOpenTaskPopovers(prev => ({...prev, [index]: open}))}>
+                            <PopoverTrigger asChild>
+                                <FormControl>
+                                <Button
+                                    variant="outline"
+                                    role="combobox"
+                                    className={cn("w-full lg:w-[200px] justify-between", !taskField.value && "text-muted-foreground")}
+                                >
+                                    <span className="truncate">{taskField.value || "Select task"}</span>
+                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                </Button>
+                                </FormControl>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-[200px] p-0">
+                                <Command>
+                                <CommandInput placeholder="Search task..." />
+                                <CommandList>
+                                    <CommandEmpty>No task template found.</CommandEmpty>
+                                    <CommandGroup>
+                                    {taskTemplates?.map(template => (
+                                        <CommandItem
+                                        key={template.id}
+                                        value={template.name}
+                                        onSelect={() => handleTaskTemplateSelect(index, template)}
+                                        >
+                                        <Check className={cn("mr-2 h-4 w-4", template.name === taskField.value ? "opacity-100" : "opacity-0")} />
+                                        {template.name}
+                                        </CommandItem>
+                                    ))}
+                                    </CommandGroup>
+                                </CommandList>
+                                </Command>
+                            </PopoverContent>
+                            </Popover>
+                            <FormMessage />
+                        </FormItem>
+                    )}
+                />
+            </TableCell>
+            <TableCell>
+                    <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
+                    <FormItem>
+                        <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                            <FormControl><SelectTrigger className="w-full lg:w-28"><SelectValue /></SelectTrigger></FormControl>
+                            <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+            </TableCell>
+            <TableCell>
+                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} className="w-full lg:w-36" /></FormControl><FormMessage /></FormItem>)} />
+            </TableCell>
+            <TableCell>
+                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} className="w-full lg:w-24" /></FormControl><FormMessage /></FormItem>)} />
+            </TableCell>
+            <TableCell>
+                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} value={field.value ?? ''} className="w-full lg:w-24" /></FormControl><FormMessage /></FormItem>)} />
+            </TableCell>
+            <TableCell className="w-[50px] text-right">
+                <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={!canRemove}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+            </TableCell>
+        </TableRow>
+    );
+}
 
 export default function NewWorkScopePage() {
   const router = useRouter();
@@ -85,7 +216,7 @@ export default function NewWorkScopePage() {
     },
   });
 
-  const { fields, append, remove, update } = useFieldArray({
+  const { fields, append, remove, update, move } = useFieldArray({
     control: form.control,
     name: "tasks"
   });
@@ -106,6 +237,23 @@ export default function NewWorkScopePage() {
   }, [taskTemplates, workScopeName]);
 
   useLeavePrompt(form.formState.isDirty);
+
+  // Drag sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+        const oldIndex = fields.findIndex((item) => item.id === active.id);
+        const newIndex = fields.findIndex((item) => item.id === over.id);
+        move(oldIndex, newIndex);
+    }
+  };
 
   async function onSubmit(values: z.infer<typeof workScopeSchema>) {
     if (!project) return;
@@ -308,98 +456,50 @@ export default function NewWorkScopePage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Tasks</CardTitle>
-                    <CardDescription>Add tasks that belong to this work scope.</CardDescription>
+                    <CardDescription>Drag and drop tasks to reorder them.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="rounded-md border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Task Name</TableHead>
-                                    <TableHead>Priority</TableHead>
-                                    <TableHead>Due Date</TableHead>
-                                    <TableHead>Minutes/Qty</TableHead>
-                                    <TableHead>Quantity</TableHead>
-                                    <TableHead className="w-[50px]"></TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {fields.map((field, index) => (
-                                    <TableRow key={field.id}>
-                                        <TableCell>
-                                           <FormField
-                                                control={form.control}
-                                                name={`tasks.${index}.name`}
-                                                render={({ field: taskField }) => (
-                                                    <FormItem>
-                                                        <Popover open={openTaskPopovers[index]} onOpenChange={(open) => setOpenTaskPopovers(prev => ({...prev, [index]: open}))}>
-                                                        <PopoverTrigger asChild>
-                                                            <FormControl>
-                                                            <Button
-                                                                variant="outline"
-                                                                role="combobox"
-                                                                className={cn("w-[200px] justify-between", !taskField.value && "text-muted-foreground")}
-                                                            >
-                                                                {taskField.value || "Select task"}
-                                                                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                            </Button>
-                                                            </FormControl>
-                                                        </PopoverTrigger>
-                                                        <PopoverContent className="w-[200px] p-0">
-                                                            <Command>
-                                                            <CommandInput placeholder="Search task..." />
-                                                            <CommandList>
-                                                                <CommandEmpty>No task template found.</CommandEmpty>
-                                                                <CommandGroup>
-                                                                {filteredTaskTemplates?.map(template => (
-                                                                    <CommandItem
-                                                                    key={template.id}
-                                                                    value={template.name}
-                                                                    onSelect={() => handleTaskTemplateSelect(index, template)}
-                                                                    >
-                                                                    <Check className={cn("mr-2 h-4 w-4", template.name === taskField.value ? "opacity-100" : "opacity-0")} />
-                                                                    {template.name}
-                                                                    </CommandItem>
-                                                                ))}
-                                                                </CommandGroup>
-                                                            </CommandList>
-                                                            </Command>
-                                                        </PopoverContent>
-                                                        </Popover>
-                                                        <FormMessage />
-                                                    </FormItem>
-                                                )}
-                                            />
-                                        </TableCell>
-                                        <TableCell>
-                                             <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
-                                                <FormItem>
-                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                                                        <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                                                    </Select>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)} disabled={fields.length <= 1}>
-                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                            </Button>
-                                        </TableCell>
+                    <div className="rounded-md border overflow-hidden">
+                        <DndContext 
+                            sensors={sensors}
+                            collisionDetection={closestCenter}
+                            onDragEnd={handleDragEnd}
+                        >
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-[40px]"></TableHead>
+                                        <TableHead>Task Name</TableHead>
+                                        <TableHead>Priority</TableHead>
+                                        <TableHead>Due Date</TableHead>
+                                        <TableHead>Minutes/Qty</TableHead>
+                                        <TableHead>Quantity</TableHead>
+                                        <TableHead className="w-[50px]"></TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                                </TableHeader>
+                                <TableBody>
+                                    <SortableContext 
+                                        items={fields.map(f => f.id)}
+                                        strategy={verticalListSortingStrategy}
+                                    >
+                                        {fields.map((field, index) => (
+                                            <SortableTaskRow 
+                                                key={field.id}
+                                                id={field.id}
+                                                index={index}
+                                                form={form}
+                                                remove={remove}
+                                                canRemove={fields.length > 1}
+                                                taskTemplates={filteredTaskTemplates}
+                                                openTaskPopovers={openTaskPopovers}
+                                                setOpenTaskPopovers={setOpenTaskPopovers}
+                                                handleTaskTemplateSelect={handleTaskTemplateSelect}
+                                            />
+                                        ))}
+                                    </SortableContext>
+                                </TableBody>
+                            </Table>
+                        </DndContext>
                     </div>
                      <div className="flex items-center gap-2 mt-4">
                         <Button

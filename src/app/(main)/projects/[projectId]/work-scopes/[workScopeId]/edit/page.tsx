@@ -1,6 +1,7 @@
+
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -18,7 +19,7 @@ import {
 import { useProjects } from '@/context/projects-context';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, PlusCircle, Trash2, Check, ChevronsUpDown, GripVertical } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import type { TaskPriority, TaskStatus, WorkScope, Task, WorkScopeTemplate } from '@/lib/types';
@@ -31,6 +32,25 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogClose, DialogDescription, DialogTrigger } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+
+// Drag and Drop Imports
+import {
+  DndContext,
+  closestCenter,
+  KeyboardSensor,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  DragEndEvent,
+} from '@dnd-kit/core';
+import {
+  arrayMove,
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+  useSortable,
+} from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 
 const priorities: TaskPriority[] = ['Low', 'Medium', 'High'];
 const statuses: TaskStatus[] = ['To-do', 'In Progress', 'Done'];
@@ -55,6 +75,70 @@ const workScopeSchema = z.object({
   description: z.string().optional(),
   tasks: z.array(taskSchema),
 });
+
+interface SortableRowProps {
+    id: string;
+    index: number;
+    form: any;
+    remove: (index: number) => void;
+    canRemove: boolean;
+}
+
+function SortableTaskRow({ id, index, form, remove, canRemove }: SortableRowProps) {
+    const {
+        attributes,
+        listeners,
+        setNodeRef,
+        transform,
+        transition,
+        isDragging,
+    } = useSortable({ id });
+
+    const style = {
+        transform: CSS.Transform.toString(transform),
+        transition,
+        zIndex: isDragging ? 1 : 0,
+        position: 'relative' as const,
+    };
+
+    return (
+        <TableRow ref={setNodeRef} style={style} className={cn(isDragging && "bg-muted shadow-lg")}>
+            <TableCell className="w-[40px] px-2">
+                <Button variant="ghost" size="icon" className="h-8 w-8 cursor-grab active:cursor-grabbing" {...attributes} {...listeners}>
+                    <GripVertical className="h-4 w-4 text-muted-foreground" />
+                </Button>
+            </TableCell>
+            <TableCell>
+                <FormField control={form.control} name={`tasks.${index}.name`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
+            </TableCell>
+            <TableCell>
+                 <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
+                    <FormItem>
+                        <Select onValueChange={field.onChange} value={field.value} defaultValue={field.value}>
+                            <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
+                            <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
+                        </Select>
+                        <FormMessage />
+                    </FormItem>
+                )} />
+            </TableCell>
+            <TableCell>
+                <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
+            </TableCell>
+            <TableCell>
+                <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
+            </TableCell>
+            <TableCell>
+                <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
+            </TableCell>
+            <TableCell className="w-[50px] text-right">
+                <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
+                    <Trash2 className="h-4 w-4 text-destructive" />
+                </Button>
+            </TableCell>
+        </TableRow>
+    );
+}
 
 
 export default function EditWorkScopePage() {
@@ -85,7 +169,7 @@ export default function EditWorkScopePage() {
     },
   });
 
-  const { fields, append, remove } = useFieldArray({
+  const { fields, append, remove, move } = useFieldArray({
     control: form.control,
     name: "tasks"
   });
@@ -104,6 +188,23 @@ export default function EditWorkScopePage() {
   }, [workScope, form]);
 
   useLeavePrompt(form.formState.isDirty);
+
+  // Drag sensors
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    })
+  );
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, over } = event;
+    if (over && active.id !== over.id) {
+        const oldIndex = fields.findIndex((item) => item.id === active.id);
+        const newIndex = fields.findIndex((item) => item.id === over.id);
+        move(oldIndex, newIndex);
+    }
+  };
 
   const handleAddNewScopeName = async () => {
     if (!firestore || !newScopeName.trim()) return;
@@ -236,7 +337,6 @@ export default function EditWorkScopePage() {
                                                                     if (template.description) {
                                                                         form.setValue("description", template.description);
                                                                     }
-                                                                    form.setValue('tasks', []);
                                                                     setOpenPopover(false);
                                                                 }}
                                                             >
@@ -291,56 +391,46 @@ export default function EditWorkScopePage() {
             <Card>
                 <CardHeader>
                     <CardTitle>Tasks</CardTitle>
-                    <CardDescription>Add, edit, or remove tasks for this work scope.</CardDescription>
+                    <CardDescription>Add, edit, or remove tasks. Drag and drop to reorder.</CardDescription>
                 </CardHeader>
                 <CardContent>
-                    <div className="rounded-md border">
-                        <Table>
-                            <TableHeader>
-                                <TableRow>
-                                    <TableHead>Task Name</TableHead>
-                                    <TableHead>Priority</TableHead>
-                                    <TableHead>Due Date</TableHead>
-                                    <TableHead>Minutes/Qty</TableHead>
-                                    <TableHead>Quantity</TableHead>
-                                    <TableHead className="w-[50px]"></TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {fields.map((field, index) => (
-                                    <TableRow key={field.id}>
-                                        <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.name`} render={({ field }) => (<FormItem><FormControl><Input {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </TableCell>
-                                        <TableCell>
-                                             <FormField control={form.control} name={`tasks.${index}.priority`} render={({ field }) => (
-                                                <FormItem>
-                                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                                        <FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl>
-                                                        <SelectContent>{priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-                                                    </Select>
-                                                    <FormMessage />
-                                                </FormItem>
-                                            )} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.dueDate`} render={({ field }) => (<FormItem><FormControl><Input type="date" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.minutesPerQty`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} /></FormControl><FormMessage /></FormItem>)} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <FormField control={form.control} name={`tasks.${index}.quantity`} render={({ field }) => (<FormItem><FormControl><Input type="number" min="0" {...field} value={field.value ?? ''} /></FormControl><FormMessage /></FormItem>)} />
-                                        </TableCell>
-                                        <TableCell>
-                                            <Button variant="ghost" size="icon" type="button" onClick={() => remove(index)}>
-                                                <Trash2 className="h-4 w-4 text-destructive" />
-                                            </Button>
-                                        </TableCell>
+                    <div className="rounded-md border overflow-hidden">
+                        <DndContext 
+                            sensors={sensors}
+                            collisionDetection={closestCenter}
+                            onDragEnd={handleDragEnd}
+                        >
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead className="w-[40px]"></TableHead>
+                                        <TableHead>Task Name</TableHead>
+                                        <TableHead>Priority</TableHead>
+                                        <TableHead>Due Date</TableHead>
+                                        <TableHead>Minutes/Qty</TableHead>
+                                        <TableHead>Quantity</TableHead>
+                                        <TableHead className="w-[50px]"></TableHead>
                                     </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
+                                </TableHeader>
+                                <TableBody>
+                                    <SortableContext 
+                                        items={fields.map(f => f.id)}
+                                        strategy={verticalListSortingStrategy}
+                                    >
+                                        {fields.map((field, index) => (
+                                            <SortableTaskRow 
+                                                key={field.id}
+                                                id={field.id}
+                                                index={index}
+                                                form={form}
+                                                remove={remove}
+                                                canRemove={fields.length > 1}
+                                            />
+                                        ))}
+                                    </SortableContext>
+                                </TableBody>
+                            </Table>
+                        </DndContext>
                     </div>
                      <div className="flex items-center gap-2 mt-4">
                         <Button
