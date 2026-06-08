@@ -12,7 +12,7 @@ import {
   LifeBuoy, Wrench, AlertCircle as AlertCircleIcon, 
   PlusCircle, Package, ChevronRight, BarChart3, Users,
   TrendingUp, Zap, ListTodo, ShieldAlert, BadgeCheck, ClipboardCheck, FileText, UserCheck, UserMinus,
-  PieChart as PieChartIcon, Activity
+  PieChart as PieChartIcon, Activity, ShieldQuestion
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
@@ -120,6 +120,19 @@ export default function DashboardPage() {
   }, [firestore, profile, isAdmin, isManager, isClient]);
   const { data: tickets, isLoading: isTicketsLoading } = useCollection<Ticket>(ticketsQuery);
 
+  const troubleshootingsQuery = useMemoFirebase(() => {
+    if (!firestore || !profile) return null;
+    const baseQuery = collection(firestore, 'troubleshooting');
+    if (isAdmin || isManager) return baseQuery;
+    if (isClient) {
+        const ids = profile.clientIds || (profile.clientId ? [profile.clientId] : []);
+        if (ids.length === 0) return null;
+        return query(baseQuery, where('clientId', 'in', ids));
+    }
+    return query(baseQuery, where('memberUids', 'array-contains', profile.uid));
+  }, [firestore, profile, isAdmin, isManager, isClient]);
+  const { data: troubleshootings, isLoading: isTroubleshootingsLoading } = useCollection<Troubleshooting>(troubleshootingsQuery);
+
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
@@ -133,7 +146,7 @@ export default function DashboardPage() {
   const { data: handovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversQuery);
 
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
-  const { data: companyProfile, isLoading: isCompanyProfileLoading } = useDoc<CompanyProfile>(companyProfileRef);
+  const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   // Aggregates & Derived Data
   const allTasks = useMemo(() => projects?.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []) || [], [projects]);
@@ -146,6 +159,10 @@ export default function DashboardPage() {
   const urgentTickets = useMemo(() => {
     return (tickets || []).filter(t => (t.priority === 'Urgent' || t.priority === 'High') && t.status !== 'Closed' && t.status !== 'Resolved');
   }, [tickets]);
+
+  const openTroubleshootings = useMemo(() => {
+    return (troubleshootings || []).filter(ts => ts.status === 'Pending' || ts.status === 'In Progress');
+  }, [troubleshootings]);
 
   const staffStats = useMemo(() => {
     if (!allUsers) return { onDuty: 0, onVacation: 0, total: 0 };
@@ -205,6 +222,20 @@ export default function DashboardPage() {
     ];
   }, [tickets]);
 
+  const troubleshootingStatusData = useMemo(() => {
+    if (!troubleshootings) return [];
+    const counts = troubleshootings.reduce((acc, ts) => {
+        acc[ts.status] = (acc[ts.status] || 0) + 1;
+        return acc;
+    }, {} as Record<string, number>);
+
+    return [
+      { name: 'Pending', value: counts['Pending'] || 0, fill: "hsl(var(--destructive))" },
+      { name: 'In Progress', value: counts['In Progress'] || 0, fill: "hsl(var(--chart-4))" },
+      { name: 'Resolved', value: counts['Resolved'] || 0, fill: "hsl(var(--primary))" },
+    ];
+  }, [troubleshootings]);
+
   const upcomingMaintenance = useMemo(() => {
     if (!amcs || !now) return [];
     const next7Days = addDays(now, 7);
@@ -220,7 +251,7 @@ export default function DashboardPage() {
     return list.sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
   }, [amcs, now]);
 
-  const isLoading = isAuthLoading || isProjectsLoading || isClientsLoading || isTicketsLoading || isAmcsLoading || isUsersLoading || isSchedulesLoading || isHandoversLoading || isCompanyProfileLoading;
+  const isLoading = isAuthLoading || isProjectsLoading || isClientsLoading || isTicketsLoading || isAmcsLoading || isUsersLoading || isSchedulesLoading || isHandoversLoading || isCompanyLoading || isTroubleshootingsLoading;
 
   if (isLoading) {
     return (
@@ -232,7 +263,8 @@ export default function DashboardPage() {
                 <Skeleton className="h-3 w-32" />
             </div>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+          <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
@@ -284,7 +316,7 @@ export default function DashboardPage() {
         <AdminHeader />
 
         {/* Top KPI Strip - Compact */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
             <div className="flex flex-col p-4 bg-card border rounded-xl">
                 <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Projects</span>
                 <span className="text-2xl font-black text-primary">{activeProjectsList.length}</span>
@@ -296,6 +328,10 @@ export default function DashboardPage() {
             <div className="flex flex-col p-4 bg-card border rounded-xl">
                 <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">PPM Due</span>
                 <span className="text-2xl font-black text-orange-600">{upcomingMaintenance.length}</span>
+            </div>
+            <div className="flex flex-col p-4 bg-card border rounded-xl">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Pending TS</span>
+                <span className="text-2xl font-black text-blue-600">{openTroubleshootings.length}</span>
             </div>
             <div className="flex flex-col p-4 bg-card border rounded-xl">
                 <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Force</span>
@@ -402,25 +438,37 @@ export default function DashboardPage() {
                 <Card className="shadow-md">
                     <CardHeader className="pb-2">
                         <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                            <ShieldAlert className="h-3 w-3 text-destructive" /> Ticket Intensity
+                            <ShieldQuestion className="h-3 w-3 text-primary" /> Troubleshooting Lifecycle
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="h-[180px] pt-0">
                         <ChartContainer config={chartConfig} className="h-full w-full">
                             <ResponsiveContainer width="100%" height="100%">
-                                <RadarChart data={ticketPriorityData}>
-                                    <PolarGrid opacity={0.3} />
-                                    <PolarAngleAxis dataKey="priority" tick={{ fontSize: 9, fontWeight: 700 }} />
-                                    <Radar
-                                        name="Tickets"
-                                        dataKey="count"
-                                        stroke="hsl(var(--primary))"
-                                        fill="hsl(var(--primary))"
-                                        fillOpacity={0.5}
-                                    />
-                                </RadarChart>
+                                <PieChart>
+                                    <Pie
+                                        data={troubleshootingStatusData}
+                                        dataKey="value"
+                                        nameKey="name"
+                                        innerRadius={40}
+                                        outerRadius={60}
+                                        paddingAngle={4}
+                                    >
+                                        {troubleshootingStatusData.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={entry.fill} />
+                                        ))}
+                                    </Pie>
+                                    <ChartTooltip content={<ChartTooltipContent />} />
+                                </PieChart>
                             </ResponsiveContainer>
                         </ChartContainer>
+                        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-1">
+                            {troubleshootingStatusData.map((item, i) => (
+                                <div key={i} className="flex items-center gap-1.5">
+                                    <div className="h-2 w-2 rounded-full" style={{ backgroundColor: item.fill }} />
+                                    <span className="text-[9px] font-black uppercase tracking-tighter text-muted-foreground">{item.name}: {item.value}</span>
+                                </div>
+                            ))}
+                        </div>
                     </CardContent>
                 </Card>
             </div>
@@ -514,6 +562,19 @@ export default function DashboardPage() {
                                 </p>
                             </div>
                         </div>
+                        {openTroubleshootings.length > 0 && (
+                             <div className="flex items-start gap-3">
+                                <div className="h-6 w-6 rounded bg-blue-100 flex items-center justify-center flex-shrink-0">
+                                    <ShieldQuestion className="h-3.5 w-3.5 text-blue-600" />
+                                </div>
+                                <div>
+                                    <p className="text-[11px] leading-tight font-black text-blue-600">FIELD REPAIR QUEUE</p>
+                                    <p className="text-[10px] text-muted-foreground mt-1">
+                                        {openTroubleshootings.length} sessions require technical resolution.
+                                    </p>
+                                </div>
+                            </div>
+                        )}
                     </CardContent>
                     <CardFooter className="pt-0">
                         <Button variant="link" size="sm" asChild className="text-[10px] h-auto p-0 font-black uppercase text-primary tracking-widest">
