@@ -1,4 +1,5 @@
 
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -20,7 +21,8 @@ import {
   Settings2,
   RotateCcw,
   Maximize2,
-  GripHorizontal
+  GripHorizontal,
+  RefreshCw
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
@@ -58,6 +60,7 @@ import {
 import { Responsive, WidthProvider } from 'react-grid-layout';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
 
 const ResponsiveGridLayout = WidthProvider(Responsive);
 
@@ -89,6 +92,7 @@ export default function DashboardPage() {
   const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
+  const [uiScale, setUiScale] = useState(profile?.dashboardSettings?.uiScale || 1);
 
   useEffect(() => {
     setNow(new Date());
@@ -239,19 +243,33 @@ export default function DashboardPage() {
     });
   };
 
+  const handleScaleChange = (value: number[]) => {
+    const newScale = value[0];
+    setUiScale(newScale);
+    if (profile && firestore) {
+        const userDocRef = doc(firestore, 'users', profile.uid);
+        updateDocumentNonBlocking(userDocRef, {
+            'dashboardSettings.uiScale': newScale
+        });
+    }
+  };
+
   const handleResetLayout = () => {
     if (!profile || !firestore) return;
     const userDocRef = doc(firestore, 'users', profile.uid);
     updateDocumentNonBlocking(userDocRef, {
-        'dashboardSettings.layouts_1': DEFAULT_LAYOUTS
+        'dashboardSettings.layouts_1': DEFAULT_LAYOUTS,
+        'dashboardSettings.uiScale': 1
     });
     setProfile({
         ...profile,
         dashboardSettings: {
             ...profile.dashboardSettings,
-            layouts_1: DEFAULT_LAYOUTS
+            layouts_1: DEFAULT_LAYOUTS,
+            uiScale: 1
         }
     });
+    setUiScale(1);
     window.location.reload();
   };
 
@@ -280,7 +298,21 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex items-center gap-6">
-                <div className="flex items-center gap-4 border-r pr-4 border-dashed">
+                <div className="flex items-center gap-6 border-r pr-6 border-dashed">
+                    <div className="flex flex-col gap-1 w-40">
+                        <div className="flex items-center justify-between">
+                            <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">UI Scale</Label>
+                            <span className="text-[9px] font-bold text-primary">{(uiScale * 100).toFixed(0)}%</span>
+                        </div>
+                        <Slider 
+                            min={0.5} 
+                            max={1.2} 
+                            step={0.05} 
+                            value={[uiScale]} 
+                            onValueChange={handleScaleChange} 
+                            className="w-full"
+                        />
+                    </div>
                     <div className="flex items-center space-x-2">
                         <Switch 
                             id="edit-mode" 
@@ -288,13 +320,18 @@ export default function DashboardPage() {
                             onCheckedChange={setIsEditMode}
                         />
                         <Label htmlFor="edit-mode" className="text-[10px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5">
-                            <Settings2 className="h-3 w-3" /> Edit Layout
+                            <Settings2 className="h-3 w-3" /> Edit Mode
                         </Label>
                     </div>
                     {isEditMode && (
-                        <Button variant="ghost" size="sm" onClick={handleResetLayout} className="h-7 text-[9px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">
-                            <RotateCcw className="h-3 w-3 mr-1" /> Reset Default
-                        </Button>
+                        <div className="flex items-center gap-2">
+                            <Button variant="ghost" size="sm" onClick={() => window.location.reload()} className="h-7 text-[9px] font-black uppercase tracking-widest text-primary hover:bg-primary/10">
+                                <RefreshCw className="h-3 w-3 mr-1" /> Re-Pack
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={handleResetLayout} className="h-7 text-[9px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">
+                                <RotateCcw className="h-3 w-3 mr-1" /> Reset Default
+                            </Button>
+                        </div>
                     )}
                 </div>
                 
@@ -310,7 +347,15 @@ export default function DashboardPage() {
             </div>
         </div>
 
-        <div className="flex-1 w-full relative">
+        <div 
+            className="flex-1 w-full relative transition-transform duration-300 ease-in-out"
+            style={{ 
+                transform: `scale(${uiScale})`, 
+                transformOrigin: 'top center',
+                width: `${100 / uiScale}%`,
+                marginBottom: `${(uiScale - 1) * 100}%` 
+            }}
+        >
             <ResponsiveGridLayout
                 className="layout w-full"
                 layouts={layouts}
@@ -319,6 +364,7 @@ export default function DashboardPage() {
                 rowHeight={30}
                 isDraggable={isEditMode}
                 isResizable={isEditMode}
+                verticalCompact={true}
                 onLayoutChange={handleLayoutChange}
                 draggableHandle=".drag-handle"
                 margin={[12, 12]}
@@ -333,7 +379,7 @@ export default function DashboardPage() {
                                     <Activity className="h-3.5 w-3.5 text-primary" /> Lifecycle Mastery
                                 </CardTitle>
                             </div>
-                            <Badge variant="outline" className="text-[9px] h-4">Dynamic Portfolio</Badge>
+                            <Badge variant="outline" className="text-[8px] h-4">Dynamic Portfolio</Badge>
                         </CardHeader>
                         <CardContent className="flex-1 p-2 pt-6 overflow-hidden">
                             <ChartContainer config={chartConfig} className="h-full w-full">
@@ -522,3 +568,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+

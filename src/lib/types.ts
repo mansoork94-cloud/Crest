@@ -21,6 +21,7 @@ export type DashboardSettings = {
     showAllTickets?: boolean;
     showRecentRequests?: boolean;
     showLiveFeed?: boolean;
+    uiScale?: number;
     layouts?: { // For fallback
       [breakpoint: string]: Layout[];
     };
