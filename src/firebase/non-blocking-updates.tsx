@@ -1,3 +1,4 @@
+
 'use client';
     
 import {
@@ -13,17 +14,43 @@ import { errorEmitter } from '@/firebase/error-emitter';
 import {FirestorePermissionError} from '@/firebase/errors';
 
 /**
+ * Utility to remove undefined values from an object recursively.
+ * Firestore does not accept undefined values; it requires null or omission.
+ */
+function removeUndefined(data: any): any {
+  if (data === null || typeof data !== 'object' || data instanceof Date) {
+    return data;
+  }
+
+  if (Array.isArray(data)) {
+    return data.map(removeUndefined);
+  }
+
+  const cleaned: any = {};
+  for (const key in data) {
+    if (Object.prototype.hasOwnProperty.call(data, key)) {
+      const value = data[key];
+      if (value !== undefined) {
+        cleaned[key] = removeUndefined(value);
+      }
+    }
+  }
+  return cleaned;
+}
+
+/**
  * Initiates a setDoc operation for a document reference.
  * Does NOT await the write operation internally.
  */
 export function setDocumentNonBlocking(docRef: DocumentReference, data: any, options: SetOptions) {
-  setDoc(docRef, data, options).catch(error => {
+  const cleanedData = removeUndefined(data);
+  setDoc(docRef, cleanedData, options).catch(error => {
     errorEmitter.emit(
       'permission-error',
       new FirestorePermissionError({
         path: docRef.path,
         operation: 'write', // or 'create'/'update' based on options
-        requestResourceData: data,
+        requestResourceData: cleanedData,
       })
     )
   })
@@ -37,14 +64,15 @@ export function setDocumentNonBlocking(docRef: DocumentReference, data: any, opt
  * Returns the Promise for the new doc ref, but typically not awaited by caller.
  */
 export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
-  const promise = addDoc(colRef, data)
+  const cleanedData = removeUndefined(data);
+  const promise = addDoc(colRef, cleanedData)
     .catch(error => {
       errorEmitter.emit(
         'permission-error',
         new FirestorePermissionError({
           path: colRef.path,
           operation: 'create',
-          requestResourceData: data,
+          requestResourceData: cleanedData,
         })
       )
     });
@@ -57,14 +85,15 @@ export function addDocumentNonBlocking(colRef: CollectionReference, data: any) {
  * Does NOT await the write operation internally.
  */
 export function updateDocumentNonBlocking(docRef: DocumentReference, data: any) {
-  updateDoc(docRef, data)
+  const cleanedData = removeUndefined(data);
+  updateDoc(docRef, cleanedData)
     .catch(error => {
       errorEmitter.emit(
         'permission-error',
         new FirestorePermissionError({
           path: docRef.path,
           operation: 'update',
-          requestResourceData: data,
+          requestResourceData: cleanedData,
         })
       )
     });
