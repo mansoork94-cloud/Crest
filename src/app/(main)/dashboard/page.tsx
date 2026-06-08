@@ -3,7 +3,7 @@
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile, AMC, UserProfile, Schedule, Project, Troubleshooting } from '@/lib/types';
+import type { Client, Ticket, TicketStatus, ProjectHandover, CompanyProfile, AMC, UserProfile, Schedule, Project, Troubleshooting, GeneralTask, Inspection } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
@@ -12,7 +12,7 @@ import {
   LifeBuoy, Wrench, AlertCircle as AlertCircleIcon, 
   PlusCircle, Package, ChevronRight, BarChart3, Users,
   TrendingUp, Zap, ListTodo, ShieldAlert, BadgeCheck, ClipboardCheck, FileText, UserCheck, UserMinus,
-  PieChart as PieChartIcon, Activity, ShieldQuestion
+  PieChart as PieChartIcon, Activity, ShieldQuestion, ClipboardList
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
@@ -47,7 +47,8 @@ import {
   PolarGrid,
   Radar,
   RadarChart,
-  LabelList
+  LabelList,
+  Legend
 } from "recharts";
 import {
   ChartConfig,
@@ -56,34 +57,15 @@ import {
   ChartTooltipContent,
 } from "@/components/ui/chart";
 
-const statusColors: Record<TicketStatus, string> = {
-    Open: 'bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300',
-    'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
-    Resolved: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
-    Closed: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300',
-};
-
 const chartConfig = {
-  progress: {
-    label: "Progress",
-    color: "hsl(var(--primary))",
-  },
-  count: {
-    label: "Count",
-    color: "hsl(var(--primary))",
-  },
   active: {
-    label: "Active",
+    label: "Active / Pending",
     color: "hsl(var(--primary))",
   },
   completed: {
-    label: "Completed",
-    color: "hsl(var(--chart-2))",
+    label: "Completed / Resolved",
+    color: "hsl(var(--chart-3))",
   },
-  planning: {
-    label: "Planning",
-    color: "hsl(var(--muted))",
-  }
 } satisfies ChartConfig;
 
 export default function DashboardPage() {
@@ -133,14 +115,17 @@ export default function DashboardPage() {
   }, [firestore, profile, isAdmin, isManager, isClient]);
   const { data: troubleshootings, isLoading: isTroubleshootingsLoading } = useCollection<Troubleshooting>(troubleshootingsQuery);
 
+  const generalTasksCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'generalTasks') : null), [firestore]);
+  const { data: generalTasks, isLoading: isGeneralTasksLoading } = useCollection<GeneralTask>(generalTasksCollection);
+
+  const inspectionsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'inspections') : null), [firestore]);
+  const { data: inspections, isLoading: isInspectionsLoading } = useCollection<Inspection>(inspectionsCollection);
+
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs, isLoading: isAmcsLoading } = useCollection<AMC>(amcsCollection);
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
-
-  const schedulesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'schedules') : null), [firestore]);
-  const { data: allSchedules, isLoading: isSchedulesLoading } = useCollection<Schedule>(schedulesCollection);
 
   const handoversQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
   const { data: handovers, isLoading: isHandoversLoading } = useCollection<ProjectHandover>(handoversQuery);
@@ -149,50 +134,6 @@ export default function DashboardPage() {
   const { data: companyProfile, isLoading: isCompanyLoading } = useDoc<CompanyProfile>(companyProfileRef);
 
   // Aggregates & Derived Data
-  const allTasks = useMemo(() => projects?.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []) || [], [projects]);
-  
-  const overdueTasks = useMemo(() => {
-    if (!now) return [];
-    return allTasks.filter(t => new Date(t.dueDate) < now && t.status !== 'Done');
-  }, [allTasks, now]);
-
-  const urgentTickets = useMemo(() => {
-    return (tickets || []).filter(t => (t.priority === 'Urgent' || t.priority === 'High') && t.status !== 'Closed' && t.status !== 'Resolved');
-  }, [tickets]);
-
-  const openTroubleshootings = useMemo(() => {
-    return (troubleshootings || []).filter(ts => ts.status === 'Pending' || ts.status === 'In Progress');
-  }, [troubleshootings]);
-
-  const staffStats = useMemo(() => {
-    if (!allUsers) return { onDuty: 0, onVacation: 0, total: 0 };
-    const staff = allUsers.filter(u => u.role !== 'client' && u.role !== 'sales' && u.status === 'active');
-    return {
-        onDuty: staff.filter(u => u.dutyStatus !== 'on-vacation').length,
-        onVacation: staff.filter(u => u.dutyStatus === 'on-vacation').length,
-        total: staff.length
-    };
-  }, [allUsers]);
-
-  const projectStatusData = useMemo(() => {
-    if (!projects) return [];
-    const active = projects.filter(p => {
-        const tasks = p.workScopes.flatMap(ws => ws.tasks);
-        return tasks.length > 0 && !tasks.every(t => t.status === 'Done');
-    }).length;
-    const completed = projects.filter(p => {
-        const tasks = p.workScopes.flatMap(ws => ws.tasks);
-        return tasks.length > 0 && tasks.every(t => t.status === 'Done');
-    }).length;
-    const planning = projects.filter(p => p.workScopes.length === 0).length;
-
-    return [
-      { name: "Active", value: active, fill: "hsl(var(--primary))" },
-      { name: "Completed", value: completed, fill: "hsl(var(--chart-2))" },
-      { name: "Planning", value: planning, fill: "hsl(var(--muted))" },
-    ];
-  }, [projects]);
-
   const activeProjectsList = useMemo(() => {
       if (!projects) return [];
       return projects.filter(p => {
@@ -207,34 +148,48 @@ export default function DashboardPage() {
       }).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime());
   }, [projects]);
 
-  const ticketPriorityData = useMemo(() => {
-    if (!tickets) return [];
-    const counts = tickets.reduce((acc, t) => {
-        acc[t.priority] = (acc[t.priority] || 0) + 1;
-        return acc;
-    }, {} as Record<string, number>);
+  const overdueTasks = useMemo(() => {
+    if (!now || !projects) return [];
+    const allTasks = projects.flatMap(p => p.workScopes?.flatMap(ws => ws.tasks) || []);
+    return allTasks.filter(t => t.dueDate && new Date(t.dueDate) < now && t.status !== 'Done');
+  }, [projects, now]);
+
+  const staffStats = useMemo(() => {
+    if (!allUsers) return { onDuty: 0, onVacation: 0, total: 0 };
+    const staff = allUsers.filter(u => u.role !== 'client' && u.role !== 'sales' && u.status === 'active');
+    return {
+        onDuty: staff.filter(u => u.dutyStatus !== 'on-vacation').length,
+        onVacation: staff.filter(u => u.dutyStatus === 'on-vacation').length,
+        total: staff.length
+    };
+  }, [allUsers]);
+
+  const unifiedPortfolioData = useMemo(() => {
+    if (!projects || !troubleshootings || !generalTasks || !inspections) return [];
+
+    // 1. Projects
+    const projectsActive = activeProjectsList.length;
+    const projectsCompleted = projects.length - projectsActive;
+
+    // 2. Troubleshooting
+    const tsActive = troubleshootings.filter(ts => ts.status === 'Pending' || ts.status === 'In Progress').length;
+    const tsCompleted = troubleshootings.filter(ts => ts.status === 'Resolved').length;
+
+    // 3. General Tasks
+    const gtActive = generalTasks.filter(gt => gt.status !== 'Done').length;
+    const gtCompleted = generalTasks.filter(gt => gt.status === 'Done').length;
+
+    // 4. Inspections
+    const inspectActive = inspections.filter(i => i.status === 'Scheduled' || i.status === 'In Progress').length;
+    const inspectCompleted = inspections.filter(i => i.status === 'Completed').length;
 
     return [
-        { priority: 'Urgent', count: counts['Urgent'] || 0 },
-        { priority: 'High', count: counts['High'] || 0 },
-        { priority: 'Medium', count: counts['Medium'] || 0 },
-        { priority: 'Low', count: counts['Low'] || 0 },
+      { name: "Projects", active: projectsActive, completed: projectsCompleted },
+      { name: "Repair (TS)", active: tsActive, completed: tsCompleted },
+      { name: "Gen. Tasks", active: gtActive, completed: gtCompleted },
+      { name: "Inspections", active: inspectActive, completed: inspectCompleted },
     ];
-  }, [tickets]);
-
-  const troubleshootingStatusData = useMemo(() => {
-    if (!troubleshootings) return [];
-    const counts = troubleshootings.reduce((acc, ts) => {
-        acc[ts.status] = (acc[ts.status] || 0) + 1;
-        return acc;
-    }, {} as Record<string, number>);
-
-    return [
-      { name: 'Pending', value: counts['Pending'] || 0, fill: "hsl(var(--destructive))" },
-      { name: 'In Progress', value: counts['In Progress'] || 0, fill: "hsl(var(--chart-4))" },
-      { name: 'Resolved', value: counts['Resolved'] || 0, fill: "hsl(var(--primary))" },
-    ];
-  }, [troubleshootings]);
+  }, [projects, activeProjectsList, troubleshootings, generalTasks, inspections]);
 
   const upcomingMaintenance = useMemo(() => {
     if (!amcs || !now) return [];
@@ -251,30 +206,24 @@ export default function DashboardPage() {
     return list.sort((a, b) => new Date(a.scheduledDate).getTime() - new Date(b.scheduledDate).getTime());
   }, [amcs, now]);
 
-  const isLoading = isAuthLoading || isProjectsLoading || isClientsLoading || isTicketsLoading || isAmcsLoading || isUsersLoading || isSchedulesLoading || isHandoversLoading || isCompanyLoading || isTroubleshootingsLoading;
+  const isLoading = isAuthLoading || isProjectsLoading || isClientsLoading || isTicketsLoading || isAmcsLoading || isUsersLoading || isHandoversLoading || isCompanyLoading || isTroubleshootingsLoading || isGeneralTasksLoading || isInspectionsLoading;
 
   if (isLoading) {
     return (
       <div className="p-8 space-y-6">
-        <div className="flex items-center gap-4">
-            <Skeleton className="h-16 w-16 rounded-lg" />
-            <div className="space-y-2">
-                <Skeleton className="h-4 w-48" />
-                <Skeleton className="h-3 w-32" />
-            </div>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
+        <Skeleton className="h-16 w-full rounded-lg" />
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-6">
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
           <Skeleton className="h-32 w-full" />
         </div>
+        <Skeleton className="h-[400px] w-full" />
       </div>
     );
   }
 
-  // Common Header for Admin/Manager
   const AdminHeader = () => (
     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div className="flex items-center gap-4">
@@ -315,80 +264,85 @@ export default function DashboardPage() {
       <div className="space-y-6 pb-12 px-2 sm:px-4">
         <AdminHeader />
 
-        {/* Top KPI Strip - Compact */}
+        {/* Top KPI Strip */}
         <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
-            <div className="flex flex-col p-4 bg-card border rounded-xl">
+            <div className="flex flex-col p-4 bg-card border rounded-xl shadow-sm">
                 <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Projects</span>
                 <span className="text-2xl font-black text-primary">{activeProjectsList.length}</span>
             </div>
-            <div className="flex flex-col p-4 bg-card border rounded-xl">
-                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Overdue</span>
-                <span className={cn("text-2xl font-black", overdueTasks.length > 0 ? "text-destructive" : "text-foreground")}>{overdueTasks.length}</span>
+            <div className="flex flex-col p-4 bg-card border rounded-xl shadow-sm">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Issues (TS)</span>
+                <span className="text-2xl font-black text-blue-600">{(troubleshootings || []).filter(t => t.status !== 'Resolved' && t.status !== 'Cancelled').length}</span>
             </div>
-            <div className="flex flex-col p-4 bg-card border rounded-xl">
+            <div className="flex flex-col p-4 bg-card border rounded-xl shadow-sm">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Gen. Tasks</span>
+                <span className="text-2xl font-black text-indigo-600">{(generalTasks || []).filter(t => t.status !== 'Done').length}</span>
+            </div>
+            <div className="flex flex-col p-4 bg-card border rounded-xl shadow-sm">
                 <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">PPM Due</span>
                 <span className="text-2xl font-black text-orange-600">{upcomingMaintenance.length}</span>
             </div>
-            <div className="flex flex-col p-4 bg-card border rounded-xl">
-                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Pending TS</span>
-                <span className="text-2xl font-black text-blue-600">{openTroubleshootings.length}</span>
-            </div>
-            <div className="flex flex-col p-4 bg-card border rounded-xl">
-                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Force</span>
+            <div className="flex flex-col p-4 bg-card border rounded-xl shadow-sm">
+                <span className="text-[9px] font-black uppercase tracking-[0.2em] text-muted-foreground">Team Duty</span>
                 <span className="text-2xl font-black">{staffStats.onDuty} / {staffStats.total}</span>
             </div>
         </div>
 
-        {/* Main Analytics Focus Area */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
             
-            {/* LARGE CENTER: Project Progress Visualization */}
-            <Card className="lg:col-span-8 overflow-hidden shadow-md">
-                <CardHeader className="flex flex-row items-center justify-between pb-6">
+            {/* Unified Mastery Chart */}
+            <Card className="lg:col-span-12 overflow-hidden shadow-md">
+                <CardHeader className="flex flex-row items-center justify-between pb-6 border-b bg-muted/20">
                     <div>
                         <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
                             <Activity className="h-4 w-4 text-primary" />
-                            Operational Progress Matrix
+                            Unified Operational Lifecycle Mastery
                         </CardTitle>
-                        <CardDescription>Visualizing real-time technical completion across active projects.</CardDescription>
+                        <CardDescription>Consolidated analysis of Projects, Repairs, General Tasks, and Inspections.</CardDescription>
                     </div>
                 </CardHeader>
-                <CardContent className="h-[400px]">
+                <CardContent className="h-[450px] pt-10">
                     <ChartContainer config={chartConfig} className="h-full w-full">
                         <ResponsiveContainer width="100%" height="100%">
                             <BarChart
-                                data={activeProjectsList.slice(0, 10)}
-                                layout="vertical"
-                                margin={{ left: -20, right: 30 }}
+                                data={unifiedPortfolioData}
+                                margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
                             >
-                                <CartesianGrid horizontal={false} strokeDasharray="3 3" opacity={0.3} />
-                                <XAxis type="number" hide />
-                                <YAxis
-                                    dataKey="name"
-                                    type="category"
-                                    tickLine={false}
-                                    tickMargin={10}
-                                    axisLine={false}
-                                    width={150}
-                                    tick={{ fontSize: 10, fontWeight: 700 }}
+                                <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.3} />
+                                <XAxis 
+                                    dataKey="name" 
+                                    tickLine={false} 
+                                    axisLine={false} 
+                                    tick={{ fontSize: 11, fontWeight: 800 }} 
                                 />
-                                <ChartTooltip
-                                    cursor={{ fill: 'hsl(var(--muted))', opacity: 0.2 }}
-                                    content={<ChartTooltipContent hideLabel />}
+                                <YAxis 
+                                    tickLine={false} 
+                                    axisLine={false} 
+                                    tick={{ fontSize: 10 }}
                                 />
-                                <Bar
-                                    dataKey="progress"
-                                    fill="hsl(var(--primary))"
-                                    radius={[0, 4, 4, 0]}
-                                    barSize={20}
+                                <ChartTooltip content={<ChartTooltipContent />} />
+                                <Legend 
+                                    verticalAlign="top" 
+                                    align="right" 
+                                    wrapperStyle={{ paddingBottom: '20px' }}
+                                />
+                                <Bar 
+                                    dataKey="active" 
+                                    name="Active / Pending" 
+                                    fill="hsl(var(--primary))" 
+                                    radius={[4, 4, 0, 0]} 
+                                    barSize={40}
                                 >
-                                    <LabelList
-                                        dataKey="progress"
-                                        position="right"
-                                        offset={8}
-                                        className="fill-foreground font-black text-[10px]"
-                                        formatter={(val: number) => `${val}%`}
-                                    />
+                                    <LabelList dataKey="active" position="top" style={{ fontSize: '10px', fontWeight: 700 }} />
+                                </Bar>
+                                <Bar 
+                                    dataKey="completed" 
+                                    name="Completed / Resolved" 
+                                    fill="hsl(var(--chart-3))" 
+                                    radius={[4, 4, 0, 0]} 
+                                    barSize={40}
+                                >
+                                    <LabelList dataKey="completed" position="top" style={{ fontSize: '10px', fontWeight: 700 }} />
                                 </Bar>
                             </BarChart>
                         </ResponsiveContainer>
@@ -396,127 +350,39 @@ export default function DashboardPage() {
                 </CardContent>
             </Card>
 
-            {/* RIGHT SIDE: Distribution Charts */}
-            <div className="lg:col-span-4 space-y-6">
-                <Card className="shadow-md">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                            <PieChartIcon className="h-3 w-3" /> Portfolio status
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="h-[180px] pt-0">
-                        <ChartContainer config={chartConfig} className="h-full w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={projectStatusData}
-                                        dataKey="value"
-                                        nameKey="name"
-                                        innerRadius={40}
-                                        outerRadius={60}
-                                        paddingAngle={4}
-                                    >
-                                        {projectStatusData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                                        ))}
-                                    </Pie>
-                                    <ChartTooltip content={<ChartTooltipContent />} />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </ChartContainer>
-                        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-1">
-                            {projectStatusData.map((item, i) => (
-                                <div key={i} className="flex items-center gap-1.5">
-                                    <div className="h-2 w-2 rounded-full" style={{ backgroundColor: item.fill }} />
-                                    <span className="text-[9px] font-black uppercase tracking-tighter text-muted-foreground">{item.name}: {item.value}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
-
-                <Card className="shadow-md">
-                    <CardHeader className="pb-2">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
-                            <ShieldQuestion className="h-3 w-3 text-primary" /> Troubleshooting Lifecycle
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="h-[180px] pt-0">
-                        <ChartContainer config={chartConfig} className="h-full w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <PieChart>
-                                    <Pie
-                                        data={troubleshootingStatusData}
-                                        dataKey="value"
-                                        nameKey="name"
-                                        innerRadius={40}
-                                        outerRadius={60}
-                                        paddingAngle={4}
-                                    >
-                                        {troubleshootingStatusData.map((entry, index) => (
-                                            <Cell key={`cell-${index}`} fill={entry.fill} />
-                                        ))}
-                                    </Pie>
-                                    <ChartTooltip content={<ChartTooltipContent />} />
-                                </PieChart>
-                            </ResponsiveContainer>
-                        </ChartContainer>
-                        <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 mt-1">
-                            {troubleshootingStatusData.map((item, i) => (
-                                <div key={i} className="flex items-center gap-1.5">
-                                    <div className="h-2 w-2 rounded-full" style={{ backgroundColor: item.fill }} />
-                                    <span className="text-[9px] font-black uppercase tracking-tighter text-muted-foreground">{item.name}: {item.value}</span>
-                                </div>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
-        </div>
-
-        {/* Lower Grid: Operational Drill-down */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            
-            {/* Left: Alerts and Tasks */}
+            {/* Sub Grid: Progress and Alerts */}
             <div className="lg:col-span-8 space-y-6">
                 <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />
                 
                 <Card className="shadow-md">
                     <CardHeader className="flex flex-row items-center justify-between pb-2 border-b">
-                        <div>
-                            <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-primary">
-                                <FolderKanban className="h-4 w-4" />
-                                Project Operational Logs
-                            </CardTitle>
-                        </div>
-                        <Button variant="ghost" size="sm" asChild className="h-8 text-[10px] font-bold uppercase tracking-widest">
-                            <Link href="/projects">Full Portfolio <ChevronRight className="ml-1 h-3 w-3" /></Link>
+                        <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2 text-primary">
+                            <FolderKanban className="h-4 w-4" />
+                            Live Project Operational Stream
+                        </CardTitle>
+                        <Button variant="ghost" size="sm" asChild className="text-[10px] font-bold uppercase">
+                            <Link href="/projects">Portfolio <ChevronRight className="ml-1 h-3 w-3" /></Link>
                         </Button>
                     </CardHeader>
                     <CardContent className="p-0">
                         <Table>
                             <TableHeader className="bg-muted/30">
                                 <TableRow>
-                                    <TableHead className="text-[10px] uppercase font-black px-6 h-10">Name</TableHead>
-                                    <TableHead className="text-[10px] uppercase font-black h-10">Client</TableHead>
-                                    <TableHead className="text-[10px] uppercase font-black h-10 w-[200px]">Progress</TableHead>
-                                    <TableHead className="text-[10px] uppercase font-black text-right pr-6 h-10">Updated</TableHead>
+                                    <TableHead className="text-[10px] uppercase font-black px-6 h-10">Project</TableHead>
+                                    <TableHead className="text-[10px] uppercase font-black h-10 w-[250px]">Completion</TableHead>
+                                    <TableHead className="text-[10px] uppercase font-black text-right pr-6 h-10">Last Touch</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
-                                {activeProjectsList.slice(0, 8).map(project => (
+                                {activeProjectsList.slice(0, 5).map(project => (
                                     <TableRow key={project.id} className="cursor-pointer hover:bg-muted/20" onClick={() => router.push(`/projects/${project.id}`)}>
                                         <TableCell className="px-6 py-4">
                                             <p className="font-bold text-xs">{project.name}</p>
-                                        </TableCell>
-                                        <TableCell className="py-4">
-                                            <Badge variant="outline" className="text-[9px] font-black h-5 uppercase border-primary/20 bg-primary/5 text-primary">
-                                                {project.clientName}
-                                            </Badge>
+                                            <p className="text-[10px] text-muted-foreground uppercase">{project.clientName}</p>
                                         </TableCell>
                                         <TableCell className="py-4">
                                             <div className="flex items-center gap-3">
-                                                <Progress value={project.progress} className="h-1 flex-1" />
+                                                <Progress value={project.progress} className="h-1.5 flex-1" />
                                                 <span className="text-[10px] font-black text-primary w-8 text-right">{project.progress}%</span>
                                             </div>
                                         </TableCell>
@@ -531,54 +397,42 @@ export default function DashboardPage() {
                 </Card>
             </div>
 
-            {/* Right: Operational Health & Staff */}
             <div className="lg:col-span-4 space-y-6">
-                 <Card className="bg-primary/5 border-primary/20 border-dashed shadow-sm">
-                    <CardHeader className="pb-3">
+                <Card className="bg-primary/5 border-primary/20 border-dashed shadow-sm">
+                    <CardHeader className="pb-3 border-b border-primary/10">
                         <CardTitle className="text-xs font-black uppercase tracking-[0.2em] text-primary flex items-center gap-2">
-                            <Zap className="h-4 w-4 fill-primary" /> Executive Insight
+                            <Zap className="h-4 w-4 fill-primary" /> Intelligence Feed
                         </CardTitle>
                     </CardHeader>
-                    <CardContent className="space-y-4">
-                        <div className="flex items-start gap-3">
-                            <div className="h-6 w-6 rounded bg-destructive/10 flex items-center justify-center flex-shrink-0">
-                                <AlertCircleIcon className="h-3.5 w-3.5 text-destructive" />
+                    <CardContent className="space-y-4 pt-4">
+                        {overdueTasks.length > 0 && (
+                            <div className="flex items-start gap-3">
+                                <div className="h-6 w-6 rounded bg-destructive/10 flex items-center justify-center flex-shrink-0">
+                                    <AlertCircleIcon className="h-3.5 w-3.5 text-destructive" />
+                                </div>
+                                <div>
+                                    <p className="text-[11px] leading-tight font-black text-destructive uppercase">SLA Breach Detected</p>
+                                    <p className="text-[10px] text-muted-foreground mt-1">
+                                        {overdueTasks.length} technical tasks are overdue. 
+                                    </p>
+                                </div>
                             </div>
-                            <div>
-                                <p className="text-[11px] leading-tight font-black text-destructive">RESOURCE CRITICAL</p>
-                                <p className="text-[10px] text-muted-foreground mt-1">
-                                    {overdueTasks.length} technical tasks have breached their SLA. 
-                                </p>
-                            </div>
-                        </div>
+                        )}
                         <div className="flex items-start gap-3">
                             <div className="h-6 w-6 rounded bg-primary/10 flex items-center justify-center flex-shrink-0">
                                 <Wrench className="h-3.5 w-3.5 text-primary" />
                             </div>
                             <div>
-                                <p className="text-[11px] leading-tight font-black text-primary">COMPLIANCE ACTIVE</p>
+                                <p className="text-[11px] leading-tight font-black text-primary uppercase">Maintenance Active</p>
                                 <p className="text-[10px] text-muted-foreground mt-1">
-                                    {upcomingMaintenance.length} PPM visits pending this week.
+                                    {upcomingMaintenance.length} PPM visits scheduled this week.
                                 </p>
                             </div>
                         </div>
-                        {openTroubleshootings.length > 0 && (
-                             <div className="flex items-start gap-3">
-                                <div className="h-6 w-6 rounded bg-blue-100 flex items-center justify-center flex-shrink-0">
-                                    <ShieldQuestion className="h-3.5 w-3.5 text-blue-600" />
-                                </div>
-                                <div>
-                                    <p className="text-[11px] leading-tight font-black text-blue-600">FIELD REPAIR QUEUE</p>
-                                    <p className="text-[10px] text-muted-foreground mt-1">
-                                        {openTroubleshootings.length} sessions require technical resolution.
-                                    </p>
-                                </div>
-                            </div>
-                        )}
                     </CardContent>
-                    <CardFooter className="pt-0">
-                        <Button variant="link" size="sm" asChild className="text-[10px] h-auto p-0 font-black uppercase text-primary tracking-widest">
-                            <Link href="/reports">Full System Audit</Link>
+                    <CardFooter className="pt-0 border-t border-primary/10 mt-4">
+                        <Button variant="link" size="sm" asChild className="text-[10px] h-auto py-3 font-black uppercase text-primary tracking-widest w-full">
+                            <Link href="/reports">Full Operational Audit</Link>
                         </Button>
                     </CardFooter>
                 </Card>
@@ -586,33 +440,30 @@ export default function DashboardPage() {
                 <Card className="shadow-md">
                     <CardHeader className="pb-4">
                         <CardTitle className="text-sm font-black uppercase tracking-wider flex items-center gap-2">
-                            <Users className="h-4 w-4" /> Force Presence
+                            <Users className="h-4 w-4" /> Personnel Deployment
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <div className="flex items-center justify-between text-xs mb-2">
-                            <span className="font-bold text-muted-foreground uppercase">On Duty</span>
-                            <span className="font-black text-primary">{staffStats.onDuty} staff</span>
+                            <span className="font-bold text-muted-foreground uppercase">On-Site Engagement</span>
+                            <span className="font-black text-primary">{staffStats.onDuty} staff active</span>
                         </div>
                         <Progress value={(staffStats.onDuty / staffStats.total) * 100} className="h-1.5" />
-                        
-                        <Separator className="my-4" />
-                        
-                        <div className="space-y-3">
-                            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter">Inactive / Away</p>
+                        <div className="pt-2">
+                            <p className="text-[10px] font-black uppercase text-muted-foreground tracking-tighter mb-3">Staff Away / Inactive</p>
                             <div className="flex flex-wrap gap-2">
-                                {allUsers?.filter(u => u.dutyStatus === 'on-vacation' && u.role !== 'client').map(u => (
+                                {allUsers?.filter(u => (u.dutyStatus === 'on-vacation' || u.jobType === 'Resigned' || u.jobType === 'Terminated') && u.role !== 'client').slice(0, 8).map(u => (
                                     <TooltipProvider key={u.uid}>
                                         <Tooltip>
                                             <TooltipTrigger asChild>
-                                                <Avatar className="h-8 w-8 border grayscale">
+                                                <Avatar className={cn("h-8 w-8 border", u.status === 'disabled' ? "grayscale border-destructive/50" : "grayscale opacity-60")}>
                                                     <AvatarImage src={u.photoURL || undefined} />
                                                     <AvatarFallback className="text-[10px]">{u.displayName?.charAt(0)}</AvatarFallback>
                                                 </Avatar>
                                             </TooltipTrigger>
                                             <TooltipContent>
                                                 <p className="text-xs font-bold">{u.displayName || u.email}</p>
-                                                <p className="text-[10px] uppercase font-black opacity-60">Away</p>
+                                                <p className="text-[10px] uppercase font-black opacity-60">{u.jobType || 'Away'}</p>
                                             </TooltipContent>
                                         </Tooltip>
                                     </TooltipProvider>
@@ -627,6 +478,7 @@ export default function DashboardPage() {
     );
   }
 
+  // Client / Staff specific simplified dashboard
   return (
     <div className="space-y-6 px-4 pb-12">
         <div className="flex items-center gap-4 mb-6">
