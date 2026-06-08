@@ -1,4 +1,5 @@
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -334,7 +335,6 @@ export type AMC = {
   details?: string;
   status: AMCStatus;
   entityStatus?: AMCEntityStatus;
-  createdAt: string;
   ppmFrequency: number;
   ppmVisits?: PPMVisit[];
   memberUids?: string[];
@@ -864,3 +864,4 @@ export type NvrConfig = {
   calculatedDays: number;
   recordingHours: number | string;
 };
+

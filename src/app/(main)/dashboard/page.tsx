@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection } from '@/lib/types';
+import type { Client, Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
@@ -16,6 +17,10 @@ import {
   Zap, 
   Activity,
   Users,
+  Settings2,
+  RotateCcw,
+  Maximize2,
+  GripHorizontal
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo } from 'react';
@@ -25,7 +30,7 @@ import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
-import { cn } from '@/lib/utils';
+import { cn, formatTime12h } from '@/lib/utils';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
 import { Progress } from '@/components/ui/progress';
 import {
@@ -50,6 +55,11 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import { Responsive, WidthProvider } from 'react-grid-layout';
+import { Switch } from '@/components/ui/switch';
+import { Label } from '@/components/ui/label';
+
+const ResponsiveGridLayout = WidthProvider(Responsive);
 
 const chartConfig = {
   active: {
@@ -62,12 +72,23 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
+const DEFAULT_LAYOUTS = {
+  lg: [
+    { i: 'chart', x: 0, y: 0, w: 8, h: 10 },
+    { i: 'kpis', x: 8, y: 0, w: 4, h: 4 },
+    { i: 'intel', x: 8, y: 4, w: 4, h: 6 },
+    { i: 'projects', x: 0, y: 10, w: 8, h: 7 },
+    { i: 'team', x: 8, y: 10, w: 4, h: 7 },
+  ]
+};
+
 export default function DashboardPage() {
-  const { profile, isLoading: isAuthLoading } = useAuth();
+  const { profile, setProfile, isLoading: isAuthLoading } = useAuth();
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
   const router = useRouter();
   const [now, setNow] = useState<Date | null>(null);
+  const [isEditMode, setIsEditMode] = useState(false);
 
   useEffect(() => {
     setNow(new Date());
@@ -193,6 +214,47 @@ export default function DashboardPage() {
     return list;
   }, [amcs, now]);
 
+  const layouts = useMemo(() => {
+    if (profile?.dashboardSettings?.layouts_1) {
+        return profile.dashboardSettings.layouts_1;
+    }
+    return DEFAULT_LAYOUTS;
+  }, [profile]);
+
+  const handleLayoutChange = (currentLayout: Layout[], allLayouts: { [key: string]: Layout[] }) => {
+    if (!isEditMode || !profile || !firestore) return;
+
+    const userDocRef = doc(firestore, 'users', profile.uid);
+    updateDocumentNonBlocking(userDocRef, {
+        'dashboardSettings.layouts_1': allLayouts
+    });
+    
+    // Update local context to avoid flicker
+    setProfile({
+        ...profile,
+        dashboardSettings: {
+            ...profile.dashboardSettings,
+            layouts_1: allLayouts
+        }
+    });
+  };
+
+  const handleResetLayout = () => {
+    if (!profile || !firestore) return;
+    const userDocRef = doc(firestore, 'users', profile.uid);
+    updateDocumentNonBlocking(userDocRef, {
+        'dashboardSettings.layouts_1': DEFAULT_LAYOUTS
+    });
+    setProfile({
+        ...profile,
+        dashboardSettings: {
+            ...profile.dashboardSettings,
+            layouts_1: DEFAULT_LAYOUTS
+        }
+    });
+    window.location.reload();
+  };
+
   const isLoading = isAuthLoading || isProjectsLoading || isClientsLoading || isTicketsLoading || isAmcsLoading || isUsersLoading || isHandoversLoading || isCompanyLoading || isTroubleshootingsLoading || isGeneralTasksLoading || isInspectionsLoading;
 
   if (isLoading) {
@@ -201,187 +263,243 @@ export default function DashboardPage() {
 
   if (isAdmin || isManager) {
     return (
-      <div className="h-[calc(100vh-4rem)] flex flex-col gap-3 pb-2 px-2 overflow-hidden">
-        {/* Condensed Header */}
-        <div className="flex items-center justify-between bg-card border px-4 py-2 rounded-lg shadow-sm">
+      <div className="flex flex-col gap-4 pb-2 px-2 overflow-x-hidden min-h-screen">
+        {/* Optimized Header Control Bar */}
+        <div className="flex items-center justify-between bg-card border px-4 py-2 rounded-lg shadow-sm sticky top-0 z-50">
             <div className="flex items-center gap-3">
                 <div className="h-10 w-10 bg-primary rounded flex items-center justify-center text-primary-foreground">
                     <Zap className="h-6 w-6" />
                 </div>
                 <div>
-                    <h1 className="text-sm font-black uppercase tracking-widest">{companyProfile?.name || 'Operational Command'}</h1>
-                    <p className="text-[10px] text-muted-foreground font-bold leading-none">System Healthy • {profile?.role} Mode</p>
+                    <h1 className="text-sm font-black uppercase tracking-widest leading-none">{companyProfile?.name || 'Operational Command'}</h1>
+                    <div className="flex items-center gap-2 mt-1">
+                        <p className="text-[10px] text-muted-foreground font-bold leading-none uppercase">{profile?.role} Operations</p>
+                        <Badge variant="outline" className="text-[8px] h-3.5 leading-none px-1 py-0 border-primary/30 text-primary">Live Data</Badge>
+                    </div>
                 </div>
             </div>
-            <div className="flex items-center gap-4">
-                <div className="text-right">
-                    <p className="text-lg font-black leading-none">{now ? format(now, 'p') : ''}</p>
-                    <p className="text-[9px] uppercase font-bold text-muted-foreground mt-1">{now ? format(now, 'EEE, MMM dd') : ''}</p>
+
+            <div className="flex items-center gap-6">
+                <div className="flex items-center gap-4 border-r pr-4 border-dashed">
+                    <div className="flex items-center space-x-2">
+                        <Switch 
+                            id="edit-mode" 
+                            checked={isEditMode} 
+                            onCheckedChange={setIsEditMode}
+                        />
+                        <Label htmlFor="edit-mode" className="text-[10px] font-black uppercase tracking-wider cursor-pointer flex items-center gap-1.5">
+                            <Settings2 className="h-3 w-3" /> Edit Layout
+                        </Label>
+                    </div>
+                    {isEditMode && (
+                        <Button variant="ghost" size="sm" onClick={handleResetLayout} className="h-7 text-[9px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary">
+                            <RotateCcw className="h-3 w-3 mr-1" /> Reset Default
+                        </Button>
+                    )}
                 </div>
-                <Button asChild size="sm" className="h-8 text-xs">
-                    <Link href="/schedule/new"><CalendarPlus className="mr-2 h-3.5 w-3.5" /> Plan</Link>
-                </Button>
+                
+                <div className="hidden sm:flex items-center gap-4">
+                    <div className="text-right">
+                        <p className="text-lg font-black leading-none">{now ? format(now, 'p') : ''}</p>
+                        <p className="text-[9px] uppercase font-bold text-muted-foreground mt-1">{now ? format(now, 'EEE, MMM dd') : ''}</p>
+                    </div>
+                    <Button asChild size="sm" className="h-8 text-xs">
+                        <Link href="/schedule/new"><CalendarPlus className="mr-2 h-3.5 w-3.5" /> Plan Today</Link>
+                    </Button>
+                </div>
             </div>
         </div>
 
-        <div className="grid grid-cols-12 gap-3 flex-1 overflow-hidden">
-            {/* Left Operational Stack (8 cols) */}
-            <div className="col-span-8 flex flex-col gap-3 overflow-hidden">
-                {/* Unified Analytics Chart */}
-                <Card className="flex-1 shadow-sm flex flex-col overflow-hidden min-h-[300px]">
-                    <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                            <Activity className="h-3.5 w-3.5 text-primary" /> Lifecycle Mastery
-                        </CardTitle>
-                        <Badge variant="outline" className="text-[9px] h-4">Real-time Portfolios</Badge>
-                    </CardHeader>
-                    <CardContent className="flex-1 p-2 pt-6 overflow-hidden">
-                        <ChartContainer config={chartConfig} className="h-full w-full">
-                            <ResponsiveContainer width="100%" height="100%">
-                                <BarChart data={unifiedPortfolioData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                                    <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.2} />
-                                    <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700 }} />
-                                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 8 }} />
-                                    <ChartTooltip content={<ChartTooltipContent />} />
-                                    <Bar dataKey="active" fill="hsl(var(--primary))" radius={[2, 2, 0, 0]} barSize={30}>
-                                        <LabelList dataKey="active" position="top" style={{ fontSize: '9px', fontWeight: 700 }} />
-                                    </Bar>
-                                    <Bar dataKey="completed" fill="hsl(var(--chart-3))" radius={[2, 2, 0, 0]} barSize={30}>
-                                        <LabelList dataKey="completed" position="top" style={{ fontSize: '9px', fontWeight: 700 }} />
-                                    </Bar>
-                                </BarChart>
-                            </ResponsiveContainer>
-                        </ChartContainer>
-                    </CardContent>
-                </Card>
-
-                {/* Project Operational Table */}
-                <Card className="shadow-sm overflow-hidden h-[240px]">
-                    <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                            <FolderKanban className="h-3.5 w-3.5 text-primary" /> Live Stream
-                        </CardTitle>
-                        <Button variant="ghost" size="sm" asChild className="h-6 text-[9px] uppercase font-bold">
-                            <Link href="/projects">Details <ChevronRight className="h-2.5 w-2.5" /></Link>
-                        </Button>
-                    </CardHeader>
-                    <CardContent className="p-0">
-                        <Table>
-                            <TableHeader className="bg-muted/30">
-                                <TableRow className="h-8">
-                                    <TableHead className="text-[9px] uppercase px-4">Entity</TableHead>
-                                    <TableHead className="text-[9px] uppercase">Completion</TableHead>
-                                    <TableHead className="text-[9px] uppercase text-right px-4">Activity</TableHead>
-                                </TableRow>
-                            </TableHeader>
-                            <TableBody>
-                                {activeProjectsList.slice(0, 4).map(p => (
-                                    <TableRow key={p.id} className="h-10 cursor-pointer hover:bg-muted/30" onClick={() => router.push(`/projects/${p.id}`)}>
-                                        <TableCell className="px-4 py-1">
-                                            <p className="font-bold text-[11px] leading-none">{p.name}</p>
-                                            <p className="text-[9px] text-muted-foreground uppercase">{p.clientName}</p>
-                                        </TableCell>
-                                        <TableCell className="py-1">
-                                            <div className="flex items-center gap-2">
-                                                <Progress value={p.progress} className="h-1 flex-1" />
-                                                <span className="text-[9px] font-black w-6">{p.progress}%</span>
-                                            </div>
-                                        </TableCell>
-                                        <TableCell className="text-right px-4 py-1 text-[9px] font-medium text-muted-foreground">
-                                            {formatDistanceToNow(new Date(p.updatedAt), { addSuffix: true })}
-                                        </TableCell>
-                                    </TableRow>
-                                ))}
-                            </TableBody>
-                        </Table>
-                    </CardContent>
-                </Card>
-            </div>
-
-            {/* Right Intelligence Panel (4 cols) */}
-            <div className="col-span-4 flex flex-col gap-3 overflow-hidden">
-                {/* Vertical KPI Strip */}
-                <div className="grid grid-cols-2 gap-2">
-                    {[
-                        { label: 'Projects', val: activeProjectsList.length, color: 'text-primary' },
-                        { label: 'Repairs', val: (troubleshootings || []).filter(t => t.status !== 'Resolved').length, color: 'text-blue-600' },
-                        { label: 'Tasks', val: (generalTasks || []).filter(t => t.status !== 'Done').length, color: 'text-indigo-600' },
-                        { label: 'PPM Due', val: upcomingMaintenance.length, color: 'text-orange-600' },
-                    ].map((kpi, i) => (
-                        <div key={i} className="bg-card border rounded-lg p-2 shadow-sm text-center">
-                            <p className="text-[8px] font-black uppercase text-muted-foreground leading-none">{kpi.label}</p>
-                            <p className={cn("text-lg font-black mt-1", kpi.color)}>{kpi.val}</p>
-                        </div>
-                    ))}
+        <div className="flex-1 w-full relative">
+            <ResponsiveGridLayout
+                className="layout w-full"
+                layouts={layouts}
+                breakpoints={{ lg: 1200, md: 996, sm: 768, xs: 480, xxs: 0 }}
+                cols={{ lg: 12, md: 10, sm: 6, xs: 4, xxs: 2 }}
+                rowHeight={30}
+                isDraggable={isEditMode}
+                isResizable={isEditMode}
+                onLayoutChange={handleLayoutChange}
+                draggableHandle=".drag-handle"
+                margin={[12, 12]}
+            >
+                {/* 1. Unified Analytics Chart */}
+                <div key="chart">
+                    <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
+                        <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0">
+                            <div className="flex items-center gap-2">
+                                {isEditMode && <GripHorizontal className="h-4 w-4 text-muted-foreground/30 drag-handle cursor-move" />}
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                                    <Activity className="h-3.5 w-3.5 text-primary" /> Lifecycle Mastery
+                                </CardTitle>
+                            </div>
+                            <Badge variant="outline" className="text-[9px] h-4">Dynamic Portfolio</Badge>
+                        </CardHeader>
+                        <CardContent className="flex-1 p-2 pt-6 overflow-hidden">
+                            <ChartContainer config={chartConfig} className="h-full w-full">
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={unifiedPortfolioData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                                        <CartesianGrid vertical={false} strokeDasharray="3 3" opacity={0.2} />
+                                        <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 9, fontWeight: 700 }} />
+                                        <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 8 }} />
+                                        <ChartTooltip content={<ChartTooltipContent />} />
+                                        <Bar dataKey="active" fill="hsl(var(--primary))" radius={[2, 2, 0, 0]} barSize={30}>
+                                            <LabelList dataKey="active" position="top" style={{ fontSize: '9px', fontWeight: 700 }} />
+                                        </Bar>
+                                        <Bar dataKey="completed" fill="hsl(var(--chart-3))" radius={[2, 2, 0, 0]} barSize={30}>
+                                            <LabelList dataKey="completed" position="top" style={{ fontSize: '9px', fontWeight: 700 }} />
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </ChartContainer>
+                        </CardContent>
+                    </Card>
                 </div>
 
-                <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />
+                {/* 2. KPI Metrics */}
+                <div key="kpis">
+                    <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
+                        <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
+                            {isEditMode && <GripHorizontal className="h-4 w-4 mr-2 text-muted-foreground/30 drag-handle cursor-move" />}
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest">Global Telemetry</CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex-1 p-3 grid grid-cols-2 gap-2 overflow-hidden">
+                            {[
+                                { label: 'Projects', val: activeProjectsList.length, color: 'text-primary' },
+                                { label: 'Repairs', val: (troubleshootings || []).filter(t => t.status !== 'Resolved').length, color: 'text-blue-600' },
+                                { label: 'Tasks', val: (generalTasks || []).filter(t => t.status !== 'Done').length, color: 'text-indigo-600' },
+                                { label: 'PPM Due', val: upcomingMaintenance.length, color: 'text-orange-600' },
+                            ].map((kpi, i) => (
+                                <div key={i} className="bg-card border rounded p-2 text-center flex flex-col justify-center">
+                                    <p className="text-[8px] font-black uppercase text-muted-foreground leading-none">{kpi.label}</p>
+                                    <p className={cn("text-lg font-black mt-1.5", kpi.color)}>{kpi.val}</p>
+                                </div>
+                            ))}
+                        </CardContent>
+                    </Card>
+                </div>
 
-                {/* Intelligence Feed */}
-                <Card className="bg-primary/5 border-primary/20 border-dashed shadow-none">
-                    <CardHeader className="py-2 px-4 border-b border-primary/10">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
-                            <Zap className="h-3.5 w-3.5 fill-primary" /> Intelligence
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-3 space-y-3">
-                        {overdueTasks.length > 0 && (
-                            <div className="flex items-start gap-2 bg-destructive/5 p-2 rounded border border-destructive/10">
-                                <AlertCircleIcon className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" />
+                {/* 3. Intelligence Feed */}
+                <div key="intel">
+                    <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
+                        <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
+                            {isEditMode && <GripHorizontal className="h-4 w-4 mr-2 text-muted-foreground/30 drag-handle cursor-move" />}
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
+                                <Zap className="h-3.5 w-3.5 fill-primary" /> Intelligence
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex-1 p-3 space-y-3 overflow-y-auto">
+                            <AdminHandoverNotification handovers={(handovers || []).filter(h => h.status === 'accepted')} />
+                            {overdueTasks.length > 0 && (
+                                <div className="flex items-start gap-2 bg-destructive/5 p-2 rounded border border-destructive/10">
+                                    <AlertCircleIcon className="h-3.5 w-3.5 text-destructive shrink-0 mt-0.5" />
+                                    <div>
+                                        <p className="text-[9px] font-black text-destructive uppercase leading-tight">SLA Breach</p>
+                                        <p className="text-[10px] text-muted-foreground">{overdueTasks.length} Overdue Tasks</p>
+                                    </div>
+                                </div>
+                            )}
+                            <div className="flex items-start gap-2 bg-primary/10 p-2 rounded border border-primary/20">
+                                <Wrench className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
                                 <div>
-                                    <p className="text-[9px] font-black text-destructive uppercase leading-tight">SLA Breach</p>
-                                    <p className="text-[10px] text-muted-foreground">{overdueTasks.length} Overdue Tasks</p>
+                                    <p className="text-[9px] font-black text-primary uppercase leading-tight">Maintenance</p>
+                                    <p className="text-[10px] text-muted-foreground">{upcomingMaintenance.length} PPM Pending</p>
                                 </div>
                             </div>
-                        )}
-                        <div className="flex items-start gap-2 bg-primary/10 p-2 rounded border border-primary/20">
-                            <Wrench className="h-3.5 w-3.5 text-primary shrink-0 mt-0.5" />
-                            <div>
-                                <p className="text-[9px] font-black text-primary uppercase leading-tight">Maintenance</p>
-                                <p className="text-[10px] text-muted-foreground">{upcomingMaintenance.length} PPM Pending</p>
+                            <div className="flex items-start gap-2 bg-blue-500/10 p-2 rounded border border-blue-500/20">
+                                <LifeBuoy className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
+                                <div>
+                                    <p className="text-[9px] font-black text-blue-600 uppercase leading-tight">Support</p>
+                                    <p className="text-[10px] text-muted-foreground">{(tickets || []).filter(t => t.status === 'Open').length} Open Tickets</p>
+                                </div>
                             </div>
-                        </div>
-                        <div className="flex items-start gap-2 bg-blue-500/10 p-2 rounded border border-blue-500/20">
-                            <LifeBuoy className="h-3.5 w-3.5 text-blue-600 shrink-0 mt-0.5" />
-                            <div>
-                                <p className="text-[9px] font-black text-blue-600 uppercase leading-tight">Support</p>
-                                <p className="text-[10px] text-muted-foreground">{(tickets || []).filter(t => t.status === 'Open').length} Open Tickets</p>
-                            </div>
-                        </div>
-                    </CardContent>
-                </Card>
+                        </CardContent>
+                    </Card>
+                </div>
 
-                {/* Deployment Status */}
-                <Card className="shadow-sm flex-1 overflow-hidden min-h-[120px]">
-                    <CardHeader className="py-2 px-4 border-b bg-muted/10">
-                        <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                            <Users className="h-3.5 w-3.5" /> Team Engagement
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="p-4 space-y-4">
-                        <div className="flex items-center justify-between text-[10px]">
-                            <span className="font-bold text-muted-foreground uppercase">On-Site Engagement</span>
-                            <span className="font-black text-primary">{staffStats.onDuty} / {staffStats.total}</span>
-                        </div>
-                        <Progress value={(staffStats.onDuty / staffStats.total) * 100} className="h-1.5" />
-                        <div className="flex flex-wrap gap-1.5 pt-2">
-                            {allUsers?.filter(u => u.dutyStatus === 'on-vacation' && u.role !== 'client').slice(0, 10).map(u => (
-                                <TooltipProvider key={u.uid}>
-                                    <Tooltip>
-                                        <TooltipTrigger asChild>
-                                            <Avatar className="h-7 w-7 border-2 border-background grayscale opacity-50">
-                                                <AvatarImage src={u.photoURL || undefined} />
-                                                <AvatarFallback className="text-[8px]">{u.displayName?.charAt(0)}</AvatarFallback>
-                                            </Avatar>
-                                        </TooltipTrigger>
-                                        <TooltipContent><p className="text-[10px] font-bold">{u.displayName || u.email} (Away)</p></TooltipContent>
-                                    </Tooltip>
-                                </TooltipProvider>
-                            ))}
-                        </div>
-                    </CardContent>
-                </Card>
-            </div>
+                {/* 4. Project Stream Table */}
+                <div key="projects">
+                    <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
+                        <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0">
+                            <div className="flex items-center gap-2">
+                                {isEditMode && <GripHorizontal className="h-4 w-4 text-muted-foreground/30 drag-handle cursor-move" />}
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                                    <FolderKanban className="h-3.5 w-3.5 text-primary" /> Live Stream
+                                </CardTitle>
+                            </div>
+                            <Button variant="ghost" size="sm" asChild className="h-6 text-[9px] uppercase font-bold">
+                                <Link href="/projects">Details <ChevronRight className="h-2.5 w-2.5" /></Link>
+                            </Button>
+                        </CardHeader>
+                        <CardContent className="p-0 flex-1 overflow-hidden">
+                            <Table className="h-full">
+                                <TableHeader className="bg-muted/30">
+                                    <TableRow className="h-8">
+                                        <TableHead className="text-[9px] uppercase px-4">Entity</TableHead>
+                                        <TableHead className="text-[9px] uppercase">Completion</TableHead>
+                                        <TableHead className="text-[9px] uppercase text-right px-4">Activity</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {activeProjectsList.slice(0, 8).map(p => (
+                                        <TableRow key={p.id} className="h-10 cursor-pointer hover:bg-muted/30" onClick={() => router.push(`/projects/${p.id}`)}>
+                                            <TableCell className="px-4 py-1">
+                                                <p className="font-bold text-[11px] leading-none">{p.name}</p>
+                                                <p className="text-[9px] text-muted-foreground uppercase">{p.clientName}</p>
+                                            </TableCell>
+                                            <TableCell className="py-1">
+                                                <div className="flex items-center gap-2">
+                                                    <Progress value={p.progress} className="h-1 flex-1" />
+                                                    <span className="text-[9px] font-black w-6">{p.progress}%</span>
+                                                </div>
+                                            </TableCell>
+                                            <TableCell className="text-right px-4 py-1 text-[9px] font-medium text-muted-foreground">
+                                                {formatDistanceToNow(new Date(p.updatedAt), { addSuffix: true })}
+                                            </TableCell>
+                                        </TableRow>
+                                    ))}
+                                </TableBody>
+                            </Table>
+                        </CardContent>
+                    </Card>
+                </div>
+
+                {/* 5. Team Status */}
+                <div key="team">
+                    <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
+                        <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
+                            {isEditMode && <GripHorizontal className="h-4 w-4 mr-2 text-muted-foreground/30 drag-handle cursor-move" />}
+                            <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                                <Users className="h-3.5 w-3.5" /> Team Engagement
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="flex-1 p-4 flex flex-col justify-center gap-4 overflow-hidden">
+                            <div className="space-y-4">
+                                <div className="flex items-center justify-between text-[10px]">
+                                    <span className="font-bold text-muted-foreground uppercase">On-Site Engagement</span>
+                                    <span className="font-black text-primary">{staffStats.onDuty} / {staffStats.total}</span>
+                                </div>
+                                <Progress value={(staffStats.onDuty / Math.max(1, staffStats.total)) * 100} className="h-1.5" />
+                                <div className="flex flex-wrap gap-1.5 pt-2">
+                                    {allUsers?.filter(u => u.dutyStatus === 'on-vacation' && u.role !== 'client').slice(0, 15).map(u => (
+                                        <TooltipProvider key={u.uid}>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Avatar className="h-7 w-7 border-2 border-background grayscale opacity-50">
+                                                        <AvatarImage src={u.photoURL || undefined} />
+                                                        <AvatarFallback className="text-[8px] font-black">{u.displayName?.charAt(0)}</AvatarFallback>
+                                                    </Avatar>
+                                                </TooltipTrigger>
+                                                <TooltipContent><p className="text-[10px] font-bold">{u.displayName || u.email} (Away)</p></TooltipContent>
+                                            </Tooltip>
+                                        </TooltipProvider>
+                                    ))}
+                                </div>
+                            </div>
+                        </CardContent>
+                    </Card>
+                </div>
+            </ResponsiveGridLayout>
         </div>
       </div>
     );
