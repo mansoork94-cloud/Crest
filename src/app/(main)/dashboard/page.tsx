@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
@@ -21,6 +22,7 @@ import {
   Maximize2,
   GripHorizontal,
   RefreshCw,
+  Move,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -73,7 +75,6 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
-// Calibrated high-density layout
 const DEFAULT_LAYOUTS = {
   lg: [
     { i: 'chart', x: 0, y: 0, w: 8, h: 9 },
@@ -97,6 +98,7 @@ export default function DashboardPage() {
   const firestore = useFirestore();
   const router = useRouter();
   const { toast } = useToast();
+  
   const [now, setNow] = useState<Date | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [uiScale, setUiScale] = useState(profile?.dashboardSettings?.uiScale || 1);
@@ -310,7 +312,8 @@ export default function DashboardPage() {
   if (isAdmin || isManager) {
     return (
       <div className="flex flex-col gap-4 pb-2 px-2 overflow-x-hidden min-h-screen">
-        <div className="flex items-center justify-between bg-card border px-4 py-2 rounded-lg shadow-sm sticky top-0 z-50">
+        {/* Sticky Controls Bar */}
+        <div className="flex items-center justify-between bg-card border px-4 py-2 rounded-lg shadow-sm sticky top-0 z-[100]">
             <div className="flex items-center gap-3">
                 <div className="h-10 w-10 bg-primary rounded flex items-center justify-center text-primary-foreground shadow-inner">
                     <Zap className="h-6 w-6" />
@@ -328,7 +331,7 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-8 border-r pr-6 border-dashed">
                     <div className="flex flex-col gap-1 w-40">
                         <div className="flex items-center justify-between">
-                            <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Zoom Level</Label>
+                            <Label className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">Scale Adjustment</Label>
                             <span className="text-[9px] font-bold text-primary">{(uiScale * 100).toFixed(0)}%</span>
                         </div>
                         <Slider 
@@ -380,7 +383,7 @@ export default function DashboardPage() {
             </div>
         </div>
 
-        {/* Stable High-Performance Scaling Container */}
+        {/* Scalable Container with GPU Stability */}
         <div 
             className="flex-1 w-full relative"
             style={{ 
@@ -393,7 +396,6 @@ export default function DashboardPage() {
                 transformStyle: 'preserve-3d',
                 perspective: '1000px',
                 willChange: 'transform',
-                transition: 'none', // Removed transition to eliminate flickering during reflow
                 isolation: 'isolate'
             }}
         >
@@ -413,10 +415,13 @@ export default function DashboardPage() {
                     useCSSTransforms={true}
                 >
                     <div key="chart">
-                        <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
-                            <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0">
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                            <CardHeader className={cn(
+                                "py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0",
+                                isEditMode && "drag-handle cursor-move hover:bg-primary/5"
+                            )}>
                                 <div className="flex items-center gap-2">
-                                    {isEditMode && <GripHorizontal className="h-4 w-4 text-muted-foreground/30 drag-handle cursor-move" />}
+                                    {isEditMode && <Move className="h-3.5 w-3.5 text-primary animate-pulse" />}
                                     <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
                                         <Activity className="h-3.5 w-3.5 text-primary" /> Lifecycle Intelligence
                                     </CardTitle>
@@ -445,9 +450,12 @@ export default function DashboardPage() {
                     </div>
 
                     <div key="kpis">
-                        <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
-                            <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
-                                {isEditMode && <GripHorizontal className="h-4 w-4 mr-2 text-muted-foreground/30 drag-handle cursor-move" />}
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                            <CardHeader className={cn(
+                                "py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0",
+                                isEditMode && "drag-handle cursor-move hover:bg-primary/5"
+                            )}>
+                                {isEditMode && <Move className="h-3.5 w-3.5 mr-2 text-primary animate-pulse" />}
                                 <CardTitle className="text-[10px] font-black uppercase tracking-widest">Global Telemetry</CardTitle>
                             </CardHeader>
                             <CardContent className="flex-1 p-3 grid grid-cols-2 gap-2 overflow-hidden">
@@ -467,9 +475,12 @@ export default function DashboardPage() {
                     </div>
 
                     <div key="intel">
-                        <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
-                            <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
-                                {isEditMode && <GripHorizontal className="h-4 w-4 mr-2 text-muted-foreground/30 drag-handle cursor-move" />}
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                            <CardHeader className={cn(
+                                "py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0",
+                                isEditMode && "drag-handle cursor-move hover:bg-primary/5"
+                            )}>
+                                {isEditMode && <Move className="h-3.5 w-3.5 mr-2 text-primary animate-pulse" />}
                                 <CardTitle className="text-[10px] font-black uppercase tracking-widest text-primary flex items-center gap-2">
                                     <Zap className="h-3.5 w-3.5 fill-primary" /> Action Feed
                                 </CardTitle>
@@ -504,10 +515,13 @@ export default function DashboardPage() {
                     </div>
 
                     <div key="projects">
-                        <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
-                            <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0">
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                            <CardHeader className={cn(
+                                "py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0",
+                                isEditMode && "drag-handle cursor-move hover:bg-primary/5"
+                            )}>
                                 <div className="flex items-center gap-2">
-                                    {isEditMode && <GripHorizontal className="h-4 w-4 text-muted-foreground/30 drag-handle cursor-move" />}
+                                    {isEditMode && <Move className="h-3.5 w-3.5 text-primary animate-pulse" />}
                                     <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
                                         <FolderKanban className="h-3.5 w-3.5 text-primary" /> Active Lanes
                                     </CardTitle>
@@ -550,9 +564,12 @@ export default function DashboardPage() {
                     </div>
 
                     <div key="team">
-                        <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
-                            <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
-                                {isEditMode && <GripHorizontal className="h-4 w-4 mr-2 text-muted-foreground/30 drag-handle cursor-move" />}
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                            <CardHeader className={cn(
+                                "py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0",
+                                isEditMode && "drag-handle cursor-move hover:bg-primary/5"
+                            )}>
+                                {isEditMode && <Move className="h-3.5 w-3.5 mr-2 text-primary animate-pulse" />}
                                 <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
                                     <Users className="h-3.5 w-3.5" /> Personnel Grid
                                 </CardTitle>
@@ -588,13 +605,13 @@ export default function DashboardPage() {
         </div>
 
         <footer className="text-center py-4 opacity-30 mt-auto">
-            <p className="text-[9px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Operational Grid | V5.0 Optimized</p>
+            <p className="text-[9px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Operational Grid | Scalable V5.1 Stable</p>
         </footer>
       </div>
     );
   }
 
-  // Optimized Client-Facing Dashboard
+  // Client-Facing Portal
   return (
     <div className="p-6 max-w-4xl mx-auto space-y-6">
         <div className="flex items-center gap-4 mb-8">
@@ -631,3 +648,4 @@ export default function DashboardPage() {
     </div>
   );
 }
+

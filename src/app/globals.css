@@ -1,3 +1,4 @@
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -80,13 +81,13 @@
 
 .react-grid-layout {
   position: relative;
-  transition: height 200ms ease;
-  /* Removed hardware-acceleration heavy transitions that cause flickering when parent is scaled */
+  transition: none !important;
 }
 
 .react-grid-item {
-  /* Removed transitions on left/top to prevent jitter in scaled environments */
   transition: none !important;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .react-grid-item.resizing {
@@ -96,7 +97,7 @@
 
 .react-grid-item.react-draggable-dragging {
   transition: none !important;
-  z-index: 3;
+  z-index: 1000;
   will-change: transform;
 }
 
@@ -124,6 +125,7 @@
   bottom: 0;
   right: 0;
   cursor: se-resize;
+  z-index: 10;
 }
 
 .react-grid-item > .react-resizable-handle::after {
@@ -131,10 +133,10 @@
   position: absolute;
   right: 3px;
   bottom: 3px;
-  width: 5px;
-  height: 5px;
-  border-right: 2px solid hsl(var(--foreground) / 0.4);
-  border-bottom: 2px solid hsl(var(--foreground) / 0.4);
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid hsl(var(--primary));
+  border-bottom: 2px solid hsl(var(--primary));
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -149,4 +151,19 @@
 }
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--muted-foreground) / 0.4);
+}
+
+/* Stability fixes for scaled dashboards */
+.drag-handle {
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.animate-blink {
+    animation: blink 1.5s ease-in-out infinite;
+}
+
+@keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
 }
