@@ -18,33 +18,24 @@ import {
   Activity,
   Users,
   Settings2,
-  RotateCcw,
   Maximize2,
   GripHorizontal,
-  RefreshCw,
-  Move,
   History,
   ClipboardCheck,
   CheckCircle2,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { Table, TableBody, TableCell, TableRow, TableHeader, TableHead } from '@/components/ui/table';
+import { Table, TableBody, TableCell, TableRow } from '@/components/ui/table';
 import { format, formatDistanceToNow, addDays, startOfDay } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { useRouter } from 'next/navigation';
-import { cn, formatTime12h } from '@/lib/utils';
+import { cn } from '@/lib/utils';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
 import { Progress } from '@/components/ui/progress';
 import { useToast } from '@/hooks/use-toast';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import {
   Bar,
   BarChart,
@@ -85,7 +76,8 @@ const DEFAULT_LAYOUTS = {
     { i: 'intel', x: 8, y: 3, w: 4, h: 6 },
     { i: 'projects', x: 0, y: 9, w: 4, h: 7 },
     { i: 'tickets', x: 4, y: 9, w: 4, h: 7 },
-    { i: 'inflow', x: 8, y: 9, w: 4, h: 7 },
+    { i: 'staff', x: 8, y: 9, w: 4, h: 7 },
+    { i: 'inflow', x: 0, y: 16, w: 12, h: 5 },
   ],
   md: [
     { i: 'chart', x: 0, y: 0, w: 6, h: 9 },
@@ -93,6 +85,7 @@ const DEFAULT_LAYOUTS = {
     { i: 'intel', x: 6, y: 3, w: 4, h: 6 },
     { i: 'projects', x: 0, y: 9, w: 5, h: 7 },
     { i: 'tickets', x: 5, y: 9, w: 5, h: 7 },
+    { i: 'staff', x: 0, y: 16, w: 10, h: 6 },
   ]
 };
 
@@ -108,8 +101,6 @@ export default function DashboardPage() {
   const [uiScale, setUiScale] = useState(profile?.dashboardSettings?.uiScale || 1);
   const dashboardRef = useRef<HTMLDivElement>(null);
 
-  const isLoading = isAuthLoading || isProjectsLoading;
-
   useEffect(() => {
     setNow(new Date());
     const timer = setInterval(() => setNow(new Date()), 1000);
@@ -121,8 +112,8 @@ export default function DashboardPage() {
   const isClient = profile?.role === 'client';
 
   // Data Fetching
-  const clientsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'clients') : null), [firestore]);
-  const { data: clients } = useCollection<Client>(clientsCollection);
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers } = useCollection<UserProfile>(usersCollection);
 
   const ticketsQuery = useMemoFirebase(() => {
       if (!firestore || !profile) return null;
@@ -159,9 +150,6 @@ export default function DashboardPage() {
   const amcsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'amcs') : null), [firestore]);
   const { data: amcs } = useCollection<AMC>(amcsCollection);
 
-  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
-  const { data: allUsers } = useCollection<UserProfile>(usersCollection);
-
   const handoversQuery = useMemoFirebase(() => (firestore ? collection(firestore, 'handovers') : null), [firestore]);
   const { data: handovers } = useCollection<ProjectHandover>(handoversQuery);
 
@@ -169,6 +157,8 @@ export default function DashboardPage() {
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
 
   // Derived Analytics
+  const staffList = useMemo(() => (allUsers || []).filter(u => u.role !== 'client').sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')), [allUsers]);
+
   const activeProjectsList = useMemo(() => {
       if (!projects) return [];
       return projects.filter(p => {
@@ -230,10 +220,10 @@ export default function DashboardPage() {
   // Global Inflow Stream Data
   const inflowStream = useMemo(() => {
     const stream: any[] = [];
-    if (projects) projects.forEach(p => stream.push({ type: 'Project', title: p.name, client: p.clientName, date: p.createdAt, id: p.id, url: `/projects/${p.id}`, icon: <FolderKanban className="text-blue-500 h-3 w-3" /> }));
-    if (tickets) tickets.forEach(t => stream.push({ type: 'Ticket', title: t.title, client: t.clientName, date: t.createdAt, id: t.id, url: `/tickets/${t.id}`, icon: <LifeBuoy className="text-yellow-500 h-3 w-3" /> }));
-    if (troubleshootings) troubleshootings.forEach(ts => stream.push({ type: 'Repair', title: ts.title, client: ts.clientName, date: ts.createdAt, id: ts.id, url: `/troubleshooting/${ts.id}/edit`, icon: <Wrench className="text-orange-500 h-3 w-3" /> }));
-    if (inspections) inspections.forEach(i => stream.push({ type: 'Audit', title: i.title, client: i.siteName, date: i.createdAt, id: i.id, url: `/inspection/${i.id}/edit`, icon: <ClipboardCheck className="text-green-500 h-3 w-3" /> }));
+    if (projects) projects.forEach(p => stream.push({ type: 'Project', title: p.name, client: p.clientName, date: p.createdAt, id: p.id, url: `/projects/${p.id}`, icon: <FolderKanban className="text-blue-500 h-3.5 w-3.5" /> }));
+    if (tickets) tickets.forEach(t => stream.push({ type: 'Ticket', title: t.title, client: t.clientName, date: t.createdAt, id: t.id, url: `/tickets/${t.id}`, icon: <LifeBuoy className="text-yellow-500 h-3.5 w-3.5" /> }));
+    if (troubleshootings) troubleshootings.forEach(ts => stream.push({ type: 'Repair', title: ts.title, client: ts.clientName, date: ts.createdAt, id: ts.id, url: `/troubleshooting/${ts.id}/edit`, icon: <Wrench className="text-orange-500 h-3.5 w-3.5" /> }));
+    if (inspections) inspections.forEach(i => stream.push({ type: 'Audit', title: i.title, client: i.siteName, date: i.createdAt, id: i.id, url: `/inspection/${i.id}/edit`, icon: <ClipboardCheck className="text-green-500 h-3.5 w-3.5" /> }));
     
     return stream.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 10);
   }, [projects, tickets, troubleshootings, inspections]);
@@ -291,24 +281,7 @@ export default function DashboardPage() {
     }
   };
 
-  const handleResetLayout = () => {
-    if (!profile || !firestore) return;
-    const userDocRef = doc(firestore, 'users', profile.uid);
-    updateDocumentNonBlocking(userDocRef, {
-        'dashboardSettings.layouts_1': DEFAULT_LAYOUTS,
-        'dashboardSettings.uiScale': 1
-    });
-    setProfile({
-        ...profile,
-        dashboardSettings: {
-            ...profile.dashboardSettings,
-            layouts_1: DEFAULT_LAYOUTS,
-            uiScale: 1
-        }
-    });
-    setUiScale(1);
-    toast({ title: 'Layout Reset', description: 'Factory default arrangement restored.' });
-  };
+  const isLoading = isAuthLoading || isProjectsLoading;
 
   if (isLoading) {
     return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
@@ -478,28 +451,24 @@ export default function DashboardPage() {
                                     <FolderKanban className="h-3.5 w-3.5 text-primary" /> Active Projects
                                 </CardTitle>
                                 <Button variant="ghost" size="sm" asChild className="h-5 text-[8px] font-black uppercase tracking-tight px-1">
-                                    <Link href="/projects">Global List <ChevronRight className="h-2 w-2 ml-1" /></Link>
+                                    <Link href="/projects">List <ChevronRight className="h-2 w-2 ml-1" /></Link>
                                 </Button>
                             </CardHeader>
                             <CardContent className="p-0 flex-1 overflow-hidden">
-                                <Table className="h-full">
-                                    <TableBody>
-                                        {activeProjectsList.slice(0, 5).map(p => (
-                                            <TableRow key={p.id} className="h-10 cursor-pointer hover:bg-muted/30" onClick={() => router.push(`/projects/${p.id}`)}>
-                                                <TableCell className="px-4 py-1">
-                                                    <p className="font-black text-[10px] leading-tight text-foreground/80 truncate max-w-[120px]">{p.name}</p>
-                                                    <p className="text-[8px] text-muted-foreground font-bold uppercase truncate max-w-[120px]">{p.clientName}</p>
-                                                </TableCell>
-                                                <TableCell className="py-1 pr-4">
-                                                    <div className="flex items-center gap-2">
-                                                        <Progress value={p.progress} className="h-1 flex-1" />
-                                                        <span className="text-[9px] font-black w-6">{p.progress}%</span>
-                                                    </div>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                                <div className="divide-y">
+                                    {activeProjectsList.slice(0, 5).map(p => (
+                                        <div key={p.id} className="h-10 cursor-pointer hover:bg-muted/30 flex items-center px-4 gap-4" onClick={() => router.push(`/projects/${p.id}`)}>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-black text-[10px] leading-tight text-foreground/80 truncate">{p.name}</p>
+                                                <p className="text-[8px] text-muted-foreground font-bold uppercase truncate">{p.clientName}</p>
+                                            </div>
+                                            <div className="w-16 shrink-0 flex items-center gap-2">
+                                                <Progress value={p.progress} className="h-1 flex-1" />
+                                                <span className="text-[9px] font-black">{p.progress}%</span>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </div>
                             </CardContent>
                         </Card>
                     </div>
@@ -515,24 +484,53 @@ export default function DashboardPage() {
                                 </Button>
                             </CardHeader>
                             <CardContent className="p-0 flex-1 overflow-hidden">
-                                <Table className="h-full">
-                                    <TableBody>
-                                        {(tickets || []).filter(t => t.status !== 'Closed').slice(0, 5).map(t => (
-                                            <TableRow key={t.id} className="h-10 cursor-pointer hover:bg-muted/30" onClick={() => router.push(`/tickets/${t.id}`)}>
-                                                <TableCell className="px-4 py-1">
-                                                    <p className="font-black text-[10px] leading-tight text-foreground/80 truncate max-w-[140px]">{t.title}</p>
-                                                    <p className="text-[8px] text-muted-foreground font-bold uppercase">{t.clientName}</p>
-                                                </TableCell>
-                                                <TableCell className="text-right pr-4">
-                                                    <Badge variant="outline" className={cn("text-[7px] h-3.5 uppercase font-black px-1", t.priority === 'Urgent' ? "bg-red-50 text-red-600 border-red-200" : "bg-white")}>{t.priority}</Badge>
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                        {(!tickets || tickets.filter(t => t.status !== 'Closed').length === 0) && (
-                                            <TableRow><TableCell className="text-center py-8 text-[9px] text-muted-foreground italic">Queue Clear</TableCell></TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
+                                <div className="divide-y">
+                                    {(tickets || []).filter(t => t.status !== 'Closed').slice(0, 5).map(t => (
+                                        <div key={t.id} className="h-10 cursor-pointer hover:bg-muted/30 flex items-center px-4 justify-between" onClick={() => router.push(`/tickets/${t.id}`)}>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="font-black text-[10px] leading-tight text-foreground/80 truncate">{t.title}</p>
+                                                <p className="text-[8px] text-muted-foreground font-bold uppercase truncate">{t.clientName}</p>
+                                            </div>
+                                            <Badge variant="outline" className={cn("text-[7px] h-3.5 uppercase font-black px-1", t.priority === 'Urgent' ? "bg-red-50 text-red-600 border-red-200" : "bg-white")}>{t.priority}</Badge>
+                                        </div>
+                                    ))}
+                                    {(!tickets || tickets.filter(t => t.status !== 'Closed').length === 0) && (
+                                        <div className="text-center py-12 text-[9px] text-muted-foreground italic">Queue Clear</div>
+                                    )}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
+
+                    <div key="staff">
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                            <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                                    <Users className="h-3.5 w-3.5 text-primary" /> Personnel Hub
+                                </CardTitle>
+                                <Badge variant="outline" className="text-[7px] h-4 font-black">Staff Live</Badge>
+                            </CardHeader>
+                            <CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar">
+                                <div className="divide-y">
+                                    {staffList.slice(0, 8).map(staff => (
+                                        <div key={staff.uid} className="h-10 px-4 flex items-center gap-3 hover:bg-muted/30 cursor-pointer" onClick={() => router.push(`/users/${staff.uid}/edit`)}>
+                                            <Avatar className="h-6 w-6">
+                                                <AvatarImage src={staff.photoURL || undefined} />
+                                                <AvatarFallback className="text-[8px]">{staff.displayName?.charAt(0)}</AvatarFallback>
+                                            </Avatar>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-bold text-[9px] leading-tight text-foreground/90 truncate">{staff.displayName || staff.email}</p>
+                                                <p className="text-[7px] text-muted-foreground uppercase font-black">{staff.jobTitle || staff.role}</p>
+                                            </div>
+                                            <Badge variant="outline" className={cn(
+                                                "text-[7px] h-3.5 font-black uppercase",
+                                                staff.dutyStatus === 'on-vacation' ? "bg-amber-50 text-amber-600 border-amber-200" : "bg-green-50 text-green-600 border-green-200"
+                                            )}>
+                                                {staff.dutyStatus === 'on-vacation' ? 'Vacation' : 'Duty'}
+                                            </Badge>
+                                        </div>
+                                    ))}
+                                </div>
                             </CardContent>
                         </Card>
                     </div>
@@ -541,31 +539,27 @@ export default function DashboardPage() {
                         <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
                             <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
                                 <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
-                                    <History className="h-3.5 w-3.5 text-primary" /> Inflow Stream
+                                    <History className="h-3.5 w-3.5 text-primary" /> Global Inflow Stream
                                 </CardTitle>
-                                <Badge variant="outline" className="text-[7px] h-4 font-black">Audit Feed</Badge>
+                                <Button variant="ghost" size="sm" asChild className="h-5 text-[8px] font-black uppercase tracking-tight px-1">
+                                    <Link href="/reports">Full Audit <ChevronRight className="h-2 w-2 ml-1" /></Link>
+                                </Button>
                             </CardHeader>
                             <CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar">
-                                <Table>
-                                    <TableBody>
-                                        {inflowStream.map((item, idx) => (
-                                            <TableRow key={`${item.id}-${idx}`} className="h-10 cursor-pointer border-b last:border-0" onClick={() => router.push(item.url)}>
-                                                <TableCell className="px-4 py-1">
-                                                    <div className="flex items-center gap-2">
-                                                        {item.icon}
-                                                        <div>
-                                                            <p className="font-bold text-[9px] leading-tight text-foreground/90 truncate max-w-[160px]">{item.title}</p>
-                                                            <p className="text-[8px] text-muted-foreground font-medium uppercase">{item.client}</p>
-                                                        </div>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="text-right pr-4 text-[8px] font-bold text-muted-foreground italic whitespace-nowrap">
-                                                    {formatDistanceToNow(new Date(item.date), { addSuffix: true })}
-                                                </TableCell>
-                                            </TableRow>
-                                        ))}
-                                    </TableBody>
-                                </Table>
+                                <div className="divide-y">
+                                    {inflowStream.map((item, idx) => (
+                                        <div key={`${item.id}-${idx}`} className="h-10 cursor-pointer flex items-center px-4 gap-3 hover:bg-muted/30" onClick={() => router.push(item.url)}>
+                                            <div className="shrink-0">{item.icon}</div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-black text-[9px] leading-tight text-foreground/90 truncate">{item.title}</p>
+                                                <p className="text-[7px] text-muted-foreground font-black uppercase truncate">{item.client}</p>
+                                            </div>
+                                            <span className="text-[8px] font-bold text-muted-foreground italic whitespace-nowrap">
+                                                {formatDistanceToNow(new Date(item.date), { addSuffix: true })}
+                                            </span>
+                                        </div>
+                                    ))}
+                                </div>
                             </CardContent>
                         </Card>
                     </div>
@@ -574,7 +568,7 @@ export default function DashboardPage() {
         </div>
 
         <footer className="text-center py-2 opacity-30 mt-auto">
-            <p className="text-[8px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Command Matrix | Scalable V6.0 Stable</p>
+            <p className="text-[8px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Command Matrix | Multi-Stream V7.0 Stable</p>
         </footer>
       </div>
     );
