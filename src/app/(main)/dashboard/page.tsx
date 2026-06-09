@@ -1,7 +1,7 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -276,7 +276,6 @@ export default function DashboardPage() {
     const padding = 32; // Page padding
     const availableHeight = window.innerHeight - controlBarHeight - padding;
     
-    // Create a temporary unscaled clone measurement or use the current scrollHeight / currentScale
     const contentHeight = dashboardRef.current.scrollHeight / uiScale;
     
     if (contentHeight > 0) {
@@ -307,6 +306,8 @@ export default function DashboardPage() {
     setUiScale(1);
     toast({ title: 'Layout Reset', description: 'Factory default arrangement restored.' });
   };
+
+  const isLoading = isAuthLoading || isProjectsLoading;
 
   if (isLoading) {
     return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
