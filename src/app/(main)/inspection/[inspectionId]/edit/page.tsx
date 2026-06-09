@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -191,7 +190,7 @@ export default function EditInspectionPage() {
   }, [canEdit, isInspectionLoading, inspection, router, toast, currentUserRole]);
 
   async function onSubmit(values: z.infer<typeof inspectionEditSchema>) {
-    if (!firestore || !inspection) return;
+    if (!firestore || !inspection || !profile) return;
 
     const updatedInspectionData = {
         title: values.title,
@@ -207,6 +206,8 @@ export default function EditInspectionPage() {
         summary: values.summary || '',
         items: values.items,
         updatedAt: new Date().toISOString(),
+        updatedByUid: profile.uid,
+        updatedByName: profile.displayName || profile.email,
     };
     
     updateDocumentNonBlocking(inspectionRef!, updatedInspectionData);

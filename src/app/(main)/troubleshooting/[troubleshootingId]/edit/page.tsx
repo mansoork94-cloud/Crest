@@ -234,7 +234,7 @@ export default function EditTroubleshootingPage() {
   }, [troubleshooting, form]);
   
    useEffect(() => {
-    if (clientProjects.length > 0) {
+    if (selectedClientId && clientProjects.length > 0) {
       const currentProject = clientProjects.find(p => p.id === form.getValues('projectId'));
       if (!currentProject) {
         form.setValue('projectId', '');
@@ -262,7 +262,7 @@ export default function EditTroubleshootingPage() {
   };
 
   async function onSubmit(values: z.infer<typeof troubleshootingSchema>) {
-    if (!firestore || !troubleshooting || !canEditDetails) return;
+    if (!firestore || !troubleshooting || !canEditDetails || !profile) return;
     const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
     const selectedProject = projects.find(p => p.id === values.projectId);
 
@@ -279,6 +279,8 @@ export default function EditTroubleshootingPage() {
         projectId: values.projectId || '',
         projectName: selectedProject?.name || '',
         updatedAt: new Date().toISOString(),
+        updatedByUid: profile.uid,
+        updatedByName: profile.displayName || profile.email,
     });
     
     toast({ title: 'Session Updated' });

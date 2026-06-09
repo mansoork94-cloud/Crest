@@ -261,6 +261,7 @@ export default function DashboardPage() {
                 title: ts.title, 
                 status: ts.status, 
                 date: ts.updatedAt, 
+                updatedByName: (ts as any).updatedByName,
                 id: ts.id, 
                 url: `/troubleshooting/${ts.id}/edit`,
                 icon: <Wrench className="h-3.5 w-3.5 text-orange-500" />
@@ -275,6 +276,7 @@ export default function DashboardPage() {
                 title: gt.title, 
                 status: gt.status, 
                 date: gt.updatedAt, 
+                updatedByName: (gt as any).updatedByName,
                 id: gt.id, 
                 url: `/general-tasks/${gt.id}/edit`,
                 icon: <ClipboardList className="h-3.5 w-3.5 text-indigo-500" />
@@ -289,6 +291,7 @@ export default function DashboardPage() {
                 title: i.title, 
                 status: i.status, 
                 date: i.updatedAt, 
+                updatedByName: (i as any).updatedByName,
                 id: i.id, 
                 url: `/inspection/${i.id}/edit`,
                 icon: <ClipboardCheck className="h-3.5 w-3.5 text-green-500" />
@@ -654,6 +657,9 @@ export default function DashboardPage() {
                                                     <Badge variant="outline" className={cn("text-[7px] h-3.5 font-black uppercase px-1 border-none", statusStyles[item.status] || "bg-muted")}>
                                                         {item.status}
                                                     </Badge>
+                                                    {item.updatedByName && (
+                                                      <span className="text-[7px] font-bold text-primary italic">by {item.updatedByName}</span>
+                                                    )}
                                                 </div>
                                             </div>
                                             <span className="text-[8px] font-bold text-muted-foreground italic whitespace-nowrap">

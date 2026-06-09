@@ -194,7 +194,7 @@ export default function EditGeneralTaskPage() {
 
 
   async function onSubmit(values: z.infer<typeof generalTaskSchema>) {
-    if (!firestore || !taskRef || isReadOnly) return;
+    if (!firestore || !taskRef || isReadOnly || !profile) return;
 
     const assistanceUsers = staffAndUsers.filter(u => (values.assistanceUids || []).includes(u.uid));
     
@@ -216,7 +216,9 @@ export default function EditGeneralTaskPage() {
         projectName: selectedProject?.name || '',
         assistance: assistanceUsers.map(u => ({ uid: u.uid, displayName: u.displayName || u.email })),
         assistanceUids: values.assistanceUids || [],
-        updatedAt: new Date().toISOString()
+        updatedAt: new Date().toISOString(),
+        updatedByUid: profile.uid,
+        updatedByName: profile.displayName || profile.email,
     };
 
     // Artificial delay for Saving Progress visibility
