@@ -81,21 +81,21 @@
 .react-grid-layout {
   position: relative;
   transition: height 200ms ease;
+  /* Removed hardware-acceleration heavy transitions that cause flickering when parent is scaled */
 }
+
 .react-grid-item {
-  transition: all 200ms ease;
-  transition-property: left, top;
+  /* Removed transitions on left/top to prevent jitter in scaled environments */
+  transition: none !important;
 }
-.react-grid-item.css-transforms {
-  transition-property: transform;
-}
+
 .react-grid-item.resizing {
   z-index: 1;
   will-change: width, height;
 }
 
 .react-grid-item.react-draggable-dragging {
-  transition: none;
+  transition: none !important;
   z-index: 3;
   will-change: transform;
 }
@@ -106,7 +106,7 @@
 
 .react-grid-item.react-grid-placeholder {
   background: hsl(var(--primary));
-  opacity: 0.2;
+  opacity: 0.15;
   transition-duration: 100ms;
   z-index: 2;
   -webkit-user-select: none;
@@ -114,6 +114,7 @@
   -ms-user-select: none;
   -o-user-select: none;
   user-select: none;
+  border-radius: 0.5rem;
 }
 
 .react-grid-item > .react-resizable-handle {
@@ -134,4 +135,18 @@
   height: 5px;
   border-right: 2px solid hsl(var(--foreground) / 0.4);
   border-bottom: 2px solid hsl(var(--foreground) / 0.4);
+}
+
+.custom-scrollbar::-webkit-scrollbar {
+  width: 4px;
+}
+.custom-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb {
+  background: hsl(var(--muted-foreground) / 0.2);
+  border-radius: 20px;
+}
+.custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: hsl(var(--muted-foreground) / 0.4);
 }

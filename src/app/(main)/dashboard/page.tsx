@@ -1,7 +1,7 @@
 'use client';
 
 import { useProjects } from '@/context/projects-context';
-import { useCollection, useValue, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
+import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
 import type { Client, Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
@@ -380,18 +380,21 @@ export default function DashboardPage() {
             </div>
         </div>
 
-        {/* Scalable Dashboard Wrapper - Removed transition to stop flickering */}
+        {/* Stable High-Performance Scaling Container */}
         <div 
             className="flex-1 w-full relative"
             style={{ 
-                transform: `scale(${uiScale})`, 
+                transform: `scale(${uiScale}) translate3d(0,0,0)`, 
                 transformOrigin: 'top center',
                 width: `${100 / uiScale}%`,
                 marginBottom: `${(uiScale - 1) * 100}%`,
                 backfaceVisibility: 'hidden',
                 WebkitBackfaceVisibility: 'hidden',
                 transformStyle: 'preserve-3d',
-                willChange: 'transform'
+                perspective: '1000px',
+                willChange: 'transform',
+                transition: 'none', // Removed transition to eliminate flickering during reflow
+                isolation: 'isolate'
             }}
         >
             <div ref={dashboardRef}>
@@ -407,6 +410,7 @@ export default function DashboardPage() {
                     onLayoutChange={handleLayoutChange}
                     draggableHandle=".drag-handle"
                     margin={[12, 12]}
+                    useCSSTransforms={true}
                 >
                     <div key="chart">
                         <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
