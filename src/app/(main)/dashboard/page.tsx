@@ -21,7 +21,6 @@ import {
   Maximize2,
   GripHorizontal,
   RefreshCw,
-  Expand
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -49,7 +48,6 @@ import {
   CartesianGrid,
   ResponsiveContainer,
   LabelList,
-  Legend
 } from "recharts";
 import {
   ChartConfig,
@@ -103,6 +101,8 @@ export default function DashboardPage() {
   const [isEditMode, setIsEditMode] = useState(false);
   const [uiScale, setUiScale] = useState(profile?.dashboardSettings?.uiScale || 1);
   const dashboardRef = useRef<HTMLDivElement>(null);
+
+  const isLoading = isAuthLoading || isProjectsLoading;
 
   useEffect(() => {
     setNow(new Date());
@@ -265,21 +265,17 @@ export default function DashboardPage() {
     }
   };
 
-  /**
-   * Automatically calculates the perfect scale to fit all content on one screen
-   * based on the current window height and dashboard content height.
-   */
   const handleAutoFit = () => {
     if (!dashboardRef.current) return;
 
-    const controlBarHeight = 60; // Approximate height of header controls
-    const padding = 32; // Page padding
+    const controlBarHeight = 60;
+    const padding = 32;
     const availableHeight = window.innerHeight - controlBarHeight - padding;
     
-    const contentHeight = dashboardRef.current.scrollHeight / uiScale;
+    const rawContentHeight = dashboardRef.current.scrollHeight / uiScale;
     
-    if (contentHeight > 0) {
-        const calculatedFitScale = Math.max(0.4, Math.min(1.2, availableHeight / contentHeight));
+    if (rawContentHeight > 0) {
+        const calculatedFitScale = Math.max(0.4, Math.min(1.2, availableHeight / rawContentHeight));
         handleScaleChange([calculatedFitScale]);
         toast({
             title: 'Auto-Fit Applied',
@@ -307,8 +303,6 @@ export default function DashboardPage() {
     toast({ title: 'Layout Reset', description: 'Factory default arrangement restored.' });
   };
 
-  const isLoading = isAuthLoading || isProjectsLoading;
-
   if (isLoading) {
     return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
   }
@@ -316,7 +310,6 @@ export default function DashboardPage() {
   if (isAdmin || isManager) {
     return (
       <div className="flex flex-col gap-4 pb-2 px-2 overflow-x-hidden min-h-screen">
-        {/* Advanced Header Control Bar */}
         <div className="flex items-center justify-between bg-card border px-4 py-2 rounded-lg shadow-sm sticky top-0 z-50">
             <div className="flex items-center gap-3">
                 <div className="h-10 w-10 bg-primary rounded flex items-center justify-center text-primary-foreground shadow-inner">
@@ -332,7 +325,6 @@ export default function DashboardPage() {
             </div>
 
             <div className="flex items-center gap-6">
-                {/* Scaling & Density Controls */}
                 <div className="flex items-center gap-8 border-r pr-6 border-dashed">
                     <div className="flex flex-col gap-1 w-40">
                         <div className="flex items-center justify-between">
@@ -388,14 +380,18 @@ export default function DashboardPage() {
             </div>
         </div>
 
-        {/* Scalable Dashboard Wrapper */}
+        {/* Scalable Dashboard Wrapper - Removed transition to stop flickering */}
         <div 
-            className="flex-1 w-full relative transition-all duration-500 ease-in-out"
+            className="flex-1 w-full relative"
             style={{ 
                 transform: `scale(${uiScale})`, 
                 transformOrigin: 'top center',
                 width: `${100 / uiScale}%`,
-                marginBottom: `${(uiScale - 1) * 100}%` 
+                marginBottom: `${(uiScale - 1) * 100}%`,
+                backfaceVisibility: 'hidden',
+                WebkitBackfaceVisibility: 'hidden',
+                transformStyle: 'preserve-3d',
+                willChange: 'transform'
             }}
         >
             <div ref={dashboardRef}>
@@ -412,7 +408,6 @@ export default function DashboardPage() {
                     draggableHandle=".drag-handle"
                     margin={[12, 12]}
                 >
-                    {/* 1. Mastery Analytics Visualization */}
                     <div key="chart">
                         <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
                             <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0">
@@ -445,7 +440,6 @@ export default function DashboardPage() {
                         </Card>
                     </div>
 
-                    {/* 2. Global KPI Counters */}
                     <div key="kpis">
                         <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
                             <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
@@ -468,7 +462,6 @@ export default function DashboardPage() {
                         </Card>
                     </div>
 
-                    {/* 3. Operational Intelligence Hub */}
                     <div key="intel">
                         <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
                             <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
@@ -506,7 +499,6 @@ export default function DashboardPage() {
                         </Card>
                     </div>
 
-                    {/* 4. Real-time Project Stream */}
                     <div key="projects">
                         <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
                             <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0">
@@ -553,7 +545,6 @@ export default function DashboardPage() {
                         </Card>
                     </div>
 
-                    {/* 5. Workforce Deployment Hub */}
                     <div key="team">
                         <Card className="h-full shadow-sm flex flex-col overflow-hidden border-primary/10">
                             <CardHeader className="py-2 px-4 border-b bg-muted/10 flex flex-row items-center shrink-0">
@@ -592,7 +583,6 @@ export default function DashboardPage() {
             </div>
         </div>
 
-        {/* Command Center Footer Signature */}
         <footer className="text-center py-4 opacity-30 mt-auto">
             <p className="text-[9px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Operational Grid | V5.0 Optimized</p>
         </footer>
