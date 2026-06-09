@@ -22,6 +22,8 @@ import {
   History,
   ClipboardCheck,
   CheckCircle2,
+  RefreshCw,
+  ClipboardList,
 } from 'lucide-react';
 import Link from 'next/link';
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -68,6 +70,15 @@ const chartConfig = {
   },
 } satisfies ChartConfig;
 
+const statusStyles: Record<string, string> = {
+  'Pending': 'bg-red-100 text-red-800 border-red-200',
+  'In Progress': 'bg-orange-100 text-orange-800 border-orange-200',
+  'Resolved': 'bg-green-100 text-green-800 border-green-200',
+  'Done': 'bg-primary/10 text-primary border-primary/20',
+  'Cancelled': 'bg-gray-100 text-gray-800',
+  'To-do': 'bg-gray-100 text-gray-800',
+};
+
 const DEFAULT_LAYOUTS = {
   lg: [
     { i: 'chart', x: 0, y: 0, w: 8, h: 9 },
@@ -76,7 +87,8 @@ const DEFAULT_LAYOUTS = {
     { i: 'projects', x: 0, y: 9, w: 4, h: 7 },
     { i: 'tickets', x: 4, y: 9, w: 4, h: 7 },
     { i: 'staff', x: 8, y: 9, w: 4, h: 7 },
-    { i: 'inflow', x: 0, y: 16, w: 12, h: 5 },
+    { i: 'inflow', x: 0, y: 16, w: 6, h: 6 },
+    { i: 'statusChanges', x: 6, y: 16, w: 6, h: 6 },
   ],
   md: [
     { i: 'chart', x: 0, y: 0, w: 6, h: 9 },
@@ -85,6 +97,8 @@ const DEFAULT_LAYOUTS = {
     { i: 'projects', x: 0, y: 9, w: 5, h: 7 },
     { i: 'tickets', x: 5, y: 9, w: 5, h: 7 },
     { i: 'staff', x: 0, y: 16, w: 10, h: 6 },
+    { i: 'inflow', x: 0, y: 22, w: 5, h: 6 },
+    { i: 'statusChanges', x: 5, y: 22, w: 5, h: 6 },
   ]
 };
 
@@ -155,7 +169,7 @@ export default function DashboardPage() {
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
 
-  // Derived Analytics - Filter out clients, admins, and terminated/resigned staff
+  // Derived Analytics
   const staffList = useMemo(() => {
     return (allUsers || [])
       .filter(u => 
@@ -225,7 +239,7 @@ export default function DashboardPage() {
     return list;
   }, [amcs, now]);
 
-  // Global Inflow Stream Data
+  // Global Inflow Stream
   const inflowStream = useMemo(() => {
     const stream: any[] = [];
     if (projects) projects.forEach(p => stream.push({ type: 'Project', title: p.name, client: p.clientName, date: p.createdAt, id: p.id, url: `/projects/${p.id}`, icon: <FolderKanban className="text-blue-500 h-3.5 w-3.5" /> }));
@@ -235,6 +249,55 @@ export default function DashboardPage() {
     
     return stream.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 10);
   }, [projects, tickets, troubleshootings, inspections]);
+
+  // Status Change Stream
+  const statusChangeStream = useMemo(() => {
+    const stream: any[] = [];
+    
+    if (troubleshootings) troubleshootings.forEach(ts => {
+        if (ts.updatedAt && ts.updatedAt !== ts.createdAt) {
+            stream.push({ 
+                type: 'Repair', 
+                title: ts.title, 
+                status: ts.status, 
+                date: ts.updatedAt, 
+                id: ts.id, 
+                url: `/troubleshooting/${ts.id}/edit`,
+                icon: <Wrench className="h-3.5 w-3.5 text-orange-500" />
+            });
+        }
+    });
+
+    if (generalTasks) generalTasks.forEach(gt => {
+        if (gt.updatedAt && gt.updatedAt !== gt.createdAt) {
+            stream.push({ 
+                type: 'Task', 
+                title: gt.title, 
+                status: gt.status, 
+                date: gt.updatedAt, 
+                id: gt.id, 
+                url: `/general-tasks/${gt.id}/edit`,
+                icon: <ClipboardList className="h-3.5 w-3.5 text-indigo-500" />
+            });
+        }
+    });
+
+    if (inspections) inspections.forEach(i => {
+        if (i.updatedAt && i.updatedAt !== i.createdAt) {
+            stream.push({ 
+                type: 'Audit', 
+                title: i.title, 
+                status: i.status, 
+                date: i.updatedAt, 
+                id: i.id, 
+                url: `/inspection/${i.id}/edit`,
+                icon: <ClipboardCheck className="h-3.5 w-3.5 text-green-500" />
+            });
+        }
+    });
+    
+    return stream.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 10);
+  }, [troubleshootings, generalTasks, inspections]);
 
   const layouts = useMemo(() => {
     if (profile?.dashboardSettings?.layouts_1) {
@@ -559,7 +622,7 @@ export default function DashboardPage() {
                                         <div key={`${item.id}-${idx}`} className="h-10 cursor-pointer flex items-center px-4 gap-3 hover:bg-muted/30" onClick={() => router.push(item.url)}>
                                             <div className="shrink-0">{item.icon}</div>
                                             <div className="flex-1 min-w-0">
-                                                <p className="font-black text-[9px] leading-tight text-foreground/90 truncate">{item.title}</p>
+                                                <p className="font-black text-[9px] leading-tight text-foreground/80 truncate">{item.title}</p>
                                                 <p className="text-[7px] text-muted-foreground font-black uppercase truncate">{item.client}</p>
                                             </div>
                                             <span className="text-[8px] font-bold text-muted-foreground italic whitespace-nowrap">
@@ -571,12 +634,46 @@ export default function DashboardPage() {
                             </CardContent>
                         </Card>
                     </div>
+
+                    <div key="statusChanges">
+                        <Card className={cn("h-full shadow-sm flex flex-col overflow-hidden transition-all", isEditMode && "border-primary border-dashed border-2")}>
+                            <CardHeader className={cn("py-2 px-4 border-b bg-muted/10 flex flex-row items-center justify-between shrink-0", isEditMode && "drag-handle cursor-move")}>
+                                <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
+                                    <RefreshCw className="h-3.5 w-3.5 text-primary" /> State Transitions
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar">
+                                <div className="divide-y">
+                                    {statusChangeStream.map((item, idx) => (
+                                        <div key={`${item.id}-status-${idx}`} className="h-10 cursor-pointer flex items-center px-4 gap-3 hover:bg-muted/30" onClick={() => router.push(item.url)}>
+                                            <div className="shrink-0">{item.icon}</div>
+                                            <div className="flex-1 min-w-0">
+                                                <p className="font-black text-[9px] leading-tight text-foreground/80 truncate">{item.title}</p>
+                                                <div className="flex items-center gap-2 mt-0.5">
+                                                    <span className="text-[7px] font-black uppercase text-muted-foreground/60">{item.type} transitioned to</span>
+                                                    <Badge variant="outline" className={cn("text-[7px] h-3.5 font-black uppercase px-1 border-none", statusStyles[item.status] || "bg-muted")}>
+                                                        {item.status}
+                                                    </Badge>
+                                                </div>
+                                            </div>
+                                            <span className="text-[8px] font-bold text-muted-foreground italic whitespace-nowrap">
+                                                {formatDistanceToNow(new Date(item.date), { addSuffix: true })}
+                                            </span>
+                                        </div>
+                                    ))}
+                                    {statusChangeStream.length === 0 && (
+                                        <div className="text-center py-12 text-[9px] text-muted-foreground italic">No state changes detected</div>
+                                    )}
+                                </div>
+                            </CardContent>
+                        </Card>
+                    </div>
                 </ResponsiveGridLayout>
             </div>
         </div>
 
         <footer className="text-center py-2 opacity-30 mt-auto">
-            <p className="text-[8px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Command Matrix | Multi-Stream V7.0 Stable</p>
+            <p className="text-[8px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Command Matrix | Multi-Stream V7.5 Dynamic</p>
         </footer>
       </div>
     );
