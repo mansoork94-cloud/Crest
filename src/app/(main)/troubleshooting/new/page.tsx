@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -253,6 +254,8 @@ export default function NewTroubleshootingPage() {
       projectName: selectedProject?.name || '',
       createdAt: new Date().toISOString(),
       memberUids: values.members.map(m => m.uid),
+      createdByUid: profile.uid,
+      createdByName: profile.displayName || profile.email,
     });
     
     toast({ title: 'Session Created' });

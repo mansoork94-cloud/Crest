@@ -1,9 +1,10 @@
+
 'use client';
 
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout } from '@/lib/types';
+import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout, Project } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
@@ -18,7 +19,6 @@ import {
   Users,
   Settings2,
   Maximize2,
-  GripHorizontal,
   History,
   ClipboardCheck,
   CheckCircle2,
@@ -77,6 +77,7 @@ const statusStyles: Record<string, string> = {
   'Done': 'bg-primary/10 text-primary border-primary/20',
   'Cancelled': 'bg-gray-100 text-gray-800',
   'To-do': 'bg-gray-100 text-gray-800',
+  'Updated': 'bg-blue-100 text-blue-800 border-blue-200',
 };
 
 const DEFAULT_LAYOUTS = {
@@ -242,10 +243,10 @@ export default function DashboardPage() {
   // Global Inflow Stream
   const inflowStream = useMemo(() => {
     const stream: any[] = [];
-    if (projects) projects.forEach(p => stream.push({ type: 'Project', title: p.name, client: p.clientName, date: p.createdAt, id: p.id, url: `/projects/${p.id}`, icon: <FolderKanban className="text-blue-500 h-3.5 w-3.5" /> }));
-    if (tickets) tickets.forEach(t => stream.push({ type: 'Ticket', title: t.title, client: t.clientName, date: t.createdAt, id: t.id, url: `/tickets/${t.id}`, icon: <LifeBuoy className="text-yellow-500 h-3.5 w-3.5" /> }));
-    if (troubleshootings) troubleshootings.forEach(ts => stream.push({ type: 'Repair', title: ts.title, client: ts.clientName, date: ts.createdAt, id: ts.id, url: `/troubleshooting/${ts.id}/edit`, icon: <Wrench className="text-orange-500 h-3.5 w-3.5" /> }));
-    if (inspections) inspections.forEach(i => stream.push({ type: 'Audit', title: i.title, client: i.siteName, date: i.createdAt, id: i.id, url: `/inspection/${i.id}/edit`, icon: <ClipboardCheck className="text-green-500 h-3.5 w-3.5" /> }));
+    if (projects) projects.forEach(p => stream.push({ type: 'Project', title: p.name, client: p.clientName, date: p.createdAt, id: p.id, url: `/projects/${p.id}`, icon: <FolderKanban className="text-blue-500 h-3.5 w-3.5" />, createdByName: p.createdByName }));
+    if (tickets) tickets.forEach(t => stream.push({ type: 'Ticket', title: t.title, client: t.clientName, date: t.createdAt, id: t.id, url: `/tickets/${t.id}`, icon: <LifeBuoy className="text-yellow-500 h-3.5 w-3.5" />, createdByName: t.createdByName }));
+    if (troubleshootings) troubleshootings.forEach(ts => stream.push({ type: 'Repair', title: ts.title, client: ts.clientName, date: ts.createdAt, id: ts.id, url: `/troubleshooting/${ts.id}/edit`, icon: <Wrench className="text-orange-500 h-3.5 w-3.5" />, createdByName: ts.createdByName }));
+    if (inspections) inspections.forEach(i => stream.push({ type: 'Audit', title: i.title, client: i.siteName, date: i.createdAt, id: i.id, url: `/inspection/${i.id}/edit`, icon: <ClipboardCheck className="text-green-500 h-3.5 w-3.5" />, createdByName: i.createdByName }));
     
     return stream.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 10);
   }, [projects, tickets, troubleshootings, inspections]);
@@ -254,6 +255,36 @@ export default function DashboardPage() {
   const statusChangeStream = useMemo(() => {
     const stream: any[] = [];
     
+    if (projects) projects.forEach(p => {
+        if (p.updatedAt && p.updatedAt !== p.createdAt) {
+            stream.push({
+                type: 'Project',
+                title: p.name,
+                status: 'Updated',
+                date: p.updatedAt,
+                updatedByName: p.updatedByName,
+                id: p.id,
+                url: `/projects/${p.id}`,
+                icon: <FolderKanban className="h-3.5 w-3.5 text-blue-500" />
+            });
+        }
+    });
+
+    if (tickets) tickets.forEach(t => {
+        if (t.updatedAt && t.updatedAt !== t.createdAt) {
+            stream.push({ 
+                type: 'Ticket', 
+                title: t.title, 
+                status: t.status, 
+                date: t.updatedAt, 
+                updatedByName: t.updatedByName,
+                id: t.id, 
+                url: `/tickets/${t.id}`,
+                icon: <LifeBuoy className="h-3.5 w-3.5 text-yellow-500" />
+            });
+        }
+    });
+
     if (troubleshootings) troubleshootings.forEach(ts => {
         if (ts.updatedAt && ts.updatedAt !== ts.createdAt) {
             stream.push({ 
@@ -261,7 +292,7 @@ export default function DashboardPage() {
                 title: ts.title, 
                 status: ts.status, 
                 date: ts.updatedAt, 
-                updatedByName: (ts as any).updatedByName,
+                updatedByName: ts.updatedByName,
                 id: ts.id, 
                 url: `/troubleshooting/${ts.id}/edit`,
                 icon: <Wrench className="h-3.5 w-3.5 text-orange-500" />
@@ -276,7 +307,7 @@ export default function DashboardPage() {
                 title: gt.title, 
                 status: gt.status, 
                 date: gt.updatedAt, 
-                updatedByName: (gt as any).updatedByName,
+                updatedByName: gt.updatedByName,
                 id: gt.id, 
                 url: `/general-tasks/${gt.id}/edit`,
                 icon: <ClipboardList className="h-3.5 w-3.5 text-indigo-500" />
@@ -291,7 +322,7 @@ export default function DashboardPage() {
                 title: i.title, 
                 status: i.status, 
                 date: i.updatedAt, 
-                updatedByName: (i as any).updatedByName,
+                updatedByName: i.updatedByName,
                 id: i.id, 
                 url: `/inspection/${i.id}/edit`,
                 icon: <ClipboardCheck className="h-3.5 w-3.5 text-green-500" />
@@ -300,7 +331,7 @@ export default function DashboardPage() {
     });
     
     return stream.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime()).slice(0, 10);
-  }, [troubleshootings, generalTasks, inspections]);
+  }, [projects, tickets, troubleshootings, generalTasks, inspections]);
 
   const layouts = useMemo(() => {
     if (profile?.dashboardSettings?.layouts_1) {
@@ -626,7 +657,12 @@ export default function DashboardPage() {
                                             <div className="shrink-0">{item.icon}</div>
                                             <div className="flex-1 min-w-0">
                                                 <p className="font-black text-[9px] leading-tight text-foreground/80 truncate">{item.title}</p>
-                                                <p className="text-[7px] text-muted-foreground font-black uppercase truncate">{item.client}</p>
+                                                <div className="flex items-center gap-2 mt-0.5">
+                                                    <p className="text-[7px] text-muted-foreground font-black uppercase truncate">{item.client}</p>
+                                                    {item.createdByName && (
+                                                      <span className="text-[7px] font-bold text-primary italic">by {item.createdByName}</span>
+                                                    )}
+                                                </div>
                                             </div>
                                             <span className="text-[8px] font-bold text-muted-foreground italic whitespace-nowrap">
                                                 {formatDistanceToNow(new Date(item.date), { addSuffix: true })}
@@ -679,7 +715,7 @@ export default function DashboardPage() {
         </div>
 
         <footer className="text-center py-2 opacity-30 mt-auto">
-            <p className="text-[8px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Command Matrix | Multi-Stream V7.5 Dynamic</p>
+            <p className="text-[8px] uppercase font-black tracking-[0.4em] text-muted-foreground">Crest Command Matrix | Provenance Audit V8.0</p>
         </footer>
       </div>
     );

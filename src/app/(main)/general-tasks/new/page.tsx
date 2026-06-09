@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm, useFieldArray } from 'react-hook-form';
@@ -235,6 +236,8 @@ export default function NewGeneralTaskPage() {
       assistanceUids: values.assistanceUids || [],
       createdAt: now,
       updatedAt: now,
+      createdByUid: profile.uid,
+      createdByName: profile.displayName || profile.email,
     };
     
     // Artificial delay for Saving Progress visibility

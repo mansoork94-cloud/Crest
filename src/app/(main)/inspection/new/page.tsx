@@ -238,6 +238,8 @@ export default function NewInspectionPage() {
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       summary: values.summary || '',
+      createdByUid: profile.uid,
+      createdByName: profile.displayName || profile.email,
     };
     
     addDocumentNonBlocking(collection(firestore, 'inspections'), newInspectionData);
@@ -641,7 +643,7 @@ export default function NewInspectionPage() {
                                 </SelectContent>
                             </Select>
                             <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
-                                <UserPlus className="mr-2 h-4 w-4" /> Add Member
+                                <UserPlus className="h-4 w-4" /> Add Member
                             </Button>
                         </div>
 

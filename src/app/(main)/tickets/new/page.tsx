@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -19,7 +20,7 @@ import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFi
 import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, Loader2 } from 'lucide-react';
 import Link from 'next/link';
@@ -113,6 +114,8 @@ export default function NewTicketPage() {
       updatedAt: now,
       submittedByUid: profile.uid,
       submittedByName: profile.displayName || profile.email,
+      createdByUid: profile.uid,
+      createdByName: profile.displayName || profile.email,
     };
     
     addDocumentNonBlocking(ticketsCollectionRef, newTicketData);

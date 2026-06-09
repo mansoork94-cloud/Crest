@@ -90,9 +90,14 @@ export default function TicketDetailsPage() {
     };
 
     const handleTicketUpdate = (field: string, value: any) => {
-        if (!ticketRef || !canManageTicket) return;
+        if (!ticketRef || !canManageTicket || !profile) return;
         
-        let updateData: any = { [field]: value, updatedAt: new Date().toISOString() };
+        let updateData: any = { 
+            [field]: value, 
+            updatedAt: new Date().toISOString(),
+            updatedByUid: profile.uid,
+            updatedByName: profile.displayName || profile.email,
+        };
 
         if (field === 'assignedToUids') {
             const newIds = value as string[];
@@ -116,14 +121,24 @@ export default function TicketDetailsPage() {
     };
 
     const handleClientConfirmClose = () => {
-        if (!ticketRef || !isClientSubmitter) return;
-        updateDocumentNonBlocking(ticketRef, { status: 'Closed', updatedAt: new Date().toISOString() });
+        if (!ticketRef || !isClientSubmitter || !profile) return;
+        updateDocumentNonBlocking(ticketRef, { 
+            status: 'Closed', 
+            updatedAt: new Date().toISOString(),
+            updatedByUid: profile.uid,
+            updatedByName: profile.displayName || profile.email,
+        });
         toast({ title: 'Ticket Closed', description: 'Thank you for your feedback.' });
     };
 
     const handleClientReopen = () => {
-        if (!ticketRef || !isClientSubmitter) return;
-        updateDocumentNonBlocking(ticketRef, { status: 'Open', updatedAt: new Date().toISOString() });
+        if (!ticketRef || !isClientSubmitter || !profile) return;
+        updateDocumentNonBlocking(ticketRef, { 
+            status: 'Open', 
+            updatedAt: new Date().toISOString(),
+            updatedByUid: profile.uid,
+            updatedByName: profile.displayName || profile.email,
+        });
         toast({ title: 'Ticket Re-opened', description: 'The support team has been notified.' });
     };
 

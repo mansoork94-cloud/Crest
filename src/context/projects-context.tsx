@@ -1,3 +1,4 @@
+
 'use client';
 import {
   createContext,
@@ -95,13 +96,15 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       memberUids: uniqueMembers.map(m => m.uid),
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
+      createdByUid: profile.uid,
+      createdByName: profile.displayName || profile.email,
     };
     
     addDocumentNonBlocking(collection(firestore, 'projects'), newProjectData);
   };
   
   const updateProject = (updatedProject: Project) => {
-    if (!firestore) return;
+    if (!firestore || !profile) return;
     
     // Optimistically update local state
     setLocalProjects(prevProjects => 
@@ -119,6 +122,8 @@ export function ProjectsProvider({ children }: { children: ReactNode }) {
       members,
       memberUids,
       updatedAt: new Date().toISOString(),
+      updatedByUid: profile.uid,
+      updatedByName: profile.displayName || profile.email,
     });
   };
   

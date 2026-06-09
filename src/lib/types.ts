@@ -1,5 +1,4 @@
 
-
 export type Layout = {
   i: string;
   x: number;
@@ -237,6 +236,10 @@ export type Project = {
   memberUids: string[];
   createdAt: string;
   updatedAt: string;
+  createdByUid?: string;
+  createdByName?: string;
+  updatedByUid?: string;
+  updatedByName?: string;
   groupWorkLogs?: GroupWorkLog[];
 };
 
@@ -377,6 +380,10 @@ export type Inspection = {
   summary: string;
   createdAt: string;
   updatedAt: string;
+  createdByUid?: string;
+  createdByName?: string;
+  updatedByUid?: string;
+  updatedByName?: string;
 };
 
 export type AppointmentStatus = 'attended' | 'unattended' | 'postponed';
@@ -517,6 +524,10 @@ export type Ticket = {
   assignedTo?: TicketAssignee[];
   assignedToUids?: string[];
   scheduledDate?: string;
+  createdByUid?: string;
+  createdByName?: string;
+  updatedByUid?: string;
+  updatedByName?: string;
 };
 
 export type Schedule = {
@@ -636,6 +647,7 @@ export type Troubleshooting = {
   issueNotes?: string;
   resolvedSummary?: string;
   createdAt: string;
+  updatedAt?: string;
   status: TroubleshootingStatus;
   members: TroubleshootingMember[];
   memberUids: string[];
@@ -645,6 +657,10 @@ export type Troubleshooting = {
   supportType?: TroubleshootingSupportType;
   clientRepresentativeName?: string;
   clientSignature?: string;
+  createdByUid?: string;
+  createdByName?: string;
+  updatedByUid?: string;
+  updatedByName?: string;
 };
 
 export type LeaveRequestStatus = 'Pending' | 'Approved' | 'Rejected';
@@ -827,6 +843,10 @@ export type GeneralTask = {
   assistanceUids?: string[];
   createdAt: string;
   updatedAt: string;
+  createdByUid?: string;
+  createdByName?: string;
+  updatedByUid?: string;
+  updatedByName?: string;
 };
 
 export type PPMReport = {
@@ -865,5 +885,3 @@ export type NvrConfig = {
   calculatedDays: number;
   recordingHours: number | string;
 };
-
-
