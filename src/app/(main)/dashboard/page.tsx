@@ -1,10 +1,9 @@
-
 'use client';
 
 import { useProjects } from '@/context/projects-context';
 import { useCollection, useFirestore, useMemoFirebase, useAuth, useDoc, updateDocumentNonBlocking } from '@/firebase';
 import { collection, query, where, doc } from 'firebase/firestore';
-import type { Client, Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout } from '@/lib/types';
+import type { Ticket, ProjectHandover, CompanyProfile, AMC, UserProfile, Troubleshooting, GeneralTask, Inspection, Layout } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { 
@@ -156,8 +155,8 @@ export default function DashboardPage() {
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
 
-  // Derived Analytics
-  const staffList = useMemo(() => (allUsers || []).filter(u => u.role !== 'client').sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')), [allUsers]);
+  // Derived Analytics - Filter out clients and admins
+  const staffList = useMemo(() => (allUsers || []).filter(u => u.role !== 'client' && u.role !== 'admin').sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')), [allUsers]);
 
   const activeProjectsList = useMemo(() => {
       if (!projects) return [];
@@ -508,11 +507,11 @@ export default function DashboardPage() {
                                 <CardTitle className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2">
                                     <Users className="h-3.5 w-3.5 text-primary" /> Personnel Hub
                                 </CardTitle>
-                                <Badge variant="outline" className="text-[7px] h-4 font-black">Staff Live</Badge>
+                                <Badge variant="outline" className="text-[7px] h-4 font-black">Team Context</Badge>
                             </CardHeader>
                             <CardContent className="p-0 flex-1 overflow-y-auto custom-scrollbar">
                                 <div className="divide-y">
-                                    {staffList.slice(0, 8).map(staff => (
+                                    {staffList.map(staff => (
                                         <div key={staff.uid} className="h-10 px-4 flex items-center gap-3 hover:bg-muted/30 cursor-pointer" onClick={() => router.push(`/users/${staff.uid}/edit`)}>
                                             <Avatar className="h-6 w-6">
                                                 <AvatarImage src={staff.photoURL || undefined} />
