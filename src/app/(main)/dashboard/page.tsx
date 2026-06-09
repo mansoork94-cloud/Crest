@@ -155,8 +155,17 @@ export default function DashboardPage() {
   const companyProfileRef = useMemoFirebase(() => (firestore ? doc(firestore, 'companyProfile', 'main') : null), [firestore]);
   const { data: companyProfile } = useDoc<CompanyProfile>(companyProfileRef);
 
-  // Derived Analytics - Filter out clients and admins
-  const staffList = useMemo(() => (allUsers || []).filter(u => u.role !== 'client' && u.role !== 'admin').sort((a, b) => (a.displayName || '').localeCompare(b.displayName || '')), [allUsers]);
+  // Derived Analytics - Filter out clients, admins, and terminated/resigned staff
+  const staffList = useMemo(() => {
+    return (allUsers || [])
+      .filter(u => 
+        u.role !== 'client' && 
+        u.role !== 'admin' && 
+        u.jobType !== 'Terminated' && 
+        u.jobType !== 'Resigned'
+      )
+      .sort((a, b) => (a.displayName || '').localeCompare(b.displayName || ''));
+  }, [allUsers]);
 
   const activeProjectsList = useMemo(() => {
       if (!projects) return [];
