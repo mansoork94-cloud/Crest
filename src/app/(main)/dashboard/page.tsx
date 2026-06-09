@@ -34,6 +34,7 @@ import { useRouter } from 'next/navigation';
 import { cn, formatTime12h } from '@/lib/utils';
 import AdminHandoverNotification from '@/components/dashboard/admin-handover-notification';
 import { Progress } from '@/components/ui/progress';
+import { useToast } from '@/hooks/use-toast';
 import {
   Tooltip,
   TooltipContent,
@@ -97,6 +98,7 @@ export default function DashboardPage() {
   const { projects, isLoading: isProjectsLoading } = useProjects();
   const firestore = useFirestore();
   const router = useRouter();
+  const { toast } = useToast();
   const [now, setNow] = useState<Date | null>(null);
   const [isEditMode, setIsEditMode] = useState(false);
   const [uiScale, setUiScale] = useState(profile?.dashboardSettings?.uiScale || 1);
@@ -305,9 +307,6 @@ export default function DashboardPage() {
     setUiScale(1);
     toast({ title: 'Layout Reset', description: 'Factory default arrangement restored.' });
   };
-
-  const { toast } = useToast();
-  const isLoading = isAuthLoading || isProjectsLoading;
 
   if (isLoading) {
     return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
