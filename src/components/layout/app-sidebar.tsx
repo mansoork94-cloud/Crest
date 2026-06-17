@@ -9,6 +9,8 @@ import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarContent,
+  SidebarFooter,
+  useSidebar,
 } from '@/components/ui/sidebar';
 import { SafeLink } from './safe-link';
 import { 
@@ -31,7 +33,8 @@ import {
   Video, 
   ClipboardCheck, 
   Calculator,
-  ChevronRight
+  ChevronRight,
+  Zap
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -41,82 +44,60 @@ import { cn } from '@/lib/utils';
 export default function AppSidebar() {
   const pathname = usePathname();
   const { profile } = useAuth();
+  const { state } = useSidebar();
   
   const isAdmin = profile?.role === 'admin';
   const isManager = profile?.role === 'manager';
   const isStaff = profile?.role === 'staff';
   const isClient = profile?.role === 'client';
 
+  const isCollapsed = state === "collapsed";
+
   return (
-    <Sidebar className="print:hidden">
-      <SidebarHeader>
-        <div className="flex items-center justify-between">
+    <Sidebar collapsible="icon" className="print:hidden border-r shadow-sm transition-all duration-300">
+      <SidebarHeader className="border-b py-4">
+        <div className="flex items-center justify-center">
           <SafeLink href="/" className="flex items-center gap-3">
-             <div className="bg-primary p-1.5 rounded-lg flex items-center justify-center">
+             <div className="bg-primary p-2 rounded-xl flex items-center justify-center shadow-lg shadow-primary/20 transition-transform hover:scale-105 active:scale-95">
                 <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-primary-foreground"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"></path></svg>
             </div>
-            <span className="font-headline text-2xl font-bold">Crest</span>
+            {!isCollapsed && <span className="font-headline text-2xl font-black tracking-tighter text-primary">Crest</span>}
           </SafeLink>
         </div>
       </SidebarHeader>
-      <SidebarContent>
-        {/* --- GENERAL MENU GROUP --- */}
+      
+      <SidebarContent className="py-4">
+        {/* --- CORE SYSTEM --- */}
         <SidebarGroup>
-            <SidebarGroupLabel>Menu</SidebarGroupLabel>
+            {!isCollapsed && <SidebarGroupLabel className="text-[10px] font-black uppercase tracking-widest text-muted-foreground/60 mb-2 px-4">Core</SidebarGroupLabel>}
             <SidebarMenu>
                 <SidebarMenuItem>
                     <SidebarMenuButton 
                         asChild
                         isActive={pathname.includes('/dashboard')}
                         tooltip="Dashboard"
+                        className="transition-all duration-200"
                     >
                         <SafeLink href="/dashboard">
-                            <LayoutDashboard />
+                            <LayoutDashboard className="h-4 w-4" />
                             <span>Dashboard</span>
                         </SafeLink>
                     </SidebarMenuButton>
                 </SidebarMenuItem>
-
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/reports')}
-                            tooltip="Reports"
-                        >
-                            <SafeLink href="/reports">
-                                <FileText />
-                                <span>Reports</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-                
-                {(isAdmin || isManager) && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/settings')}
-                            tooltip="Settings"
-                        >
-                            <SafeLink href="/settings">
-                                <Settings />
-                                <span>Settings</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
             </SidebarMenu>
         </SidebarGroup>
 
-        {/* --- HR GROUP (ORDER 1) --- */}
+        {/* --- 1. HR CATEGORY --- */}
         {!isClient && (
-            <Collapsible defaultOpen className="group/hr">
+            <Collapsible defaultOpen={!isCollapsed} className="group/hr">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
-                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors py-2">
-                            <span>HR</span>
-                            <ChevronRight className="h-4 w-4 transition-transform duration-200 group-data-[state=open]/hr:rotate-90" />
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-all duration-200 py-2 rounded-md mb-1 px-4 group-data-[state=collapsed]:px-2">
+                            <div className="flex items-center gap-2">
+                                <Users className="h-4 w-4 text-primary/70" />
+                                {!isCollapsed && <span className="text-[10px] font-black uppercase tracking-widest">HR</span>}
+                            </div>
+                            {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-200 group-data-[state=open]/hr:rotate-90 opacity-50" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
@@ -128,7 +109,7 @@ export default function AppSidebar() {
                                     tooltip="Attendance"
                                 >
                                     <SafeLink href="/attendance">
-                                        <Clock />
+                                        <Clock className="h-4 w-4" />
                                         <span>Attendance</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -142,7 +123,7 @@ export default function AppSidebar() {
                                         tooltip="Users"
                                     >
                                         <SafeLink href="/users">
-                                            <Users />
+                                            <Users className="h-4 w-4" />
                                             <span>Users</span>
                                         </SafeLink>
                                     </SidebarMenuButton>
@@ -154,13 +135,16 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {/* --- PROJECT SPECIFIC GROUP (ORDER 2) --- */}
-        <Collapsible defaultOpen className="group/project">
+        {/* --- 2. PROJECTS CATEGORY --- */}
+        <Collapsible defaultOpen={!isCollapsed} className="group/project">
             <SidebarGroup>
                 <CollapsibleTrigger asChild>
-                    <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors py-2">
-                        <span>PROJECTS</span>
-                        <ChevronRight className="h-4 w-4 transition-transform duration-200 group-data-[state=open]/project:rotate-90" />
+                    <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-all duration-200 py-2 rounded-md mb-1 px-4 group-data-[state=collapsed]:px-2">
+                        <div className="flex items-center gap-2">
+                            <FolderKanban className="h-4 w-4 text-primary/70" />
+                            {!isCollapsed && <span className="text-[10px] font-black uppercase tracking-widest">PROJECTS</span>}
+                        </div>
+                        {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-200 group-data-[state=open]/project:rotate-90 opacity-50" />}
                     </SidebarGroupLabel>
                 </CollapsibleTrigger>
                 <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
@@ -174,7 +158,7 @@ export default function AppSidebar() {
                                 tooltip="Clients"
                             >
                                 <SafeLink href="/clients">
-                                    <Building />
+                                    <Building className="h-4 w-4" />
                                     <span>Clients</span>
                                 </SafeLink>
                             </SidebarMenuButton>
@@ -190,7 +174,7 @@ export default function AppSidebar() {
                                 tooltip="Schedule"
                             >
                                 <SafeLink href="/schedule">
-                                    <Calendar />
+                                    <Calendar className="h-4 w-4" />
                                     <span>Schedule</span>
                                 </SafeLink>
                             </SidebarMenuButton>
@@ -206,7 +190,7 @@ export default function AppSidebar() {
                                     tooltip="Projects"
                                 >
                                     <SafeLink href="/projects">
-                                        <FolderKanban />
+                                        <FolderKanban className="h-4 w-4" />
                                         <span>Projects</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -222,7 +206,7 @@ export default function AppSidebar() {
                                     tooltip="AMC"
                                 >
                                     <SafeLink href="/amc">
-                                        <Wrench />
+                                        <Wrench className="h-4 w-4" />
                                         <span>AMC</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -238,7 +222,7 @@ export default function AppSidebar() {
                                     tooltip="Troubleshooting"
                                 >
                                     <SafeLink href="/troubleshooting">
-                                        <ShieldQuestion />
+                                        <ShieldQuestion className="h-4 w-4" />
                                         <span>Troubleshooting</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -254,7 +238,7 @@ export default function AppSidebar() {
                                     tooltip="General Tasks"
                                 >
                                     <SafeLink href="/general-tasks">
-                                        <ClipboardList />
+                                        <ClipboardList className="h-4 w-4" />
                                         <span>General Task</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -270,7 +254,7 @@ export default function AppSidebar() {
                                 tooltip="Tickets"
                             >
                                 <SafeLink href="/tickets">
-                                    <LifeBuoy />
+                                    <LifeBuoy className="h-4 w-4" />
                                     <span>Tickets</span>
                                 </SafeLink>
                             </SidebarMenuButton>
@@ -286,7 +270,7 @@ export default function AppSidebar() {
                                     tooltip="Site Visit"
                                 >
                                     <SafeLink href="/site-visit">
-                                        <MapPin />
+                                        <MapPin className="h-4 w-4" />
                                         <span>Site Visit</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -302,7 +286,7 @@ export default function AppSidebar() {
                             tooltip="Inspection"
                             >
                             <SafeLink href="/inspection">
-                                <ClipboardCheck />
+                                <ClipboardCheck className="h-4 w-4" />
                                 <span>Inspection</span>
                             </SafeLink>
                             </SidebarMenuButton>
@@ -318,7 +302,7 @@ export default function AppSidebar() {
                                     tooltip="Tools and Assets"
                                 >
                                     <SafeLink href="/tools-and-assets">
-                                        <Package />
+                                        <Package className="h-4 w-4" />
                                         <span>Tools and Assets</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -334,7 +318,7 @@ export default function AppSidebar() {
                             tooltip="Site Details"
                             >
                             <SafeLink href="/site-details">
-                                <ClipboardList />
+                                <ClipboardList className="h-4 w-4" />
                                 <span>Site Details</span>
                             </SafeLink>
                             </SidebarMenuButton>
@@ -350,7 +334,7 @@ export default function AppSidebar() {
                                     tooltip="CCTV Calculator"
                                 >
                                     <SafeLink href="/cctv-calculator">
-                                        <Calculator />
+                                        <Calculator className="h-4 w-4" />
                                         <span>CCTV Calculator</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -366,7 +350,7 @@ export default function AppSidebar() {
                                     tooltip="Purchase Request"
                                 >
                                     <SafeLink href="/purchase-request">
-                                        <ShoppingBasket />
+                                        <ShoppingBasket className="h-4 w-4" />
                                         <span>Purchase Request</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -377,14 +361,17 @@ export default function AppSidebar() {
             </SidebarGroup>
         </Collapsible>
 
-        {/* --- SALES GROUP (ORDER 3) --- */}
+        {/* --- 3. SALES CATEGORY --- */}
         {!isClient && (
-            <Collapsible defaultOpen className="group/sales">
+            <Collapsible defaultOpen={!isCollapsed} className="group/sales">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
-                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors py-2">
-                            <span>SALES</span>
-                            <ChevronRight className="h-4 w-4 transition-transform duration-200 group-data-[state=open]/sales:rotate-90" />
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-all duration-200 py-2 rounded-md mb-1 px-4 group-data-[state=collapsed]:px-2">
+                            <div className="flex items-center gap-2">
+                                <Video className="h-4 w-4 text-primary/70" />
+                                {!isCollapsed && <span className="text-[10px] font-black uppercase tracking-widest">SALES</span>}
+                            </div>
+                            {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-200 group-data-[state=open]/sales:rotate-90 opacity-50" />}
                         </SidebarGroupLabel>
                     </CollapsibleTrigger>
                     <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
@@ -397,7 +384,7 @@ export default function AppSidebar() {
                                         tooltip="Appointment"
                                     >
                                         <SafeLink href="/appointment">
-                                            <CalendarPlus />
+                                            <CalendarPlus className="h-4 w-4" />
                                             <span>Appointment</span>
                                         </SafeLink>
                                     </SidebarMenuButton>
@@ -411,7 +398,7 @@ export default function AppSidebar() {
                                     tooltip="Meeting"
                                 >
                                     <SafeLink href="/meeting">
-                                        <Video />
+                                        <Video className="h-4 w-4" />
                                         <span>Meeting</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
@@ -422,6 +409,40 @@ export default function AppSidebar() {
             </Collapsible>
         )}
       </SidebarContent>
+
+      <SidebarFooter className="border-t py-4">
+          <SidebarMenu>
+                {isAdmin && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/reports')}
+                            tooltip="Reports"
+                        >
+                            <SafeLink href="/reports">
+                                <FileText className="h-4 w-4" />
+                                <span>Reports</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+                
+                {(isAdmin || isManager) && (
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/settings')}
+                            tooltip="Settings"
+                        >
+                            <SafeLink href="/settings">
+                                <Settings className="h-4 w-4" />
+                                <span>Settings</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                )}
+          </SidebarMenu>
+      </SidebarFooter>
     </Sidebar>
   );
 }

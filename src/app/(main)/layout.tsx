@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -40,7 +39,8 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     return (
       <ProjectsProvider>
         <UnsavedChangesProvider>
-          <SidebarProvider>
+          {/* Set defaultOpen to false for a compact side view by default */}
+          <SidebarProvider defaultOpen={false}>
             <AppSidebar />
             <div className="flex flex-1 flex-col">
               <AppHeader />
