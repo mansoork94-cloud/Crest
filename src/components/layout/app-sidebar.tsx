@@ -74,36 +74,6 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
 
-                {(isAdmin || isManager) && (
-                  <SidebarMenuItem>
-                      <SidebarMenuButton
-                          asChild
-                          isActive={pathname.startsWith('/clients')}
-                          tooltip="Clients"
-                      >
-                          <SafeLink href="/clients">
-                              <Building />
-                              <span>Clients</span>
-                          </SafeLink>
-                      </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-
-                {(isAdmin || isManager || isStaff) && (
-                  <SidebarMenuItem>
-                      <SidebarMenuButton
-                          asChild
-                          isActive={pathname.startsWith('/schedule')}
-                          tooltip="Schedule"
-                      >
-                          <SafeLink href="/schedule">
-                              <Calendar />
-                              <span>Schedule</span>
-                          </SafeLink>
-                      </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-
                 {!isClient && !isStaff && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -132,36 +102,6 @@ export default function AppSidebar() {
                             </SafeLink>
                         </SidebarMenuButton>
                     </SidebarMenuItem>
-                )}
-
-                {(isAdmin || isManager || isStaff) && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={pathname.startsWith('/inspection')}
-                      tooltip="Inspection"
-                    >
-                      <SafeLink href="/inspection">
-                        <ClipboardCheck />
-                        <span>Inspection</span>
-                      </SafeLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                )}
-
-                {(isAdmin || isManager || isStaff) && (
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      asChild
-                      isActive={pathname.startsWith("/site-details")}
-                      tooltip="Site Details"
-                    >
-                      <SafeLink href="/site-details">
-                        <ClipboardList />
-                        <span>Site Details</span>
-                      </SafeLink>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
                 )}
 
                 {!isClient && (
@@ -230,6 +170,66 @@ export default function AppSidebar() {
         <SidebarGroup>
             <SidebarGroupLabel>Project</SidebarGroupLabel>
             <SidebarMenu>
+                {(isAdmin || isManager) && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton
+                          asChild
+                          isActive={pathname.startsWith('/clients')}
+                          tooltip="Clients"
+                      >
+                          <SafeLink href="/clients">
+                              <Building />
+                              <span>Clients</span>
+                          </SafeLink>
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+
+                {(isAdmin || isManager || isStaff) && (
+                  <SidebarMenuItem>
+                      <SidebarMenuButton
+                          asChild
+                          isActive={pathname.startsWith('/schedule')}
+                          tooltip="Schedule"
+                      >
+                          <SafeLink href="/schedule">
+                              <Calendar />
+                              <span>Schedule</span>
+                          </SafeLink>
+                      </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+
+                {(isAdmin || isManager || isStaff) && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname.startsWith('/inspection')}
+                      tooltip="Inspection"
+                    >
+                      <SafeLink href="/inspection">
+                        <ClipboardCheck />
+                        <span>Inspection</span>
+                      </SafeLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+
+                {(isAdmin || isManager || isStaff) && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      asChild
+                      isActive={pathname.startsWith("/site-details")}
+                      tooltip="Site Details"
+                    >
+                      <SafeLink href="/site-details">
+                        <ClipboardList />
+                        <span>Site Details</span>
+                      </SafeLink>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+
                 {(isAdmin || isManager || isStaff || isClient) && (
                     <SidebarMenuItem>
                         <SidebarMenuButton 
