@@ -109,7 +109,7 @@ export default function AppSidebar() {
             </SidebarMenu>
         </SidebarGroup>
 
-        {/* --- HR GROUP (COLLAPSIBLE) --- */}
+        {/* --- HR GROUP (ORDER 1) --- */}
         {!isClient && (
             <Collapsible defaultOpen className="group/hr">
                 <SidebarGroup>
@@ -154,57 +154,12 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {/* --- SALES GROUP (COLLAPSIBLE) --- */}
-        {!isClient && (
-            <Collapsible defaultOpen className="group/sales">
-                <SidebarGroup>
-                    <CollapsibleTrigger asChild>
-                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors py-2">
-                            <span>Sales</span>
-                            <ChevronRight className="h-4 w-4 transition-transform duration-200 group-data-[state=open]/sales:rotate-90" />
-                        </SidebarGroupLabel>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                        <SidebarMenu>
-                            {!isStaff && (
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton
-                                        asChild
-                                        isActive={pathname.startsWith('/appointment')}
-                                        tooltip="Appointment"
-                                    >
-                                        <SafeLink href="/appointment">
-                                            <CalendarPlus />
-                                            <span>Appointment</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            )}
-
-                            <SidebarMenuItem>
-                                <SidebarMenuButton
-                                    asChild
-                                    isActive={pathname.startsWith('/meeting')}
-                                    tooltip="Meeting"
-                                >
-                                    <SafeLink href="/meeting">
-                                        <Video />
-                                        <span>Meeting</span>
-                                    </SafeLink>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-                        </SidebarMenu>
-                    </CollapsibleContent>
-                </SidebarGroup>
-            </Collapsible>
-        )}
-
-        {/* --- PROJECT SPECIFIC GROUP (COLLAPSIBLE) --- */}
+        {/* --- PROJECT SPECIFIC GROUP (ORDER 2) --- */}
         <Collapsible defaultOpen className="group/project">
             <SidebarGroup>
                 <CollapsibleTrigger asChild>
                     <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors py-2">
-                        <span>Project</span>
+                        <span>PROJECTS</span>
                         <ChevronRight className="h-4 w-4 transition-transform duration-200 group-data-[state=open]/project:rotate-90" />
                     </SidebarGroupLabel>
                 </CollapsibleTrigger>
@@ -421,6 +376,51 @@ export default function AppSidebar() {
                 </CollapsibleContent>
             </SidebarGroup>
         </Collapsible>
+
+        {/* --- SALES GROUP (ORDER 3) --- */}
+        {!isClient && (
+            <Collapsible defaultOpen className="group/sales">
+                <SidebarGroup>
+                    <CollapsibleTrigger asChild>
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors py-2">
+                            <span>SALES</span>
+                            <ChevronRight className="h-4 w-4 transition-transform duration-200 group-data-[state=open]/sales:rotate-90" />
+                        </SidebarGroupLabel>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                        <SidebarMenu>
+                            {!isStaff && (
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton
+                                        asChild
+                                        isActive={pathname.startsWith('/appointment')}
+                                        tooltip="Appointment"
+                                    >
+                                        <SafeLink href="/appointment">
+                                            <CalendarPlus />
+                                            <span>Appointment</span>
+                                        </SafeLink>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            )}
+
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname.startsWith('/meeting')}
+                                    tooltip="Meeting"
+                                >
+                                    <SafeLink href="/meeting">
+                                        <Video />
+                                        <span>Meeting</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        </SidebarMenu>
+                    </CollapsibleContent>
+                </SidebarGroup>
+            </Collapsible>
+        )}
       </SidebarContent>
     </Sidebar>
   );
