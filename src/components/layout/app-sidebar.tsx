@@ -74,36 +74,6 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
 
-                {!isClient && !isStaff && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/appointment')}
-                            tooltip="Appointment"
-                        >
-                            <SafeLink href="/appointment">
-                                <CalendarPlus />
-                                <span>Appointment</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-
-                {!isClient && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/meeting')}
-                            tooltip="Meeting"
-                        >
-                            <SafeLink href="/meeting">
-                                <Video />
-                                <span>Meeting</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-
                 {!isClient && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -165,6 +135,42 @@ export default function AppSidebar() {
                 )}
             </SidebarMenu>
         </SidebarGroup>
+
+        {/* --- SALES GROUP --- */}
+        {!isClient && (
+            <SidebarGroup>
+                <SidebarGroupLabel>Sales</SidebarGroupLabel>
+                <SidebarMenu>
+                    {!isStaff && (
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                asChild
+                                isActive={pathname.startsWith('/appointment')}
+                                tooltip="Appointment"
+                            >
+                                <SafeLink href="/appointment">
+                                    <CalendarPlus />
+                                    <span>Appointment</span>
+                                </SafeLink>
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    )}
+
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            asChild
+                            isActive={pathname.startsWith('/meeting')}
+                            tooltip="Meeting"
+                        >
+                            <SafeLink href="/meeting">
+                                <Video />
+                                <span>Meeting</span>
+                            </SafeLink>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            </SidebarGroup>
+        )}
 
         {/* --- PROJECT SPECIFIC GROUP --- */}
         <SidebarGroup>
