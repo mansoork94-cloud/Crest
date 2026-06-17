@@ -48,6 +48,7 @@ export default function AppSidebar() {
   const isAdmin = profile?.role === 'admin';
   const isManager = profile?.role === 'manager';
   const isStaff = profile?.role === 'staff';
+  const isSales = profile?.role === 'sales';
   const isClient = profile?.role === 'client';
 
   const isCollapsed = state === "collapsed";
@@ -85,7 +86,7 @@ export default function AppSidebar() {
             </SidebarMenu>
         </SidebarGroup>
 
-        {/* --- 1. HR CATEGORY --- */}
+        {/* --- 1. HR CATEGORY (Attendance available for all internal staff) --- */}
         {!isClient && (
             <Collapsible defaultOpen={true} className="group/hr">
                 <SidebarGroup>
@@ -133,168 +134,158 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {/* --- 2. PROJECTS CATEGORY --- */}
-        <Collapsible defaultOpen={true} className="group/project">
-            <SidebarGroup>
-                <CollapsibleTrigger asChild>
-                    <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3">
-                        <div className="flex items-center gap-3">
-                            <FolderKanban className="h-4 w-4 text-primary" />
-                            {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest text-sidebar-foreground/60">PROJECT</span>}
-                        </div>
-                        {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/project:rotate-90 opacity-40" />}
-                    </SidebarGroupLabel>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                    <SidebarMenu>
-                        {(isAdmin || isManager) && (
-                        <SidebarMenuItem>
-                            <SidebarMenuButton asChild isActive={pathname.startsWith('/clients')} tooltip="Clients">
-                                <SafeLink href="/clients">
-                                    <Building className="h-4 w-4" />
-                                    <span>Clients</span>
-                                </SafeLink>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                        )}
+        {/* --- 2. PROJECTS CATEGORY (Available for Admin, Manager, Staff) --- */}
+        {(isAdmin || isManager || isStaff) && (
+            <Collapsible defaultOpen={true} className="group/project">
+                <SidebarGroup>
+                    <CollapsibleTrigger asChild>
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3">
+                            <div className="flex items-center gap-3">
+                                <FolderKanban className="h-4 w-4 text-primary" />
+                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest text-sidebar-foreground/60">PROJECT</span>}
+                            </div>
+                            {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/project:rotate-90 opacity-40" />}
+                        </SidebarGroupLabel>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                        <SidebarMenu>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/clients')} tooltip="Clients">
+                                    <SafeLink href="/clients">
+                                        <Building className="h-4 w-4" />
+                                        <span>Clients</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                        {(isAdmin || isManager || isStaff) && (
-                        <SidebarMenuItem>
-                            <SidebarMenuButton asChild isActive={pathname.startsWith('/schedule')} tooltip="Schedule">
-                                <SafeLink href="/schedule">
-                                    <Calendar className="h-4 w-4" />
-                                    <span>Schedule</span>
-                                </SafeLink>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                        )}
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/schedule')} tooltip="Schedule">
+                                    <SafeLink href="/schedule">
+                                        <Calendar className="h-4 w-4" />
+                                        <span>Schedule</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                        <SidebarMenuItem>
-                            <SidebarMenuButton asChild isActive={pathname.startsWith('/projects')} tooltip="Projects">
-                                <SafeLink href="/projects">
-                                    <FolderKanban className="h-4 w-4" />
-                                    <span>Projects</span>
-                                </SafeLink>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/projects')} tooltip="Projects">
+                                    <SafeLink href="/projects">
+                                        <FolderKanban className="h-4 w-4" />
+                                        <span>Projects</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                        {!isClient && (
-                            <>
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith('/amc')} tooltip="AMC">
-                                        <SafeLink href="/amc">
-                                            <Wrench className="h-4 w-4" />
-                                            <span>AMC</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/amc')} tooltip="AMC">
+                                    <SafeLink href="/amc">
+                                        <Wrench className="h-4 w-4" />
+                                        <span>AMC</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith('/troubleshooting')} tooltip="Troubleshooting">
-                                        <SafeLink href="/troubleshooting">
-                                            <ShieldQuestion className="h-4 w-4" />
-                                            <span>Troubleshooting</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/troubleshooting')} tooltip="Troubleshooting">
+                                    <SafeLink href="/troubleshooting">
+                                        <ShieldQuestion className="h-4 w-4" />
+                                        <span>Troubleshooting</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith('/general-tasks')} tooltip="General Tasks">
-                                        <SafeLink href="/general-tasks">
-                                            <ClipboardList className="h-4 w-4" />
-                                            <span>General Task</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            </>
-                        )}
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/general-tasks')} tooltip="General Tasks">
+                                    <SafeLink href="/general-tasks">
+                                        <ClipboardList className="h-4 w-4" />
+                                        <span>General Task</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                        <SidebarMenuItem>
-                            <SidebarMenuButton asChild isActive={pathname.startsWith('/tickets')} tooltip="Tickets">
-                                <SafeLink href="/tickets">
-                                    <LifeBuoy className="h-4 w-4" />
-                                    <span>Tickets</span>
-                                </SafeLink>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/tickets')} tooltip="Tickets">
+                                    <SafeLink href="/tickets">
+                                        <LifeBuoy className="h-4 w-4" />
+                                        <span>Tickets</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                        {!isClient && (
-                            <>
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith('/site-visit')} tooltip="Site Visit">
-                                        <SafeLink href="/site-visit">
-                                            <MapPin className="h-4 w-4" />
-                                            <span>Site Visit</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/site-visit')} tooltip="Site Visit">
+                                    <SafeLink href="/site-visit">
+                                        <MapPin className="h-4 w-4" />
+                                        <span>Site Visit</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith('/inspection')} tooltip="Inspection">
-                                        <SafeLink href="/inspection">
-                                            <ClipboardCheck className="h-4 w-4" />
-                                            <span>Inspection</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/inspection')} tooltip="Inspection">
+                                    <SafeLink href="/inspection">
+                                        <ClipboardCheck className="h-4 w-4" />
+                                        <span>Inspection</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith('/tools-and-assets')} tooltip="Tools and Assets">
-                                        <SafeLink href="/tools-and-assets">
-                                            <Package className="h-4 w-4" />
-                                            <span>Tools and Assets</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/tools-and-assets')} tooltip="Tools and Assets">
+                                    <SafeLink href="/tools-and-assets">
+                                        <Package className="h-4 w-4" />
+                                        <span>Tools and Assets</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith("/site-details")} tooltip="Site Details">
-                                        <SafeLink href="/site-details">
-                                            <ClipboardList className="h-4 w-4" />
-                                            <span>Site Details</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith("/site-details")} tooltip="Site Details">
+                                    <SafeLink href="/site-details">
+                                        <ClipboardList className="h-4 w-4" />
+                                        <span>Site Details</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith('/cctv-calculator')} tooltip="CCTV Calculator">
-                                        <SafeLink href="/cctv-calculator">
-                                            <Calculator className="h-4 w-4" />
-                                            <span>CCTV Calculator</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/cctv-calculator')} tooltip="CCTV Calculator">
+                                    <SafeLink href="/cctv-calculator">
+                                        <Calculator className="h-4 w-4" />
+                                        <span>CCTV Calculator</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
 
-                                <SidebarMenuItem>
-                                    <SidebarMenuButton asChild isActive={pathname.startsWith('/purchase-request')} tooltip="Purchase Request">
-                                        <SafeLink href="/purchase-request">
-                                            <ShoppingBasket className="h-4 w-4" />
-                                            <span>Purchase Request</span>
-                                        </SafeLink>
-                                    </SidebarMenuButton>
-                                </SidebarMenuItem>
-                            </>
-                        )}
-                    </SidebarMenu>
-                </CollapsibleContent>
-            </SidebarGroup>
-        </Collapsible>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/purchase-request')} tooltip="Purchase Request">
+                                    <SafeLink href="/purchase-request">
+                                        <ShoppingBasket className="h-4 w-4" />
+                                        <span>Purchase Request</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        </SidebarMenu>
+                    </CollapsibleContent>
+                </SidebarGroup>
+            </Collapsible>
+        )}
 
-        {/* --- 3. SALES CATEGORY --- */}
-        <Collapsible defaultOpen={true} className="group/sales">
-            <SidebarGroup>
-                <CollapsibleTrigger asChild>
-                    <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3">
-                        <div className="flex items-center gap-3">
-                            <Video className="h-4 w-4 text-primary" />
-                            {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest text-sidebar-foreground/60">SALES</span>}
-                        </div>
-                        {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/sales:rotate-90 opacity-40" />}
-                    </SidebarGroupLabel>
-                </CollapsibleTrigger>
-                <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
-                    <SidebarMenu>
-                        {!isStaff && (
+        {/* --- 3. SALES CATEGORY (Available for Admin, Manager, Sales) --- */}
+        {(isAdmin || isManager || isSales) && (
+            <Collapsible defaultOpen={true} className="group/sales">
+                <SidebarGroup>
+                    <CollapsibleTrigger asChild>
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3">
+                            <div className="flex items-center gap-3">
+                                <Video className="h-4 w-4 text-primary" />
+                                {!isCollapsed && <span className="font-headline text-[10px] font-black uppercase tracking-widest text-sidebar-foreground/60">SALES</span>}
+                            </div>
+                            {!isCollapsed && <ChevronRight className="h-3 w-3 transition-transform duration-300 group-data-[state=open]/sales:rotate-90 opacity-40" />}
+                        </SidebarGroupLabel>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                        <SidebarMenu>
                             <SidebarMenuItem>
                                 <SidebarMenuButton
                                     asChild
@@ -307,24 +298,24 @@ export default function AppSidebar() {
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
-                        )}
 
-                        <SidebarMenuItem>
-                            <SidebarMenuButton
-                                asChild
-                                isActive={pathname.startsWith('/meeting')}
-                                tooltip="Meeting"
-                            >
-                                <SafeLink href="/meeting">
-                                    <Video className="h-4 w-4" />
-                                    <span>Meeting</span>
-                                </SafeLink>
-                            </SidebarMenuButton>
-                        </SidebarMenuItem>
-                    </SidebarMenu>
-                </CollapsibleContent>
-            </SidebarGroup>
-        </Collapsible>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname.startsWith('/meeting')}
+                                    tooltip="Meeting"
+                                >
+                                    <SafeLink href="/meeting">
+                                        <Video className="h-4 w-4" />
+                                        <span>Meeting</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+                        </SidebarMenu>
+                    </CollapsibleContent>
+                </SidebarGroup>
+            </Collapsible>
+        )}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border py-6 px-2">
