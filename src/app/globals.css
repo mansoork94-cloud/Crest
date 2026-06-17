@@ -23,18 +23,21 @@
     --border: 240 5.9% 90%;
     --input: 240 5.9% 90%;
     --ring: 130 36% 56%;
+    --radius: 0.5rem;
     --chart-1: 130 36% 56%;
     --chart-2: 109 43% 65%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
-    --sidebar-background: 0 0% 98%;
-    --sidebar-foreground: 240 5.9% 10%;
+    
+    /* Professional Sidebar Theme - Dark Pro */
+    --sidebar-background: 222.2 47.4% 11.2%;
+    --sidebar-foreground: 210 40% 98%;
     --sidebar-primary: 130 36% 56%;
-    --sidebar-primary-foreground: 130 36% 98%;
-    --sidebar-accent: 130 36% 96%;
-    --sidebar-accent-foreground: 130 36% 25%;
-    --sidebar-border: 240 5.9% 92%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 217.2 32.6% 17.5%;
+    --sidebar-accent-foreground: 210 40% 98%;
+    --sidebar-border: 217.2 32.6% 17.5%;
     --sidebar-ring: 130 36% 56%;
   }
 
@@ -152,7 +155,6 @@
   background: hsl(var(--muted-foreground) / 0.4);
 }
 
-/* Stability fixes for scaled dashboards */
 .drag-handle {
     user-select: none;
     -webkit-user-drag: none;
