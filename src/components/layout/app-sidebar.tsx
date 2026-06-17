@@ -77,36 +77,6 @@ export default function AppSidebar() {
                     </SidebarMenuButton>
                 </SidebarMenuItem>
 
-                {!isClient && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/attendance')}
-                            tooltip="Attendance"
-                        >
-                            <SafeLink href="/attendance">
-                                <Clock />
-                                <span>Attendance</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-
-                {isAdmin && (
-                    <SidebarMenuItem>
-                        <SidebarMenuButton
-                            asChild
-                            isActive={pathname.startsWith('/users')}
-                            tooltip="Users"
-                        >
-                            <SafeLink href="/users">
-                                <Users />
-                                <span>Users</span>
-                            </SafeLink>
-                        </SidebarMenuButton>
-                    </SidebarMenuItem>
-                )}
-
                 {isAdmin && (
                     <SidebarMenuItem>
                         <SidebarMenuButton
@@ -138,6 +108,51 @@ export default function AppSidebar() {
                 )}
             </SidebarMenu>
         </SidebarGroup>
+
+        {/* --- HR GROUP (COLLAPSIBLE) --- */}
+        {!isClient && (
+            <Collapsible defaultOpen className="group/hr">
+                <SidebarGroup>
+                    <CollapsibleTrigger asChild>
+                        <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:bg-sidebar-accent hover:text-sidebar-accent-foreground transition-colors py-2">
+                            <span>HR</span>
+                            <ChevronRight className="h-4 w-4 transition-transform duration-200 group-data-[state=open]/hr:rotate-90" />
+                        </SidebarGroupLabel>
+                    </CollapsibleTrigger>
+                    <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                        <SidebarMenu>
+                            <SidebarMenuItem>
+                                <SidebarMenuButton
+                                    asChild
+                                    isActive={pathname.startsWith('/attendance')}
+                                    tooltip="Attendance"
+                                >
+                                    <SafeLink href="/attendance">
+                                        <Clock />
+                                        <span>Attendance</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+
+                            {isAdmin && (
+                                <SidebarMenuItem>
+                                    <SidebarMenuButton
+                                        asChild
+                                        isActive={pathname.startsWith('/users')}
+                                        tooltip="Users"
+                                    >
+                                        <SafeLink href="/users">
+                                            <Users />
+                                            <span>Users</span>
+                                        </SafeLink>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            )}
+                        </SidebarMenu>
+                    </CollapsibleContent>
+                </SidebarGroup>
+            </Collapsible>
+        )}
 
         {/* --- SALES GROUP (COLLAPSIBLE) --- */}
         {!isClient && (
