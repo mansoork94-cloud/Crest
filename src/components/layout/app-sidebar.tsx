@@ -86,7 +86,7 @@ export default function AppSidebar() {
             </SidebarMenu>
         </SidebarGroup>
 
-        {/* --- 1. HR CATEGORY (Attendance available for all internal staff) --- */}
+        {/* --- 1. HR CATEGORY --- */}
         {!isClient && (
             <Collapsible defaultOpen={true} className="group/hr">
                 <SidebarGroup>
@@ -105,11 +105,11 @@ export default function AppSidebar() {
                                 <SidebarMenuButton
                                     asChild
                                     isActive={pathname.startsWith('/attendance')}
-                                    tooltip="Attendance"
+                                    tooltip={isAdmin ? "Attendance Management" : "Attendance"}
                                 >
                                     <SafeLink href="/attendance">
                                         <Clock className="h-4 w-4" />
-                                        <span>Attendance</span>
+                                        <span>{isAdmin ? "Attendance Management" : "Attendance"}</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
@@ -134,7 +134,7 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {/* --- 2. PROJECTS CATEGORY (Available for Admin, Manager, Staff) --- */}
+        {/* --- 2. PROJECTS CATEGORY --- */}
         {(isAdmin || isManager || isStaff) && (
             <Collapsible defaultOpen={true} className="group/project">
                 <SidebarGroup>
@@ -271,7 +271,7 @@ export default function AppSidebar() {
             </Collapsible>
         )}
 
-        {/* --- 3. SALES CATEGORY (Available for Admin, Manager, Sales) --- */}
+        {/* --- 3. SALES CATEGORY --- */}
         {(isAdmin || isManager || isSales) && (
             <Collapsible defaultOpen={true} className="group/sales">
                 <SidebarGroup>
