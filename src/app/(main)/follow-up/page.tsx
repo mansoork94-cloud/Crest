@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -134,8 +133,8 @@ export default function FollowUpPage() {
                             )}
                             <TableHead className="font-bold">Created At</TableHead>
                             <TableHead className="font-bold">Type</TableHead>
-                            <TableHead className="font-bold">Lead / Enquiry</TableHead>
-                            <TableHead className="font-bold">Task Title</TableHead>
+                            <TableHead className="font-bold">Lead / Client</TableHead>
+                            <TableHead className="font-bold">Enquiry</TableHead>
                             <TableHead className="font-bold">Assigned To</TableHead>
                             <TableHead className="font-bold">Status</TableHead>
                         </TableRow>
@@ -168,7 +167,6 @@ export default function FollowUpPage() {
                                     <TableCell>
                                         <div className="flex flex-col">
                                             <span className="font-bold text-sm">{f.leadName || 'No Lead'}</span>
-                                            <span className="text-[10px] text-muted-foreground uppercase truncate max-w-[150px]">{f.enquiryTitle || 'Standalone'}</span>
                                         </div>
                                     </TableCell>
                                     <TableCell className="text-sm font-medium">{f.title}</TableCell>

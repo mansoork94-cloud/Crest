@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -19,7 +18,7 @@ import { useFirestore, updateDocumentNonBlocking, useAuth, useCollection, useMem
 import { collection, doc } from 'firebase/firestore';
 import { useRouter, useParams } from 'next/navigation';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { ArrowLeft, Loader2, PhoneForwarded, UserCheck, Search, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
@@ -32,10 +31,10 @@ import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 
 const followUpSchema = z.object({
-  title: z.string().min(3, { message: 'Title must be at least 3 characters.' }),
+  title: z.string().min(3, { message: 'Enquiry must be selected.' }),
   type: z.enum(['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']),
   leadId: z.string().optional(),
-  enquiryId: z.string().optional(),
+  enquiryId: z.string().min(1, { message: 'Enquiry selection is required.' }),
   assignedToUid: z.string().min(1, { message: 'Assignee is required.' }),
   status: z.enum(['Pending', 'Completed', 'Cancelled']),
   notes: z.string().optional(),
@@ -52,7 +51,6 @@ export default function EditFollowUpPage() {
   const { toast } = useToast();
   const { profile } = useAuth();
 
-  const [openLeadPopover, setOpenLeadPopover] = useState(false);
   const [openEnquiryPopover, setOpenEnquiryPopover] = useState(false);
 
   const followUpRef = useMemoFirebase(() => (firestore ? doc(firestore, 'follow-ups', followUpId) : null), [firestore, followUpId]);
@@ -105,12 +103,13 @@ export default function EditFollowUpPage() {
     if (!firestore || !followUpRef || !profile) return;
 
     const assignedUser = salesUsers.find(u => u.uid === values.assignedToUid);
-    const selectedLead = leads?.find(l => l.id === values.leadId);
     const selectedEnquiry = enquiries?.find(e => e.id === values.enquiryId);
+    const lead = leads?.find(l => l.clientName === selectedEnquiry?.prospectName);
     
     const updatedFollowUp = {
       ...values,
-      leadName: selectedLead?.clientName || null,
+      leadId: lead?.id || values.leadId || null,
+      leadName: selectedEnquiry?.prospectName || null,
       enquiryTitle: selectedEnquiry?.title || null,
       assignedToName: assignedUser ? (assignedUser.displayName || assignedUser.email) : 'Unassigned',
       updatedAt: new Date().toISOString(),
@@ -163,13 +162,48 @@ export default function EditFollowUpPage() {
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                             <FormField
                                 control={form.control}
-                                name="title"
+                                name="enquiryId"
                                 render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Task Title</FormLabel>
-                                    <FormControl>
-                                        <Input {...field} />
-                                    </FormControl>
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Enquiry</FormLabel>
+                                    <Popover open={openEnquiryPopover} onOpenChange={setOpenEnquiryPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value ? enquiries?.find(e => e.id === field.value)?.title : "Select enquiry..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search enquiries..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No enquiry found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {enquiries?.map((enquiry) => (
+                                                            <CommandItem
+                                                                key={enquiry.id}
+                                                                value={enquiry.title}
+                                                                onSelect={() => {
+                                                                    form.setValue("enquiryId", enquiry.id, { shouldDirty: true });
+                                                                    form.setValue("title", enquiry.title, { shouldDirty: true });
+                                                                    setOpenEnquiryPopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === enquiry.id ? "opacity-100" : "opacity-0")} />
+                                                                {enquiry.title} ({enquiry.prospectName})
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -235,103 +269,6 @@ export default function EditFollowUpPage() {
                                             {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
                                         </SelectContent>
                                     </Select>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
-
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <FormField
-                                control={form.control}
-                                name="leadId"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Link to Lead</FormLabel>
-                                    <Popover open={openLeadPopover} onOpenChange={setOpenLeadPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value ? leads?.find(l => l.id === field.value)?.clientName : "Select lead..."}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search leads..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No lead found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {leads?.map((lead) => (
-                                                            <CommandItem
-                                                                key={lead.id}
-                                                                value={lead.clientName}
-                                                                onSelect={() => {
-                                                                    form.setValue("leadId", lead.id === field.value ? "" : lead.id, { shouldDirty: true });
-                                                                    setOpenLeadPopover(false);
-                                                                }}
-                                                            >
-                                                                <Check className={cn("mr-2 h-4 w-4", field.value === lead.id ? "opacity-100" : "opacity-0")} />
-                                                                {lead.clientName}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="enquiryId"
-                                render={({ field }) => (
-                                <FormItem className="flex flex-col">
-                                    <FormLabel>Link to Enquiry</FormLabel>
-                                    <Popover open={openEnquiryPopover} onOpenChange={setOpenEnquiryPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
-                                                >
-                                                    {field.value ? enquiries?.find(e => e.id === field.value)?.title : "Select enquiry..."}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search enquiries..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No enquiry found.</CommandEmpty>
-                                                    <CommandGroup>
-                                                        {enquiries?.map((enquiry) => (
-                                                            <CommandItem
-                                                                key={enquiry.id}
-                                                                value={enquiry.title}
-                                                                onSelect={() => {
-                                                                    form.setValue("enquiryId", enquiry.id === field.value ? "" : enquiry.id, { shouldDirty: true });
-                                                                    setOpenEnquiryPopover(false);
-                                                                }}
-                                                            >
-                                                                <Check className={cn("mr-2 h-4 w-4", field.value === enquiry.id ? "opacity-100" : "opacity-0")} />
-                                                                {enquiry.title}
-                                                            </CommandItem>
-                                                        ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
