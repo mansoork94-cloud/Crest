@@ -304,7 +304,7 @@ export type Enquiry = {
 };
 
 export type FollowUpType = 'Call' | 'Email' | 'WhatsApp' | 'Meeting' | 'Visit' | 'Other';
-export type FollowUpStatus = 'In Progress' | 'Completed' | 'Cancelled';
+export type FollowUpStatus = 'In Progress' | 'Awarded' | 'Cancelled';
 
 export type FollowUp = {
   id: string;

@@ -37,12 +37,12 @@ const followUpSchema = z.object({
   leadId: z.string().optional(),
   enquiryId: z.string().min(1, { message: 'Enquiry selection is required.' }),
   assignedToUid: z.string().min(1, { message: 'Assignee is required.' }),
-  status: z.enum(['In Progress', 'Completed', 'Cancelled']),
+  status: z.enum(['In Progress', 'Awarded', 'Cancelled']),
   notes: z.string().optional(),
 });
 
 const types: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other'];
-const statuses: FollowUpStatus[] = ['In Progress', 'Completed', 'Cancelled'];
+const statuses: FollowUpStatus[] = ['In Progress', 'Awarded', 'Cancelled'];
 
 export default function EditFollowUpPage() {
   const params = useParams<{ followUpId: string }>();

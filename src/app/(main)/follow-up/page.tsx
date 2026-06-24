@@ -32,7 +32,7 @@ import {
 
 const statusStyles: Record<FollowUpStatus, string> = {
     'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
-    Completed: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
+    Awarded: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
     Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
 
@@ -68,19 +68,19 @@ export default function FollowUpPage() {
         return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }, [followUps, searchTerm]);
 
-    const { inProgress, completed, cancelled } = useMemo(() => {
+    const { inProgress, awarded, cancelled } = useMemo(() => {
         return {
             inProgress: filteredFollowUps.filter(f => f.status === 'In Progress'),
-            completed: filteredFollowUps.filter(f => f.status === 'Completed'),
+            awarded: filteredFollowUps.filter(f => f.status === 'Awarded'),
             cancelled: filteredFollowUps.filter(f => f.status === 'Cancelled'),
         };
     }, [filteredFollowUps]);
 
     const activeList = useMemo(() => {
         if (activeTab === 'in-progress') return inProgress;
-        if (activeTab === 'completed') return completed;
+        if (activeTab === 'awarded') return awarded;
         return cancelled;
-    }, [activeTab, inProgress, completed, cancelled]);
+    }, [activeTab, inProgress, awarded, cancelled]);
 
     const handleSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked === true) {
@@ -246,15 +246,17 @@ export default function FollowUpPage() {
                                 <Clock className="h-3.5 w-3.5" /> In Progress
                                 <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">{inProgress.length}</Badge>
                             </TabsTrigger>
-                            <TabsTrigger value="completed" className="flex items-center gap-2">
-                                <CheckCircle2 className="h-3.5 w-3.5" /> Done
+                            <TabsTrigger value="awarded" className="flex items-center gap-2">
+                                <CheckCircle2 className="h-3.5 w-3.5" /> Awarded
+                                <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">{awarded.length}</Badge>
                             </TabsTrigger>
                             <TabsTrigger value="cancelled" className="flex items-center gap-2">
                                 <X className="h-3.5 w-3.5" /> Cancelled
+                                <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">{cancelled.length}</Badge>
                             </TabsTrigger>
                         </TabsList>
                         <TabsContent value="in-progress">{renderTable(inProgress)}</TabsContent>
-                        <TabsContent value="completed">{renderTable(completed)}</TabsContent>
+                        <TabsContent value="awarded">{renderTable(awarded)}</TabsContent>
                         <TabsContent value="cancelled">{renderTable(cancelled)}</TabsContent>
                     </Tabs>
                 </CardContent>
