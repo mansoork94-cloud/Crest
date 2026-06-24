@@ -88,7 +88,7 @@ export default function AppSidebar() {
 
         {/* --- 1. PROJECTS CATEGORY --- */}
         {(isAdmin || isManager || isStaff) && (
-            <Collapsible defaultOpen={true} className="group/project">
+            <Collapsible defaultOpen={false} className="group/project">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
                         <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
@@ -225,7 +225,7 @@ export default function AppSidebar() {
 
         {/* --- 2. SALES CATEGORY --- */}
         {(isAdmin || isManager || isSales) && (
-            <Collapsible defaultOpen={true} className="group/sales">
+            <Collapsible defaultOpen={false} className="group/sales">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
                         <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
@@ -271,7 +271,7 @@ export default function AppSidebar() {
 
         {/* --- 3. HR CATEGORY --- */}
         {!isClient && (
-            <Collapsible defaultOpen={true} className="group/hr">
+            <Collapsible defaultOpen={false} className="group/hr">
                 <SidebarGroup>
                     <CollapsibleTrigger asChild>
                         <SidebarGroupLabel className="flex w-full items-center justify-between cursor-pointer hover:text-white transition-colors duration-200 py-2 rounded-md mb-2 px-3 text-sidebar-foreground">
