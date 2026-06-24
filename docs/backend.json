@@ -12,11 +12,6 @@
         "phone": { "type": "string" },
         "address": { "type": "string" },
         "website": { "type": "string", "format": "uri" },
-        "status": {
-          "type": "string",
-          "enum": ["Lead", "Prospect", "Qualified", "Lost"],
-          "description": "The current stage in the sales pipeline."
-        },
         "sector": {
           "type": "string",
           "enum": ["Education", "Hospitality", "Government", "Residential"],
@@ -25,7 +20,7 @@
         "notes": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name", "status"]
+      "required": ["name"]
     },
     "TaskTemplate": {
       "title": "Task Template",
@@ -456,7 +451,7 @@
         "title": { "type": "string" },
         "body": { "type": "string" },
         "url": { "type": "string" },
-        "read": { "type": "boolean" },
+        "read": { "boolean": "boolean" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["title", "body", "createdAt"]

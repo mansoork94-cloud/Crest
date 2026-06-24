@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -33,7 +34,6 @@ const salesCompanySchema = z.object({
   phone: z.string().optional(),
   address: z.string().optional(),
   website: z.string().url().optional().or(z.literal('')),
-  status: z.enum(['Lead', 'Prospect', 'Qualified', 'Lost']),
   sector: z.enum(['Education', 'Hospitality', 'Government', 'Residential'], { required_error: 'Please select a sector.' }),
   notes: z.string().optional(),
 });
@@ -54,7 +54,6 @@ export default function NewSalesCompanyPage() {
       phone: '',
       address: '',
       website: '',
-      status: 'Lead',
       notes: '',
     },
   });
@@ -74,7 +73,7 @@ export default function NewSalesCompanyPage() {
       createdAt: now,
     });
     
-    toast({ title: 'Company Added', description: `"${values.name}" has been added to the sales pipeline.` });
+    toast({ title: 'Company Added', description: `"${values.name}" has been added to the sales database.` });
     form.reset();
     router.push('/sales-companies');
   }
@@ -83,7 +82,7 @@ export default function NewSalesCompanyPage() {
     <div className="max-w-2xl mx-auto">
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/sales-companies">
-                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Pipeline
+                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Companies
             </Link>
         </Button>
         <Card>
@@ -94,40 +93,17 @@ export default function NewSalesCompanyPage() {
             <CardContent>
                 <Form {...form}>
                     <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6 pt-4">
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <FormField
-                                control={form.control}
-                                name="name"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Company Name</FormLabel>
-                                    <FormControl><Input placeholder="Acme Corp" {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="status"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Lead Status</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger><SelectValue /></SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            <SelectItem value="Lead">Lead</SelectItem>
-                                            <SelectItem value="Prospect">Prospect</SelectItem>
-                                            <SelectItem value="Qualified">Qualified</SelectItem>
-                                            <SelectItem value="Lost">Lost</SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
-                        </div>
+                        <FormField
+                            control={form.control}
+                            name="name"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Company Name</FormLabel>
+                                <FormControl><Input placeholder="Acme Corp" {...field} /></FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <FormField
                                 control={form.control}
@@ -259,5 +235,3 @@ export default function NewSalesCompanyPage() {
     </div>
   );
 }
-
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';

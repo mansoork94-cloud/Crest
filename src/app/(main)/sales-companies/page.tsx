@@ -4,7 +4,7 @@
 import { useState, useMemo } from 'react';
 import { useFirestore, useCollection, useMemoFirebase, useAuth, deleteDocumentNonBlocking } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
-import type { SalesCompany, SalesCompanyStatus } from '@/lib/types';
+import type { SalesCompany } from '@/lib/types';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,13 +28,6 @@ import {
 import { useToast } from '@/hooks/use-toast';
 import Link from 'next/link';
 import { cn } from '@/lib/utils';
-
-const statusStyles: Record<SalesCompanyStatus, string> = {
-    Lead: 'bg-blue-100 text-blue-800 border-blue-200',
-    Prospect: 'bg-yellow-100 text-yellow-800 border-yellow-200',
-    Qualified: 'bg-green-100 text-green-800 border-green-200',
-    Lost: 'bg-red-100 text-red-800 border-red-200',
-};
 
 export default function SalesCompaniesPage() {
     const firestore = useFirestore();
@@ -140,7 +133,6 @@ export default function SalesCompaniesPage() {
                                     </TableHead>
                                     <TableHead>Company Name</TableHead>
                                     <TableHead>Sector</TableHead>
-                                    <TableHead>Status</TableHead>
                                     <TableHead className="hidden md:table-cell">Contact</TableHead>
                                     <TableHead className="hidden lg:table-cell">Registered</TableHead>
                                     <TableHead className="text-right">Actions</TableHead>
@@ -164,11 +156,6 @@ export default function SalesCompaniesPage() {
                                                     </Badge>
                                                 ) : '---'}
                                             </TableCell>
-                                            <TableCell>
-                                                <Badge variant="outline" className={cn("uppercase font-black text-[10px] tracking-widest", statusStyles[company.status])}>
-                                                    {company.status}
-                                                </Badge>
-                                            </TableCell>
                                             <TableCell className="hidden md:table-cell text-xs text-muted-foreground">
                                                 {company.email || company.phone || '---'}
                                             </TableCell>
@@ -186,7 +173,7 @@ export default function SalesCompaniesPage() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-center h-24 text-muted-foreground italic">
+                                        <TableCell colSpan={6} className="text-center h-24 text-muted-foreground italic">
                                             {searchTerm ? 'No search matches.' : 'No sales companies found.'}
                                         </TableCell>
                                     </TableRow>
