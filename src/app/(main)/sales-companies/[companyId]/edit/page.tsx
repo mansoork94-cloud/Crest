@@ -32,7 +32,8 @@ import { cn } from '@/lib/utils';
 import { Separator } from '@/components/ui/separator';
 
 const salesCompanySchema = z.object({
-  name: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
+  clientName: z.string().min(2, { message: 'Client name must be at least 2 characters.' }),
+  name: z.string().min(2, { message: 'Company name must be at least 2 characters.' }),
   email: z.string().email().optional().or(z.literal('')),
   phone: z.string().optional(),
   address: z.string().optional(),
@@ -65,6 +66,7 @@ export default function EditSalesCompanyPage() {
   const form = useForm<z.infer<typeof salesCompanySchema>>({
     resolver: zodResolver(salesCompanySchema),
     defaultValues: {
+      clientName: '',
       name: '',
       email: '',
       phone: '',
@@ -85,6 +87,7 @@ export default function EditSalesCompanyPage() {
   useEffect(() => {
     if (company) {
       form.reset({
+        clientName: company.clientName || '',
         name: company.name,
         email: company.email || '',
         phone: company.phone || '',
@@ -147,17 +150,30 @@ export default function EditSalesCompanyPage() {
                                 <Building className="h-5 w-5" />
                                 <h3 className="font-bold uppercase tracking-widest text-sm">Organization Details</h3>
                             </div>
-                            <FormField
-                                control={form.control}
-                                name="name"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Company Name</FormLabel>
-                                    <FormControl><Input {...field} /></FormControl>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <FormField
+                                    control={form.control}
+                                    name="clientName"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Client Name</FormLabel>
+                                        <FormControl><Input placeholder="John Doe" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                                <FormField
+                                    control={form.control}
+                                    name="name"
+                                    render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Company Name</FormLabel>
+                                        <FormControl><Input placeholder="Acme Corp" {...field} /></FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                    )}
+                                />
+                            </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <FormField
                                     control={form.control}

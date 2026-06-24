@@ -7,6 +7,7 @@
       "type": "object",
       "properties": {
         "id": { "type": "string" },
+        "clientName": { "type": "string", "description": "The name of the individual contact or client person." },
         "name": { "type": "string", "description": "The name of the company." },
         "email": { "type": "string", "format": "email" },
         "phone": { "type": "string" },
@@ -28,7 +29,7 @@
         "notes": { "type": "string" },
         "createdAt": { "type": "string", "format": "date-time" }
       },
-      "required": ["name"]
+      "required": ["name", "clientName"]
     },
     "TaskTemplate": {
       "title": "Task Template",

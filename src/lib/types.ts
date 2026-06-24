@@ -266,6 +266,7 @@ export type SalesCompanySector = 'Education' | 'Hospitality' | 'Government' | 'R
 
 export type SalesCompany = {
   id: string;
+  clientName: string;
   name: string;
   email?: string;
   phone?: string;
