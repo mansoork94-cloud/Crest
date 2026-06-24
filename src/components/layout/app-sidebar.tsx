@@ -1,4 +1,3 @@
-
 'use client';
 
 import {
@@ -245,15 +244,6 @@ export default function AppSidebar() {
                                     <SafeLink href="/leads">
                                         <UserCheck className="h-4 w-4" />
                                         <span>Leads</span>
-                                    </SafeLink>
-                                </SidebarMenuButton>
-                            </SidebarMenuItem>
-
-                            <SidebarMenuItem>
-                                <SidebarMenuButton asChild isActive={pathname.startsWith('/sales-companies')} tooltip="Companies">
-                                    <SafeLink href="/sales-companies">
-                                        <Building className="h-4 w-4" />
-                                        <span>Companies</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>
