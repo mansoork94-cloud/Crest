@@ -10,6 +10,9 @@ import {
   SidebarGroupLabel,
   SidebarContent,
   SidebarFooter,
+  SidebarMenuSub,
+  SidebarMenuSubItem,
+  SidebarMenuSubButton,
   useSidebar,
 } from '@/components/ui/sidebar';
 import { SafeLink } from './safe-link';
@@ -262,6 +265,29 @@ export default function AppSidebar() {
                                         <span>Meeting</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
+                            </SidebarMenuItem>
+
+                            <SidebarMenuItem>
+                                <Collapsible defaultOpen={false} className="group/company">
+                                    <CollapsibleTrigger asChild>
+                                        <SidebarMenuButton tooltip="Company">
+                                            <Building className="h-4 w-4" />
+                                            <span>Company</span>
+                                            <ChevronRight className="ml-auto h-3 w-3 transition-transform duration-300 group-data-[state=open]/company:rotate-90 opacity-40" />
+                                        </SidebarMenuButton>
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
+                                        <SidebarMenuSub>
+                                            <SidebarMenuSubItem>
+                                                <SidebarMenuSubButton asChild isActive={pathname.startsWith('/companies')}>
+                                                    <SafeLink href="/companies">
+                                                        <span>Company</span>
+                                                    </SafeLink>
+                                                </SidebarMenuSubButton>
+                                            </SidebarMenuSubItem>
+                                        </SidebarMenuSub>
+                                    </CollapsibleContent>
+                                </Collapsible>
                             </SidebarMenuItem>
                         </SidebarMenu>
                     </CollapsibleContent>
