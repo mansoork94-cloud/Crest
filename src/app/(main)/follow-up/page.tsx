@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
@@ -30,7 +31,7 @@ import {
 } from '@/components/ui/alert-dialog';
 
 const statusStyles: Record<FollowUpStatus, string> = {
-    Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
+    'In Progress': 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
     Completed: 'bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-300',
     Cancelled: 'bg-red-100 text-red-800 dark:bg-red-900/50 dark:text-red-300',
 };
@@ -42,7 +43,7 @@ export default function FollowUpPage() {
     const { toast } = useToast();
     
     const [searchTerm, setSearchTerm] = useState('');
-    const [activeTab, setActiveTab] = useState('pending');
+    const [activeTab, setActiveTab] = useState('in-progress');
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
     const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
@@ -67,19 +68,19 @@ export default function FollowUpPage() {
         return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }, [followUps, searchTerm]);
 
-    const { pending, completed, cancelled } = useMemo(() => {
+    const { inProgress, completed, cancelled } = useMemo(() => {
         return {
-            pending: filteredFollowUps.filter(f => f.status === 'Pending'),
+            inProgress: filteredFollowUps.filter(f => f.status === 'In Progress'),
             completed: filteredFollowUps.filter(f => f.status === 'Completed'),
             cancelled: filteredFollowUps.filter(f => f.status === 'Cancelled'),
         };
     }, [filteredFollowUps]);
 
     const activeList = useMemo(() => {
-        if (activeTab === 'pending') return pending;
+        if (activeTab === 'in-progress') return inProgress;
         if (activeTab === 'completed') return completed;
         return cancelled;
-    }, [activeTab, pending, completed, cancelled]);
+    }, [activeTab, inProgress, completed, cancelled]);
 
     const handleSelectAll = (checked: boolean | 'indeterminate') => {
         if (checked === true) {
@@ -241,9 +242,9 @@ export default function FollowUpPage() {
 
                     <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setSelectedIds([]); }}>
                         <TabsList className="grid w-full grid-cols-3 max-w-[400px] mb-4">
-                            <TabsTrigger value="pending" className="flex items-center gap-2">
-                                <Clock className="h-3.5 w-3.5" /> Pending
-                                <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">{pending.length}</Badge>
+                            <TabsTrigger value="in-progress" className="flex items-center gap-2">
+                                <Clock className="h-3.5 w-3.5" /> In Progress
+                                <Badge variant="secondary" className="ml-1 h-4 px-1 text-[9px]">{inProgress.length}</Badge>
                             </TabsTrigger>
                             <TabsTrigger value="completed" className="flex items-center gap-2">
                                 <CheckCircle2 className="h-3.5 w-3.5" /> Done
@@ -252,7 +253,7 @@ export default function FollowUpPage() {
                                 <X className="h-3.5 w-3.5" /> Cancelled
                             </TabsTrigger>
                         </TabsList>
-                        <TabsContent value="pending">{renderTable(pending)}</TabsContent>
+                        <TabsContent value="in-progress">{renderTable(inProgress)}</TabsContent>
                         <TabsContent value="completed">{renderTable(completed)}</TabsContent>
                         <TabsContent value="cancelled">{renderTable(cancelled)}</TabsContent>
                     </Tabs>

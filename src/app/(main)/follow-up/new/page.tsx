@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -96,7 +97,7 @@ export default function NewFollowUpPage() {
       leadName: selectedEnquiry?.prospectName || null,
       enquiryTitle: selectedEnquiry?.title || null,
       assignedToName: assignedUser ? (assignedUser.displayName || assignedUser.email) : 'Unassigned',
-      status: 'Pending',
+      status: 'In Progress',
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
       createdByUid: profile.uid,

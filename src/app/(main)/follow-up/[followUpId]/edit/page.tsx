@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -36,12 +37,12 @@ const followUpSchema = z.object({
   leadId: z.string().optional(),
   enquiryId: z.string().min(1, { message: 'Enquiry selection is required.' }),
   assignedToUid: z.string().min(1, { message: 'Assignee is required.' }),
-  status: z.enum(['Pending', 'Completed', 'Cancelled']),
+  status: z.enum(['In Progress', 'Completed', 'Cancelled']),
   notes: z.string().optional(),
 });
 
 const types: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other'];
-const statuses: FollowUpStatus[] = ['Pending', 'Completed', 'Cancelled'];
+const statuses: FollowUpStatus[] = ['In Progress', 'Completed', 'Cancelled'];
 
 export default function EditFollowUpPage() {
   const params = useParams<{ followUpId: string }>();
@@ -78,7 +79,7 @@ export default function EditFollowUpPage() {
       leadId: '',
       enquiryId: '',
       assignedToUid: '',
-      status: 'Pending',
+      status: 'In Progress',
       notes: '',
     },
   });

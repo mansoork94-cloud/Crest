@@ -41,7 +41,7 @@
         },
         "status": {
           "type": "string",
-          "enum": ["Pending", "Completed", "Cancelled"]
+          "enum": ["In Progress", "Completed", "Cancelled"]
         },
         "leadId": { "type": "string" },
         "leadName": { "type": "string" },

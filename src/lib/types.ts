@@ -1,5 +1,4 @@
 
-
 export type Layout = {
   i: string;
   x: number;
@@ -305,7 +304,7 @@ export type Enquiry = {
 };
 
 export type FollowUpType = 'Call' | 'Email' | 'WhatsApp' | 'Meeting' | 'Visit' | 'Other';
-export type FollowUpStatus = 'Pending' | 'Completed' | 'Cancelled';
+export type FollowUpStatus = 'In Progress' | 'Completed' | 'Cancelled';
 
 export type FollowUp = {
   id: string;
