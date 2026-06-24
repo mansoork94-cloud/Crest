@@ -239,6 +239,15 @@ export default function AppSidebar() {
                     <CollapsibleContent className="data-[state=closed]:animate-accordion-up data-[state=open]:animate-accordion-down">
                         <SidebarMenu>
                             <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/companies')} tooltip="Companies">
+                                    <SafeLink href="/companies">
+                                        <Building className="h-4 w-4" />
+                                        <span>Companies</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+
+                            <SidebarMenuItem>
                                 <SidebarMenuButton
                                     asChild
                                     isActive={pathname.startsWith('/appointment')}
