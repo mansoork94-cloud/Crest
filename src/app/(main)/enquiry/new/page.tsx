@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -233,7 +232,7 @@ export default function NewEnquiryPage() {
                                     render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Company (Optional)</FormLabel>
-                                        <FormControl><Input placeholder="Organization name" {...field} value={field.value ?? ''} /></FormControl>
+                                        <FormControl><Input placeholder="Organization name" {...field} value={field.value ?? ''} readOnly className="bg-muted" /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -305,7 +304,9 @@ export default function NewEnquiryPage() {
                                                 </SelectTrigger>
                                             </FormControl>
                                             <SelectContent>
-                                                {priorities.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                                                {priorities.map(p => (
+                                                    <SelectItem key={p} value={p}>{p}</SelectItem>
+                                                ))}
                                             </SelectContent>
                                         </Select>
                                         <FormMessage />

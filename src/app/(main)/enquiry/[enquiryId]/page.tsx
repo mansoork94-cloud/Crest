@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -68,13 +67,13 @@ export default function EditEnquiryPage() {
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
 
-  const salesCompaniesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'salesCompanies') : null), [firestore]);
-  const { data: leads, isLoading: isLeadsLoading } = useCollection<SalesCompany>(salesCompaniesCollection);
-
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
     return allUsers.filter(u => ['admin', 'manager', 'staff', 'sales'].includes(u.role));
   }, [allUsers]);
+
+  const salesCompaniesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'salesCompanies') : null), [firestore]);
+  const { data: leads, isLoading: isLeadsLoading } = useCollection<SalesCompany>(salesCompaniesCollection);
 
   const form = useForm<z.infer<typeof enquirySchema>>({
     resolver: zodResolver(enquirySchema),
@@ -305,7 +304,7 @@ export default function EditEnquiryPage() {
                                     render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Company (Optional)</FormLabel>
-                                        <FormControl><Input placeholder="Organization name" {...field} value={field.value ?? ''} /></FormControl>
+                                        <FormControl><Input placeholder="Organization name" {...field} value={field.value ?? ''} readOnly className="bg-muted" /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
