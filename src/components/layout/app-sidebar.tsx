@@ -328,10 +328,10 @@ export default function AppSidebar() {
                                             <Users className="h-4 w-4" />
                                             <span>Users</span>
                                         </SafeLink>
-                                    </SidebarMenuItem>
-                                )}
-                            </SidebarMenu>
-                        </SidebarGroup>
+                                    </SidebarMenuButton>
+                                </SidebarMenuItem>
+                            )}
+                        </SidebarMenu>
                     </CollapsibleContent>
                 </SidebarGroup>
             </Collapsible>
