@@ -515,7 +515,7 @@ export default function NewMeetingPage() {
                                                     <CommandGroup>
                                                         {meetingStatusOptions.map(option => (
                                                             <CommandItem
-                                                                key={option.label}
+                                                                key={option.value}
                                                                 onSelect={() => {
                                                                     form.setValue("status", option.value as any)
                                                                     setOpenStatusPopover(false)
@@ -635,9 +635,10 @@ export default function NewMeetingPage() {
                                                     </CommandItem>
                                                 ))}
                                             </CommandGroup>
-                                        </Command>
-                                    </PopoverContent>
-                                </Popover>
+                                        </CommandList>
+                                    </Command>
+                                </PopoverContent>
+                            </Popover>
                             <Select value={newMemberRole} onValueChange={(value: MeetingRole) => setNewMemberRole(value)}>
                                 <SelectTrigger className="w-[120px] h-9">
                                     <SelectValue />
