@@ -18,15 +18,19 @@ import {
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
-import { ArrowLeft, Loader2, Search, UserCheck, Shield, LifeBuoy } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ArrowLeft, Loader2, Search, UserCheck, Shield, LifeBuoy, PlusCircle, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
-import type { EnquiryStatus, EnquiryPriority, UserProfile } from '@/lib/types';
+import type { EnquiryStatus, EnquiryPriority, UserProfile, SalesCompany } from '@/lib/types';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Separator } from '@/components/ui/separator';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+import AddSalesCompanyDialog from '@/components/sales-companies/add-sales-company-dialog';
 
 const enquirySchema = z.object({
   title: z.string().min(5, { message: 'Title must be at least 5 characters.' }),
@@ -50,8 +54,14 @@ export default function NewEnquiryPage() {
   const { toast } = useToast();
   const { profile } = useAuth();
 
+  const [openProspectPopover, setOpenProspectPopover] = useState(false);
+  const [showAddLeadDialog, setShowAddLeadDialog] = useState(false);
+
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
   const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const salesCompaniesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'salesCompanies') : null), [firestore]);
+  const { data: leads, isLoading: isLeadsLoading } = useCollection<SalesCompany>(salesCompaniesCollection);
 
   const staffUsers = useMemo(() => {
     if (!allUsers) return [];
@@ -166,9 +176,53 @@ export default function NewEnquiryPage() {
                                     control={form.control}
                                     name="prospectName"
                                     render={({ field }) => (
-                                    <FormItem>
+                                    <FormItem className="flex flex-col">
                                         <FormLabel>Prospect Name</FormLabel>
-                                        <FormControl><Input placeholder="Full name" {...field} /></FormControl>
+                                        <div className="flex items-center gap-2">
+                                          <Popover open={openProspectPopover} onOpenChange={setOpenProspectPopover}>
+                                            <PopoverTrigger asChild>
+                                              <FormControl>
+                                                <Button
+                                                  variant="outline"
+                                                  role="combobox"
+                                                  className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                  {field.value || "Select lead..."}
+                                                  <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                              </FormControl>
+                                            </PopoverTrigger>
+                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                              <Command>
+                                                <CommandInput placeholder="Search leads..." />
+                                                <CommandList>
+                                                  <CommandEmpty>No lead found.</CommandEmpty>
+                                                  <CommandGroup>
+                                                    {leads?.map((lead) => (
+                                                      <CommandItem
+                                                        key={lead.id}
+                                                        value={lead.clientName}
+                                                        onSelect={() => {
+                                                          form.setValue("prospectName", lead.clientName);
+                                                          form.setValue("companyName", lead.name);
+                                                          form.setValue("email", lead.email || '');
+                                                          form.setValue("phone", lead.phone || '');
+                                                          setOpenProspectPopover(false);
+                                                        }}
+                                                      >
+                                                        <Check className={cn("mr-2 h-4 w-4", field.value === lead.clientName ? "opacity-100" : "opacity-0")} />
+                                                        {lead.clientName} ({lead.name})
+                                                      </CommandItem>
+                                                    ))}
+                                                  </CommandGroup>
+                                                </CommandList>
+                                              </Command>
+                                            </PopoverContent>
+                                          </Popover>
+                                          <Button variant="outline" size="icon" type="button" onClick={() => setShowAddLeadDialog(true)} className="h-10 w-10 shrink-0">
+                                            <PlusCircle className="h-4 w-4" />
+                                          </Button>
+                                        </div>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -179,7 +233,7 @@ export default function NewEnquiryPage() {
                                     render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Company (Optional)</FormLabel>
-                                        <FormControl><Input placeholder="Organization name" {...field} /></FormControl>
+                                        <FormControl><Input placeholder="Organization name" {...field} value={field.value ?? ''} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -192,7 +246,7 @@ export default function NewEnquiryPage() {
                                     render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Contact Email</FormLabel>
-                                        <FormControl><Input type="email" placeholder="name@email.com" {...field} /></FormControl>
+                                        <FormControl><Input type="email" placeholder="name@email.com" {...field} value={field.value ?? ''} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -203,7 +257,7 @@ export default function NewEnquiryPage() {
                                     render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>Contact Phone</FormLabel>
-                                        <FormControl><Input placeholder="+971..." {...field} /></FormControl>
+                                        <FormControl><Input placeholder="+971..." {...field} value={field.value ?? ''} /></FormControl>
                                         <FormMessage />
                                     </FormItem>
                                     )}
@@ -298,6 +352,10 @@ export default function NewEnquiryPage() {
                 </Form>
             </CardContent>
         </Card>
+        <AddSalesCompanyDialog 
+            open={showAddLeadDialog} 
+            onOpenChange={setShowAddLeadDialog} 
+        />
     </div>
   );
 }
