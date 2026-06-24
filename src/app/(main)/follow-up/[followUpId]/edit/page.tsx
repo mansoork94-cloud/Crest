@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -24,7 +23,6 @@ import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import type { FollowUpType, FollowUpStatus, UserProfile, SalesCompany, Enquiry, FollowUp } from '@/lib/types';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMemo, useState, useEffect } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -53,6 +51,9 @@ export default function EditFollowUpPage() {
   const { profile } = useAuth();
 
   const [openEnquiryPopover, setOpenEnquiryPopover] = useState(false);
+  const [openTypePopover, setOpenTypePopover] = useState(false);
+  const [openAssigneePopover, setOpenAssigneePopover] = useState(false);
+  const [openStatusPopover, setOpenStatusPopover] = useState(false);
 
   const followUpRef = useMemoFirebase(() => (firestore ? doc(firestore, 'follow-ups', followUpId) : null), [firestore, followUpId]);
   const { data: followUp, isLoading: isFollowUpLoading } = useDoc<FollowUp>(followUpRef);
@@ -213,18 +214,44 @@ export default function EditFollowUpPage() {
                                 control={form.control}
                                 name="type"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Activity Type</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger className="h-10">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {types.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
+                                    <Popover open={openTypePopover} onOpenChange={setOpenTypePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value || "Select activity type..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search type..." />
+                                                <CommandList>
+                                                    <CommandGroup>
+                                                        {types.map((type) => (
+                                                            <CommandItem
+                                                                key={type}
+                                                                value={type}
+                                                                onSelect={(val) => {
+                                                                    form.setValue("type", val as FollowUpType, { shouldDirty: true });
+                                                                    setOpenTypePopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === type ? "opacity-100" : "opacity-0")} />
+                                                                {type}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -236,20 +263,45 @@ export default function EditFollowUpPage() {
                                 control={form.control}
                                 name="assignedToUid"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Assign To (Sales Team Only)</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger className="h-10">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {salesUsers.map(u => (
-                                                <SelectItem key={u.uid} value={u.uid}>{u.displayName || u.email}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <Popover open={openAssigneePopover} onOpenChange={setOpenAssigneePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value ? salesUsers.find(u => u.uid === field.value)?.displayName || salesUsers.find(u => u.uid === field.value)?.email : "Select staff..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search sales staff..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No sales staff found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {salesUsers.map((user) => (
+                                                            <CommandItem
+                                                                key={user.uid}
+                                                                value={user.displayName || user.email || ''}
+                                                                onSelect={() => {
+                                                                    form.setValue("assignedToUid", user.uid, { shouldDirty: true });
+                                                                    setOpenAssigneePopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === user.uid ? "opacity-100" : "opacity-0")} />
+                                                                {user.displayName || user.email}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -258,18 +310,44 @@ export default function EditFollowUpPage() {
                                 control={form.control}
                                 name="status"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Task Status</FormLabel>
-                                    <Select onValueChange={field.onChange} value={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger className="h-10">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
+                                    <Popover open={openStatusPopover} onOpenChange={setOpenStatusPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value || "Select status..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search status..." />
+                                                <CommandList>
+                                                    <CommandGroup>
+                                                        {statuses.map((status) => (
+                                                            <CommandItem
+                                                                key={status}
+                                                                value={status}
+                                                                onSelect={(val) => {
+                                                                    form.setValue("status", val as FollowUpStatus, { shouldDirty: true });
+                                                                    setOpenStatusPopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === status ? "opacity-100" : "opacity-0")} />
+                                                                {status}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}

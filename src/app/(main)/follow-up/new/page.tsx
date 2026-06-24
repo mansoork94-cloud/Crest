@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -18,14 +17,13 @@ import {
 import { useFirestore, addDocumentNonBlocking, useAuth, useCollection, useMemoFirebase } from '@/firebase';
 import { collection } from 'firebase/firestore';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { ArrowLeft, Loader2, PhoneForwarded, Search, Check, ChevronsUpDown } from 'lucide-react';
+import { ArrowLeft, Loader2, PhoneForwarded, Check, ChevronsUpDown } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
 import { useLeavePrompt } from '@/hooks/use-leave-prompt';
 import type { FollowUpType, UserProfile, SalesCompany, Enquiry } from '@/lib/types';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useMemo, useState } from 'react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -50,8 +48,9 @@ export default function NewFollowUpPage() {
   const { profile } = useAuth();
 
   const [openEnquiryPopover, setOpenEnquiryPopover] = useState(false);
+  const [openTypePopover, setOpenTypePopover] = useState(false);
+  const [openAssigneePopover, setOpenAssigneePopover] = useState(false);
 
-  // Pre-fill from URL if coming from a specific record
   const initialEnquiryId = searchParams.get('enquiryId');
 
   const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
@@ -88,7 +87,6 @@ export default function NewFollowUpPage() {
     const assignedUser = salesUsers.find(u => u.uid === values.assignedToUid);
     const selectedEnquiry = enquiries?.find(e => e.id === values.enquiryId);
     
-    // Auto-discover Lead if possible
     const lead = leads?.find(l => l.clientName === selectedEnquiry?.prospectName);
 
     const newFollowUp = {
@@ -195,18 +193,44 @@ export default function NewFollowUpPage() {
                                 control={form.control}
                                 name="type"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Activity Type</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger className="h-10">
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {types.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                                        </SelectContent>
-                                    </Select>
+                                    <Popover open={openTypePopover} onOpenChange={setOpenTypePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value || "Select activity type..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search type..." />
+                                                <CommandList>
+                                                    <CommandGroup>
+                                                        {types.map((type) => (
+                                                            <CommandItem
+                                                                key={type}
+                                                                value={type}
+                                                                onSelect={(val) => {
+                                                                    form.setValue("type", val as FollowUpType, { shouldDirty: true });
+                                                                    setOpenTypePopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === type ? "opacity-100" : "opacity-0")} />
+                                                                {type}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
@@ -218,20 +242,45 @@ export default function NewFollowUpPage() {
                                 control={form.control}
                                 name="assignedToUid"
                                 render={({ field }) => (
-                                <FormItem>
+                                <FormItem className="flex flex-col">
                                     <FormLabel>Assign To (Sales Team Only)</FormLabel>
-                                    <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                        <FormControl>
-                                            <SelectTrigger className="h-10">
-                                                <SelectValue placeholder="Select sales staff..." />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {salesUsers.map(u => (
-                                                <SelectItem key={u.uid} value={u.uid}>{u.displayName || u.email}</SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <Popover open={openAssigneePopover} onOpenChange={setOpenAssigneePopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value ? salesUsers.find(u => u.uid === field.value)?.displayName || salesUsers.find(u => u.uid === field.value)?.email : "Select staff..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search sales staff..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No sales staff found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {salesUsers.map((user) => (
+                                                            <CommandItem
+                                                                key={user.uid}
+                                                                value={user.displayName || user.email || ''}
+                                                                onSelect={() => {
+                                                                    form.setValue("assignedToUid", user.uid, { shouldDirty: true });
+                                                                    setOpenAssigneePopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === user.uid ? "opacity-100" : "opacity-0")} />
+                                                                {user.displayName || user.email}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
                                     <FormMessage />
                                 </FormItem>
                                 )}
