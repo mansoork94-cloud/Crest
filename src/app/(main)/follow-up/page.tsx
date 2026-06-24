@@ -1,13 +1,14 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from '@/components/ui/button';
-import { Search, PlusCircle, FilterX, PhoneForwarded, Calendar, CheckCircle2, Clock, X } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Search, PlusCircle, FilterX, PhoneForwarded, Calendar, CheckCircle2, Clock, X, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
 import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { FollowUp, FollowUpStatus } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -16,6 +17,18 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 const statusStyles: Record<FollowUpStatus, string> = {
     Pending: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900/50 dark:text-yellow-300',
@@ -26,11 +39,18 @@ const statusStyles: Record<FollowUpStatus, string> = {
 export default function FollowUpPage() {
     const firestore = useFirestore();
     const router = useRouter();
+    const { profile } = useAuth();
+    const { toast } = useToast();
+    
     const [searchTerm, setSearchTerm] = useState('');
     const [activeTab, setActiveTab] = useState('pending');
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
     const followUpsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'follow-ups') : null), [firestore]);
     const { data: followUps, isLoading } = useCollection<FollowUp>(followUpsCollection);
+
+    const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
 
     const filteredFollowUps = useMemo(() => {
         if (!followUps) return [];
@@ -56,65 +76,122 @@ export default function FollowUpPage() {
         };
     }, [filteredFollowUps]);
 
+    const activeList = useMemo(() => {
+        if (activeTab === 'pending') return pending;
+        if (activeTab === 'completed') return completed;
+        return cancelled;
+    }, [activeTab, pending, completed, cancelled]);
+
+    const handleSelectAll = (checked: boolean | 'indeterminate') => {
+        if (checked === true) {
+            setSelectedIds(activeList.map(f => f.id));
+        } else {
+            setSelectedIds([]);
+        }
+    };
+
+    const handleSelect = (id: string, checked: boolean) => {
+        setSelectedIds(prev => checked ? [...prev, id] : prev.filter(item => item !== id));
+    };
+
+    const handleBatchDelete = async () => {
+        if (!firestore || selectedIds.length === 0) return;
+        const batch = writeBatch(firestore);
+        selectedIds.forEach(id => {
+            batch.delete(doc(firestore, 'follow-ups', id));
+        });
+
+        try {
+            await batch.commit();
+            toast({ title: 'Success', description: `${selectedIds.length} follow-up record(s) deleted.` });
+            setSelectedIds([]);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        }
+        setShowBatchDeleteConfirm(false);
+    };
+
     if (isLoading) {
         return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
     }
 
-    const renderTable = (data: FollowUp[]) => (
-        <div className="rounded-md border overflow-hidden">
-            <Table>
-                <TableHeader className="bg-muted/50">
-                    <TableRow>
-                        <TableHead className="font-bold">Scheduled Date</TableHead>
-                        <TableHead className="font-bold">Type</TableHead>
-                        <TableHead className="font-bold">Lead / Enquiry</TableHead>
-                        <TableHead className="font-bold">Task Title</TableHead>
-                        <TableHead className="font-bold">Assigned To</TableHead>
-                        <TableHead className="font-bold">Status</TableHead>
-                    </TableRow>
-                </TableHeader>
-                <TableBody>
-                    {data.length > 0 ? (
-                        data.map(f => (
-                            <TableRow 
-                                key={f.id} 
-                                onClick={() => router.push(`/follow-up/${f.id}/edit`)}
-                                className="cursor-pointer"
-                            >
-                                <TableCell className="text-xs font-bold">
-                                    {format(new Date(f.date), 'MMM dd, yyyy p')}
-                                </TableCell>
-                                <TableCell>
-                                    <Badge variant="outline" className="h-5 text-[8px] font-black uppercase">
-                                        {f.type}
-                                    </Badge>
-                                </TableCell>
-                                <TableCell>
-                                    <div className="flex flex-col">
-                                        <span className="font-bold text-sm">{f.leadName || 'No Lead'}</span>
-                                        <span className="text-[10px] text-muted-foreground uppercase truncate max-w-[150px]">{f.enquiryTitle || 'Standalone'}</span>
-                                    </div>
-                                </TableCell>
-                                <TableCell className="text-sm font-medium">{f.title}</TableCell>
-                                <TableCell className="text-xs">{f.assignedToName}</TableCell>
-                                <TableCell>
-                                    <Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[f.status])}>
-                                        {f.status}
-                                    </Badge>
+    const renderTable = (data: FollowUp[]) => {
+        const allInTabSelected = data.length > 0 && data.every(f => selectedIds.includes(f.id));
+        const isTabIndeterminate = data.some(f => selectedIds.includes(f.id)) && !allInTabSelected;
+
+        return (
+            <div className="rounded-md border overflow-hidden">
+                <Table>
+                    <TableHeader className="bg-muted/50">
+                        <TableRow>
+                            {canManage && (
+                                <TableHead className="w-[50px] px-4">
+                                    <Checkbox 
+                                        checked={allInTabSelected ? true : isTabIndeterminate ? 'indeterminate' : false}
+                                        onCheckedChange={handleSelectAll}
+                                    />
+                                </TableHead>
+                            )}
+                            <TableHead className="font-bold">Scheduled Date</TableHead>
+                            <TableHead className="font-bold">Type</TableHead>
+                            <TableHead className="font-bold">Lead / Enquiry</TableHead>
+                            <TableHead className="font-bold">Task Title</TableHead>
+                            <TableHead className="font-bold">Assigned To</TableHead>
+                            <TableHead className="font-bold">Status</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {data.length > 0 ? (
+                            data.map(f => (
+                                <TableRow 
+                                    key={f.id} 
+                                    data-state={selectedIds.includes(f.id) ? "selected" : ""}
+                                    onClick={() => router.push(`/follow-up/${f.id}/edit`)}
+                                    className="cursor-pointer"
+                                >
+                                    {canManage && (
+                                        <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                                            <Checkbox 
+                                                checked={selectedIds.includes(f.id)} 
+                                                onCheckedChange={(v) => handleSelect(f.id, !!v)} 
+                                            />
+                                        </TableCell>
+                                    )}
+                                    <TableCell className="text-xs font-bold">
+                                        {format(new Date(f.date), 'MMM dd, yyyy p')}
+                                    </TableCell>
+                                    <TableCell>
+                                        <Badge variant="outline" className="h-5 text-[8px] font-black uppercase">
+                                            {f.type}
+                                        </Badge>
+                                    </TableCell>
+                                    <TableCell>
+                                        <div className="flex flex-col">
+                                            <span className="font-bold text-sm">{f.leadName || 'No Lead'}</span>
+                                            <span className="text-[10px] text-muted-foreground uppercase truncate max-w-[150px]">{f.enquiryTitle || 'Standalone'}</span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-sm font-medium">{f.title}</TableCell>
+                                    <TableCell className="text-xs">{f.assignedToName}</TableCell>
+                                    <TableCell>
+                                        <Badge className={cn("h-5 text-[8px] font-black uppercase", statusStyles[f.status])}>
+                                            {f.status}
+                                        </Badge>
+                                    </TableCell>
+                                </TableRow>
+                            ))
+                        ) : (
+                            <TableRow>
+                                <TableCell colSpan={canManage ? 7 : 6} className="text-center h-48 text-muted-foreground italic">
+                                    No follow-ups found in this category.
                                 </TableCell>
                             </TableRow>
-                        ))
-                    ) : (
-                        <TableRow>
-                            <TableCell colSpan={6} className="text-center h-48 text-muted-foreground italic">
-                                No follow-ups found in this category.
-                            </TableCell>
-                        </TableRow>
-                    )}
-                </TableBody>
-            </Table>
-        </div>
-    );
+                        )}
+                    </TableBody>
+                </Table>
+            </div>
+        );
+    }
 
     return (
         <div className="space-y-6">
@@ -127,6 +204,15 @@ export default function FollowUpPage() {
                     </Link>
                 </Button>
             </div>
+
+            {canManage && selectedIds.length > 0 && (
+                <div className="flex items-center justify-between bg-muted p-2 rounded-md border animate-in fade-in slide-in-from-top-1">
+                    <span className="text-sm font-medium pl-2">{selectedIds.length} item(s) selected</span>
+                    <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete Selected
+                    </Button>
+                </div>
+            )}
 
             <Card>
                 <CardHeader>
@@ -155,7 +241,7 @@ export default function FollowUpPage() {
                         </Button>
                     </div>
 
-                    <Tabs value={activeTab} onValueChange={setActiveTab}>
+                    <Tabs value={activeTab} onValueChange={(v) => { setActiveTab(v); setSelectedIds([]); }}>
                         <TabsList className="grid w-full grid-cols-3 max-w-[400px] mb-4">
                             <TabsTrigger value="pending" className="flex items-center gap-2">
                                 <Clock className="h-3.5 w-3.5" /> Pending
@@ -174,6 +260,21 @@ export default function FollowUpPage() {
                     </Tabs>
                 </CardContent>
             </Card>
+
+            <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete {selectedIds.length} follow-up record(s). This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: 'destructive' })}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <footer className="text-center py-6 opacity-30">
                 <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest CRM Lifecycle | Activity Module V1.0</p>

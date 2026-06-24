@@ -1,32 +1,48 @@
+
 'use client';
 
 import { useState, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from '@/components/ui/button';
-import { Search, PlusCircle, FilterX, Eye, ArrowUp, ArrowDown } from 'lucide-react';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Search, PlusCircle, FilterX, Eye, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { useFirestore, useCollection, useMemoFirebase } from '@/firebase';
-import { collection } from 'firebase/firestore';
+import { useFirestore, useCollection, useMemoFirebase, useAuth } from '@/firebase';
+import { collection, doc, writeBatch } from 'firebase/firestore';
 import type { Enquiry } from '@/lib/types';
 import { Skeleton } from '@/components/ui/skeleton';
 import { format } from 'date-fns';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
+import { useToast } from '@/hooks/use-toast';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
-/**
- * Enquiry Management Page
- * Serves as the initial entry point for sales interests before they qualify as leads.
- */
 export default function EnquiryPage() {
     const firestore = useFirestore();
     const router = useRouter();
+    const { profile } = useAuth();
+    const { toast } = useToast();
+    
     const [searchTerm, setSearchTerm] = useState('');
+    const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [showBatchDeleteConfirm, setShowBatchDeleteConfirm] = useState(false);
 
     const enquiriesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'enquiries') : null), [firestore]);
     const { data: enquiries, isLoading } = useCollection<Enquiry>(enquiriesCollection);
+
+    const canManage = useMemo(() => profile?.role === 'admin' || profile?.role === 'manager', [profile]);
 
     const filteredEnquiries = useMemo(() => {
         if (!enquiries) return [];
@@ -44,6 +60,35 @@ export default function EnquiryPage() {
         return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
     }, [enquiries, searchTerm]);
 
+    const handleSelectAll = (checked: boolean | 'indeterminate') => {
+        if (checked === true) {
+            setSelectedIds(filteredEnquiries.map(e => e.id));
+        } else {
+            setSelectedIds([]);
+        }
+    };
+
+    const handleSelect = (id: string, checked: boolean) => {
+        setSelectedIds(prev => checked ? [...prev, id] : prev.filter(item => item !== id));
+    };
+
+    const handleBatchDelete = async () => {
+        if (!firestore || selectedIds.length === 0) return;
+        const batch = writeBatch(firestore);
+        selectedIds.forEach(id => {
+            batch.delete(doc(firestore, 'enquiries', id));
+        });
+
+        try {
+            await batch.commit();
+            toast({ title: 'Success', description: `${selectedIds.length} enquiry record(s) deleted.` });
+            setSelectedIds([]);
+        } catch (error: any) {
+            toast({ variant: 'destructive', title: 'Error', description: error.message });
+        }
+        setShowBatchDeleteConfirm(false);
+    };
+
     if (isLoading) {
         return <div className="p-8"><Skeleton className="h-screen w-full" /></div>;
     }
@@ -59,6 +104,15 @@ export default function EnquiryPage() {
                     </Link>
                 </Button>
             </div>
+
+            {canManage && selectedIds.length > 0 && (
+                <div className="flex items-center justify-between bg-muted p-2 rounded-md border animate-in fade-in slide-in-from-top-1">
+                    <span className="text-sm font-medium pl-2">{selectedIds.length} item(s) selected</span>
+                    <Button variant="destructive" size="sm" onClick={() => setShowBatchDeleteConfirm(true)}>
+                        <Trash2 className="mr-2 h-4 w-4" /> Delete Selected
+                    </Button>
+                </div>
+            )}
 
             <Card>
                 <CardHeader>
@@ -91,6 +145,14 @@ export default function EnquiryPage() {
                         <Table>
                             <TableHeader className="bg-muted/50">
                                 <TableRow>
+                                    {canManage && (
+                                        <TableHead className="w-[50px] px-4">
+                                            <Checkbox 
+                                                checked={filteredEnquiries.length > 0 && selectedIds.length === filteredEnquiries.length}
+                                                onCheckedChange={handleSelectAll}
+                                            />
+                                        </TableHead>
+                                    )}
                                     <TableHead className="font-bold">Date Received</TableHead>
                                     <TableHead className="font-bold">Prospect / Client</TableHead>
                                     <TableHead className="font-bold">Topic</TableHead>
@@ -105,9 +167,18 @@ export default function EnquiryPage() {
                                     filteredEnquiries.map(enquiry => (
                                         <TableRow 
                                             key={enquiry.id} 
+                                            data-state={selectedIds.includes(enquiry.id) ? "selected" : ""}
                                             onClick={() => router.push(`/enquiry/${enquiry.id}`)}
                                             className="cursor-pointer"
                                         >
+                                            {canManage && (
+                                                <TableCell className="px-4" onClick={(e) => e.stopPropagation()}>
+                                                    <Checkbox 
+                                                        checked={selectedIds.includes(enquiry.id)} 
+                                                        onCheckedChange={(v) => handleSelect(enquiry.id, !!v)} 
+                                                    />
+                                                </TableCell>
+                                            )}
                                             <TableCell className="text-xs">
                                                 {format(new Date(enquiry.createdAt), 'MMM dd, yyyy')}
                                             </TableCell>
@@ -121,7 +192,7 @@ export default function EnquiryPage() {
                                             <TableCell>
                                                 <Badge variant="outline" className={cn(
                                                     "h-5 text-[8px] font-black uppercase",
-                                                    enquiry.priority === 'Urgent' ? "bg-red-50 text-red-700 border-red-200" :
+                                                    enquiry.priority === 'Urgent' ? "bg-red-50 text-red-600 border-red-200" :
                                                     enquiry.priority === 'High' ? "bg-orange-50 text-orange-700 border-orange-200" :
                                                     "bg-white"
                                                 )}>
@@ -148,7 +219,7 @@ export default function EnquiryPage() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="text-center h-48 text-muted-foreground italic">
+                                        <TableCell colSpan={8} className="text-center h-48 text-muted-foreground italic">
                                             <div className="flex flex-col items-center gap-2">
                                                 <div className="bg-muted p-4 rounded-full">
                                                     <Search className="h-8 w-8 opacity-20" />
@@ -164,6 +235,21 @@ export default function EnquiryPage() {
                     </div>
                 </CardContent>
             </Card>
+
+            <AlertDialog open={showBatchDeleteConfirm} onOpenChange={setShowBatchDeleteConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Are you sure?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            This will permanently delete {selectedIds.length} enquiry record(s). This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancel</AlertDialogCancel>
+                        <AlertDialogAction onClick={handleBatchDelete} className={buttonVariants({ variant: 'destructive' })}>Delete</AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
 
             <footer className="text-center py-6 opacity-30">
                 <p className="text-[10px] uppercase font-black tracking-[0.3em] text-muted-foreground">Crest Sales Intelligence | Intake Module V1.0</p>
