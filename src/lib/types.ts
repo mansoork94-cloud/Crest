@@ -304,6 +304,26 @@ export type Enquiry = {
   createdAt: string;
 };
 
+export type FollowUpType = 'Call' | 'Email' | 'WhatsApp' | 'Meeting' | 'Visit' | 'Other';
+export type FollowUpStatus = 'Pending' | 'Completed' | 'Cancelled';
+
+export type FollowUp = {
+  id: string;
+  title: string;
+  type: FollowUpType;
+  date: string;
+  status: FollowUpStatus;
+  leadId?: string;
+  leadName?: string;
+  enquiryId?: string;
+  enquiryTitle?: string;
+  assignedToUid: string;
+  assignedToName: string;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type UserProfile = {
     uid: string;
     email: string;

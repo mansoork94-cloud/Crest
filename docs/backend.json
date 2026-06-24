@@ -28,6 +28,34 @@
       },
       "required": ["title", "prospectName", "status", "priority"]
     },
+    "FollowUp": {
+      "title": "Follow Up",
+      "description": "Represents a scheduled follow-up action with a lead or enquiry.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "type": {
+          "type": "string",
+          "enum": ["Call", "Email", "WhatsApp", "Meeting", "Visit", "Other"]
+        },
+        "date": { "type": "string", "format": "date-time" },
+        "status": {
+          "type": "string",
+          "enum": ["Pending", "Completed", "Cancelled"]
+        },
+        "leadId": { "type": "string" },
+        "leadName": { "type": "string" },
+        "enquiryId": { "type": "string" },
+        "enquiryTitle": { "type": "string" },
+        "assignedToUid": { "type": "string" },
+        "assignedToName": { "type": "string" },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "type", "date", "status", "assignedToUid"]
+    },
     "SalesCompany": {
       "title": "Sales Company",
       "description": "Represents a lead or prospect organization in the sales funnel.",
@@ -693,7 +721,7 @@
           "items": { "$ref": "#/backend/entities/WorkLog" }
         }
       },
-      "required": ["id", "name", "status", "priority", "dueDate", "loggedHours", "minutesPerQty"]
+      "required": ["id", "name", status, "priority", "dueDate", "loggedHours", "minutesPerQty"]
     },
     "WorkLog": {
       "title": "WorkLog",
@@ -1455,6 +1483,10 @@
     "/enquiries/{enquiryId}": {
       "schema": { "$ref": "#/backend/entities/Enquiry" },
       "description": "Collection of initial sales interests and service queries."
+    },
+    "/follow-ups/{followUpId}": {
+      "schema": { "$ref": "#/backend/entities/FollowUp" },
+      "description": "Collection of scheduled follow-up tasks."
     },
     "/salesCompanies/{companyId}": {
       "schema": { "$ref": "#/backend/entities/SalesCompany" },

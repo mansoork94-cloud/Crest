@@ -1,3 +1,4 @@
+
 'use client';
 
 import {
@@ -36,6 +37,7 @@ import {
   ChevronRight,
   UserCheck,
   Search,
+  PhoneForwarded,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useAuth } from '@/firebase/auth/auth-provider';
@@ -254,6 +256,15 @@ export default function AppSidebar() {
                                     <SafeLink href="/enquiry">
                                         <Search className="h-4 w-4" />
                                         <span>Enquiry</span>
+                                    </SafeLink>
+                                </SidebarMenuButton>
+                            </SidebarMenuItem>
+
+                            <SidebarMenuItem>
+                                <SidebarMenuButton asChild isActive={pathname.startsWith('/follow-up')} tooltip="Follow up">
+                                    <SafeLink href="/follow-up">
+                                        <PhoneForwarded className="h-4 w-4" />
+                                        <span>Follow up</span>
                                     </SafeLink>
                                 </SidebarMenuButton>
                             </SidebarMenuItem>

@@ -1,0 +1,385 @@
+
+'use client';
+
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import { z } from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from '@/components/ui/form';
+import { useFirestore, updateDocumentNonBlocking, useAuth, useCollection, useMemoFirebase, useDoc } from '@/firebase';
+import { collection, doc } from 'firebase/firestore';
+import { useRouter, useParams } from 'next/navigation';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { ArrowLeft, Loader2, PhoneForwarded, Calendar, UserCheck, Search, Check, ChevronsUpDown } from 'lucide-react';
+import Link from 'next/link';
+import { useToast } from '@/hooks/use-toast';
+import { useLeavePrompt } from '@/hooks/use-leave-prompt';
+import type { FollowUpType, FollowUpStatus, UserProfile, SalesCompany, Enquiry, FollowUp } from '@/lib/types';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useMemo, useState, useEffect } from 'react';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
+import { cn } from '@/lib/utils';
+
+const followUpSchema = z.object({
+  title: z.string().min(3, { message: 'Title must be at least 3 characters.' }),
+  type: z.enum(['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other']),
+  date: z.string().min(1, { message: 'Date and time are required.' }),
+  leadId: z.string().optional(),
+  enquiryId: z.string().optional(),
+  assignedToUid: z.string().min(1, { message: 'Assignee is required.' }),
+  status: z.enum(['Pending', 'Completed', 'Cancelled']),
+  notes: z.string().optional(),
+});
+
+const types: FollowUpType[] = ['Call', 'Email', 'WhatsApp', 'Meeting', 'Visit', 'Other'];
+const statuses: FollowUpStatus[] = ['Pending', 'Completed', 'Cancelled'];
+
+export default function EditFollowUpPage() {
+  const params = useParams<{ followUpId: string }>();
+  const { followUpId } = params;
+  const firestore = useFirestore();
+  const router = useRouter();
+  const { toast } = useToast();
+  const { profile } = useAuth();
+
+  const [openLeadPopover, setOpenLeadPopover] = useState(false);
+  const [openEnquiryPopover, setOpenEnquiryPopover] = useState(false);
+
+  const followUpRef = useMemoFirebase(() => (firestore ? doc(firestore, 'follow-ups', followUpId) : null), [firestore, followUpId]);
+  const { data: followUp, isLoading: isFollowUpLoading } = useDoc<FollowUp>(followUpRef);
+
+  const usersCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'users') : null), [firestore]);
+  const { data: allUsers, isLoading: isUsersLoading } = useCollection<UserProfile>(usersCollection);
+
+  const leadsCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'salesCompanies') : null), [firestore]);
+  const { data: leads, isLoading: isLeadsLoading } = useCollection<SalesCompany>(leadsCollection);
+
+  const enquiriesCollection = useMemoFirebase(() => (firestore ? collection(firestore, 'enquiries') : null), [firestore]);
+  const { data: enquiries, isLoading: isEnquiriesLoading } = useCollection<Enquiry>(enquiriesCollection);
+
+  const staffUsers = useMemo(() => {
+    if (!allUsers) return [];
+    return allUsers.filter(u => ['admin', 'manager', 'staff', 'sales'].includes(u.role));
+  }, [allUsers]);
+
+  const form = useForm<z.infer<typeof followUpSchema>>({
+    resolver: zodResolver(followUpSchema),
+    defaultValues: {
+      title: '',
+      type: 'Call',
+      date: '',
+      leadId: '',
+      enquiryId: '',
+      assignedToUid: '',
+      status: 'Pending',
+      notes: '',
+    },
+  });
+
+  useEffect(() => {
+    if (followUp) {
+      form.reset({
+        title: followUp.title,
+        type: followUp.type,
+        date: followUp.date.slice(0, 16),
+        leadId: followUp.leadId || '',
+        enquiryId: followUp.enquiryId || '',
+        assignedToUid: followUp.assignedToUid,
+        status: followUp.status,
+        notes: followUp.notes || '',
+      });
+    }
+  }, [followUp, form]);
+
+  useLeavePrompt(form.formState.isDirty);
+
+  async function onSubmit(values: z.infer<typeof followUpSchema>) {
+    if (!firestore || !followUpRef || !profile) return;
+
+    const assignedUser = staffUsers.find(u => u.uid === values.assignedToUid);
+    const selectedLead = leads?.find(l => l.id === values.leadId);
+    const selectedEnquiry = enquiries?.find(e => e.id === values.enquiryId);
+    
+    const updatedFollowUp = {
+      ...values,
+      leadName: selectedLead?.clientName || null,
+      enquiryTitle: selectedEnquiry?.title || null,
+      assignedToName: assignedUser ? (assignedUser.displayName || assignedUser.email) : 'Unassigned',
+      updatedAt: new Date().toISOString(),
+    };
+
+    try {
+        await new Promise(resolve => setTimeout(resolve, 800));
+        updateDocumentNonBlocking(followUpRef, updatedFollowUp);
+        toast({ title: 'Record Updated', description: 'Changes saved successfully.' });
+        form.reset(values);
+        router.push('/follow-up');
+    } catch (e: any) {
+        toast({ variant: 'destructive', title: 'Error', description: e.message });
+    }
+  }
+
+  const isLoading = isFollowUpLoading || isUsersLoading || isLeadsLoading || isEnquiriesLoading;
+
+  if (isLoading) {
+    return <div className="max-w-4xl mx-auto p-12"><Skeleton className="h-96 w-full" /></div>;
+  }
+
+  if (!followUp) {
+    return <div className="p-12 text-center">Follow up record not found.</div>;
+  }
+
+  return (
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+        <Button variant="ghost" asChild>
+            <Link href="/follow-up">
+                <ArrowLeft className="mr-2 h-4 w-4" /> Back to Queue
+            </Link>
+        </Button>
+
+        <Card>
+            <CardHeader>
+                <div className="flex items-center gap-3">
+                    <div className="h-10 w-10 bg-primary/10 rounded flex items-center justify-center text-primary">
+                        <PhoneForwarded className="h-6 w-6" />
+                    </div>
+                    <div>
+                        <CardTitle className="font-headline text-2xl font-black uppercase tracking-tight">Edit Follow up</CardTitle>
+                        <CardDescription>Update task details or status.</CardDescription>
+                    </div>
+                </div>
+            </CardHeader>
+            <CardContent>
+                <Form {...form}>
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8 pt-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="title"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Task Title</FormLabel>
+                                    <FormControl>
+                                        <Input {...field} />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="type"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Activity Type</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger className="h-10">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {types.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="date"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Scheduled Date</FormLabel>
+                                    <FormControl>
+                                        <Input type="datetime-local" {...field} className="h-10" />
+                                    </FormControl>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="assignedToUid"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Assign To</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger className="h-10">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {staffUsers.map(u => (
+                                                <SelectItem key={u.uid} value={u.uid}>{u.displayName || u.email}</SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="status"
+                                render={({ field }) => (
+                                <FormItem>
+                                    <FormLabel>Task Status</FormLabel>
+                                    <Select onValueChange={field.onChange} value={field.value}>
+                                        <FormControl>
+                                            <SelectTrigger className="h-10">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                            {statuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                                        </SelectContent>
+                                    </Select>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <FormField
+                                control={form.control}
+                                name="leadId"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Link to Lead</FormLabel>
+                                    <Popover open={openLeadPopover} onOpenChange={setOpenLeadPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value ? leads?.find(l => l.id === field.value)?.clientName : "Select lead..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search leads..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No lead found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {leads?.map((lead) => (
+                                                            <CommandItem
+                                                                key={lead.id}
+                                                                value={lead.clientName}
+                                                                onSelect={() => {
+                                                                    form.setValue("leadId", lead.id === field.value ? "" : lead.id, { shouldDirty: true });
+                                                                    setOpenLeadPopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === lead.id ? "opacity-100" : "opacity-0")} />
+                                                                {lead.clientName}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="enquiryId"
+                                render={({ field }) => (
+                                <FormItem className="flex flex-col">
+                                    <FormLabel>Link to Enquiry</FormLabel>
+                                    <Popover open={openEnquiryPopover} onOpenChange={setOpenEnquiryPopover}>
+                                        <PopoverTrigger asChild>
+                                            <FormControl>
+                                                <Button
+                                                    variant="outline"
+                                                    role="combobox"
+                                                    className={cn("w-full justify-between h-10 px-3 font-normal", !field.value && "text-muted-foreground")}
+                                                >
+                                                    {field.value ? enquiries?.find(e => e.id === field.value)?.title : "Select enquiry..."}
+                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                                                </Button>
+                                            </FormControl>
+                                        </PopoverTrigger>
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                            <Command>
+                                                <CommandInput placeholder="Search enquiries..." />
+                                                <CommandList>
+                                                    <CommandEmpty>No enquiry found.</CommandEmpty>
+                                                    <CommandGroup>
+                                                        {enquiries?.map((enquiry) => (
+                                                            <CommandItem
+                                                                key={enquiry.id}
+                                                                value={enquiry.title}
+                                                                onSelect={() => {
+                                                                    form.setValue("enquiryId", enquiry.id === field.value ? "" : enquiry.id, { shouldDirty: true });
+                                                                    setOpenEnquiryPopover(false);
+                                                                }}
+                                                            >
+                                                                <Check className={cn("mr-2 h-4 w-4", field.value === enquiry.id ? "opacity-100" : "opacity-0")} />
+                                                                {enquiry.title}
+                                                            </CommandItem>
+                                                        ))}
+                                                    </CommandGroup>
+                                                </CommandList>
+                                            </Command>
+                                        </PopoverContent>
+                                    </Popover>
+                                    <FormMessage />
+                                </FormItem>
+                                )}
+                            />
+                        </div>
+
+                        <FormField
+                            control={form.control}
+                            name="notes"
+                            render={({ field }) => (
+                            <FormItem>
+                                <FormLabel>Activity Notes</FormLabel>
+                                <FormControl>
+                                    <Textarea placeholder="Details of the interaction..." {...field} rows={6} />
+                                </FormControl>
+                                <FormMessage />
+                            </FormItem>
+                            )}
+                        />
+
+                        <div className="flex justify-end gap-4 pt-4">
+                            <Button variant="outline" asChild disabled={form.formState.isSubmitting}>
+                                <Link href="/follow-up">Cancel</Link>
+                            </Button>
+                            <Button type="submit" size="lg" disabled={form.formState.isSubmitting || !form.formState.isDirty}>
+                                {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                Save Changes
+                            </Button>
+                        </div>
+                    </form>
+                </Form>
+            </CardContent>
+        </Card>
+    </div>
+  );
+}
