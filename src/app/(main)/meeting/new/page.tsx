@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -19,12 +20,12 @@ import { useFirestore, useCollection, useMemoFirebase, addDocumentNonBlocking, u
 import { useProjects } from '@/context/projects-context';
 import { collection } from 'firebase/firestore';
 import { useRouter } from 'next/navigation';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
-import { PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar, ArrowLeft, Trash2, UserPlus } from 'lucide-react';
+import { PlusCircle, Check, ChevronsUpDown, MapPin, X, Calendar, ArrowLeft, Trash2, UserPlus, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, MeetingStatus, UserProfile, MeetingMember, MeetingType, MeetingRole } from '@/lib/types';
+import type { SalesCompany, MeetingStatus, UserProfile, MeetingMember, MeetingType, MeetingRole } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -109,11 +110,11 @@ export default function NewMeetingPage() {
     }
   }, [profile, isAuthLoading, router, toast, canCreate]);
 
-  const clientsCollection = useMemoFirebase(() => {
+  const companiesCollection = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'clients');
+    return collection(firestore, 'salesCompanies');
   }, [firestore]);
-  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+  const { data: salesCompanies, isLoading: isCompaniesLoading } = useCollection<SalesCompany>(companiesCollection);
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -176,7 +177,7 @@ export default function NewMeetingPage() {
   }, [selectedClientId, form]);
 
   const staffAndUsers = useMemo(() => (allUsers || []).filter(user =>
-    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role)
+    user.status === 'active' && ['admin', 'manager', 'staff', 'sales'].includes(user.role) && user.role !== 'client'
   ), [allUsers]);
 
   const potentialNewMembers = useMemo(() => {
@@ -189,7 +190,6 @@ export default function NewMeetingPage() {
         toast({
             variant: 'destructive',
             title: 'Geolocation not supported',
-            description: 'Your browser does not support geolocation.',
         });
         return;
     }
@@ -198,17 +198,10 @@ export default function NewMeetingPage() {
             const { latitude, longitude } = position.coords;
             form.setValue('latitude', latitude);
             form.setValue('longitude', longitude);
-            toast({
-                title: 'Location Pinned',
-                description: 'Your current location has been attached to the meeting.',
-            });
+            toast({ title: 'Location Pinned' });
         },
         (error) => {
-            toast({
-                variant: 'destructive',
-                title: 'Location Error',
-                description: `Could not get location: ${error.message}. Please check your browser permissions.`,
-            });
+            toast({ variant: 'destructive', title: 'Location Error', description: error.message });
         }
     );
   };
@@ -227,24 +220,23 @@ export default function NewMeetingPage() {
     setNewMemberRole('viewer');
   };
 
-  const latitude = form.watch('latitude');
-  const longitude = form.watch('longitude');
-
-  function onSubmit(values: z.infer<typeof meetingSchema>) {
+  async function onSubmit(values: z.infer<typeof meetingSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
-    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
-    const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
+    const selectedCompany = values.clientId ? salesCompanies?.find(c => c.id === values.clientId) : null;
+    const selectedProject = projects.find(p => p.id === values.projectId);
     
     const meetingsCollectionRef = collection(firestore, 'meetings');
     
     const [date, time] = values.dateTime.split('T');
     const [rescheduledDate, rescheduledTime] = values.rescheduledDateTime ? values.rescheduledDateTime.split('T') : ['', ''];
 
+    await new Promise(resolve => setTimeout(resolve, 800));
+
     const newMeetingData = {
       title: values.title,
       clientId: values.clientId || '',
-      clientName: selectedClient?.name || '',
+      clientName: selectedCompany?.name || '',
       concernPerson: values.concernPerson || '',
       contactNumber: values.contactNumber || '',
       projectId: values.projectId || '',
@@ -276,14 +268,27 @@ export default function NewMeetingPage() {
     router.push('/meeting');
   }
 
-  const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
+  const isLoading = isCompaniesLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
   if (isLoading || (profile && !['admin', 'manager', 'staff', 'sales'].includes(profile.role))) {
     return (
       <div className="space-y-6">
-        <Skeleton className="h-10 w-48" />
-        <Skeleton className="h-64 w-full" />
-        <Skeleton className="h-96 w-full" />
+        <Button variant="ghost" asChild className="mb-6">
+            <Link href="/meeting">
+                <ArrowLeft />
+                Back to Meetings
+            </Link>
+        </Button>
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-7 w-48" />
+            <Skeleton className="h-4 w-64 mt-2" />
+          </CardHeader>
+          <CardContent className="space-y-6 pt-6">
+            <Skeleton className="h-10 w-full" />
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -304,7 +309,7 @@ export default function NewMeetingPage() {
                         <div className="flex justify-between items-start">
                             <div>
                                 <CardTitle className="font-headline text-2xl">New Meeting</CardTitle>
-                                <CardDescription>Fill in the details to create a new meeting.</CardDescription>
+                                <CardDescription>Fill in the details for a sales engagement.</CardDescription>
                             </div>
                             <FormField
                                 control={form.control}
@@ -334,7 +339,7 @@ export default function NewMeetingPage() {
                         </div>
                     </CardHeader>
                     <CardContent className="space-y-6">
-                        {/* Row 1: Title and Client */}
+                        {/* Row 1: Title and Company */}
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                             <FormField
                                 control={form.control}
@@ -343,7 +348,7 @@ export default function NewMeetingPage() {
                                 <FormItem>
                                     <FormLabel>Title</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
+                                        <Input placeholder="e.g. Sales Discovery Session" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -354,7 +359,7 @@ export default function NewMeetingPage() {
                                 name="clientId"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Client (Optional)</FormLabel>
+                                    <FormLabel>Sales Company (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                             <PopoverTrigger asChild>
@@ -365,36 +370,36 @@ export default function NewMeetingPage() {
                                                         className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
-                                                            ? clients?.find(client => client.id === field.value)?.name
-                                                            : "Select a client"}
+                                                            ? salesCompanies?.find(c => c.id === field.value)?.name
+                                                            : "Select a company"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
                                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                 <Command>
-                                                    <CommandInput placeholder="Search clients..." />
+                                                    <CommandInput placeholder="Search companies..." />
                                                     <CommandList>
-                                                        <CommandEmpty>No client found.</CommandEmpty>
+                                                        <CommandEmpty>No company found.</CommandEmpty>
                                                         <CommandGroup>
-                                                                {clients?.map(client => (
+                                                                {salesCompanies?.map(company => (
                                                                     <CommandItem
-                                                                        value={client.name}
-                                                                        key={client.id}
+                                                                        value={company.name}
+                                                                        key={company.id}
                                                                         onSelect={() => {
-                                                                            form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                            form.setValue("clientId", company.id === field.value ? "" : company.id)
                                                                             setOpenClientPopover(false)
                                                                         }}
                                                                     >
                                                                         <Check
                                                                             className={cn(
                                                                                 "mr-2 h-4 w-4",
-                                                                                client.id === field.value
+                                                                                company.id === field.value
                                                                                     ? "opacity-100"
                                                                                     : "opacity-0"
                                                                             )}
                                                                         />
-                                                                        {client.name}
+                                                                        {company.name}
                                                                     </CommandItem>
                                                                 ))}
                                                         </CommandGroup>
@@ -403,7 +408,7 @@ export default function NewMeetingPage() {
                                             </PopoverContent>
                                         </Popover>
                                         <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
-                                            <Link href="/clients/new">
+                                            <Link href="/sales-companies/new">
                                                 <PlusCircle className="h-4 w-4" />
                                             </Link>
                                         </Button>
@@ -414,65 +419,8 @@ export default function NewMeetingPage() {
                             />
                         </div>
                         
-                        {/* Row 2: Project, Met Person, Contact */}
+                        {/* Row 2: Met Person, Contact, Date & Time */}
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
-                            <FormField
-                                control={form.control}
-                                name="projectId"
-                                render={({ field }) => (
-                                <FormItem>
-                                    <FormLabel>Project (Optional)</FormLabel>
-                                    <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
-                                        <PopoverTrigger asChild>
-                                            <FormControl>
-                                                <Button
-                                                    variant="outline"
-                                                    role="combobox"
-                                                    className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                    disabled={!selectedClientId}
-                                                >
-                                                    {field.value
-                                                        ? clientProjects.find(project => project.id === field.value)?.name
-                                                        : "Select a project"}
-                                                    <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                </Button>
-                                            </FormControl>
-                                        </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search projects..." />
-                                                <CommandList>
-                                                    <CommandEmpty>No projects found for this client.</CommandEmpty>
-                                                    <CommandGroup>
-                                                            {clientProjects.map(project => (
-                                                                <CommandItem
-                                                                    value={project.name}
-                                                                    key={project.id}
-                                                                    onSelect={() => {
-                                                                        form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                        setOpenProjectPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            project.id === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {project.name}
-                                                                </CommandItem>
-                                                            ))}
-                                                    </CommandGroup>
-                                                </CommandList>
-                                            </Command>
-                                        </PopoverContent>
-                                    </Popover>
-                                    <FormMessage />
-                                </FormItem>
-                                )}
-                            />
                             <FormField
                                 control={form.control}
                                 name="concernPerson"
@@ -480,7 +428,7 @@ export default function NewMeetingPage() {
                                 <FormItem>
                                     <FormLabel>Met Person (Optional)</FormLabel>
                                     <FormControl>
-                                    <Input placeholder="e.g. John Doe" {...field} />
+                                    <Input placeholder="John Doe" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -493,16 +441,12 @@ export default function NewMeetingPage() {
                                 <FormItem>
                                     <FormLabel>Contact Number (Optional)</FormLabel>
                                     <FormControl>
-                                    <Input placeholder="e.g. +971 50 123 4567" {...field} />
+                                    <Input placeholder="+971..." {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                        </div>
-
-                        {/* Row 3: Date & Time, Link/Location, Status, Rescheduled */}
-                        <div className="grid grid-cols-1 md:grid-cols-4 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name="dateTime"
@@ -516,12 +460,16 @@ export default function NewMeetingPage() {
                                 </FormItem>
                                 )}
                             />
+                        </div>
+
+                        {/* Row 3: Link/Location, Status, Rescheduled */}
+                        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-start">
                             <FormField
                                 control={form.control}
                                 name={meetingType === 'Online' ? 'meetingLink' : 'mapLocation'}
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>{meetingType === 'Online' ? 'Meeting Link' : 'Map Location URL (Optional)'}</FormLabel>
+                                    <FormLabel>{meetingType === 'Online' ? 'Meeting Link' : 'Map Location (Optional)'}</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <FormControl>
                                             <Input 
@@ -570,7 +518,7 @@ export default function NewMeetingPage() {
                                                             <CommandItem
                                                                 key={option.label}
                                                                 onSelect={() => {
-                                                                    form.setValue("status", option.value as MeetingStatus)
+                                                                    form.setValue("status", option.value as any)
                                                                     setOpenStatusPopover(false)
                                                                 }}
                                                             >
@@ -616,9 +564,9 @@ export default function NewMeetingPage() {
                                 name="notes"
                                 render={({ field }) => (
                                 <FormItem>
-                                    <FormLabel>Planning &amp; Internal Notes (Optional)</FormLabel>
+                                    <FormLabel>Internal Planning Notes</FormLabel>
                                     <FormControl>
-                                        <Textarea placeholder="Internal notes..." {...field} value={field.value ?? ''} rows={6} />
+                                        <Textarea placeholder="Specific discussion goals..." {...field} value={field.value ?? ''} rows={6} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -631,7 +579,7 @@ export default function NewMeetingPage() {
                                 <FormItem>
                                     <FormLabel>Minutes of Meeting</FormLabel>
                                     <FormControl>
-                                        <Textarea placeholder="Document discussions..." {...field} value={field.value ?? ''} rows={6} />
+                                        <Textarea placeholder="Key takeaways..." {...field} value={field.value ?? ''} rows={6} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -644,8 +592,8 @@ export default function NewMeetingPage() {
                 {isManagerOrAdmin && (
                 <Card>
                     <CardHeader>
-                        <CardTitle className="text-xl font-bold">Assign Members (Internal Staff)</CardTitle>
-                        <CardDescription>Manage who has primary access to this meeting.</CardDescription>
+                        <CardTitle className="text-xl font-bold">Assign Internal Staff</CardTitle>
+                        <CardDescription>Select team members involved in this meeting.</CardDescription>
                     </CardHeader>
                     <CardContent>
                         <div className="flex gap-2 mb-4 p-4 border rounded-lg bg-muted/50">
@@ -654,7 +602,7 @@ export default function NewMeetingPage() {
                                     <Button
                                         variant="outline"
                                         role="combobox"
-                                        className={cn("flex-1 justify-between", !newMemberId && "text-muted-foreground")}
+                                        className={cn("flex-1 justify-between h-9", !newMemberId && "text-muted-foreground")}
                                         disabled={isUsersLoading}
                                     >
                                         {newMemberId
@@ -665,9 +613,9 @@ export default function NewMeetingPage() {
                                 </PopoverTrigger>
                                 <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                     <Command>
-                                        <CommandInput placeholder="Search users..." />
+                                        <CommandInput placeholder="Search staff..." />
                                         <CommandList>
-                                            <CommandEmpty>No user found.</CommandEmpty>
+                                            <CommandEmpty>No one found.</CommandEmpty>
                                             <CommandGroup>
                                                 {potentialNewMembers.map((user) => (
                                                     <CommandItem
@@ -693,7 +641,7 @@ export default function NewMeetingPage() {
                                 </PopoverContent>
                             </Popover>
                             <Select value={newMemberRole} onValueChange={(value: MeetingRole) => setNewMemberRole(value)}>
-                                <SelectTrigger className="w-[120px]">
+                                <SelectTrigger className="w-[120px] h-9">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -702,8 +650,8 @@ export default function NewMeetingPage() {
                                     ))}
                                 </SelectContent>
                             </Select>
-                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId}>
-                                <UserPlus /> Add Member
+                            <Button type="button" onClick={handleAddMember} disabled={!newMemberId} size="sm">
+                                <UserPlus className="h-4 w-4 mr-2" /> Add Member
                             </Button>
                         </div>
 
@@ -720,13 +668,13 @@ export default function NewMeetingPage() {
                                     <TableRow key={member.id}>
                                         <TableCell>
                                             <div className="flex items-center gap-3">
-                                                <Avatar>
+                                                <Avatar className="h-8 w-8">
                                                     <AvatarFallback>
                                                         {member.displayName?.charAt(0) || '?'}
                                                     </AvatarFallback>
                                                 </Avatar>
                                                 <div>
-                                                    <p className="font-medium">{member.displayName || 'No Name'}</p>
+                                                    <p className="font-medium text-sm">{member.displayName || 'No Name'}</p>
                                                 </div>
                                             </div>
                                         </TableCell>
@@ -735,12 +683,12 @@ export default function NewMeetingPage() {
                                                 value={member.role}
                                                 onValueChange={(value: MeetingRole) => updateMember(index, { ...member, role: value })}
                                             >
-                                                <SelectTrigger className="w-[120px]">
+                                                <SelectTrigger className="w-[120px] h-8 text-xs capitalize">
                                                     <SelectValue />
                                                 </SelectTrigger>
                                                 <SelectContent>
                                                     {meetingRoles.map(role => (
-                                                        <SelectItem key={role} value={role} className="capitalize">{role}</SelectItem>
+                                                        <SelectItem key={role} value={role} className="capitalize text-xs">{role}</SelectItem>
                                                     ))}
                                                 </SelectContent>
                                             </Select>
@@ -752,20 +700,13 @@ export default function NewMeetingPage() {
                                                 size="icon" 
                                                 onClick={() => removeMember(index)} 
                                                 disabled={member.uid === profile?.uid}
-                                                className="text-destructive hover:text-destructive"
+                                                className="text-destructive hover:text-destructive h-8 w-8"
                                             >
-                                                <Trash2 />
+                                                <Trash2 className="h-4 w-4" />
                                             </Button>
                                         </TableCell>
                                     </TableRow>
                                 ))}
-                                {memberFields.length === 0 && (
-                                    <TableRow>
-                                        <TableCell colSpan={3} className="text-center h-24 text-muted-foreground">
-                                            No staff members assigned yet.
-                                        </TableCell>
-                                    </TableRow>
-                                )}
                             </TableBody>
                         </Table>
                     </CardContent>
@@ -773,8 +714,9 @@ export default function NewMeetingPage() {
                 )}
 
                 <div className="flex justify-end pt-4">
-                    <Button type="submit" disabled={form.formState.isSubmitting}>
-                        {form.formState.isSubmitting ? 'Creating...' : 'Create Meeting'}
+                    <Button type="submit" size="lg" disabled={form.formState.isSubmitting}>
+                        {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                        Create Meeting
                     </Button>
                 </div>
             </form>

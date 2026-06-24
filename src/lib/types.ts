@@ -1,4 +1,5 @@
 
+
 export type Layout = {
   i: string;
   x: number;
@@ -258,6 +259,20 @@ export type Client = {
   amcType?: AMCType | null;
   mccId?: string | null;
   status: ClientStatus;
+  createdAt: string;
+};
+
+export type SalesCompanyStatus = 'Lead' | 'Prospect' | 'Qualified' | 'Lost';
+
+export type SalesCompany = {
+  id: string;
+  name: string;
+  email?: string;
+  phone?: string;
+  address?: string;
+  website?: string;
+  status: SalesCompanyStatus;
+  notes?: string;
   createdAt: string;
 };
 

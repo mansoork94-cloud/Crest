@@ -1,6 +1,27 @@
 
 {
   "entities": {
+    "SalesCompany": {
+      "title": "Sales Company",
+      "description": "Represents a lead or prospect organization in the sales funnel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "name": { "type": "string", "description": "The name of the company." },
+        "email": { "type": "string", "format": "email" },
+        "phone": { "type": "string" },
+        "address": { "type": "string" },
+        "website": { "type": "string", "format": "uri" },
+        "status": {
+          "type": "string",
+          "enum": ["Lead", "Prospect", "Qualified", "Lost"],
+          "description": "The current stage in the sales pipeline."
+        },
+        "notes": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "status"]
+    },
     "TaskTemplate": {
       "title": "Task Template",
       "description": "A reusable template for a task, including a default time estimate.",
@@ -877,8 +898,8 @@
         "title": { "type": "string", "description": "Title of the appointment." },
         "date": { "type": "string", "format": "date", "description": "Date of the appointment." },
         "time": { "type": "string", "format": "time", "description": "Time of the appointment." },
-        "clientId": { "type": "string", "description": "The ID of the associated client." },
-        "clientName": { "type": "string", "description": "The name of the associated client." },
+        "clientId": { "type": "string", "description": "The ID of the associated client or sales company." },
+        "clientName": { "type": "string", "description": "The name of the associated client or sales company." },
         "projectId": { "type": "string", "description": "The ID of the associated project." },
         "projectName": { "type": "string", "description": "The name of the associated project." },
         "notes": { "type": "string", "description": "Notes for the appointment." },
@@ -928,8 +949,8 @@
         "title": { "type": "string", "description": "Title of the meeting." },
         "date": { "type": "string", "format": "date", "description": "Date of the meeting." },
         "time": { "type": "string", "format": "time", "description": "Time of the meeting." },
-        "clientId": { "type": "string", "description": "The ID of the associated client." },
-        "clientName": { "type": "string", "description": "The name of the associated client." },
+        "clientId": { "type": "string", "description": "The ID of the associated client or sales company." },
+        "clientName": { "type": "string", "description": "The name of the associated client or sales company." },
         "projectId": { "type": "string", "description": "The ID of the associated project." },
         "projectName": { "type": "string", "description": "The name of the associated project." },
         "notes": { "type": "string", "description": "Planning notes for the meeting." },
@@ -1395,13 +1416,17 @@
     "providers": ["password", "google.com"]
   },
   "firestore": {
+    "/salesCompanies/{companyId}": {
+      "schema": { "$ref": "#/backend/entities/SalesCompany" },
+      "description": "Collection of sales-stage companies (leads/prospects)."
+    },
     "/taskTemplates/{templateId}": {
       "schema": { "$ref": "#/backend/entities/TaskTemplate" },
       "description": "Collection of reusable task templates."
     },
     "/clients/{clientId}": {
       "schema": { "$ref": "#/backend/entities/Client" },
-      "description": "Collection of clients."
+      "description": "Collection of confirmed clients (project stage)."
     },
     "/projects/{projectId}": {
       "schema": { "$ref": "#/backend/entities/Project" },

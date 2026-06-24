@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useState, useMemo, useEffect } from 'react';
@@ -24,7 +25,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { ArrowLeft, PlusCircle, Check, ChevronsUpDown, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { useToast } from '@/hooks/use-toast';
-import type { Client, AppointmentStatus, UserProfile, AppointmentMember } from '@/lib/types';
+import type { SalesCompany, AppointmentStatus, UserProfile, AppointmentMember } from '@/lib/types';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
 import { cn } from '@/lib/utils';
@@ -86,11 +87,11 @@ export default function NewAppointmentPage() {
     }
   }, [profile, isAuthLoading, canCreate, router, toast]);
 
-  const clientsCollection = useMemoFirebase(() => {
+  const companiesCollection = useMemoFirebase(() => {
     if (!firestore) return null;
-    return collection(firestore, 'clients');
+    return collection(firestore, 'salesCompanies');
   }, [firestore]);
-  const { data: clients, isLoading: isClientsLoading } = useCollection<Client>(clientsCollection);
+  const { data: salesCompanies, isLoading: isCompaniesLoading } = useCollection<SalesCompany>(companiesCollection);
 
   const usersCollection = useMemoFirebase(() => {
     if (!firestore) return null;
@@ -138,7 +139,7 @@ export default function NewAppointmentPage() {
 
   const userOptions: OptionType[] = useMemo(() => {
     return (allUsers || [])
-        .filter(user => user.status === 'active' && user.role !== 'admin')
+        .filter(user => user.status === 'active' && user.role !== 'admin' && user.role !== 'client')
         .map(user => ({
             value: user.uid,
             label: user.displayName || user.email,
@@ -153,7 +154,7 @@ export default function NewAppointmentPage() {
   async function onSubmit(values: z.infer<typeof appointmentSchema>) {
     if (!firestore || !allUsers || !profile) return;
 
-    const selectedClient = values.clientId ? clients?.find(c => c.id === values.clientId) : null;
+    const selectedCompany = values.clientId ? salesCompanies?.find(c => c.id === values.clientId) : null;
     const selectedProject = values.projectId ? clientProjects.find(p => p.id === values.projectId) : null;
     
     const appointmentsCollectionRef = collection(firestore, 'appointments');
@@ -178,7 +179,7 @@ export default function NewAppointmentPage() {
     const newAppointmentData = {
       title: values.title,
       clientId: values.clientId || '',
-      clientName: selectedClient?.name || '',
+      clientName: selectedCompany?.name || '',
       projectId: values.projectId || '',
       projectName: selectedProject?.name || '',
       date: values.date,
@@ -192,7 +193,6 @@ export default function NewAppointmentPage() {
       rescheduledTime: values.status === 'postponed' ? values.rescheduledTime : '',
     };
     
-    // Artificial delay for Saving Progress visibility
     await new Promise(resolve => setTimeout(resolve, 800));
     addDocumentNonBlocking(appointmentsCollectionRef, newAppointmentData);
     
@@ -204,11 +204,11 @@ export default function NewAppointmentPage() {
     router.push('/appointment');
   }
 
-  const isLoading = isClientsLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
+  const isLoading = isCompaniesLoading || isAuthLoading || isUsersLoading || isProjectsLoading;
 
   if (isLoading || !canCreate) {
     return (
-      <div>
+      <div className="space-y-6">
         <Button variant="ghost" asChild className="mb-6">
             <Link href="/appointment">
                 <ArrowLeft />
@@ -242,7 +242,7 @@ export default function NewAppointmentPage() {
             <CardHeader>
                 <CardTitle className="font-headline text-2xl">Create New Appointment</CardTitle>
                 <CardDescription>
-                    Fill in the details to create a new appointment.
+                    Fill in the details for a sales engagement.
                 </CardDescription>
             </CardHeader>
             <CardContent>
@@ -256,7 +256,7 @@ export default function NewAppointmentPage() {
                                 <FormItem>
                                     <FormLabel>Title</FormLabel>
                                     <FormControl>
-                                        <Input placeholder="e.g. Project Kick-off Meeting" {...field} />
+                                        <Input placeholder="e.g. Sales Discovery Session" {...field} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -267,7 +267,7 @@ export default function NewAppointmentPage() {
                                 name="clientId"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Client (Optional)</FormLabel>
+                                    <FormLabel>Sales Company (Optional)</FormLabel>
                                     <div className="flex items-center gap-2">
                                         <Popover open={openClientPopover} onOpenChange={setOpenClientPopover}>
                                             <PopoverTrigger asChild>
@@ -278,36 +278,36 @@ export default function NewAppointmentPage() {
                                                         className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
                                                     >
                                                         {field.value
-                                                            ? clients?.find(client => client.id === field.value)?.name
-                                                            : "Select a client"}
+                                                            ? salesCompanies?.find(c => c.id === field.value)?.name
+                                                            : "Select a company"}
                                                         <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
                                                     </Button>
                                                 </FormControl>
                                             </PopoverTrigger>
                                             <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
                                                 <Command>
-                                                    <CommandInput placeholder="Search clients..." />
+                                                    <CommandInput placeholder="Search companies..." />
                                                     <CommandList>
-                                                        <CommandEmpty>No client found.</CommandEmpty>
+                                                        <CommandEmpty>No company found.</CommandEmpty>
                                                         <CommandGroup>
-                                                            {clients?.map(client => (
+                                                            {salesCompanies?.map(company => (
                                                                 <CommandItem
-                                                                    value={client.name}
-                                                                    key={client.id}
+                                                                    value={company.name}
+                                                                    key={company.id}
                                                                     onSelect={() => {
-                                                                        form.setValue("clientId", client.id === field.value ? "" : client.id)
+                                                                        form.setValue("clientId", company.id === field.value ? "" : company.id)
                                                                         setOpenClientPopover(false)
                                                                     }}
                                                                 >
                                                                     <Check
                                                                         className={cn(
                                                                             "mr-2 h-4 w-4",
-                                                                            client.id === field.value
+                                                                            company.id === field.value
                                                                                 ? "opacity-100"
                                                                                 : "opacity-0"
                                                                         )}
                                                                     />
-                                                                    {client.name}
+                                                                    {company.name}
                                                                 </CommandItem>
                                                             ))}
                                                         </CommandGroup>
@@ -315,76 +315,16 @@ export default function NewAppointmentPage() {
                                                 </Command>
                                             </PopoverContent>
                                         </Popover>
-                                        {isManagerOrAdmin && (
-                                            <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
-                                                <Link href="/clients/new">
-                                                    <PlusCircle className="h-4 w-4" />
-                                                </Link>
-                                            </Button>
-                                        )}
+                                        <Button variant="outline" size="icon" asChild type="button" className="h-10 w-10 flex-shrink-0">
+                                            <Link href="/sales-companies/new">
+                                                <PlusCircle className="h-4 w-4" />
+                                            </Link>
+                                        </Button>
                                     </div>
                                     <FormMessage />
                                 </FormItem>
                                 )}
                             />
-                            {clientProjects.length > 0 && (
-                                <FormField
-                                    control={form.control}
-                                    name="projectId"
-                                    render={({ field }) => (
-                                    <FormItem className="flex flex-col">
-                                        <FormLabel>Project (Optional)</FormLabel>
-                                        <Popover open={openProjectPopover} onOpenChange={setOpenProjectPopover}>
-                                            <PopoverTrigger asChild>
-                                                <FormControl>
-                                                    <Button
-                                                        variant="outline"
-                                                        role="combobox"
-                                                        className={cn("w-full justify-between h-10", !field.value && "text-muted-foreground")}
-                                                    >
-                                                        {field.value
-                                                            ? clientProjects.find(project => project.id === field.value)?.name
-                                                            : "Select a project"}
-                                                        <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-                                                    </Button>
-                                                </FormControl>
-                                            </PopoverTrigger>
-                                            <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
-                                                <Command>
-                                                    <CommandInput placeholder="Search projects..." />
-                                                    <CommandList>
-                                                        <CommandEmpty>No projects found for this client.</CommandEmpty>
-                                                        <CommandGroup>
-                                                            {clientProjects.map(project => (
-                                                                <CommandItem
-                                                                    value={project.name}
-                                                                    key={project.id}
-                                                                    onSelect={() => {
-                                                                        form.setValue("projectId", project.id === field.value ? "" : project.id)
-                                                                        setOpenProjectPopover(false)
-                                                                    }}
-                                                                >
-                                                                    <Check
-                                                                        className={cn(
-                                                                            "mr-2 h-4 w-4",
-                                                                            project.id === field.value
-                                                                                ? "opacity-100"
-                                                                                : "opacity-0"
-                                                                        )}
-                                                                    />
-                                                                    {project.name}
-                                                                </CommandItem>
-                                                            ))}
-                                                        </CommandGroup>
-                                                    </CommandList>
-                                                </Command>
-                                            </PopoverContent>
-                                        </Popover>
-                                        <FormMessage />
-                                    </FormItem>
-                                    )}
-                                />
-                            )}
                             <FormField
                                 control={form.control}
                                 name="date"
@@ -441,7 +381,7 @@ export default function NewAppointmentPage() {
                                                             <CommandItem
                                                                 key={option.label}
                                                                 onSelect={() => {
-                                                                    form.setValue("status", option.value)
+                                                                    form.setValue("status", option.value as any)
                                                                     setOpenStatusPopover(false)
                                                                 }}
                                                             >
@@ -528,7 +468,7 @@ export default function NewAppointmentPage() {
                                 <FormItem>
                                     <FormLabel>Notes (Optional)</FormLabel>
                                     <FormControl>
-                                        <Textarea placeholder="Enter any notes for the appointment..." {...field} value={field.value ?? ''} />
+                                        <Textarea placeholder="Specific discussion points or context..." {...field} value={field.value ?? ''} rows={6} />
                                     </FormControl>
                                     <FormMessage />
                                 </FormItem>
@@ -539,7 +479,7 @@ export default function NewAppointmentPage() {
                         <div className="flex justify-end pt-4">
                             <Button type="submit" disabled={form.formState.isSubmitting}>
                                 {form.formState.isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                {form.formState.isSubmitting ? 'Saving Progress...' : 'Create Appointment'}
+                                Create Appointment
                             </Button>
                         </div>
                     </form>
