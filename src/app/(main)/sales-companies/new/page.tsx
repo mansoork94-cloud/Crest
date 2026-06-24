@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -110,7 +109,7 @@ export default function NewSalesCompanyPage() {
                                 name="sector"
                                 render={({ field }) => (
                                 <FormItem className="flex flex-col">
-                                    <FormLabel>Sector</FormLabel>
+                                    <FormLabel className="mb-1">Sector</FormLabel>
                                     <Popover open={openSectorPopover} onOpenChange={setOpenSectorPopover}>
                                         <PopoverTrigger asChild>
                                             <FormControl>
@@ -118,7 +117,7 @@ export default function NewSalesCompanyPage() {
                                                     variant="outline"
                                                     role="combobox"
                                                     className={cn(
-                                                        "w-full justify-between h-10",
+                                                        "w-full justify-between h-10 px-3 font-normal",
                                                         !field.value && "text-muted-foreground"
                                                     )}
                                                 >
@@ -129,7 +128,7 @@ export default function NewSalesCompanyPage() {
                                                 </Button>
                                             </FormControl>
                                         </PopoverTrigger>
-                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0">
+                                        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
                                             <Command>
                                                 <CommandInput placeholder="Search sector..." />
                                                 <CommandList>
@@ -140,7 +139,7 @@ export default function NewSalesCompanyPage() {
                                                                 value={s}
                                                                 key={s}
                                                                 onSelect={() => {
-                                                                    form.setValue("sector", s as any)
+                                                                    form.setValue("sector", s as any, { shouldDirty: true })
                                                                     setOpenSectorPopover(false)
                                                                 }}
                                                             >
