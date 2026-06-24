@@ -21,7 +21,7 @@ export default function EnquiryPage() {
                 <h1 className="text-3xl font-headline font-bold">Enquiries</h1>
                 <Button className="gap-2">
                     <PlusCircle className="h-4 w-4" />
-                    Record New Enquiry
+                    Create an Enquiry
                 </Button>
             </div>
 
